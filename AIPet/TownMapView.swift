@@ -2087,6 +2087,16 @@ private enum TownSheet: Identifiable {
 
 // MARK: - 片区面板
 
+private struct AreaLocalResident: Identifiable {
+    let id: String
+    let name: String
+    let address: String
+    let isHome: Bool
+    let characterID: String?
+    let building: Building
+    let areaBuilding: AreaBuilding
+}
+
 private struct TownAreaPanel: View {
     let area: TownAreaLabel
     let blueprint: TownBlueprint
@@ -2110,6 +2120,38 @@ private struct TownAreaPanel: View {
     @State private var selectedBuildingID: String?
     @State private var buildingTarget: Building?
     @State private var buildingUnitWord = "户"
+
+    private var localResidents: [AreaLocalResident] {
+        let hour = Calendar.current.component(.hour, from: .now)
+        var result: [AreaLocalResident] = []
+        for item in buildings where isResidential(item) {
+            guard let house = house(for: item) else { continue }
+            let occupied = house.units.compactMap { unit -> (BuildingUnit, RoadSpot)? in
+                guard let spot = unit.spot, spot.kind == .neighbor || spot.kind == .home else { return nil }
+                return (unit, spot)
+            }
+            for (unit, spot) in occupied.prefix(2) {
+                let characterID = spot.characterID
+                result.append(AreaLocalResident(
+                    id: "\(item.id)-\(unit.door)",
+                    name: characterID.map { state.name(of: $0) } ?? spot.name,
+                    address: "\(item.name) · \(unit.floor) 楼 \(unit.door) 室",
+                    isHome: characterID.map { CharacterRhythmCatalog.isAtHome($0, at: .now) }
+                        ?? BuildingRoster.isHome(name: spot.name, at: hour),
+                    characterID: characterID,
+                    building: house,
+                    areaBuilding: item
+                ))
+            }
+        }
+        return Array(result.prefix(8))
+    }
+
+    private func isResidential(_ item: AreaBuilding) -> Bool {
+        ["小区", "社区", "住宅", "居民楼", "宿舍", "木屋", "山居", "院落"].contains {
+            item.kind.contains($0)
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -2349,6 +2391,56 @@ private struct TownAreaPanel: View {
                                         Image(systemName: "chevron.right")
                                             .font(.system(size: 8, weight: .bold))
                                             .foregroundStyle(PetTheme.deep.opacity(0.25))
+                                    }
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 8)
+                                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(.white.opacity(0.82)))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+
+                    if !localResidents.isEmpty {
+                        section("住在这片") {
+                            ForEach(localResidents) { person in
+                                Button {
+                                    if let id = person.characterID {
+                                        onResident(id)
+                                    } else {
+                                        openBuilding(person.building, from: person.areaBuilding)
+                                    }
+                                } label: {
+                                    HStack(spacing: 9) {
+                                        if let id = person.characterID {
+                                            PixelPet(characterID: id, head: true, skin: state.skins[id])
+                                                .frame(width: 28, height: 28)
+                                                .background(Circle().fill(.white.opacity(0.9)))
+                                                .clipShape(Circle())
+                                        } else {
+                                            Text(String(person.name.prefix(1)))
+                                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                                .foregroundStyle(PetTheme.mid)
+                                                .frame(width: 28, height: 28)
+                                                .background(Circle().fill(PetTheme.mid.opacity(0.10)))
+                                        }
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(person.name)
+                                                .font(.system(size: 12, weight: .semibold))
+                                                .foregroundStyle(PetTheme.deep)
+                                            Text(person.address)
+                                                .font(.system(size: 8.5))
+                                                .foregroundStyle(PetTheme.deep.opacity(0.45))
+                                                .lineLimit(1)
+                                        }
+                                        Spacer(minLength: 0)
+                                        Text(person.isHome ? "在家" : "出门了")
+                                            .font(.system(size: 8.5, weight: .medium))
+                                            .foregroundStyle(person.isHome ? Color(red: 0.22, green: 0.52, blue: 0.32) : PetTheme.deep.opacity(0.35))
+                                        Image(systemName: "chevron.right")
+                                            .font(.system(size: 8, weight: .bold))
+                                            .foregroundStyle(PetTheme.deep.opacity(0.22))
                                     }
                                     .padding(.horizontal, 11)
                                     .padding(.vertical, 8)
