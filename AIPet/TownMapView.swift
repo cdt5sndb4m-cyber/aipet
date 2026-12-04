@@ -879,6 +879,8 @@ struct TownMapView: View {
     @State private var meTrip = 0
     @State private var meArrival: String?
     @State private var meCompanion: String?
+    @State private var followID: String?
+    @State private var followTicks = 0
     @AppStorage("town.meHint") private var meHintShown = false
     @AppStorage("town.meX") private var storedMeX = 0.30
     @AppStorage("town.meY") private var storedMeY = 0.42
@@ -969,7 +971,33 @@ struct TownMapView: View {
                 .padding(.top, 4)
                 .padding(.bottom, 8)
 
-                if let meArrival {
+                if let follow = followID {
+                    HStack(spacing: 8) {
+                        Image(systemName: "figure.walk.motion")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text("正跟着 \(state.name(of: follow))")
+                            .font(.system(size: 11.5, weight: .medium))
+                        Button {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            stopFollowing()
+                        } label: {
+                            Text("停")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(PetTheme.mid)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(Capsule().fill(.white))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(Capsule().fill(PetTheme.mid.opacity(0.9)))
+                    .padding(.bottom, 128)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .transition(.opacity)
+                } else if let meArrival {
                     HStack(spacing: 8) {
                         Image(systemName: "figure.walk")
                             .font(.system(size: 11, weight: .semibold))
@@ -987,6 +1015,19 @@ struct TownMapView: View {
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 4)
                                     .background(Capsule().fill(.white))
+                            }
+                            .buttonStyle(.plain)
+
+                            Button {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                startFollowing(companion)
+                            } label: {
+                                Text("跟着她")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(Capsule().fill(PetTheme.mid))
                             }
                             .buttonStyle(.plain)
                         }
@@ -1428,6 +1469,57 @@ struct TownMapView: View {
         }
     }
 
+    private func startFollowing(_ id: String) {
+        followID = id
+        followTicks = 0
+        meCompanion = id
+        meArrival = "跟着 \(state.name(of: id))"
+        followLoop(id)
+    }
+
+    private func stopFollowing() {
+        followID = nil
+        meArrival = nil
+    }
+
+    /// 她走哪，你跟哪；跟久了会被她发现
+    private func followLoop(_ id: String) {
+        Task { @MainActor in
+            while true {
+                try? await Task.sleep(nanoseconds: 1_250_000_000)
+                guard followID == id else { return }
+                guard let resident = town.residents.first(where: { $0.id == id }) else { return }
+                if resident.atHome {
+                    followID = nil
+                    meCompanion = nil
+                    meArrival = "\(state.name(of: id))回家了"
+                    return
+                }
+                guard let me else { return }
+                let dx = resident.x - me.x
+                let dy = resident.y - me.y
+                let distance = hypot(dx, dy)
+                followTicks += 1
+                if distance > 0.026 {
+                    let step = max(distance, 0.0001)
+                    let targetX = resident.x - (dx / step) * 0.019
+                    let targetY = resident.y - (dy / step) * 0.019
+                    withAnimation(.easeInOut(duration: 1.15)) {
+                        me = CGPoint(x: min(0.96, max(0.04, targetX)),
+                                     y: min(0.93, max(0.06, targetY)))
+                    }
+                    meWalking = true
+                    meArrival = "跟着 \(state.name(of: id))"
+                } else {
+                    meWalking = false
+                }
+                if followTicks == 9 {
+                    town.greet(id, towardX: me.x)
+                }
+            }
+        }
+    }
+
     private func moveMe(to location: CGPoint, size: CGSize) {
         let nx = min(0.96, max(0.04, location.x / max(size.width, 1)))
         let ny = min(0.93, max(0.06, location.y / max(size.height, 1)))
@@ -1435,6 +1527,10 @@ struct TownMapView: View {
         let distance = hypot(nx - from.x, ny - from.y)
         guard distance > 0.006 else { return }
 
+        if followID != nil {
+            followID = nil
+            meArrival = nil
+        }
         meTrip += 1
         let trip = meTrip
         let duration = min(6.5, max(0.7, distance * 11))
