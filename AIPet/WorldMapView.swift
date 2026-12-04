@@ -181,7 +181,15 @@ struct WorldMapView: View {
             .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showSocial) {
-            SocialFeedView(onClose: { showSocial = false })
+            SocialFeedView(
+                onClose: { showSocial = false },
+                onVisitTown: { townID in
+                    showSocial = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+                        jump(to: townID)
+                    }
+                }
+            )
         }
     }
 

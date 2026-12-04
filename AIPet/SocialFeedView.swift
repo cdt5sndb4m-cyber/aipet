@@ -1,9 +1,11 @@
 import SwiftUI
+import UIKit
 import Combine
 
 /// 汐信里的“动态”：她们之间去了哪、聊了什么、谁在评论区接话。
 struct SocialFeedView: View {
     let onClose: () -> Void
+    var onVisitTown: ((String) -> Void)? = nil
 
     @ObservedObject private var feed = SocialFeedStore.shared
     @State private var petState = PetStore.load()
@@ -211,6 +213,42 @@ struct SocialFeedView: View {
         .disabled(event == nil)
     }
 
+    private func locationLine(_ event: SocialEvent) -> some View {
+        let live = event.townID != nil
+            && event.date <= now
+            && now.timeIntervalSince(event.date) <= 60 * 60
+        let text = "\(timeLabel(event.date)) · \(event.townName ?? "海湾小镇") · \(event.place)"
+
+        return Group {
+            if let townID = event.townID, let onVisitTown {
+                Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    onVisitTown(townID)
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(text)
+                            .lineLimit(1)
+                        if live {
+                            Text("正在这里")
+                                .fontWeight(.semibold)
+                                .foregroundStyle(Color(red: 0.20, green: 0.55, blue: 0.45))
+                        }
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 6.5, weight: .bold))
+                    }
+                    .font(.system(size: 7.5))
+                    .foregroundStyle(PetTheme.deep.opacity(0.4))
+                }
+                .buttonStyle(.plain)
+            } else {
+                Text(text)
+                    .font(.system(size: 7.5))
+                    .foregroundStyle(PetTheme.deep.opacity(0.4))
+                    .lineLimit(1)
+            }
+        }
+    }
+
     private func eventCard(_ event: SocialEvent) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 7) {
@@ -220,9 +258,7 @@ struct SocialFeedView: View {
                     Text(name(event.posterID))
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(PetTheme.deep)
-                    Text("\(timeLabel(event.date)) · \(event.townName ?? "海湾小镇") · \(event.place)")
-                        .font(.system(size: 7.5))
-                        .foregroundStyle(PetTheme.deep.opacity(0.4))
+                    locationLine(event)
                 }
 
                 Spacer(minLength: 0)

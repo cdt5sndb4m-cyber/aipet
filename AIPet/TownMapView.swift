@@ -286,7 +286,11 @@ final class TownMapModel: ObservableObject {
         guard let event = socialEvent(for: id),
               let facility = TownFacilityCatalog.facilities(for: blueprint.regionID)
                 .first(where: { $0.name == event.place }) else { return nil }
-        return CGPoint(x: facility.x, y: facility.y)
+        // 两个人可能落在同一家店，错开一点，别叠成一个头像。
+        let hash = id.unicodeScalars.reduce(0) { $0 &+ Int($1.value) }
+        let dx = Double(hash % 5 - 2) * 0.009
+        let dy = Double((hash / 5) % 3 - 1) * 0.007
+        return CGPoint(x: facility.x + dx, y: facility.y + dy)
     }
 
     /// 按现在的日程把居民摆到该在的地方；在家的人先显示在家里
@@ -301,10 +305,17 @@ final class TownMapModel: ObservableObject {
             if var resident = existing[id] {
                 if let liveActivity {
                     resident.activity = liveActivity
-                    resident.atHome = false
+                    resident.bubble = live?.kind.emoji
                     if let point = socialPoint(for: id) {
+                        resident.atHome = false
                         resident.x = Double(point.x)
                         resident.y = Double(point.y)
+                    } else if let home = homePoint(of: id) {
+                        resident.atHome = true
+                        resident.x = Double(home.x)
+                        resident.y = Double(home.y)
+                    } else {
+                        resident.atHome = false
                     }
                 } else {
                     resident.activity = block.zone == nil && homePoint(of: id) == nil ? "在住处" : block.activity
@@ -322,6 +333,7 @@ final class TownMapModel: ObservableObject {
             if let point = socialPoint(for: id), let liveActivity {
                 return MapResident(id: id, x: Double(point.x), y: Double(point.y),
                                    facing: point.x > 0.5 ? -1 : 1,
+                                   bubble: live?.kind.emoji,
                                    activity: liveActivity, atHome: false, seed: seed)
             }
             if let zone = block.zone {
@@ -437,6 +449,24 @@ final class TownMapModel: ObservableObject {
         guard let index = idle.randomElement() else { return }
 
         let id = residents[index].id
+        if let live = socialEvent(for: id) {
+            // 正在赴约的人就待在活动地点，不再按普通日程乱走。
+            residents[index].activity = "\(live.kind.title) · \(live.place)"
+            if let point = socialPoint(for: id) {
+                residents[index].atHome = false
+                residents[index].x = Double(point.x)
+                residents[index].y = Double(point.y)
+                residents[index].bubble = live.kind.emoji
+            } else if let home = homePoint(of: id) {
+                residents[index].atHome = true
+                residents[index].x = Double(home.x)
+                residents[index].y = Double(home.y)
+                residents[index].bubble = nil
+            } else {
+                residents[index].atHome = false
+            }
+            return
+        }
         let block = TownSchedule.block(for: id, at: .now, weather: weather)
         let home = homePoint(of: id)
         residents[index].activity = block.zone == nil && home == nil ? "在住处" : block.activity
