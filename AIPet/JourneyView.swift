@@ -302,12 +302,14 @@ struct DailyEventSheet: View {
                 .lineSpacing(4)
                 .padding(.horizontal, 4)
 
-            HStack(spacing: 6) {
-                if choice.affection != 0 { tag("亲密 \(signed(choice.affection))", .pink) }
-                if choice.fullness != 0 { tag("饱食 \(signed(choice.fullness))", .orange) }
-                if choice.clean != 0 { tag("清洁 \(signed(choice.clean))", .teal) }
-                if choice.exp != 0 { tag("经验 \(signed(choice.exp))", PetTheme.mid) }
-                if choice.coins != 0 { tag("金币 \(signed(choice.coins))", .yellow) }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    if choice.affection != 0 { tag("亲密 \(signed(choice.affection))", .pink) }
+                    if choice.fullness != 0 { tag("饱食 \(signed(choice.fullness))", .orange) }
+                    if choice.clean != 0 { tag("清洁 \(signed(choice.clean))", .teal) }
+                    if choice.exp != 0 { tag("经验 \(signed(choice.exp))", PetTheme.mid) }
+                    if choice.coins != 0 { tag("金币 \(signed(choice.coins))", .orange) }
+                }
             }
 
             Button {

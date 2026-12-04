@@ -42,11 +42,11 @@ struct ContentView: View {
                 VStack(spacing: 16) {
                     header
                     petRoom
+                    journeyCard
                     interactionBar
                     bubble
                     briefingCard
                     crewPicker
-                    journeyCard
                     actions
                 }
                 .padding(.horizontal, 20)
