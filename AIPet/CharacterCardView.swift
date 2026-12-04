@@ -135,6 +135,29 @@ struct CharacterCardView: View {
     private var ownedPlots: Int { plots.filter { $0.owned }.count }
     private var shops: Int { plots.filter { $0.shop != nil }.count }
 
+    private var townState: TownSimState { TownSimStore.load() }
+
+    /// 小镇模拟里，她最近常碰见的人（同区相遇会累积）
+    private var townBonds: [(id: String, count: Int)] {
+        CharacterCatalog.all
+            .filter { !$0.locked && $0.id != id }
+            .compactMap { other -> (id: String, count: Int)? in
+                let count = TownSimEngine.bond(townState, id, other.id)
+                return count > 0 ? (id: other.id, count: count) : nil
+            }
+            .sorted { $0.count > $1.count }
+            .prefix(3)
+            .map { $0 }
+    }
+
+    private var latestTownEvent: TownEvent? {
+        townState.events.last { $0.participants.contains(id) }
+    }
+
+    private var socialBest: (id: String, score: Double)? {
+        CharacterBondStore.shared.closeFriends(of: id, minScore: 55).first
+    }
+
     private var moodEmoji: String {
         switch mood {
         case .happy: return "😊"
@@ -194,6 +217,8 @@ struct CharacterCardView: View {
                             }
                         }
                     }
+
+                    townSection
 
                     section("喜欢 / 不喜欢") {
                         VStack(alignment: .leading, spacing: 6) {
@@ -534,6 +559,78 @@ struct CharacterCardView: View {
                 }
             }
         }
+    }
+
+    private var townSection: some View {
+        section("在镇上") {
+            VStack(alignment: .leading, spacing: 8) {
+                if let event = latestTownEvent {
+                    HStack(alignment: .top, spacing: 6) {
+                        Text("🫧")
+                            .font(.system(size: 10))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(event.text)
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(PetTheme.deep.opacity(0.72))
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text(event.date, format: .dateTime.month().day().hour().minute())
+                                .font(.system(size: 8))
+                                .foregroundStyle(PetTheme.deep.opacity(0.32))
+                        }
+                    }
+                } else {
+                    Text("她最近还没在镇上留下什么动静。")
+                        .font(.system(size: 11))
+                        .foregroundStyle(PetTheme.deep.opacity(0.42))
+                }
+
+                if let best = socialBest {
+                    Text("和 \(state.name(of: best.id)) 最要好 · 亲密度 \(Int(best.score))")
+                        .font(.system(size: 10))
+                        .foregroundStyle(PetTheme.mid.opacity(0.82))
+                }
+
+                if !townBonds.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            Text("最近常碰见")
+                                .font(.system(size: 9))
+                                .foregroundStyle(PetTheme.deep.opacity(0.4))
+                            ForEach(townBonds, id: \.id) { bond in
+                                HStack(spacing: 3) {
+                                    miniAvatar(bond.id)
+                                    Text(state.name(of: bond.id))
+                                        .font(.system(size: 9, weight: .semibold))
+                                        .foregroundStyle(PetTheme.deep.opacity(0.7))
+                                    Text("\(bond.count) 次")
+                                        .font(.system(size: 8))
+                                        .foregroundStyle(PetTheme.mid.opacity(0.7))
+                                }
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 3)
+                                .background(Capsule().fill(PetTheme.mid.opacity(0.09)))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func miniAvatar(_ id: String) -> some View {
+        Group {
+            if let profile = CharacterCatalog.profile(id) {
+                Image(profile.asset(for: .happy))
+                    .resizable()
+                    .scaledToFit()
+                    .padding(1)
+                    .background(Circle().fill(.white))
+                    .clipShape(Circle())
+            } else {
+                Circle().fill(PetTheme.mid.opacity(0.2))
+            }
+        }
+        .frame(width: 16, height: 16)
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
