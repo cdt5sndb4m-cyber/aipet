@@ -231,6 +231,17 @@ struct AreaSketchMap: View {
         }
     }
 
+    private func mountainRiver(w: CGFloat, h: CGFloat) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: w * 0.08, y: 0))
+        path.addCurve(
+            to: CGPoint(x: w * 0.56, y: h),
+            control1: CGPoint(x: w * 0.36, y: h * 0.34),
+            control2: CGPoint(x: w * 0.26, y: h * 0.66)
+        )
+        return path
+    }
+
     private func mountainScenery(w: CGFloat, h: CGFloat) -> some View {
         ZStack {
             ForEach(0..<3, id: \.self) { i in
@@ -248,15 +259,8 @@ struct AreaSketchMap: View {
                 .fill(Color(red: 0.34, green: 0.52, blue: 0.30).opacity(0.10 + 0.04 * Double(i)))
             }
 
-            Path { p in
-                p.move(to: CGPoint(x: w * 0.08, y: 0))
-                p.addCurve(
-                    to: CGPoint(x: w * 0.56, y: h),
-                    control1: CGPoint(x: w * 0.36, y: h * 0.34),
-                    control2: CGPoint(x: w * 0.26, y: h * 0.66)
-                )
-            }
-            .stroke(Color(red: 0.47, green: 0.72, blue: 0.76).opacity(0.50), lineWidth: 5)
+            mountainRiver(w: w, h: h)
+                .stroke(Color(red: 0.47, green: 0.72, blue: 0.76).opacity(0.50), lineWidth: 5)
         }
     }
 
