@@ -85,6 +85,54 @@ final class PetRoomModel: ObservableObject {
         }
     }
 
+    /// 回到房间：从自家大门进来，再按现在的时间打招呼
+    func comeHome(townLine: String? = nil) {
+        startClock()
+        updateNight()
+        x = 0.945
+        facing = -1
+        begin { [weak self] in
+            guard let self else { return }
+            self.status = "刚回到家"
+            guard await self.pause(0.25) else { return }
+            self.say(self.homeGreeting, duration: 2.6)
+            guard await self.walk(to: 0.62, fast: false) else { return }
+            self.facing = 1
+            self.status = "在发呆"
+            if let townLine {
+                guard await self.pause(1.0) else { return }
+                self.say(townLine, duration: 4.2)
+            }
+        }
+    }
+
+    /// 出门：先真的走到门口，再打开街区地图
+    func goOut(then: @escaping @MainActor () -> Void) {
+        begin { [weak self] in
+            guard let self else { return }
+            self.status = "去门口"
+            self.say("我出门啦。", duration: 1.2)
+            guard await self.walk(to: 0.945, fast: false) else { return }
+            self.facing = 1
+            guard await self.pause(0.35) else { return }
+            then()
+        }
+    }
+
+    private var homeGreeting: String {
+        let hour = Calendar.current.component(.hour, from: .now)
+        switch hour {
+        case 5..<11:
+            return ["早呀。", "今天也一起。", "我刚醒。"].randomElement() ?? "早呀。"
+        case 11..<17:
+            return ["回来啦。", "我正想找你。", "外面热不热？"].randomElement() ?? "回来啦。"
+        case 17..<22:
+            return ["你回来啦。", "今天辛苦啦。", "我刚把灯打开。"].randomElement() ?? "你回来啦。"
+        default:
+            return ["这么晚才回来。", "我有点困了…", "小声一点，大家都睡了。"].randomElement() ?? "这么晚才回来。"
+        }
+    }
+
     func stop() {
         loop?.cancel()
         loop = nil
@@ -1255,10 +1303,9 @@ struct PetRoomView: View {
                 swaying = true
             }
             if let event = todayTownEvent {
-                Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 1_600_000_000)
-                    model.say(townLine(for: event), duration: 4.2)
-                }
+                model.comeHome(townLine: townLine(for: event))
+            } else {
+                model.comeHome()
             }
         }
         .onChange(of: state.lineup) { _, lineup in
@@ -1334,10 +1381,7 @@ struct PetRoomView: View {
             // 门永远在房间最右侧；点门才是真正的“出门”
             RoomDoorHitArea(layout: layout) {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                model.walkTo(0.93)
-                model.say("我出门啦。", duration: 1.4)
-                Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 650_000_000)
+                model.goOut {
                     onOpenDoor()
                 }
             }
