@@ -943,6 +943,8 @@ struct PetRoomView: View {
     var onTapFloor: (CGFloat) -> Void = { _ in }
     /// 房间家具互动（小窝/窗户/书架/挂钟），用于每日陪伴任务
     var onRoomMoment: (String) -> Void = { _ in }
+    /// 从自己家大门出去，进入海湾小镇的街区
+    var onOpenDoor: () -> Void = {}
     /// 长按她，冒出发消息的入口
     var onLongPressHero: () -> Void = {}
 
@@ -952,75 +954,27 @@ struct PetRoomView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let layout = RoomLayout(size: geo.size)
             let temperature: String? = {
                 guard let low = state.briefing.tempLow, let high = state.briefing.tempHigh else { return nil }
                 return "\(low)° ~ \(high)°"
             }()
 
             ZStack(alignment: .topLeading) {
-                RoomBackdrop(
-                    layout: layout,
-                    isNight: model.isNight,
-                    weatherEmoji: state.briefing.weatherEmoji,
-                    temperature: temperature,
-                    plantWater: model.plantWater,
-                    doorPlate: AddressBook.address(of: state.selectedID)?.door ?? "302"
-                )
-                .allowsHitTesting(false)
-
-                bedTap(layout)
-                plantTap(layout)
-                windowTap(layout)
-                shelfTap(layout)
-                clockTap(layout)
-
-                if let bowlX = model.bowlX {
-                    bowl(layout, at: bowlX)
-                }
-                if let ballX = model.ballX {
-                    ball(layout, at: ballX)
-                }
-
-                partners(layout)
-                hero(layout)
-                heroSpeechBubble(layout)
-                partnerSpeechBubbles(layout)
-                prop(layout)
-                reaction(layout)
-            }
-            .overlay {
-                if model.isEvening {
-                    LinearGradient(
-                        colors: [
-                            Color(red: 1.0, green: 0.66, blue: 0.38).opacity(0.13),
-                            Color(red: 0.62, green: 0.40, blue: 0.52).opacity(0.07)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
+                RoomViewport(height: RoomCanvas.height, minCanvasWidth: RoomCanvas.minWidth) { layout in
+                    roomScene(layout, temperature: temperature)
                 }
             }
             .overlay(alignment: .topLeading) { statusChip.allowsHitTesting(false) }
             .overlay(alignment: .bottomTrailing) { hint.allowsHitTesting(false) }
+            .frame(width: geo.size.width, height: RoomCanvas.height)
             .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 28, style: .continuous)
                     .strokeBorder(.white.opacity(model.isNight ? 0.10 : 0.55), lineWidth: 1.5)
             )
             .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .gesture(
-                SpatialTapGesture(coordinateSpace: .local)
-                    .onEnded { value in
-                        guard value.location.y > layout.floorY - 26 else { return }
-                        let unit = (value.location.x - layout.margin) / layout.travel
-                        onTapFloor(min(0.9, max(0.1, unit)))
-                    }
-            )
         }
-        .frame(height: 600)
+        .frame(height: RoomCanvas.height)
         .shadow(color: PetTheme.mid.opacity(model.isNight ? 0.28 : 0.16), radius: 26, y: 14)
         .onAppear {
             model.syncPartners(state.lineup.filter { $0 != state.selectedID })
@@ -1037,6 +991,76 @@ struct PetRoomView: View {
         .onChange(of: state.selectedID) { _, _ in
             model.syncPartners(state.lineup.filter { $0 != state.selectedID })
         }
+    }
+
+    /// 780 宽的房间内容。屏幕只截取中间一屏，左右滑动看卧室和厨房。
+    private func roomScene(_ layout: RoomLayout, temperature: String?) -> some View {
+        ZStack(alignment: .topLeading) {
+            RoomBackdrop(
+                layout: layout,
+                isNight: model.isNight,
+                weatherEmoji: state.briefing.weatherEmoji,
+                temperature: temperature,
+                plantWater: model.plantWater,
+                doorPlate: AddressBook.address(of: state.selectedID)?.door ?? "302"
+            )
+            .allowsHitTesting(false)
+
+            bedTap(layout)
+            plantTap(layout)
+            windowTap(layout)
+            shelfTap(layout)
+            clockTap(layout)
+
+            if let bowlX = model.bowlX {
+                bowl(layout, at: bowlX)
+            }
+            if let ballX = model.ballX {
+                ball(layout, at: ballX)
+            }
+
+            partners(layout)
+            hero(layout)
+            heroSpeechBubble(layout)
+            partnerSpeechBubbles(layout)
+            prop(layout)
+            reaction(layout)
+
+            // 门永远在房间最右侧；点门才是真正的“出门”
+            RoomDoorHitArea(layout: layout) {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                model.walkTo(0.93)
+                model.say("我出门啦。", duration: 1.4)
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 650_000_000)
+                    onOpenDoor()
+                }
+            }
+        }
+        .frame(width: layout.w, height: layout.h, alignment: .topLeading)
+        .overlay {
+            if model.isEvening {
+                LinearGradient(
+                    colors: [
+                        Color(red: 1.0, green: 0.66, blue: 0.38).opacity(0.13),
+                        Color(red: 0.62, green: 0.40, blue: 0.52).opacity(0.07)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                .allowsHitTesting(false)
+                .transition(.opacity)
+            }
+        }
+        .contentShape(Rectangle())
+        .gesture(
+            SpatialTapGesture(coordinateSpace: .local)
+                .onEnded { value in
+                    guard value.location.y > layout.floorY - 26 else { return }
+                    let unit = (value.location.x - layout.margin) / layout.travel
+                    onTapFloor(min(0.9, max(0.1, unit)))
+                }
+        )
     }
 
     // MARK: 道具
@@ -1370,7 +1394,7 @@ struct PetRoomView: View {
     }
 
     private var hint: some View {
-        Text("点地板走过来 · 点小窝/窗户/书架/绿植 · 挂钟报时 · 拖到家具上也触发")
+        Text("左右滑看房间 · 点门出门 · 点小窝/窗户/书架/绿植 · 挂钟报时")
             .font(.system(size: 8))
             .foregroundStyle(model.isNight ? Color.white.opacity(0.45) : PetTheme.deep.opacity(0.35))
             .padding(10)

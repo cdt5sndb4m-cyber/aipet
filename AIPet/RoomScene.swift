@@ -22,6 +22,75 @@ struct RoomLayout {
     func centerX(_ unit: CGFloat) -> CGFloat { left(unit) + petW / 2 }
 }
 
+/// 房间画布尺寸：屏幕只看到一屏，左右滑动能看完整间屋子。
+/// 以后加新区域只需要继续加宽画布，不用重做页面结构。
+enum RoomCanvas {
+    static let minWidth: CGFloat = 780
+    static let height: CGFloat = 600
+}
+
+/// 可横向滑动的房间容器。默认把镜头放在屋子中间，
+/// 这样一打开先看到客厅，往左是卧室，往右是厨房和门。
+struct RoomViewport<Content: View>: View {
+    let height: CGFloat
+    let minCanvasWidth: CGFloat
+    private let content: (RoomLayout) -> Content
+
+    init(height: CGFloat,
+         minCanvasWidth: CGFloat,
+         @ViewBuilder content: @escaping (RoomLayout) -> Content) {
+        self.height = height
+        self.minCanvasWidth = minCanvasWidth
+        self.content = content
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let width = max(geo.size.width, minCanvasWidth)
+            let layout = RoomLayout(size: CGSize(width: width, height: height))
+            ScrollView(.horizontal, showsIndicators: false) {
+                content(layout)
+                    .frame(width: width, height: height, alignment: .topLeading)
+            }
+            .defaultScrollAnchor(.center)
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .frame(height: height)
+    }
+}
+
+/// 门是房间和外部世界的唯一出口：点它才算出家门。
+struct RoomDoorHitArea: View {
+    let layout: RoomLayout
+    var action: () -> Void
+
+    var body: some View {
+        let width = min(layout.w * 0.17, 64)
+        let height = layout.floorY * 0.76
+        ZStack {
+            Color.clear
+
+            VStack(spacing: 2) {
+                Image(systemName: "door.left.hand.open")
+                    .font(.system(size: 11, weight: .semibold))
+                Text("出门")
+                    .font(.system(size: 8.5, weight: .semibold))
+            }
+            .foregroundStyle(.white.opacity(0.92))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(Color.black.opacity(0.30)))
+            .offset(y: -height * 0.18)
+            .allowsHitTesting(false)
+        }
+        .frame(width: width * 1.15, height: height)
+        .contentShape(Rectangle())
+        .onTapGesture { action() }
+        .position(x: layout.w * 0.905, y: layout.floorY - height / 2)
+        .accessibilityLabel(Text("出门"))
+    }
+}
+
 // MARK: - 配色
 
 struct RoomPalette {

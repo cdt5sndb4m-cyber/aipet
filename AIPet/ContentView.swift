@@ -20,7 +20,8 @@ struct ContentView: View {
     @State private var showGroup = false
     @State private var showTalkMenu = false
     @State private var dossierID: String?
-    @State private var showTown = false
+    @State private var showWorld = false
+    @State private var showLocalMap = false
     /// nil = 在我家；有值 = 正在这个角色自己家串门
     @State private var visitingID: String?
     @State private var activeEvent: PetEvent?
@@ -168,13 +169,27 @@ struct ContentView: View {
         .fullScreenCover(isPresented: $showPhone) {
             PhoneView()
         }
-        .fullScreenCover(isPresented: $showTown) {
+        .fullScreenCover(isPresented: $showWorld) {
             WorldMapView(state: state, care: $care, pixel: state.pixelMode,
                          onSelect: { id in
                              enterHome(id)
-                             showTown = false
+                             showWorld = false
                          },
-                         onClose: { showTown = false })
+                         onClose: { showWorld = false })
+        }
+        .fullScreenCover(isPresented: $showLocalMap) {
+            TownMapView(
+                state: state,
+                care: $care,
+                pixel: state.pixelMode,
+                region: WorldCatalog.region(WorldCatalog.bayTownID),
+                trail: [AddressBook.cityName, AddressBook.districtName, AddressBook.townName],
+                onSelect: { id in
+                    enterHome(id)
+                    showLocalMap = false
+                },
+                onClose: { showLocalMap = false }
+            )
         }
         .onReceive(NotificationCenter.default.publisher(for: .petDidChange)) { _ in
             state = PetStore.load()
@@ -187,7 +202,6 @@ struct ContentView: View {
             shaker.start()
             if visitingID != nil { room.start() }
             ChatLifeEngine.shared.start()
-            SocialLifeEngine.shared.start()
         }
         .onDisappear {
             shaker.stop()
@@ -331,19 +345,26 @@ struct ContentView: View {
         }
     }
 
-    /// 我家：没有角色，只有一间安静的屋子和去小镇的门
+    /// 我家：没有角色，只有一间安静的屋子和一扇通往街区的门
     private var myHomeStage: some View {
         GeometryReader { geo in
-            let l = RoomLayout(size: geo.size)
             ZStack {
-                RoomBackdrop(
-                    layout: l,
-                    isNight: homeIsNight,
-                    weatherEmoji: state.briefing.weatherEmoji,
-                    temperature: homeTemperature,
-                    plantWater: 0
-                )
-                .allowsHitTesting(false)
+                RoomViewport(height: RoomCanvas.height, minCanvasWidth: RoomCanvas.minWidth) { l in
+                    ZStack(alignment: .topLeading) {
+                        RoomBackdrop(
+                            layout: l,
+                            isNight: homeIsNight,
+                            weatherEmoji: state.briefing.weatherEmoji,
+                            temperature: homeTemperature,
+                            plantWater: 0
+                        )
+                        .allowsHitTesting(false)
+
+                        RoomDoorHitArea(layout: l) {
+                            openLocalMap()
+                        }
+                    }
+                }
 
                 VStack(spacing: 5) {
                     Text("家里很安静")
@@ -359,34 +380,31 @@ struct ContentView: View {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .fill(.white.opacity(homeIsNight ? 0.64 : 0.78))
                 )
-                .position(x: l.w / 2, y: max(72, l.floorY * 0.30))
+                .frame(maxHeight: .infinity, alignment: .top)
+                .padding(.top, 72)
+                .allowsHitTesting(false)
 
-                Button {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    showTown = true
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "map.fill")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text("逛栖澜市")
-                            .font(.system(size: 12, weight: .semibold))
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 9)
-                    .background(Capsule().fill(PetTheme.mid))
-                    .shadow(color: PetTheme.mid.opacity(0.24), radius: 8, y: 3)
+                HStack(spacing: 5) {
+                    Image(systemName: "hand.draw.fill")
+                    Text("往右滑，点门出门")
                 }
-                .buttonStyle(.plain)
-                .position(x: l.w / 2, y: l.standY + 42)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(PetTheme.deep.opacity(0.48))
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(.white.opacity(homeIsNight ? 0.18 : 0.66)))
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .padding(.bottom, 16)
+                .allowsHitTesting(false)
             }
+            .frame(width: geo.size.width, height: RoomCanvas.height)
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                    .strokeBorder(.white.opacity(homeIsNight ? 0.10 : 0.55), lineWidth: 1.5)
+            )
         }
-        .frame(height: 600)
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .strokeBorder(.white.opacity(homeIsNight ? 0.10 : 0.55), lineWidth: 1.5)
-        )
+        .frame(height: RoomCanvas.height)
         .shadow(color: PetTheme.mid.opacity(homeIsNight ? 0.28 : 0.16), radius: 26, y: 14)
     }
 
@@ -402,9 +420,9 @@ struct ContentView: View {
                     .font(.system(size: 10))
                     .foregroundStyle(PetTheme.deep.opacity(0.42))
                 Spacer()
-                Button("栖澜市地图") {
+                Button("地区地图") {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    showTown = true
+                    showLocalMap = true
                 }
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(PetTheme.mid)
@@ -466,7 +484,7 @@ struct ContentView: View {
     private var myHomeActions: some View {
         HStack(spacing: 8) {
             ActionButton(title: "世界", icon: "globe.asia.australia.fill") {
-                showTown = true
+                showWorld = true
             }
             ActionButton(title: "手机", icon: "iphone") {
                 showPhone = true
@@ -593,6 +611,9 @@ struct ContentView: View {
             },
             onRoomMoment: { place in
                 roomMoment(place)
+            },
+            onOpenDoor: {
+                openLocalMap()
             },
             onLongPressHero: {
                 withAnimation(.easeOut(duration: 0.18)) { dossierID = state.selectedID }
@@ -774,7 +795,7 @@ struct ContentView: View {
         let residents = CharacterCatalog.all.filter { !$0.locked }
         return Button {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            showTown = true
+            showLocalMap = true
         } label: {
             HStack(spacing: 12) {
                 ZStack {
@@ -796,10 +817,10 @@ struct ContentView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("栖澜市")
+                    Text("海湾小镇")
                         .font(.subheadline.bold())
                         .foregroundStyle(PetTheme.deep)
-                    Text("5 区县 · 15 镇街 · \(residents.count) 位居民")
+                    Text("我家所在的街区 · \(residents.count) 位居民")
                         .font(.system(size: 10))
                         .foregroundStyle(PetTheme.deep.opacity(0.45))
                 }
@@ -1251,6 +1272,12 @@ struct ContentView: View {
         dossierID = nil
         room.stop()
         withAnimation(.easeInOut(duration: 0.2)) { visitingID = nil }
+    }
+
+    /// 从自家大门出去：先落到自己家所在的街区，而不是一上来就是市级地图
+    private func openLocalMap() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        showLocalMap = true
     }
 
     private func showToast(_ text: String) {
