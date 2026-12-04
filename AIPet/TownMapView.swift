@@ -1303,6 +1303,9 @@ struct TownMapView: View {
             areaLabels(width: width, height: height)
             roadLayer(width: width, height: height)
             homeLayer(width: width, height: height)
+            if blueprint.isBay {
+                myHomeLayer(width: width, height: height)
+            }
             pinLabels(width: width, height: height)
             facilityLayer(width: width, height: height)
             plotLayer(width: width, height: height)
@@ -1473,6 +1476,42 @@ struct TownMapView: View {
             .zIndex(4)
             .accessibilityLabel(Text("\(state.name(of: home.id))家" + (road.map { "，\($0.name)\(no)号" } ?? "")))
         }
+    }
+
+    /// 我家：小G隔壁，点一下直接回自己家
+    private func myHomeLayer(width: CGFloat, height: CGFloat) -> some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onClose()
+        } label: {
+            VStack(spacing: 1) {
+                HStack(spacing: 2) {
+                    Image(systemName: "house.fill")
+                        .font(.system(size: 7, weight: .bold))
+                    Text("我家")
+                        .font(.system(size: 8, weight: .bold))
+                }
+                .foregroundStyle(.white)
+                Text("\(state.name(of: "gpt"))隔壁")
+                    .font(.system(size: 6.5, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.88))
+            }
+            .padding(.horizontal, 5)
+            .padding(.vertical, 3)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(PetTheme.mid.opacity(0.96))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(.white.opacity(0.85), lineWidth: 0.8)
+            )
+            .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
+        }
+        .buttonStyle(.plain)
+        .position(x: TownHomes.myHome.x * width, y: TownHomes.myHome.y * height)
+        .zIndex(6)
+        .accessibilityLabel(Text("回我家，\(state.name(of: "gpt"))隔壁"))
     }
 
     private func facilityLayer(width: CGFloat, height: CGFloat) -> some View {

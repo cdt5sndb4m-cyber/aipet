@@ -90,6 +90,9 @@ enum TownHomes {
         "doubao": CGPoint(x: 0.645, y: 0.845)
     ]
 
+    /// 我自己的家：就住小G隔壁
+    static let myHome = CGPoint(x: 0.760, y: 0.712)
+
     static func home(of id: String) -> CGPoint {
         positions[id] ?? CGPoint(x: 0.5, y: 0.5)
     }

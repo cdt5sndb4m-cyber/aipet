@@ -495,11 +495,16 @@ struct ContentView: View {
             Button {
                 goHome()
             } label: {
-                Image(systemName: "house.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(PetTheme.mid.opacity(0.8))
-                    .padding(7)
-                    .background(Circle().fill(.white.opacity(0.78)))
+                HStack(spacing: 3) {
+                    Image(systemName: "house.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text("回家")
+                        .font(.system(size: 10, weight: .semibold))
+                }
+                .foregroundStyle(PetTheme.mid.opacity(0.85))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(.white.opacity(0.78)))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("回我家"))
