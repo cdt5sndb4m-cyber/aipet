@@ -52,8 +52,8 @@ struct PetRigView: View {
                 patAt: patAt,
                 t: context.date.timeIntervalSinceReferenceDate
             )
-            PetRigCanvas(base: base, pose: pose)
-                .frame(width: height * PetRigMetrics.aspect, height: height)
+            PetRigCanvas(base: base, pose: pose, scale: height / PetRigMetrics.canvas.height)
+                .frame(width: PetRigMetrics.canvas.width * height / PetRigMetrics.canvas.height, height: height)
         }
     }
 }
@@ -161,78 +161,81 @@ struct PetRigPose {
 private struct PetRigCanvas: View {
     let base: String
     let pose: PetRigPose
+    let scale: CGFloat
 
     private var c: CGSize { PetRigMetrics.canvas }
+    private var w: CGFloat { c.width * scale }
+    private var h: CGFloat { c.height * scale }
 
     var body: some View {
         ZStack {
             layer("hair_back_l")
                 .rotationEffect(.degrees(pose.hairLAngle), anchor: PetRigMetrics.head)
                 .rotationEffect(.degrees(pose.headAngle * 0.55), anchor: PetRigMetrics.neck)
-                .offset(x: pose.headDX, y: pose.headDY)
+                .offset(x: pose.headDX * scale, y: pose.headDY * scale)
                 .rotationEffect(.degrees(pose.bodyAngle), anchor: PetRigMetrics.hips)
                 .scaleEffect(x: pose.bodySX, y: pose.bodySY, anchor: PetRigMetrics.hips)
                 .rotationEffect(.degrees(pose.rootAngle), anchor: PetRigMetrics.hips)
-                .offset(x: pose.rootDX, y: pose.rootDY)
+                .offset(x: pose.rootDX * scale, y: pose.rootDY * scale)
 
             layer("hair_back_r")
                 .rotationEffect(.degrees(pose.hairRAngle), anchor: PetRigMetrics.head)
                 .rotationEffect(.degrees(pose.headAngle * 0.55), anchor: PetRigMetrics.neck)
-                .offset(x: pose.headDX, y: pose.headDY)
+                .offset(x: pose.headDX * scale, y: pose.headDY * scale)
                 .rotationEffect(.degrees(pose.bodyAngle), anchor: PetRigMetrics.hips)
                 .scaleEffect(x: pose.bodySX, y: pose.bodySY, anchor: PetRigMetrics.hips)
                 .rotationEffect(.degrees(pose.rootAngle), anchor: PetRigMetrics.hips)
-                .offset(x: pose.rootDX, y: pose.rootDY)
+                .offset(x: pose.rootDX * scale, y: pose.rootDY * scale)
 
             layer("tail")
                 .rotationEffect(.degrees(pose.tailAngle), anchor: PetRigMetrics.tail)
                 .rotationEffect(.degrees(pose.rootAngle), anchor: PetRigMetrics.hips)
-                .offset(x: pose.rootDX, y: pose.rootDY)
+                .offset(x: pose.rootDX * scale, y: pose.rootDY * scale)
 
             layer("leg_l")
                 .rotationEffect(.degrees(pose.legLAngle), anchor: PetRigMetrics.legL)
                 .rotationEffect(.degrees(pose.rootAngle), anchor: PetRigMetrics.hips)
-                .offset(x: pose.rootDX, y: pose.rootDY)
+                .offset(x: pose.rootDX * scale, y: pose.rootDY * scale)
 
             layer("leg_r")
                 .rotationEffect(.degrees(pose.legRAngle), anchor: PetRigMetrics.legR)
                 .rotationEffect(.degrees(pose.rootAngle), anchor: PetRigMetrics.hips)
-                .offset(x: pose.rootDX, y: pose.rootDY)
+                .offset(x: pose.rootDX * scale, y: pose.rootDY * scale)
 
             layer("body")
                 .rotationEffect(.degrees(pose.bodyAngle), anchor: PetRigMetrics.hips)
                 .scaleEffect(x: pose.bodySX, y: pose.bodySY, anchor: PetRigMetrics.hips)
                 .rotationEffect(.degrees(pose.rootAngle), anchor: PetRigMetrics.hips)
-                .offset(x: pose.rootDX, y: pose.rootDY)
+                .offset(x: pose.rootDX * scale, y: pose.rootDY * scale)
 
             layer("head_\(pose.expression)")
                 .rotationEffect(.degrees(pose.headAngle), anchor: PetRigMetrics.neck)
                 .scaleEffect(x: pose.headSX, y: pose.headSY, anchor: PetRigMetrics.neck)
-                .offset(x: pose.headDX, y: pose.headDY)
+                .offset(x: pose.headDX * scale, y: pose.headDY * scale)
                 .rotationEffect(.degrees(pose.bodyAngle), anchor: PetRigMetrics.hips)
                 .scaleEffect(x: pose.bodySX, y: pose.bodySY, anchor: PetRigMetrics.hips)
                 .rotationEffect(.degrees(pose.rootAngle), anchor: PetRigMetrics.hips)
-                .offset(x: pose.rootDX, y: pose.rootDY)
+                .offset(x: pose.rootDX * scale, y: pose.rootDY * scale)
 
             layer("collar")
                 .rotationEffect(.degrees(pose.bodyAngle), anchor: PetRigMetrics.hips)
                 .scaleEffect(x: pose.bodySX, y: pose.bodySY, anchor: PetRigMetrics.hips)
                 .rotationEffect(.degrees(pose.rootAngle), anchor: PetRigMetrics.hips)
-                .offset(x: pose.rootDX, y: pose.rootDY)
+                .offset(x: pose.rootDX * scale, y: pose.rootDY * scale)
 
             layer("forearm_l")
                 .rotationEffect(.degrees(pose.foreLAngle), anchor: PetRigMetrics.forearmL)
                 .rotationEffect(.degrees(pose.bodyAngle), anchor: PetRigMetrics.hips)
                 .scaleEffect(x: pose.bodySX, y: pose.bodySY, anchor: PetRigMetrics.hips)
                 .rotationEffect(.degrees(pose.rootAngle), anchor: PetRigMetrics.hips)
-                .offset(x: pose.rootDX, y: pose.rootDY)
+                .offset(x: pose.rootDX * scale, y: pose.rootDY * scale)
 
             layer("forearm_r")
                 .rotationEffect(.degrees(pose.foreRAngle), anchor: PetRigMetrics.forearmR)
                 .rotationEffect(.degrees(pose.bodyAngle), anchor: PetRigMetrics.hips)
                 .scaleEffect(x: pose.bodySX, y: pose.bodySY, anchor: PetRigMetrics.hips)
                 .rotationEffect(.degrees(pose.rootAngle), anchor: PetRigMetrics.hips)
-                .offset(x: pose.rootDX, y: pose.rootDY)
+                .offset(x: pose.rootDX * scale, y: pose.rootDY * scale)
 
             layer("hand_l")
                 .rotationEffect(.degrees(pose.handLAngle), anchor: PetRigMetrics.wristL)
@@ -240,7 +243,7 @@ private struct PetRigCanvas: View {
                 .rotationEffect(.degrees(pose.bodyAngle), anchor: PetRigMetrics.hips)
                 .scaleEffect(x: pose.bodySX, y: pose.bodySY, anchor: PetRigMetrics.hips)
                 .rotationEffect(.degrees(pose.rootAngle), anchor: PetRigMetrics.hips)
-                .offset(x: pose.rootDX, y: pose.rootDY)
+                .offset(x: pose.rootDX * scale, y: pose.rootDY * scale)
 
             layer("hand_r")
                 .rotationEffect(.degrees(pose.handRAngle), anchor: PetRigMetrics.wristR)
@@ -248,25 +251,25 @@ private struct PetRigCanvas: View {
                 .rotationEffect(.degrees(pose.bodyAngle), anchor: PetRigMetrics.hips)
                 .scaleEffect(x: pose.bodySX, y: pose.bodySY, anchor: PetRigMetrics.hips)
                 .rotationEffect(.degrees(pose.rootAngle), anchor: PetRigMetrics.hips)
-                .offset(x: pose.rootDX, y: pose.rootDY)
+                .offset(x: pose.rootDX * scale, y: pose.rootDY * scale)
 
             layer("ahoge")
                 .rotationEffect(.degrees(pose.ahogeAngle), anchor: PetRigMetrics.ahoge)
                 .rotationEffect(.degrees(pose.headAngle), anchor: PetRigMetrics.neck)
                 .scaleEffect(x: pose.headSX, y: pose.headSY, anchor: PetRigMetrics.neck)
-                .offset(x: pose.headDX, y: pose.headDY)
+                .offset(x: pose.headDX * scale, y: pose.headDY * scale)
                 .rotationEffect(.degrees(pose.bodyAngle), anchor: PetRigMetrics.hips)
                 .scaleEffect(x: pose.bodySX, y: pose.bodySY, anchor: PetRigMetrics.hips)
                 .rotationEffect(.degrees(pose.rootAngle), anchor: PetRigMetrics.hips)
-                .offset(x: pose.rootDX, y: pose.rootDY)
+                .offset(x: pose.rootDX * scale, y: pose.rootDY * scale)
         }
-        .frame(width: c.width, height: c.height)
+        .frame(width: w, height: h)
     }
 
     private func layer(_ suffix: String) -> some View {
         Image("\(base)_rig_\(suffix)")
             .resizable()
             .interpolation(.high)
-            .frame(width: c.width, height: c.height)
+            .frame(width: w, height: h)
     }
 }
