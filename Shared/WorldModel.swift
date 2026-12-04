@@ -31,7 +31,7 @@ struct WorldRegion: Identifiable, Hashable {
     let level: WorldLevel
     let parentID: String?
     let mapAsset: String?
-    let area: Int
+    let area: Double
     /// 常住人口，单位：万
     let population: Double
     let tagline: String
@@ -49,7 +49,9 @@ struct WorldRegion: Identifiable, Hashable {
         population >= 100 ? "\(Int(population)) 万" : String(format: "%.1f 万", population)
     }
 
-    var areaText: String { "\(area) km²" }
+    var areaText: String {
+        area.rounded() == area ? "\(Int(area)) km²" : String(format: "%.1f km²", area)
+    }
 }
 
 enum WorldCatalog {
@@ -404,16 +406,16 @@ enum CharacterPresenceStore {
     }
 
     /// 某个镇街里常住的角色
-    static func characters(in regionID: String) -> [String] {
-        unlockedIDs.filter { regionID(for: $0) == regionID }
+    static func characters(in townID: String) -> [String] {
+        unlockedIDs.filter { CharacterPresenceStore.regionID(for: $0) == townID }
     }
 
     /// 某个区域（含下级）里的角色。市/区县地图用它聚合头像。
-    static func characters(inSubtree regionID: String) -> [String] {
-        unlockedIDs.filter { WorldCatalog.isDescendant(regionID(for: $0), of: regionID) }
+    static func characters(inSubtree rootID: String) -> [String] {
+        unlockedIDs.filter { WorldCatalog.isDescendant(CharacterPresenceStore.regionID(for: $0), of: rootID) }
     }
 
     static func locationName(of characterID: String) -> String {
-        WorldCatalog.region(regionID(for: characterID))?.name ?? "海湾小镇"
+        WorldCatalog.region(CharacterPresenceStore.regionID(for: characterID))?.name ?? "海湾小镇"
     }
 }
