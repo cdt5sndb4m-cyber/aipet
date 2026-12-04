@@ -129,11 +129,11 @@ final class PetRoomModel: ObservableObject {
 
             self.status = "去吃饭"
             guard await self.walk(to: self.bowlX ?? 0.5, fast: true) else { return }
+            self.facing = 1
             withAnimation(.easeInOut(duration: 0.2)) {
                 self.bowlX = nil
                 self.moodOverride = .eating
                 self.prop = .bowl
-                self.facing = 1
             }
             self.status = "在吃饭"
             guard await self.pause(3.0) else { return }
@@ -178,8 +178,8 @@ final class PetRoomModel: ObservableObject {
             guard let self else { return }
             self.status = "困了，回小窝"
             guard await self.walk(to: self.cushionX, fast: false) else { return }
+            self.facing = 1
             withAnimation(.easeInOut(duration: 0.3)) {
-                self.facing = 1
                 self.moodOverride = .sleeping
                 self.prop = .zzz
                 self.sleeping = true
@@ -357,19 +357,19 @@ final class PetRoomModel: ObservableObject {
 
     private func lookAround() async {
         status = "在东张西望"
-        withAnimation(.easeInOut(duration: 0.2)) { facing = -1 }
+        facing = -1
         guard await pause(0.7) else { return }
-        withAnimation(.easeInOut(duration: 0.2)) { facing = 1 }
+        facing = 1
         guard await pause(0.7) else { return }
         status = "在发呆"
     }
 
     private func dozeOff() async {
         status = "在打盹"
+        facing = 1
         withAnimation(.easeInOut(duration: 0.25)) {
             moodOverride = .sleepy
             prop = .zzz
-            facing = 1
         }
         guard await pause(4.0) else { return }
         withAnimation(.easeInOut(duration: 0.25)) {
@@ -381,10 +381,10 @@ final class PetRoomModel: ObservableObject {
 
     private func greet() async {
         status = "在跟你打招呼"
+        facing = 1
         withAnimation(.easeInOut(duration: 0.2)) {
             moodOverride = .happy
             prop = .note
-            facing = 1
         }
         guard await pause(2.0) else { return }
         withAnimation(.easeInOut(duration: 0.2)) {
@@ -405,6 +405,29 @@ final class PetRoomModel: ObservableObject {
             guard let self, !self.sleeping else { return }
             self.status = "在发呆"
         }
+    }
+
+    /// 点书架：抽本书看一会儿
+    func readBook() {
+        begin { [weak self] in
+            guard let self else { return }
+            self.status = "去书架拿本书"
+            guard await self.walk(to: 0.88, fast: false) else { return }
+            self.status = "在看书"
+            self.facing = 1
+            self.burst("📖")
+            guard await self.pause(6.0) else { return }
+            self.status = "合上书啦"
+            _ = await self.pause(0.9)
+        }
+    }
+
+    /// 点挂钟：抬头报一下现在几点
+    func chime() {
+        guard !sleeping else { return }
+        let now = Calendar.current.component(.hour, from: Date())
+        hour = now
+        announceHour(now)
     }
 
     /// 点窗户：走到窗边看看今天的天气
@@ -530,8 +553,10 @@ final class PetRoomModel: ObservableObject {
             guard abs(target - from) > 0.04 else { return }
             partnerMoving.insert(id)
             partnerFacing[id] = target > from ? 1 : -1
+            // 转身站半拍再迈步，避免“贴图瞬间镜像 + 立刻平移”的滑行感
+            try? await Task.sleep(nanoseconds: 160_000_000)
             let duration = max(1.4, Double(abs(target - from) / 0.09))
-            withAnimation(.linear(duration: duration)) { partnerX[id] = target }
+            withAnimation(.easeInOut(duration: duration)) { partnerX[id] = target }
             try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
             partnerMoving.remove(id)
         } else {
@@ -604,8 +629,9 @@ final class PetRoomModel: ObservableObject {
         let nextFacing = destination > x ? 1 : -1
         if nextFacing != facing {
             // 先转身、压一下重心，再迈步；比原地瞬间镜像自然
+            // 镜像必须瞬时赋值：带隐式动画会让宽度扫过 0，真机上就是一下“闪现”
+            facing = nextFacing
             withAnimation(.spring(response: 0.18, dampingFraction: 0.72)) {
-                facing = nextFacing
                 stretch = 0.965
             }
             guard await pause(0.10) else { return false }
@@ -675,12 +701,13 @@ final class PetRoomModel: ObservableObject {
 
     private func startStepping(fast: Bool) {
         stepTask?.cancel()
-        let interval: UInt64 = fast ? 95_000_000 : 135_000_000
+        // 一步 0.30s（跑 0.22s）：之前 95ms 一切换，真机上就是“抽搐”
+        let interval: UInt64 = fast ? 220_000_000 : 300_000_000
         stepTask = Task { @MainActor [weak self] in
             var phase = 0
             var frame = 0
             while !Task.isCancelled {
-                withAnimation(.easeInOut(duration: 0.18)) { self?.stepPhase = phase }
+                withAnimation(.easeInOut(duration: 0.26)) { self?.stepPhase = phase }
                 self?.walkFrame = frame
                 phase = (phase + 1) % 2
                 frame = (frame + 1) % 6
@@ -785,6 +812,8 @@ struct PetRoomView: View {
 
                 bedTap(layout)
                 windowTap(layout)
+                shelfTap(layout)
+                clockTap(layout)
 
                 if let bowlX = model.bowlX {
                     bowl(layout, at: bowlX)
@@ -864,6 +893,24 @@ struct PetRoomView: View {
             .position(x: -2 + winW / 2, y: top + winH / 2)
     }
 
+    /// 点书架：她会走过去翻书
+    private func shelfTap(_ l: RoomLayout) -> some View {
+        Color.clear
+            .frame(width: 76, height: 136)
+            .contentShape(Rectangle())
+            .onTapGesture { model.readBook() }
+            .position(x: l.w - 47, y: l.floorY - 63)
+    }
+
+    /// 点挂钟：报时
+    private func clockTap(_ l: RoomLayout) -> some View {
+        Color.clear
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+            .onTapGesture { model.chime() }
+            .position(x: l.w - 45.5, y: l.floorY - 158.5)
+    }
+
     private func bowl(_ l: RoomLayout, at unit: CGFloat) -> some View {
         ZStack {
             Ellipse()
@@ -939,7 +986,8 @@ struct PetRoomView: View {
 
         // 步伐幅度压小、节奏放慢，靠位移和起伏表达走路，不再切换走路贴图
         let stepBob: CGFloat = model.walking ? (model.stepPhase == 0 ? 0 : -2.2) : 0
-        let stepSquash: CGFloat = model.walking ? (model.stepPhase == 0 ? 1.008 : 0.994) : 1
+        let stepSquash: CGFloat = model.walking ? (model.stepPhase == 0 ? 1.006 : 0.996) : 1
+        let stepSway: CGFloat = model.walking ? (model.stepPhase == 0 ? -1.2 : 1.2) : 0
         let squash = model.stretch * stepSquash
         let breath: CGFloat = breathing ? 1.012 : 1.0
         let scaleY = squash * breath
@@ -993,8 +1041,8 @@ struct PetRoomView: View {
                 anchor: .bottom
             )
             .rotationEffect(.degrees(lean), anchor: .bottom)
-            .offset(y: -(model.lift + stepBob))
-            .animation(.easeInOut(duration: 0.18), value: model.stepPhase)
+            .offset(x: stepSway, y: -(model.lift + stepBob))
+            .animation(.easeInOut(duration: 0.26), value: model.stepPhase)
             .animation(.easeInOut(duration: 0.2), value: model.sleeping)
             .contentShape(Rectangle())
             .onTapGesture { onTapHero() }
@@ -1073,7 +1121,7 @@ struct PetRoomView: View {
     }
 
     private var hint: some View {
-        Text("点地板走过来 · 点小窝睡觉 · 点窗户看天气")
+        Text("点地板走过来 · 小窝睡觉 · 窗户看天气 · 书架看书 · 挂钟报时")
             .font(.system(size: 8))
             .foregroundStyle(model.isNight ? Color.white.opacity(0.45) : PetTheme.deep.opacity(0.35))
             .padding(10)
@@ -1161,20 +1209,26 @@ private struct PartnerFigure: View {
             let t = context.date.timeIntervalSinceReferenceDate + delay
             // 走动时迈步起伏，站着时只是轻轻呼吸，不会像滑冰一样飘
             let wave = sin(t * 7.2)
-            let bob: CGFloat = moving ? CGFloat(-abs(wave)) * 2.4 : CGFloat(-abs(sin(t * 1.9))) * 0.9
+            let breatheWave = sin(t * 1.9)
+            let air: CGFloat = moving ? CGFloat(abs(wave)) : 0
+            let bob: CGFloat = moving ? -air * 2.4 : CGFloat(-abs(breatheWave)) * 0.9
             let tilt: Double = moving ? wave * 1.8 : sin(t * 0.9) * 1.0
+            // 迈步时脚离地→身体拉长、影子缩小；落地→压回去，看起来才像踩在地上
+            let bodyScaleY: CGFloat = moving ? 1 + 0.014 * air : 1 + 0.006 * CGFloat(abs(breatheWave))
+            let swayX: CGFloat = moving ? CGFloat(wave) * 0.7 : 0
+            let shadowShrink: CGFloat = 1 - 0.10 * air
 
             ZStack(alignment: .bottom) {
                 Ellipse()
                     .fill(Color.black.opacity(isNight ? 0.22 : 0.10))
-                    .frame(width: height * 0.78, height: 8)
+                    .frame(width: height * 0.78 * shadowShrink, height: 8 * shadowShrink)
                     .offset(x: isNight ? -4 : 5, y: 5)
                     .blur(radius: 3)
                     .allowsHitTesting(false)
 
                 Ellipse()
                     .fill(Color.black.opacity(isNight ? 0.28 : 0.16))
-                    .frame(width: height * 0.54, height: 5)
+                    .frame(width: height * 0.54 * shadowShrink, height: 5 * shadowShrink)
                     .offset(y: 2)
                     .blur(radius: 1.2)
                     .allowsHitTesting(false)
@@ -1191,9 +1245,9 @@ private struct PartnerFigure: View {
                         Color.clear.frame(width: maxWidth, height: height)
                     }
                 }
-                .scaleEffect(x: facing >= 0 ? 1 : -1, y: 1, anchor: .bottom)
+                .scaleEffect(x: facing >= 0 ? 1 : -1, y: bodyScaleY, anchor: .bottom)
                 .rotationEffect(.degrees(tilt), anchor: .bottom)
-                .offset(y: bob)
+                .offset(x: swayX, y: bob)
 
                 Text(name)
                     .font(.system(size: 8, weight: .medium))
