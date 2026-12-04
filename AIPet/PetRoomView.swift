@@ -40,6 +40,8 @@ final class PetRoomModel: ObservableObject {
     @Published var sleeping = false
     /// 门是否打开：回家/出门时让门真的开一下
     @Published var doorOpen = false
+    /// 今天的天气符号，用来决定要不要去窗边看雨/看雪
+    @Published var weatherEmoji: String?
     @Published var isNight = false
     /// 傍晚：外面天还没黑透，但屋里该有点暖光了
     @Published var isEvening = false
@@ -87,6 +89,25 @@ final class PetRoomModel: ObservableObject {
         }
     }
 
+    /// 同步今天的天气。房间每天会重新出现，天气也可能在后台更新。
+    func setWeather(_ emoji: String?) {
+        weatherEmoji = emoji
+    }
+
+    private var weatherKey: String { weatherEmoji ?? "" }
+
+    private var isRainy: Bool {
+        let key = weatherKey.lowercased()
+        return key.contains("雨") || key.contains("🌧") || key.contains("🌦") || key.contains("⛈") || key.contains("rain")
+    }
+
+    private var isSnowy: Bool {
+        let key = weatherKey.lowercased()
+        return key.contains("雪") || key.contains("❄") || key.contains("🌨") || key.contains("snow")
+    }
+
+    private var isWetWeather: Bool { isRainy || isSnowy }
+
     /// 回到房间：从自家大门进来，再按现在的时间打招呼
     func comeHome(townLine: String? = nil) {
         startClock()
@@ -125,6 +146,12 @@ final class PetRoomModel: ObservableObject {
     }
 
     private var homeGreeting: String {
+        if isWetWeather, Bool.random() {
+            let lines = isSnowy
+                ? ["外面下雪了，我回来啦。", "雪落在门口，好冷…", "我拍掉身上的雪才进来的。"]
+                : ["外面下雨了，我回来啦。", "雨有点大，我跑回来的。", "门口的地垫被我踩湿了。"]
+            return lines.randomElement() ?? "我回来啦。"
+        }
         let hour = Calendar.current.component(.hour, from: .now)
         switch hour {
         case 5..<11:
@@ -439,7 +466,9 @@ final class PetRoomModel: ObservableObject {
             updateNight()
 
             let roll = Int.random(in: 0..<100)
-            if roll < 32 {
+            if isWetWeather && roll < 16 {
+                await weatherMoment()
+            } else if roll < 32 {
                 await wander(fast: false)
             } else if roll < 44 {
                 let ok = await hop(times: 1)
@@ -470,6 +499,24 @@ final class PetRoomModel: ObservableObject {
             let rest = Double.random(in: 0.55...1.6)
             guard await pause(rest) else { return }
         }
+    }
+
+    /// 雨雪天自己跑去窗边看一会儿，不是被点才去
+    private func weatherMoment() async {
+        status = isSnowy ? "想去看雪" : "想去看雨"
+        guard await walk(to: 0.23, fast: false) else { return }
+        status = isSnowy ? "在看雪" : "在看雨"
+        burst(isSnowy ? "❄️" : "🌧️")
+        say(weatherMomentLine, duration: 3.8)
+        _ = await pause(3.4)
+        status = "在发呆"
+    }
+
+    private var weatherMomentLine: String {
+        if isSnowy {
+            return ["外面下雪了，玻璃上都是小白点。", "雪下得很轻，一点声音都没有。", "等雪积起来，我想去阳台看看。"].randomElement() ?? "外面下雪了。"
+        }
+        return ["雨点一直在敲窗户。", "外面在下雨，玻璃上都是水痕。", "这种天气，最适合待在家里。"].randomElement() ?? "外面在下雨。"
     }
 
     private func wander(fast: Bool) async {
@@ -851,7 +898,11 @@ final class PetRoomModel: ObservableObject {
         begin { [weak self] in
             guard let self else { return }
             self.status = "去窗边看看天气"
-            if let temperature {
+            if let weather, weather.contains("雨") || weather.contains("🌧") || weather.contains("🌦") || weather.contains("⛈") {
+                self.say("外面在下雨。")
+            } else if let weather, weather.contains("雪") || weather.contains("❄") || weather.contains("🌨") {
+                self.say("外面在下雪。")
+            } else if let temperature {
                 self.say("外面 \(temperature)。")
             } else {
                 self.say("看看外面。")
@@ -1309,6 +1360,7 @@ struct PetRoomView: View {
             withAnimation(.easeInOut(duration: 3.9).repeatForever(autoreverses: true)) {
                 swaying = true
             }
+            model.setWeather(state.briefing.weatherEmoji)
             if let event = todayTownEvent {
                 model.comeHome(townLine: townLine(for: event))
             } else {
@@ -1320,6 +1372,9 @@ struct PetRoomView: View {
         }
         .onChange(of: state.selectedID) { _, _ in
             model.syncPartners(state.lineup.filter { $0 != state.selectedID })
+        }
+        .onChange(of: state.briefing.weatherEmoji) { _, weather in
+            model.setWeather(weather)
         }
     }
 
