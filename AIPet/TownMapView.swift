@@ -752,6 +752,7 @@ struct TownMapView: View {
                 .allowsHitTesting(false)
 
             areaLabels(width: width, height: height)
+            homeLayer(width: width, height: height)
             pinLabels(width: width, height: height)
             plotLayer(width: width, height: height)
             residentLayer(width: width, height: height)
@@ -772,6 +773,59 @@ struct TownMapView: View {
             MapPinTag(emoji: pin.emoji, text: pin.text, scale: zoom)
                 .position(x: pin.x * width, y: pin.y * height)
                 .allowsHitTesting(false)
+        }
+    }
+
+    private struct HomePin: Identifiable {
+        let id: String
+        let x: Double
+        let y: Double
+    }
+
+    /// 九位居民的家，按地图上的街区位置摆：老城、沙滩、大学城、新城、灯塔、梯田。
+    private static let homes: [HomePin] = [
+        HomePin(id: "shen", x: 0.390, y: 0.520),
+        HomePin(id: "grok", x: 0.075, y: 0.330),
+        HomePin(id: "qwen", x: 0.295, y: 0.415),
+        HomePin(id: "gemini", x: 0.350, y: 0.555),
+        HomePin(id: "claude", x: 0.235, y: 0.775),
+        HomePin(id: "gpt", x: 0.700, y: 0.665),
+        HomePin(id: "kimi", x: 0.855, y: 0.395),
+        HomePin(id: "glm", x: 0.100, y: 0.185),
+        HomePin(id: "doubao", x: 0.645, y: 0.845)
+    ]
+
+    private func homeLayer(width: CGFloat, height: CGFloat) -> some View {
+        ForEach(Self.homes) { home in
+            Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                onSelect(home.id)
+            } label: {
+                VStack(spacing: 0) {
+                    Image(systemName: "house.fill")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(PetTheme.mid)
+                    Text(state.name(of: home.id))
+                        .font(.system(size: 7.5, weight: .semibold))
+                        .foregroundStyle(PetTheme.deep.opacity(0.9))
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 4)
+                .padding(.vertical, 2)
+                .background(
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(.white.opacity(0.92))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .strokeBorder(PetTheme.mid.opacity(0.28), lineWidth: 0.7)
+                )
+                .shadow(color: .black.opacity(0.1), radius: 2, y: 1)
+            }
+            .buttonStyle(.plain)
+            .position(x: home.x * width, y: home.y * height)
+            .zIndex(4)
+            .accessibilityLabel(Text("去\(state.name(of: home.id))家"))
         }
     }
 
