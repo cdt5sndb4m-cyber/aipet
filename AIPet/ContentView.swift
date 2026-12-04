@@ -395,7 +395,7 @@ struct ContentView: View {
                     .font(.caption.bold())
                     .foregroundStyle(PetTheme.deep.opacity(0.6))
                 Spacer()
-                Text("\(state.lineup.count)/\(PetState.maxLineup) · 点右上角加减")
+                Text("\(state.lineup.count)/\(PetState.maxLineup) · 点卡片换主位")
                     .font(.system(size: 10))
                     .foregroundStyle(PetTheme.deep.opacity(0.4))
             }
