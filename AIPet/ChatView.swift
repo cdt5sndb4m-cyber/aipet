@@ -146,6 +146,7 @@ struct ChatView: View {
     @ObservedObject private var config = LLMConfigStore.shared
     @State private var showSettings = false
     @State private var showClearConfirm = false
+    @State private var showGroup = false
     @State private var petState = PetStore.load()
 
     init(characterID: String) {
@@ -171,6 +172,9 @@ struct ChatView: View {
             .toolbar { toolbarContent }
             .sheet(isPresented: $showSettings) {
                 ModelSettingsView()
+            }
+            .fullScreenCover(isPresented: $showGroup) {
+                GroupChatView()
             }
             .confirmationDialog(
                 "清空和\(heroName)的聊天记录？",
@@ -216,6 +220,9 @@ struct ChatView: View {
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 Section {
+                    Button { showGroup = true } label: {
+                        Label("群聊", systemImage: "person.3")
+                    }
                     Button { showSettings = true } label: {
                         Label("模型设置", systemImage: "gearshape")
                     }
