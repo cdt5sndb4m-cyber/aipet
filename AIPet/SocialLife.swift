@@ -431,6 +431,8 @@ final class SocialFeedStore: ObservableObject {
         )
         events[index] = updated
         save()
+        // 评论里回完，过一会儿可能追到私聊里再提一句。
+        SocialCommentEcho.schedule(from: responder, event: updated, userText: userText, chance: 0.42)
     }
 
     /// 她们自己在动态下面接话。不是用户留言触发的，而是刷着刷着就多出来一条。
@@ -946,6 +948,174 @@ enum SocialCommentScript {
             return "下次一起。"
         }
     }
+
+    /// 她们回头接用户留在评论区的话，不是客服口吻。
+    static func replyToUser(speaker: String, event: SocialEvent, userText: String) -> String {
+        let invites = ["下次", "一起", "带我", "叫我", "约"].contains { userText.contains($0) }
+        if invites {
+            switch speaker {
+            case "doubao": return "好呀好呀，下次一定叫你！"
+            case "gemini": return "说好了，下次一起！"
+            case "qwen": return "行，本小姐记下了。"
+            case "shen": return "好，下次一起。"
+            case "claude": return "好，下次一起。"
+            case "gpt": return "已记录：下次纳入名单。"
+            case "kimi": return "……嗯，下次。"
+            case "glm": return "下次。"
+            case "grok": return "行，下次叫你。"
+            default: return "下次一起。"
+            }
+        }
+        let place = event.place
+        switch speaker {
+        case "doubao":
+            return [
+                "你说得对！我刚刚也这么想。",
+                "你这条我看到了，嘿嘿。",
+                "下次别只在评论里说，来找我嘛。"
+            ].randomElement() ?? "你说得对！"
+        case "gemini":
+            return [
+                "你说的我也想过！",
+                "刚刚在\(place)那会儿就是这样。",
+                "你也在看这条呀～"
+            ].randomElement() ?? "你说的我也想过！"
+        case "qwen":
+            return [
+                "算你说得有点道理。",
+                "哼，本小姐看到了。",
+                "你倒是会挑话说。"
+            ].randomElement() ?? "算你说得有点道理。"
+        case "shen":
+            return [
+                "嗯，听到了。",
+                "在\(place)那边也是这个感觉。",
+                "别只看手机，记得喝水。"
+            ].randomElement() ?? "嗯，听到了。"
+        case "claude":
+            return [
+                "你这句话，我记住了。",
+                "刚刚那会儿的光确实很好。",
+                "下次可以慢慢聊。"
+            ].randomElement() ?? "你这句话，我记住了。"
+        case "gpt":
+            return [
+                "观点收到，已记录。",
+                "补充：\(place)这条也归档了。",
+                "你说得对，下次提前说。"
+            ].randomElement() ?? "观点收到。"
+        case "kimi":
+            return [
+                "……嗯。",
+                "看到了。",
+                "……下次。"
+            ].randomElement() ?? "……嗯。"
+        case "glm":
+            return [
+                "看到了。",
+                "嗯。",
+                "下次。"
+            ].randomElement() ?? "看到了。"
+        case "grok":
+            return [
+                "行，听你的。",
+                "你刚说的，我看到了。",
+                "下次直接说。"
+            ].randomElement() ?? "行，听你的。"
+        default:
+            return "看到了。"
+        }
+    }
+}
+
+/// 评论区说完还不够，过一会儿追到私聊里再提一句。
+enum SocialCommentEcho {
+    @MainActor private static var lastSent: [String: Date] = [:]
+
+    static func schedule(from id: String, event: SocialEvent, userText: String, chance: Double) {
+        guard Double.random(in: 0...1) < chance else { return }
+        let delay = UInt64(Double.random(in: 25...80) * 1_000_000_000)
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: delay)
+            guard !Task.isCancelled else { return }
+            let now = Date()
+            guard now.timeIntervalSince(lastSent[id] ?? .distantPast) > 1_800 else { return }
+            guard CharacterDay.isAwake(id, at: now) else { return }
+            // 已经有未读就先不叠，免得一打开手机全是红点。
+            guard ChatStore.shared.unreadCount(for: id) == 0 else { return }
+            lastSent[id] = now
+            let text = line(for: id, event: event, userText: userText)
+            ChatStore.shared.append(ChatMessage(role: "assistant", text: text), for: id)
+        }
+    }
+
+    static func line(for id: String, event: SocialEvent, userText: String) -> String {
+        let state = PetStore.load()
+        let poster = state.name(of: event.posterID)
+        let partner = state.name(of: event.partnerID)
+        let place = event.place
+        let raw = userText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let snippet = raw.count > 18 ? String(raw.prefix(18)) + "…" : raw
+        let whereLine = event.contains(id) ? "我那条动态" : "\(poster)和\(partner)那条"
+        switch id {
+        case "doubao":
+            return [
+                "你刚在\(whereLine)下面说的「\(snippet)」，我看到了！",
+                "我回你评论啦，别装没看到～",
+                "下次别只在评论里说，直接来找我玩！"
+            ].randomElement() ?? "看到你评论啦！"
+        case "gemini":
+            return [
+                "刚在你说的「\(snippet)」下面回你了～",
+                "你也在看\(place)那条呀，猫猫也是！",
+                "看到你评论了，尾巴都翘起来了。"
+            ].randomElement() ?? "刚回你啦～"
+        case "qwen":
+            return [
+                "哼，你那条评论本小姐看到了。",
+                "「\(snippet)」——算你有点眼光。",
+                "在\(whereLine)下面回你了，别装没看见。"
+            ].randomElement() ?? "看到了。"
+        case "shen":
+            return [
+                "刚在动态下面回你了。",
+                "\(place)这边有点凉，回去再说。",
+                "你写的「\(snippet)」，我看到了。"
+            ].randomElement() ?? "刚回你了。"
+        case "claude":
+            return [
+                "你刚才那句「\(snippet)」，我想了一会儿。",
+                "在\(whereLine)下面回你了。",
+                "\(place)那会儿的光，确实像你说的。"
+            ].randomElement() ?? "回你了。"
+        case "gpt":
+            return [
+                "已回复你的评论。",
+                "「\(snippet)」这条我记下了。",
+                "\(place)相关记录已归档，回你了。"
+            ].randomElement() ?? "已回复。"
+        case "kimi":
+            return [
+                "……刚回了你。",
+                "看到你的评论了。",
+                "……「\(snippet)」，嗯。"
+            ].randomElement() ?? "……嗯。"
+        case "glm":
+            return [
+                "看到了。回了。",
+                "嗯，\(whereLine)。",
+                "「\(snippet)」。"
+            ].randomElement() ?? "看到了。"
+        case "grok":
+            return [
+                "你刚在\(whereLine)底下说的，我看到了。",
+                "「\(snippet)」——行，记住了。",
+                "回你了，别只看不说话。"
+            ].randomElement() ?? "看到了。"
+        default:
+            return "刚回你了。"
+        }
+    }
 }
 
 // MARK: - 她们的聊天记录
@@ -1383,12 +1553,23 @@ final class SocialCommentLife {
 
         let cast = CharacterCatalog.all.filter { !$0.locked }.map(\.id)
         let bonds = CharacterBondStore.shared
+        let lastComment = event.comments.last
         let lastCharacterComment = event.comments.last { $0.authorID != "me" }
+        let lastUserComment = event.comments.last { $0.authorID == "me" }
+        let repliesToUser = lastUserComment.map { user in
+            event.comments.filter { $0.replyToID == user.id }.count
+        } ?? 0
+        // 用户刚说完，优先接她；隔了几轮也可能回头再补一句。
+        let wantsUser = lastUserComment != nil
+            && repliesToUser < 2
+            && Double.random(in: 0...1) < (lastComment?.authorID == "me" ? 0.72 : 0.38)
+
         let perAuthor = Dictionary(grouping: event.comments, by: \.authorID)
             .mapValues { $0.count }
+        let lastSpeaker = lastComment?.authorID == "me" ? nil : lastComment?.authorID
         let candidates = cast.filter { id in
             !event.contains(id)
-                && id != lastCharacterComment?.authorID
+                && id != (lastSpeaker ?? "")
                 && (perAuthor[id] ?? 0) < SocialFeedStore.maxCommentsPerAuthor
                 && CharacterDay.isAwake(id, at: now)
         }
@@ -1396,8 +1577,8 @@ final class SocialCommentLife {
 
         let ranked = candidates
             .map { candidate -> (id: String, score: Double) in
-                let replyScore = lastCharacterComment.map {
-                    bonds.score(candidate, $0.authorID)
+                let replyScore = lastComment.map { comment in
+                    comment.authorID == "me" ? 0 : bonds.score(candidate, comment.authorID)
                 } ?? 0
                 let score = max(
                     max(
@@ -1411,10 +1592,17 @@ final class SocialCommentLife {
             .sorted { $0.score > $1.score }
         guard let speaker = Array(ranked.prefix(4)).randomElement()?.id else { return }
 
-        let target = lastCharacterComment
-            ?? event.comments.filter { $0.authorID != "me" }.randomElement()
+        let target: SocialComment?
+        if wantsUser {
+            target = lastUserComment
+        } else {
+            target = lastCharacterComment ?? lastUserComment
+        }
         if let target, Double.random(in: 0...1) < 0.78 {
-            let text = SocialCommentScript.organicReply(to: target, speaker: speaker, event: event)
+            let isUserTarget = target.authorID == "me"
+            let text = isUserTarget
+                ? SocialCommentScript.replyToUser(speaker: speaker, event: event, userText: target.text)
+                : SocialCommentScript.organicReply(to: target, speaker: speaker, event: event)
             let added = store.appendOrganicComment(
                 eventID: event.id,
                 authorID: speaker,
@@ -1425,7 +1613,16 @@ final class SocialCommentLife {
                 if Double.random(in: 0...1) < 0.45 {
                     store.likeRandomComment(eventID: event.id, by: speaker)
                 }
-                maybePlan(from: speaker, to: target.authorID, event: event, text: text)
+                if isUserTarget {
+                    SocialCommentEcho.schedule(
+                        from: speaker,
+                        event: event,
+                        userText: target.text,
+                        chance: 0.45
+                    )
+                } else {
+                    maybePlan(from: speaker, to: target.authorID, event: event, text: text)
+                }
             }
         } else {
             let text = SocialCommentScript.line(
