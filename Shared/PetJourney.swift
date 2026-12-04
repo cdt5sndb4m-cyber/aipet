@@ -94,6 +94,59 @@ struct PetStageProgress {
     var remaining: Int { max(0, span - current) }
 }
 
+// MARK: - 关系纪念物
+
+/// 亲密度走到某个阶段后，她会留下一件小东西。
+struct BondKeepsake: Identifiable {
+    let id: String
+    let emoji: String
+    let name: String
+    let note: String
+    let target: Int
+    let stage: String
+}
+
+enum BondKeepsakeCatalog {
+    static let all: [BondKeepsake] = [
+        BondKeepsake(id: "sugar", emoji: "🍬", name: "第一颗糖",
+                     note: "第一次见面，她把口袋里的糖塞给你，说这是见面礼。",
+                     target: 0, stage: "初见"),
+        BondKeepsake(id: "ribbon", emoji: "🎀", name: "同款发绳",
+                     note: "她买了两根，一根自己戴，一根硬塞给你，说这样才算一伙的。",
+                     target: 200, stage: "眼熟"),
+        BondKeepsake(id: "ticket", emoji: "🎫", name: "电影票根",
+                     note: "那天你们坐在最后一排，她看到一半就靠过来了。",
+                     target: 500, stage: "亲近"),
+        BondKeepsake(id: "key", emoji: "🔑", name: "备用钥匙",
+                     note: "她把你家的备用钥匙挂在自己包上，说这样就不会把你锁在外面。",
+                     target: 900, stage: "依赖"),
+        BondKeepsake(id: "mug", emoji: "☕", name: "成对的杯子",
+                     note: "一只在她手里，一只留在你桌上；她说这样喝水也算一起。",
+                     target: 1400, stage: "黏人"),
+        BondKeepsake(id: "plant", emoji: "🪴", name: "阳台小盆栽",
+                     note: "你们一起种下的，她说要养到开花，再拍一张合照。",
+                     target: 2000, stage: "习惯"),
+        BondKeepsake(id: "frame", emoji: "🖼️", name: "合照相框",
+                     note: "照片里她笑得很得意，因为那是她偷偷设成壁纸的那张。",
+                     target: 2700, stage: "家人"),
+        BondKeepsake(id: "nightlight", emoji: "🌟", name: "星形夜灯",
+                     note: "她说以后不管你多晚回来，都留一盏灯。",
+                     target: 3500, stage: "灵魂伴侣"),
+        BondKeepsake(id: "bookmark", emoji: "📖", name: "刻字书签",
+                     note: "上面刻着你们名字的缩写，字很小，只有凑近才看得清。",
+                     target: 4400, stage: "灵魂共鸣"),
+        BondKeepsake(id: "postcard", emoji: "✉️", name: "旅行明信片",
+                     note: "她从很远的地方寄回来，落款只写了两个字：回家。",
+                     target: 6500, stage: "长久陪伴"),
+        BondKeepsake(id: "album", emoji: "📔", name: "日常相册",
+                     note: "全是不起眼的小事——吃饭、发呆、等雨停；翻起来却很长。",
+                     target: 10000, stage: "刻进日常"),
+        BondKeepsake(id: "letter", emoji: "💌", name: "来日方长的信",
+                     note: "信里没有结尾，因为她说过，故事还要继续写下去。",
+                     target: 20000, stage: "来日方长")
+    ]
+}
+
 // MARK: - 每日小事
 
 struct PetEventChoice: Identifiable {

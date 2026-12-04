@@ -17,6 +17,7 @@ struct CareCenterView: View {
     @State private var memoryBusy = false
     @State private var memoryMoves = 0
     @State private var memoryReward: Int?
+    @State private var selectedKeepsake: BondKeepsake?
 
     private let moods = ["✊", "✌️", "✋"]
 
@@ -59,6 +60,11 @@ struct CareCenterView: View {
                 }
             }
             .overlay(alignment: .bottom) { toastView }
+            .sheet(item: $selectedKeepsake) { item in
+                keepsakeDetail(item)
+                    .presentationDetents([.height(330)])
+                    .presentationDragIndicator(.visible)
+            }
             .onAppear {
                 progress.rollover()
                 CareStore.save(progress)
@@ -650,6 +656,7 @@ struct CareCenterView: View {
             archiveHeader
             archiveStats
             stageLadder
+            keepsakeShelf
             skinShelf
             collectionShelf
             milestoneShelf
@@ -791,6 +798,98 @@ struct CareCenterView: View {
                 }
             }
         }
+    }
+
+    private var keepsakeShelf: some View {
+        let affection = pet.hero.affection
+        let unlocked = BondKeepsakeCatalog.all.filter { affection >= $0.target }.count
+
+        return VStack(alignment: .leading, spacing: 8) {
+            sectionHeader("她留下的东西", subtitle: "关系走到哪里，就会多一件 · \(unlocked)/\(BondKeepsakeCatalog.all.count)")
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(BondKeepsakeCatalog.all) { item in
+                        let got = affection >= item.target
+
+                        Button {
+                            guard got else { return }
+                            selectedKeepsake = item
+                        } label: {
+                            VStack(spacing: 4) {
+                                Text(got ? item.emoji : "🔒")
+                                    .font(.system(size: 23))
+                                    .opacity(got ? 1 : 0.35)
+                                Text(got ? item.name : "??")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(PetTheme.deep.opacity(got ? 0.85 : 0.35))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.7)
+                                Text(got ? item.stage : "亲密 \(item.target)")
+                                    .font(.system(size: 8, weight: .medium))
+                                    .foregroundStyle(PetTheme.deep.opacity(got ? 0.4 : 0.28))
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.7)
+                            }
+                            .frame(width: 72, height: 82)
+                            .background(
+                                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                    .fill(.white.opacity(got ? 0.72 : 0.4))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                    .stroke(got ? PetTheme.mid.opacity(0.22) : .clear, lineWidth: 1)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!got)
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(.white.opacity(0.6))
+        )
+    }
+
+    private func keepsakeDetail(_ item: BondKeepsake) -> some View {
+        VStack(spacing: 12) {
+            Text(item.emoji)
+                .font(.system(size: 54))
+
+            Text(item.name)
+                .font(.title3.bold())
+                .foregroundStyle(PetTheme.deep)
+
+            Text("\(pet.heroName)留下的 · \(item.stage)")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(PetTheme.mid)
+
+            Text(item.note)
+                .font(.system(size: 14))
+                .lineSpacing(4)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(PetTheme.deep.opacity(0.65))
+                .padding(.horizontal, 12)
+
+            Button {
+                selectedKeepsake = nil
+            } label: {
+                Text("收好")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 28)
+                    .padding(.vertical, 9)
+                    .background(Capsule().fill(PetTheme.mid))
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 2)
+        }
+        .padding(22)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(PetTheme.background.ignoresSafeArea())
     }
 
     private func statCell(_ icon: String, _ value: Int, _ label: String) -> some View {
