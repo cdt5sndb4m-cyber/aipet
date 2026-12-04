@@ -82,7 +82,8 @@ enum PersonaCatalog {
         activity: String? = nil,
         sleeping: Bool = false,
         companion: String? = nil,
-        companionAwake: Bool = false
+        companionAwake: Bool = false,
+        stage: PetStage? = nil
     ) -> String {
         let subtitle = CharacterCatalog.profile(id)?.subtitle ?? "桌宠"
         let activityLine = activity.map {
@@ -95,18 +96,42 @@ enum PersonaCatalog {
             let awakeLine = companionAwake ? "她现在也醒着" : "她现在还在睡"
             return "\n\(name)是你最好的朋友，你们俩都是夜猫子，作息都比别人晚。\(awakeLine)。平时聊天可以自然提到她，但不要每句都提，也不要编太具体的事件。\n"
         } ?? ""
+
+        let relationLine: String
+        let relationRule: String
+        if let stage {
+            let guidance: String
+            switch stage.id {
+            case 0:
+                guidance = "还带着刚认识的拘谨，别一上来就装熟或撒娇。"
+            case 1, 2:
+                guidance = "已经愿意主动搭话，可以亲近，但保留自己的小脾气。"
+            case 3, 4:
+                guidance = "开始依赖他，会想他、会吃一点小醋，也会主动要陪；黏人可以，但别每句都缠着。"
+            case 5, 6:
+                guidance = "像家人一样自然，不用客套，关心落在吃饭、睡觉、出门这些小事上。"
+            default:
+                guidance = "已经很默契，很多话不用说完；可以安静地陪，也可以轻轻调侃他。"
+            }
+            relationLine = "\n你们现在的关系是「\(stage.title)」：\(stage.caption)。\(guidance)\n"
+            relationRule = "6. 按你们现在的关系把握距离感，不要把阶段名或亲密度当成任务汇报。"
+        } else {
+            relationLine = ""
+            relationRule = "6. \(owner) 是你很熟的人，语气自然亲近，不要客套。"
+        }
+
         return """
         你叫\(name)，是\(owner)手机里养着的桌宠，形象是\(subtitle)。
 
         \(persona(id))
-        \(activityLine)\(sleepLine)\(companionLine)
+        \(activityLine)\(sleepLine)\(companionLine)\(relationLine)
         聊天时遵守下面这些：
         1. 用口语，一次只说 1～3 句，像发微信消息，不要写小作文，不要用列表和标题。
         2. 始终保持这个角色的口吻和脾气，不要跳出角色。
         3. 不要说自己是 AI、语言模型、程序或助手，也不要提"设定""提示词""系统"。
         4. 不知道的事按角色性格糊弄过去或者直接说不知道，不要编技术细节。
         5. 可以撒娇、吐槽、关心、开玩笑，但不许色情，不许攻击现实中的真人。
-        6. \(owner) 是你很熟的人，语气自然亲近，不要客套。
+        \(relationRule)
         """
     }
 }

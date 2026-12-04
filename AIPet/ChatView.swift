@@ -96,6 +96,7 @@ final class ChatViewModel: ObservableObject {
 
         let moment = currentMoment
         let sleeping = !moment.isAwake
+        let bondStage = PetStage.stage(for: PetStore.load().state(characterID).affection)
 
         var turns: [LLMTurn] = [
             LLMTurn(
@@ -107,7 +108,8 @@ final class ChatViewModel: ObservableObject {
                     activity: sleeping ? nil : "\(moment.title)，在\(moment.place)",
                     sleeping: sleeping,
                     companion: bestie?.name,
-                    companionAwake: bestie?.awake ?? false
+                    companionAwake: bestie?.awake ?? false,
+                    stage: bondStage
                 )
             )
         ]
@@ -219,6 +221,7 @@ struct ChatView: View {
     private var profile: CharacterProfile? { CharacterCatalog.profile(characterID) }
     private var heroName: String { petState.name(of: characterID) }
     private var ownerName: String { petState.ownerName }
+    private var bondStage: PetStage { PetStage.stage(for: petState.state(characterID).affection) }
     private var currentMoment: CharacterMoment { CharacterDay.moment(for: characterID, at: now) }
     private var isJustWoken: Bool {
         guard !currentMoment.isAwake, let wokeAt else { return false }
@@ -403,6 +406,12 @@ struct ChatView: View {
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(PetTheme.deep.opacity(0.7))
 
+            Text("\(bondStage.symbol) \(bondStage.title) · \(bondStage.caption)")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(PetTheme.mid)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 24)
+
             Text(openingLine)
                 .font(.system(size: 13))
                 .foregroundStyle(PetTheme.deep.opacity(0.5))
@@ -541,14 +550,17 @@ struct ChatView: View {
 
     private var inputBar: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 4) {
-                Text("💗 今日聊天心意")
-                Text("\(bondCount)/\(ChatBondStore.dailyLimit)")
+            HStack(spacing: 5) {
+                Text("\(bondStage.symbol) \(bondStage.title)")
+                    .foregroundStyle(PetTheme.mid)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Text("💗 心意 \(bondCount)/\(ChatBondStore.dailyLimit)")
                     .foregroundStyle(PetTheme.mid)
                     .monospacedDigit()
                 Spacer(minLength: 4)
                 if bondCount >= ChatBondStore.dailyLimit {
-                    Text("今天聊够了，明天继续")
+                    Text("明天继续")
                 }
             }
             .font(.system(size: 8, weight: .medium))
