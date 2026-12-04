@@ -67,7 +67,7 @@ enum TownShop: String, Codable, CaseIterable, Identifiable {
 // MARK: - 地块
 
 struct TownPlot: Codable, Identifiable {
-    let id: String
+    var id: String
     var title: String
     var area: String
     var x: Double
@@ -92,21 +92,35 @@ enum TownPlotCatalog {
 }
 
 enum TownPlotStore {
-    static let key = "town.plots.v1"
+    static let legacyKey = "town.plots.v1"
 
-    static func load() -> [TownPlot] {
+    static func key(for regionID: String) -> String {
+        regionID == WorldCatalog.bayTownID ? legacyKey : "town.plots.\(regionID)"
+    }
+
+    static func load(key: String, defaults: [TownPlot]) -> [TownPlot] {
         guard let data = UserDefaults.standard.data(forKey: key),
               let saved = try? JSONDecoder().decode([TownPlot].self, from: data) else {
-            return TownPlotCatalog.defaults
+            return defaults
         }
         var merged = saved
-        for item in TownPlotCatalog.defaults where !merged.contains(where: { $0.id == item.id }) {
+        for item in defaults where !merged.contains(where: { $0.id == item.id }) {
             merged.append(item)
         }
         return merged
     }
 
-    static func save(_ plots: [TownPlot]) {
+    static func load() -> [TownPlot] {
+        load(key: legacyKey, defaults: TownPlotCatalog.defaults)
+    }
+
+    static func loadAll() -> [TownPlot] {
+        TownBlueprintCatalog.all.flatMap { blueprint in
+            load(key: blueprint.plotStoreKey, defaults: blueprint.plots)
+        }
+    }
+
+    static func save(_ plots: [TownPlot], key: String = legacyKey) {
         guard let data = try? JSONEncoder().encode(plots) else { return }
         UserDefaults.standard.set(data, forKey: key)
     }
@@ -136,23 +150,29 @@ final class TownMapModel: ObservableObject {
     @Published var aiEnabled = false
     @Published var isThinking = false
 
+    private(set) var blueprint: TownBlueprint = TownBlueprintCatalog.bayTown
     private var names: [String: String] = [:]
     private var weatherText = "晴"
+    private var isVisiting = false
     private var loop: Task<Void, Never>?
     private var aiLoop: Task<Void, Never>?
     private var aiFailures = 0
 
-    /// 居民平时活动的几块区域（相对地图坐标）
-    private let zones: [CGRect] = [
-        CGRect(x: 0.24, y: 0.37, width: 0.10, height: 0.07), // 老城广场
-        CGRect(x: 0.38, y: 0.47, width: 0.17, height: 0.06), // 海边栈道
-        CGRect(x: 0.66, y: 0.42, width: 0.11, height: 0.05), // 码头
-        CGRect(x: 0.07, y: 0.38, width: 0.10, height: 0.08), // 西侧住宅
-        CGRect(x: 0.14, y: 0.81, width: 0.16, height: 0.06), // 大学城
-        CGRect(x: 0.56, y: 0.75, width: 0.14, height: 0.09)  // 海滨新城
-    ]
+    /// 当前镇街的活动圈（相对地图坐标）
+    private var zones: [CGRect] { blueprint.zones }
+    private var zoneNames: [String] { blueprint.zoneNames }
 
-    private let zoneNames = ["老城广场", "海边栈道", "码头", "住宅区", "大学城", "海滨新城"]
+    /// 切到另一个镇街时，换底图、换地块存档、清空旧居民。
+    func configure(_ next: TownBlueprint) {
+        guard blueprint.regionID != next.regionID else { return }
+        stop()
+        blueprint = next
+        plots = TownPlotStore.load(key: next.plotStoreKey, defaults: next.plots)
+        residents = []
+        news = "\(next.name)的一天开始了"
+        aiEnabled = false
+        aiFailures = 0
+    }
 
     var builtCount: Int { plots.filter { $0.shop != nil }.count }
 
@@ -170,7 +190,7 @@ final class TownMapModel: ObservableObject {
     }
 
     func statusText(_ id: String) -> String {
-        guard let resident = residents.first(where: { $0.id == id }) else { return "在海湾小镇" }
+        guard let resident = residents.first(where: { $0.id == id }) else { return "在\(blueprint.name)" }
         return "\(placeName(x: resident.x, y: resident.y)) · \(resident.activity)"
     }
 
@@ -180,9 +200,10 @@ final class TownMapModel: ObservableObject {
 
     // MARK: 生命周期
 
-    func start(ids: [String], names: [String: String], weather: String) {
+    func start(ids: [String], names: [String: String], weather: String, visitors: Bool = false) {
         self.names = names
         weatherText = weather
+        isVisiting = visitors
 
         if residents.isEmpty {
             residents = ids.enumerated().map { index, id in
@@ -237,7 +258,7 @@ final class TownMapModel: ObservableObject {
     func markOwned(_ id: String) {
         guard let index = plots.firstIndex(where: { $0.id == id }) else { return }
         plots[index].owned = true
-        TownPlotStore.save(plots)
+        TownPlotStore.save(plots, key: blueprint.plotStoreKey)
     }
 
     func build(_ id: String, shop: TownShop) {
@@ -245,7 +266,7 @@ final class TownMapModel: ObservableObject {
         plots[index].owned = true
         plots[index].shop = shop
         plots[index].lastCollect = nil
-        TownPlotStore.save(plots)
+        TownPlotStore.save(plots, key: blueprint.plotStoreKey)
     }
 
     func collect(_ id: String) -> Int? {
@@ -256,7 +277,7 @@ final class TownMapModel: ObservableObject {
             return nil
         }
         plots[index].lastCollect = .now
-        TownPlotStore.save(plots)
+        TownPlotStore.save(plots, key: blueprint.plotStoreKey)
         return shop.income
     }
 
@@ -356,14 +377,17 @@ final class TownMapModel: ObservableObject {
 
         let hour = Calendar.current.component(.hour, from: .now)
         let scene = nearby.isEmpty
-            ? "你一个人站在海湾小镇的街上"
+            ? "你一个人站在\(blueprint.name)的街上"
             : "你旁边有\(nearby.joined(separator: "、"))"
+        let whereText = isVisiting
+            ? "你从海湾小镇来\(blueprint.name)串门"
+            : "你住在\(blueprint.name)"
 
         let prompt = """
-        你是《海湾小镇》的居民\(name)，\(profile?.subtitle ?? "住在海边的少女")。
+        你是《栖澜市》\(blueprint.name)的\(isVisiting ? "访客" : "居民")\(name)，\(profile?.subtitle ?? "住在海边的少女")。
         \(PersonaCatalog.persona(resident.id))
 
-        现在是\(hour)点，天气\(weatherText)。\(scene)。
+        现在是\(hour)点，天气\(weatherText)。\(whereText)。\(scene)。
         按你的性格，想一句不超过 18 个字的自言自语或对旁边人的话，并选接下来要做的一件事：
         - walk：随便走走
         - sea：走到海边看海
@@ -426,9 +450,9 @@ final class TownMapModel: ObservableObject {
 
         switch thought.act {
         case "sea":
-            let zone = zones[1]
+            let zone = zones[min(blueprint.scenicZoneIndex, zones.count - 1)]
             move(index, to: pickPoint(in: zone, avoiding: index, seed: Double(index)))
-            residents[index].activity = "看海"
+            residents[index].activity = "看风景"
             try? await Task.sleep(nanoseconds: 2_800_000_000)
         case "chat":
             if let buddy = residents.enumerated().first(where: {
@@ -471,6 +495,8 @@ struct TownMapView: View {
     let state: PetState
     @Binding var care: CareProgress
     let pixel: Bool
+    /// 从世界地图进来时带上当前镇街
+    var region: WorldRegion? = nil
     /// 从市/区县地图进来时的面包屑，如 ["栖澜市", "海湾区", "海湾小镇"]
     var trail: [String] = []
     var onSelect: (String) -> Void
@@ -486,16 +512,26 @@ struct TownMapView: View {
 
     private let mapRatio: CGFloat = 1717.0 / 1373.0
 
+    private var blueprint: TownBlueprint { TownBlueprintCatalog.forRegion(region) }
+
     private var residentIDs: [String] {
-        CharacterCatalog.all.filter { !$0.locked }.map(\.id)
+        if blueprint.isBay {
+            return CharacterCatalog.all.filter { !$0.locked }.map(\.id)
+        }
+        return blueprint.visitorIDs.filter { CharacterCatalog.profile($0) != nil }
+    }
+
+    private var residentCountText: String {
+        blueprint.isBay ? "\(residentIDs.count) 位居民" : "\(residentIDs.count) 位来串门"
     }
 
     private var subtitleLine: String {
         let whereText = trail.dropLast().joined(separator: " / ")
+        let tail = blueprint.isBay ? "每人一个家" : "从海湾小镇来串门"
         if whereText.isEmpty {
-            return "\(residentIDs.count) 位居民 · 每人一个家 · \(weatherLine)"
+            return "\(residentCountText) · \(tail) · \(weatherLine)"
         }
-        return "\(whereText) · \(residentIDs.count) 位居民 · \(weatherLine)"
+        return "\(whereText) · \(residentCountText) · \(tail) · \(weatherLine)"
     }
 
     private var weatherLine: String {
@@ -599,9 +635,10 @@ struct TownMapView: View {
     }
 
     private func startTown() {
+        town.configure(blueprint)
         var map: [String: String] = [:]
         for id in residentIDs { map[id] = state.name(of: id) }
-        town.start(ids: residentIDs, names: map, weather: weatherLine)
+        town.start(ids: residentIDs, names: map, weather: weatherLine, visitors: !blueprint.isBay)
     }
 
     // MARK: 顶栏 / 底栏
@@ -622,7 +659,7 @@ struct TownMapView: View {
             .buttonStyle(.plain)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text("海湾小镇")
+                Text(blueprint.name)
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(PetTheme.deep)
                 Text(subtitleLine)
@@ -741,7 +778,7 @@ struct TownMapView: View {
 
     private func mapCanvas(width: CGFloat, height: CGFloat) -> some View {
         ZStack(alignment: .topLeading) {
-            Image("town_map")
+            Image(blueprint.mapAsset)
                 .resizable()
                 .interpolation(.high)
                 .frame(width: width, height: height)
@@ -761,7 +798,7 @@ struct TownMapView: View {
     }
 
     private func areaLabels(width: CGFloat, height: CGFloat) -> some View {
-        ForEach(Self.areas) { area in
+        ForEach(blueprint.areas) { area in
             AreaTag(text: area.text, color: area.color, scale: zoom)
                 .position(x: area.x * width, y: area.y * height)
                 .allowsHitTesting(false)
@@ -769,34 +806,15 @@ struct TownMapView: View {
     }
 
     private func pinLabels(width: CGFloat, height: CGFloat) -> some View {
-        ForEach(Self.pins) { pin in
+        ForEach(blueprint.pins) { pin in
             MapPinTag(emoji: pin.emoji, text: pin.text, scale: zoom)
                 .position(x: pin.x * width, y: pin.y * height)
                 .allowsHitTesting(false)
         }
     }
 
-    private struct HomePin: Identifiable {
-        let id: String
-        let x: Double
-        let y: Double
-    }
-
-    /// 九位居民的家，按地图上的街区位置摆：老城、沙滩、大学城、新城、灯塔、梯田。
-    private static let homes: [HomePin] = [
-        HomePin(id: "shen", x: 0.390, y: 0.520),
-        HomePin(id: "grok", x: 0.075, y: 0.330),
-        HomePin(id: "qwen", x: 0.295, y: 0.415),
-        HomePin(id: "gemini", x: 0.350, y: 0.555),
-        HomePin(id: "claude", x: 0.235, y: 0.775),
-        HomePin(id: "gpt", x: 0.700, y: 0.665),
-        HomePin(id: "kimi", x: 0.855, y: 0.395),
-        HomePin(id: "glm", x: 0.100, y: 0.185),
-        HomePin(id: "doubao", x: 0.645, y: 0.845)
-    ]
-
     private func homeLayer(width: CGFloat, height: CGFloat) -> some View {
-        ForEach(Self.homes) { home in
+        ForEach(blueprint.homePins) { home in
             Button {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 onSelect(home.id)
@@ -887,44 +905,6 @@ struct TownMapView: View {
         }
     }
 
-    // MARK: 标签数据
-
-    private struct AreaTagModel: Identifiable {
-        let id: String
-        let text: String
-        let color: Color
-        let x: Double
-        let y: Double
-    }
-
-    private struct PinTagModel: Identifiable {
-        let id: String
-        let emoji: String
-        let text: String
-        let x: Double
-        let y: Double
-    }
-
-    private static let areas: [AreaTagModel] = [
-        AreaTagModel(id: "north", text: "北山脊", color: Color(red: 0.25, green: 0.45, blue: 0.30), x: 0.40, y: 0.045),
-        AreaTagModel(id: "west", text: "西山", color: Color(red: 0.32, green: 0.48, blue: 0.28), x: 0.085, y: 0.140),
-        AreaTagModel(id: "old", text: "老城区", color: Color(red: 0.78, green: 0.47, blue: 0.24), x: 0.285, y: 0.245),
-        AreaTagModel(id: "res", text: "住宅区", color: Color(red: 0.33, green: 0.52, blue: 0.78), x: 0.085, y: 0.360),
-        AreaTagModel(id: "bay", text: "滨海区", color: Color(red: 0.20, green: 0.58, blue: 0.65), x: 0.635, y: 0.300),
-        AreaTagModel(id: "south", text: "南山脊", color: Color(red: 0.27, green: 0.46, blue: 0.30), x: 0.330, y: 0.650),
-        AreaTagModel(id: "uni", text: "大学城", color: Color(red: 0.38, green: 0.42, blue: 0.68), x: 0.185, y: 0.735),
-        AreaTagModel(id: "new", text: "海滨新城", color: Color(red: 0.38, green: 0.47, blue: 0.55), x: 0.735, y: 0.770)
-    ]
-
-    private static let pins: [PinTagModel] = [
-        PinTagModel(id: "lighthouse", emoji: "🗼", text: "灯塔", x: 0.800, y: 0.335),
-        PinTagModel(id: "harbor", emoji: "⛵️", text: "码头", x: 0.705, y: 0.438),
-        PinTagModel(id: "plaza", emoji: "⛲️", text: "广场", x: 0.285, y: 0.408),
-        PinTagModel(id: "track", emoji: "🏃", text: "操场", x: 0.175, y: 0.838),
-        PinTagModel(id: "library", emoji: "📖", text: "图书馆", x: 0.065, y: 0.785),
-        PinTagModel(id: "metro", emoji: "🚇", text: "地铁 1 号线", x: 0.462, y: 0.735),
-        PinTagModel(id: "bus", emoji: "🚌", text: "37 路", x: 0.545, y: 0.480)
-    ]
 }
 
 // MARK: - 弹窗路由
@@ -1371,7 +1351,7 @@ private struct TownPlotPanel: View {
     private func buy(_ plot: TownPlot) {
         guard !plot.owned, care.coins >= plot.price else { return }
         care.coins -= plot.price
-        care.diary.insert(CareDiary(date: .now, text: "在海湾小镇买下了「\(plot.title)」"), at: 0)
+        care.diary.insert(CareDiary(date: .now, text: "在\(town.blueprint.name)买下了「\(plot.title)」"), at: 0)
         if care.diary.count > 80 { care.diary.removeLast(care.diary.count - 80) }
         CareStore.save(care)
         town.markOwned(plot.id)
@@ -1381,7 +1361,7 @@ private struct TownPlotPanel: View {
     private func build(_ plot: TownPlot, shop: TownShop) {
         guard care.coins >= shop.cost else { return }
         care.coins -= shop.cost
-        care.diary.insert(CareDiary(date: .now, text: "在海湾小镇开了一家\(shop.name)"), at: 0)
+        care.diary.insert(CareDiary(date: .now, text: "在\(town.blueprint.name)开了一家\(shop.name)"), at: 0)
         if care.diary.count > 80 { care.diary.removeLast(care.diary.count - 80) }
         CareStore.save(care)
         town.build(plot.id, shop: shop)

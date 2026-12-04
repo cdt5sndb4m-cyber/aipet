@@ -30,6 +30,7 @@ struct WorldMapView: View {
                     state: state,
                     care: $care,
                     pixel: pixel,
+                    region: current,
                     trail: stack.map(\.name),
                     onSelect: onSelect,
                     onClose: { pop() }
@@ -315,7 +316,7 @@ struct WorldMapView: View {
             Spacer(minLength: 0)
 
             if current.level == .district {
-                Text("灰色镇街建设中")
+                Text("镇街都能进")
                     .font(.system(size: 8.5, weight: .medium))
                     .foregroundStyle(PetTheme.deep.opacity(0.42))
             }

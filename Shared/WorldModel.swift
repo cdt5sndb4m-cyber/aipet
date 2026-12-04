@@ -81,7 +81,7 @@ enum WorldCatalog {
             WorldPin(id: "nanyu", x: 0.885, y: 0.255),
             WorldPin(id: "beilu", x: 0.235, y: 0.750)
         ],
-        available: false
+        available: true
     )
 
     // MARK: - 区县
@@ -105,7 +105,7 @@ enum WorldCatalog {
             WorldPin(id: "binhai", x: 0.600, y: 0.840),
             WorldPin(id: "lighthouse", x: 0.780, y: 0.140)
         ],
-        available: false
+        available: true
     )
 
     static let yunling = WorldRegion(
@@ -126,7 +126,7 @@ enum WorldCatalog {
             WorldPin(id: "songfeng", x: 0.650, y: 0.380),
             WorldPin(id: "beishan", x: 0.160, y: 0.725)
         ],
-        available: false
+        available: true
     )
 
     static let donggang = WorldRegion(
@@ -147,7 +147,7 @@ enum WorldCatalog {
             WorldPin(id: "lingang", x: 0.550, y: 0.150),
             WorldPin(id: "shayu", x: 0.720, y: 0.780)
         ],
-        available: false
+        available: true
     )
 
     static let nanyu = WorldRegion(
@@ -168,7 +168,7 @@ enum WorldCatalog {
             WorldPin(id: "huaao", x: 0.660, y: 0.670),
             WorldPin(id: "baifan", x: 0.260, y: 0.840)
         ],
-        available: false
+        available: true
     )
 
     static let beilu = WorldRegion(
@@ -188,7 +188,7 @@ enum WorldCatalog {
             WorldPin(id: "beilu_town", x: 0.190, y: 0.765),
             WorldPin(id: "wentang", x: 0.550, y: 0.420)
         ],
-        available: false
+        available: true
     )
 
     // MARK: - 镇街
@@ -224,7 +224,7 @@ enum WorldCatalog {
         specialties: ["老街夜市", "老城电影院", "旧货市集"],
         accent: "#C97642",
         pins: [],
-        available: false
+        available: true
     )
 
     static let binhai = WorldRegion(
@@ -241,7 +241,7 @@ enum WorldCatalog {
         specialties: ["细沙滩", "冲浪", "海鲜排档", "滨海步道"],
         accent: "#3F8FA6",
         pins: [],
-        available: false
+        available: true
     )
 
     static let lighthouse = WorldRegion(
@@ -258,84 +258,84 @@ enum WorldCatalog {
         specialties: ["白色灯塔", "礁石步道", "看岛", "海风"],
         accent: "#5C87A8",
         pins: [],
-        available: false
+        available: true
     )
 
     static let yunlingTown = WorldRegion(
         id: "yunling_town", name: "云岭镇", badge: "镇", level: .town, parentID: yunling.id, mapAsset: nil,
         area: 68, population: 3.8, tagline: "石桥、老戏台和茶市",
         detail: "云岭区的中心镇，一条溪把镇子分成两半，三座石桥连着两岸。清晨的茶市在戏台前开秤，白墙灰瓦的屋子顺着坡一层层往上叠。",
-        specialties: ["云雾茶市", "石桥", "老戏台"], accent: "#6B8F4E", pins: [], available: false
+        specialties: ["云雾茶市", "石桥", "老戏台"], accent: "#6B8F4E", pins: [], available: true
     )
 
     static let songfeng = WorldRegion(
         id: "songfeng", name: "松风街道", badge: "街道", level: .town, parentID: yunling.id, mapAsset: nil,
         area: 46, population: 4.2, tagline: "竹林深处的民宿",
         detail: "云岭区东侧的山坡街道，整片都是毛竹林。风一过就是松涛一样的声响，半山腰散着十几家民宿和一间只卖三种面的小馆。",
-        specialties: ["竹林", "山泉", "民宿"], accent: "#4F7A4A", pins: [], available: false
+        specialties: ["竹林", "山泉", "民宿"], accent: "#4F7A4A", pins: [], available: true
     )
 
     static let beishan = WorldRegion(
         id: "beishan", name: "北山乡", badge: "乡", level: .town, parentID: yunling.id, mapAsset: nil,
         area: 92, population: 1.6, tagline: "瀑布和风车",
         detail: "云岭区最北的乡，山脊上立着一排白色风力发电机。溪水从三级瀑布跌下来，只有一条盘山路进出，秋天满山都是野柿子和芒草。",
-        specialties: ["三级瀑布", "风车山脊", "野柿子"], accent: "#7A8C52", pins: [], available: false
+        specialties: ["三级瀑布", "风车山脊", "野柿子"], accent: "#7A8C52", pins: [], available: true
     )
 
     static let donggangStreet = WorldRegion(
         id: "donggang_street", name: "东港街道", badge: "街道", level: .town, parentID: donggang.id, mapAsset: nil,
         area: 54, population: 15.6, tagline: "龙门吊和集装箱",
         detail: "东港区的核心街道，深水泊位一字排开，红色龙门吊昼夜不停。早上六点的海鲜市场就在码头外，渔船刚靠岸就能买到还在跳的虾。",
-        specialties: ["集装箱码头", "海鲜早市", "港口夜景"], accent: "#C45D3A", pins: [], available: false
+        specialties: ["集装箱码头", "海鲜早市", "港口夜景"], accent: "#C45D3A", pins: [], available: true
     )
 
     static let lingang = WorldRegion(
         id: "lingang", name: "临港镇", badge: "镇", level: .town, parentID: donggang.id, mapAsset: nil,
         area: 76, population: 8.9, tagline: "造船、储罐和铁路",
         detail: "东港区北面的工业镇。船坞里躺着半成品货轮，白色储罐排成矩阵，货运铁路直接从厂区穿过去。镇上只有一条主街，但夜班的烧烤摊很实在。",
-        specialties: ["造船厂", "储罐区", "铁路货运"], accent: "#9C6A48", pins: [], available: false
+        specialties: ["造船厂", "储罐区", "铁路货运"], accent: "#9C6A48", pins: [], available: true
     )
 
     static let shayu = WorldRegion(
         id: "shayu", name: "沙屿镇", badge: "镇", level: .town, parentID: donggang.id, mapAsset: nil,
         area: 38, population: 3.1, tagline: "老渔村和沙滩",
         detail: "东港区最南端的老渔村，橙瓦房子贴着海岸线排开。沙滩不大，但沙很细，礁石上还有一座小灯塔。傍晚渔船回港时，整条堤岸都是卖鱼的人。",
-        specialties: ["老渔村", "小灯塔", "沙滩"], accent: "#D08452", pins: [], available: false
+        specialties: ["老渔村", "小灯塔", "沙滩"], accent: "#D08452", pins: [], available: true
     )
 
     static let nanyuTown = WorldRegion(
         id: "nanyu_town", name: "南屿镇", badge: "镇", level: .town, parentID: nanyu.id, mapAsset: nil,
         area: 58, population: 4.6, tagline: "避风渔港和养殖筏",
         detail: "南屿县的主镇，天然避风港里停满渔船。凌晨的鱼市拍卖是岛上最热闹的时候，海面上成片的养殖筏像棋盘。跨海桥通到花岙，桥头能看到整片海湾。",
-        specialties: ["鱼市拍卖", "养殖筏", "跨海桥"], accent: "#3F8AA0", pins: [], available: false
+        specialties: ["鱼市拍卖", "养殖筏", "跨海桥"], accent: "#3F8AA0", pins: [], available: true
     )
 
     static let huaao = WorldRegion(
         id: "huaao", name: "花岙乡", badge: "乡", level: .town, parentID: nanyu.id, mapAsset: nil,
         area: 34, population: 1.8, tagline: "石屋、礁石和日落",
         detail: "南屿县南边的半岛乡，房子多是用岛上花岗岩垒的，屋顶压着瓦片。退潮时可以走到礁石区捡海螺，日落会把整片石屋染成橘色。",
-        specialties: ["花岗岩石屋", "退潮礁石", "日落"], accent: "#B57A50", pins: [], available: false
+        specialties: ["花岗岩石屋", "退潮礁石", "日落"], accent: "#B57A50", pins: [], available: true
     )
 
     static let baifan = WorldRegion(
         id: "baifan", name: "白帆镇", badge: "镇", level: .town, parentID: nanyu.id, mapAsset: nil,
         area: 22, population: 1.2, tagline: "外岛、帆船和一座灯塔",
         detail: "南屿县最外面的小岛镇，只有一班渡船和一座跨海桥能到。港湾里停着十几条白帆船，岛民大多姓白。灯塔在岛的最东端，夜里能看到东港的灯。",
-        specialties: ["白帆船", "外岛灯塔", "渡船"], accent: "#4E93AA", pins: [], available: false
+        specialties: ["白帆船", "外岛灯塔", "渡船"], accent: "#4E93AA", pins: [], available: true
     )
 
     static let beiluTown = WorldRegion(
         id: "beilu_town", name: "北麓镇", badge: "镇", level: .town, parentID: beilu.id, mapAsset: nil,
         area: 84, population: 2.4, tagline: "湖鱼、茶园和枫林",
         detail: "北麓区湖边的镇子，一条环湖路把茶园和村子串起来。湖里出银鱼和胖头鱼，镇上馆子的招牌是砂锅鱼头。秋天枫叶从山脚一路红到湖边。",
-        specialties: ["砂锅鱼头", "环湖茶园", "枫林"], accent: "#B07A44", pins: [], available: false
+        specialties: ["砂锅鱼头", "环湖茶园", "枫林"], accent: "#B07A44", pins: [], available: true
     )
 
     static let wentang = WorldRegion(
         id: "wentang", name: "温汤街道", badge: "街道", level: .town, parentID: beilu.id, mapAsset: nil,
         area: 52, population: 2.0, tagline: "露天汤池和木屋",
         detail: "北麓区山谷里的温泉街道。十几家温泉旅馆沿着溪流排开，露天汤池用石头垒成，冬天一边泡汤一边看雪。街上还有一家只做温泉蛋的小铺。",
-        specialties: ["露天温泉", "温泉蛋", "山谷木屋"], accent: "#A66B45", pins: [], available: false
+        specialties: ["露天温泉", "温泉蛋", "山谷木屋"], accent: "#A66B45", pins: [], available: true
     )
 
     // MARK: - 索引

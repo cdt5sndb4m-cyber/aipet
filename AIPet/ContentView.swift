@@ -97,7 +97,7 @@ struct ContentView: View {
                 CharacterCardView(
                     state: state,
                     care: care,
-                    plots: TownPlotStore.load(),
+                    plots: TownPlotStore.loadAll(),
                     id: dossierID,
                     status: "房间里 · \(room.status)",
                     onClose: {
