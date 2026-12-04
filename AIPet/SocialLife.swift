@@ -330,6 +330,20 @@ final class SocialFeedStore: ObservableObject {
         }
     }
 
+    /// 这条动态此刻还算“正在发生”：参加者会留在动态里的镇街。
+    func activeEvent(for id: String, at date: Date = .now, within seconds: TimeInterval = 60 * 60) -> SocialEvent? {
+        events.first {
+            $0.contains(id)
+                && $0.townID != nil
+                && $0.date <= date
+                && date.timeIntervalSince($0.date) <= seconds
+        }
+    }
+
+    func activeTown(for id: String, at date: Date = .now) -> String? {
+        activeEvent(for: id, at: date)?.townID
+    }
+
     func latestEvent(between a: String, _ b: String) -> SocialEvent? {
         events.first {
             $0.contains(a) && $0.contains(b) && $0.posterID != $0.partnerID

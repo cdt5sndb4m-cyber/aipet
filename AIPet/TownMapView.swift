@@ -212,6 +212,9 @@ final class TownMapModel: ObservableObject {
     }
 
     func statusText(_ id: String) -> String {
+        if let live = LivePresence.activityText(for: id, in: blueprint.regionID) {
+            return live
+        }
         guard let resident = residents.first(where: { $0.id == id }) else { return "在\(blueprint.name)" }
         if resident.atHome { return resident.activity }
         return "\(placeName(x: resident.x, y: resident.y)) · \(resident.activity)"
@@ -244,7 +247,7 @@ final class TownMapModel: ObservableObject {
         if blueprint.isBay {
             news = sim.events.last?.text ?? "\(blueprint.name)的一天开始了"
         } else {
-            news = "\(blueprint.name)的日常，居民还是从海湾小镇来的那几位"
+            news = "\(blueprint.name)的日常，街上偶尔有人经过"
         }
         if blueprint.isBay, !residents.isEmpty, residents.allSatisfy({ $0.atHome }) {
             let hour = Calendar.current.component(.hour, from: .now)
@@ -274,39 +277,69 @@ final class TownMapModel: ObservableObject {
         }
     }
 
+    /// 她正在这个镇街参加动态里的活动，就把人放到活动地点。
+    private func socialEvent(for id: String) -> SocialEvent? {
+        LivePresence.activeEvent(for: id, in: blueprint.regionID)
+    }
+
+    private func socialPoint(for id: String) -> CGPoint? {
+        guard let event = socialEvent(for: id),
+              let facility = TownFacilityCatalog.facilities(for: blueprint.regionID)
+                .first(where: { $0.name == event.place }) else { return nil }
+        return CGPoint(x: facility.x, y: facility.y)
+    }
+
     /// 按现在的日程把居民摆到该在的地方；在家的人先显示在家里
     private func syncResidents(ids: [String]) {
         let existing = Dictionary(uniqueKeysWithValues: residents.map { ($0.id, $0) })
         residents = ids.enumerated().map { index, id in
             let block = TownSchedule.block(for: id, at: .now, weather: weather)
             let seed = existing[id]?.seed ?? (Double.random(in: 0...100) + Double(index) * 13)
+            let live = socialEvent(for: id)
+            let liveActivity = live.map { "\($0.kind.title) · \($0.place)" }
 
             if var resident = existing[id] {
-                resident.activity = block.zone == nil && homePoint(of: id) == nil ? "在住处" : block.activity
-                resident.atHome = block.zone == nil && homePoint(of: id) != nil
-                if block.zone == nil {
-                    let base = zones.first ?? TownZone.plaza.rect
-                    let spot = homePoint(of: id) ?? CGPoint(x: base.midX, y: base.midY)
-                    resident.x = Double(spot.x)
-                    resident.y = Double(spot.y)
+                if let liveActivity {
+                    resident.activity = liveActivity
+                    resident.atHome = false
+                    if let point = socialPoint(for: id) {
+                        resident.x = Double(point.x)
+                        resident.y = Double(point.y)
+                    }
+                } else {
+                    resident.activity = block.zone == nil && homePoint(of: id) == nil ? "在住处" : block.activity
+                    resident.atHome = block.zone == nil && homePoint(of: id) != nil
+                    if block.zone == nil {
+                        let base = zones.first ?? TownZone.plaza.rect
+                        let spot = homePoint(of: id) ?? CGPoint(x: base.midX, y: base.midY)
+                        resident.x = Double(spot.x)
+                        resident.y = Double(spot.y)
+                    }
                 }
                 return resident
             }
 
+            if let point = socialPoint(for: id), let liveActivity {
+                return MapResident(id: id, x: Double(point.x), y: Double(point.y),
+                                   facing: point.x > 0.5 ? -1 : 1,
+                                   activity: liveActivity, atHome: false, seed: seed)
+            }
             if let zone = block.zone {
                 let spot = pickPoint(in: zoneRect(zone), avoiding: nil, seed: Double(index))
                 return MapResident(id: id, x: Double(spot.x), y: Double(spot.y),
                                    facing: spot.x > 0.5 ? -1 : 1,
-                                   activity: block.activity, atHome: false, seed: seed)
+                                   activity: liveActivity ?? block.activity, atHome: false, seed: seed)
             }
             if let home = homePoint(of: id) {
                 return MapResident(id: id, x: Double(home.x), y: Double(home.y),
-                                   facing: 1, activity: block.activity, atHome: true, seed: seed)
+                                   facing: 1, activity: liveActivity ?? block.activity,
+                                   atHome: liveActivity == nil, seed: seed)
             }
             let base = zones.first ?? TownZone.plaza.rect
             let spot = pickPoint(in: base, avoiding: nil, seed: Double(index))
             return MapResident(id: id, x: Double(spot.x), y: Double(spot.y),
-                               facing: 1, activity: "在住处", atHome: false, seed: seed)
+                               facing: 1, activity: liveActivity ?? "在住处",
+                               atHome: false, seed: seed)
         }
     }
 
@@ -679,19 +712,24 @@ struct TownMapView: View {
     private var blueprint: TownBlueprint { TownBlueprintCatalog.forRegion(region) }
 
     private var residentIDs: [String] {
-        let locals = CharacterPresenceStore.characters(in: blueprint.regionID)
+        let locals = LivePresence.characters(in: blueprint.regionID)
         if blueprint.isBay { return locals }
-        let visitors = blueprint.visitorIDs.filter { CharacterCatalog.profile($0) != nil }
+        let visitors = blueprint.visitorIDs.filter {
+            CharacterCatalog.profile($0) != nil
+                && LivePresence.regionID(for: $0) == blueprint.regionID
+        }
         var seen = Set<String>()
         return (locals + visitors).filter { seen.insert($0).inserted }
     }
 
     private var residentCountText: String {
         if blueprint.isBay { return "\(residentIDs.count) 位居民" }
-        let locals = CharacterPresenceStore.characters(in: blueprint.regionID).count
+        let locals = LivePresence.characters(in: blueprint.regionID).count
         let visitors = residentIDs.count - locals
+        if locals == 0 && visitors == 0 { return "此刻没人在这儿" }
         if locals == 0 { return "\(visitors) 位来串门" }
-        return "\(locals) 位居民 · \(visitors) 位来串门"
+        if visitors == 0 { return "\(locals) 位在这儿" }
+        return "\(locals) 位在这儿 · \(visitors) 位来串门"
     }
 
     private var subtitleLine: String {

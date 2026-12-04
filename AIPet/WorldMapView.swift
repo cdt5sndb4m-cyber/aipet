@@ -60,7 +60,8 @@ struct WorldMapView: View {
                     care: care,
                     plots: TownPlotStore.loadAll(),
                     id: dossierID,
-                    status: CharacterDay.moment(for: dossierID).title,
+                    status: LivePresence.activityText(for: dossierID)
+                        ?? CharacterDay.moment(for: dossierID).title,
                     onClose: {
                         withAnimation(.easeOut(duration: 0.18)) { self.dossierID = nil }
                     },
@@ -144,7 +145,7 @@ struct WorldMapView: View {
         .sheet(item: $headRegion) { region in
             WorldHeadSheet(
                 region: region,
-                ids: CharacterPresenceStore.characters(inSubtree: region.id),
+                ids: LivePresence.characters(inSubtree: region.id),
                 state: state,
                 onEnter: {
                     headRegion = nil
@@ -156,7 +157,7 @@ struct WorldMapView: View {
                 },
                 onVisit: { id in
                     headRegion = nil
-                    jump(to: CharacterPresenceStore.regionID(for: id))
+                    jump(to: LivePresence.regionID(for: id))
                 },
                 onDossier: { id in
                     headRegion = nil
@@ -169,7 +170,7 @@ struct WorldMapView: View {
         .sheet(item: $previewRegion) { region in
             WorldTownPreviewSheet(
                 region: region,
-                ids: CharacterPresenceStore.characters(in: region.id),
+                ids: LivePresence.characters(in: region.id),
                 state: state,
                 onEnter: {
                     previewRegion = nil
@@ -218,7 +219,7 @@ struct WorldMapView: View {
                 if let pin = current.pins.first(where: { $0.id == child.id }) {
                     let px = w * pin.x
                     let py = h * pin.y
-                    let ids = CharacterPresenceStore.characters(inSubtree: child.id)
+                    let ids = LivePresence.characters(inSubtree: child.id)
 
                     Circle()
                         .fill(child.tint)
@@ -400,8 +401,8 @@ struct WorldMapView: View {
     }
 
     private var outingText: String {
-        let out = CharacterOuting.outings(at: now).count
-        return out == 0 ? "都在家" : "\(out) 人出门"
+        let out = LivePresence.awayCount(at: now)
+        return out == 0 ? "都在家" : "\(out) 人不在家"
     }
 
     private var nextLabel: String {
@@ -587,7 +588,9 @@ private struct WorldHeadSheet: View {
                                     Text(state.name(of: id))
                                         .font(.system(size: 15, weight: .bold))
                                         .foregroundStyle(PetTheme.deep)
-                                    Text(CharacterCatalog.profile(id)?.subtitle ?? "AI 娘")
+                                    Text(LivePresence.activityText(for: id)
+                                        ?? CharacterCatalog.profile(id)?.subtitle
+                                        ?? "AI 娘")
                                         .font(.system(size: 10.5, weight: .medium))
                                         .foregroundStyle(PetTheme.deep.opacity(0.5))
                                         .lineLimit(1)
@@ -597,7 +600,7 @@ private struct WorldHeadSheet: View {
                                     Text("在这里")
                                         .font(.system(size: 9, weight: .semibold))
                                         .foregroundStyle(region.tint)
-                                    Text(CharacterPresenceStore.locationName(of: id))
+                                    Text(LivePresence.locationName(of: id))
                                         .font(.system(size: 9, weight: .medium))
                                         .foregroundStyle(PetTheme.deep.opacity(0.42))
                                 }

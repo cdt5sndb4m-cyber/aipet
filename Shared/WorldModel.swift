@@ -564,6 +564,11 @@ enum CharacterPresenceStore {
     private static let key = "world.presence.v1"
     static let changed = Notification.Name("WorldPresenceChanged")
 
+    /// 玩家手动指定的位置。没有指定时返回 nil，交给出门/社交活动决定。
+    static func savedRegionID(for characterID: String) -> String? {
+        (UserDefaults.standard.dictionary(forKey: key) as? [String: String])?[characterID]
+    }
+
     static func regionID(for characterID: String) -> String {
         let saved = UserDefaults.standard.dictionary(forKey: key) as? [String: String]
         // 玩家没有手动指定位置时，白天会有两位按日期轮换出门。
