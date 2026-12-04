@@ -1491,29 +1491,37 @@ struct TownMapView: View {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             onClose()
         } label: {
-            VStack(spacing: 1) {
-                HStack(spacing: 2) {
-                    Image(systemName: "house.fill")
-                        .font(.system(size: 7, weight: .bold))
-                    Text("我家")
-                        .font(.system(size: 8, weight: .bold))
+            VStack(spacing: 2) {
+                Circle()
+                    .fill(PetTheme.mid)
+                    .frame(width: 7, height: 7)
+                    .overlay(Circle().strokeBorder(.white, lineWidth: 1.2))
+                    .shadow(color: .black.opacity(0.18), radius: 1, y: 0.5)
+                VStack(spacing: 1) {
+                    HStack(spacing: 2) {
+                        Image(systemName: "house.fill")
+                            .font(.system(size: 7, weight: .bold))
+                        Text("我家")
+                            .font(.system(size: 8, weight: .bold))
+                    }
+                    .foregroundStyle(.white)
+                    Text("\(state.name(of: "gpt"))隔壁")
+                        .font(.system(size: 6.5, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.88))
                 }
-                .foregroundStyle(.white)
-                Text("\(state.name(of: "gpt"))隔壁")
-                    .font(.system(size: 6.5, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.88))
+                .padding(.horizontal, 5)
+                .padding(.vertical, 3)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(PetTheme.mid.opacity(0.96))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(.white.opacity(0.85), lineWidth: 0.8)
+                )
+                .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
             }
-            .padding(.horizontal, 5)
-            .padding(.vertical, 3)
-            .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(PetTheme.mid.opacity(0.96))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .strokeBorder(.white.opacity(0.85), lineWidth: 0.8)
-            )
-            .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
+            .offset(y: 12)
         }
         .buttonStyle(.plain)
         .position(x: TownHomes.myHome.x * width, y: TownHomes.myHome.y * height)
