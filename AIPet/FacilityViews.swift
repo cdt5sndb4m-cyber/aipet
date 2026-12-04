@@ -79,7 +79,7 @@ struct TownFacilityListView: View {
                         .padding(.vertical, 1.5)
                         .background(Capsule().fill(facility.isOpenNow ? Color(red: 0.88, green: 0.95, blue: 0.86) : Color.black.opacity(0.05)))
                 }
-                Text("\(facility.hoursText) · \(facility.address)")
+                Text(doorLine)
                     .font(.system(size: 9.5))
                     .foregroundStyle(PetTheme.deep.opacity(0.48))
                 Text(facility.detail)
@@ -91,13 +91,26 @@ struct TownFacilityListView: View {
         }
         .padding(.vertical, 3)
     }
+
+    private var doorLine: String {
+        if let door = TownRoadCatalog.door(for: facility) {
+            return "\(door.road.name) \(door.numberText) · \(facility.hoursText)"
+        }
+        return "\(facility.hoursText) · \(facility.address)"
+    }
 }
 
 // MARK: - 单个设施
 
 struct FacilityDetailView: View {
     let facility: TownFacility
+    var state: PetState? = nil
+    var townName: String = AddressBook.townName
+    var districtName: String = AddressBook.districtName
     @Environment(\.dismiss) private var dismiss
+    @State private var showRoad = false
+
+    private var door: TownDoor? { TownRoadCatalog.door(for: facility) }
 
     var body: some View {
         ScrollView {
@@ -132,6 +145,39 @@ struct FacilityDetailView: View {
                     infoCard("位置", facility.address, "mappin.and.ellipse")
                 }
 
+                if let door {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Label("门牌", systemImage: "signpost.right.fill")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(PetTheme.deep.opacity(0.78))
+                            Spacer()
+                            Text("\(door.road.name) \(door.numberText)")
+                                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                                .foregroundStyle(PetTheme.mid)
+                        }
+                        Text("沿街第 \(door.spot.number) 户 · \(door.road.block)")
+                            .font(.system(size: 10))
+                            .foregroundStyle(PetTheme.deep.opacity(0.45))
+                        if state != nil {
+                            Button {
+                                showRoad = true
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "road.lanes")
+                                    Text("看这条街的门牌")
+                                }
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(PetTheme.mid)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(13)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.86)))
+                }
+
                 VStack(alignment: .leading, spacing: 6) {
                     Text("这里是什么地方")
                         .font(.system(size: 12, weight: .bold))
@@ -158,7 +204,7 @@ struct FacilityDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white.opacity(0.86)))
 
-                Text("这只是镇上的日常一角。等路和门牌铺到这条街，就能从这里直接走进对应的店或人家。")
+                Text(door == nil ? "这是镇上的一处日常角落，路还没铺到它门口。" : "这条路已经铺到门口了，地址簿里也能按门牌找到它。")
                     .font(.system(size: 10.5))
                     .foregroundStyle(PetTheme.deep.opacity(0.42))
                     .fixedSize(horizontal: false, vertical: true)
@@ -177,6 +223,17 @@ struct FacilityDetailView: View {
             }
             .buttonStyle(.plain)
             .padding(14)
+        }
+        .sheet(isPresented: $showRoad) {
+            if let state, let door {
+                RoadDetailView(
+                    state: state,
+                    road: door.road,
+                    townName: townName,
+                    districtName: districtName,
+                    onClose: { showRoad = false }
+                )
+            }
         }
     }
 

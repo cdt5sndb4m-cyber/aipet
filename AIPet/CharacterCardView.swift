@@ -179,6 +179,7 @@ struct CharacterCardView: View {
                     header
                     assetRow
                     statusBars
+                    todayCard
                     dossierGrid
 
                     section("性格") {
@@ -347,6 +348,68 @@ struct CharacterCardView: View {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .stroke(PetTheme.mid.opacity(0.10), lineWidth: 1)
         )
+    }
+
+    private var todayCard: some View {
+        section("今天") {
+            TimelineView(.periodic(from: .now, by: 60)) { context in
+                let hour = Calendar.current.component(.hour, from: context.date)
+                let schedule = CharacterDay.schedule(for: id)
+                VStack(spacing: 0) {
+                    ForEach(Array(schedule.enumerated()), id: \.element.id) { index, entry in
+                        let isNow = entry.contains(hour: hour)
+                        HStack(spacing: 8) {
+                            Text(entry.timeText)
+                                .font(.system(size: 9, weight: .medium, design: .monospaced))
+                                .foregroundStyle(isNow ? PetTheme.mid : PetTheme.deep.opacity(0.40))
+                                .frame(width: 70, alignment: .leading)
+
+                            Text(entry.moment.emoji)
+                                .font(.system(size: 13))
+                                .frame(width: 20)
+
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(entry.moment.title)
+                                    .font(.system(size: 11.5, weight: isNow ? .semibold : .regular))
+                                    .foregroundStyle(PetTheme.deep.opacity(isNow ? 0.92 : 0.70))
+                                    .lineLimit(1)
+                                Text(entry.moment.place)
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(PetTheme.deep.opacity(0.40))
+                            }
+
+                            Spacer(minLength: 0)
+
+                            if isNow {
+                                Text("现在")
+                                    .font(.system(size: 8, weight: .bold))
+                                    .foregroundStyle(PetTheme.mid)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Capsule().fill(PetTheme.mid.opacity(0.10)))
+                            }
+                        }
+                        .padding(.vertical, 5)
+                        .padding(.horizontal, 8)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(isNow ? PetTheme.mid.opacity(0.08) : Color.clear)
+                        )
+
+                        if index < schedule.count - 1 {
+                            Divider()
+                                .opacity(0.35)
+                                .padding(.leading, 86)
+                        }
+                    }
+                }
+                .padding(.vertical, 3)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(.white.opacity(0.66))
+                )
+            }
+        }
     }
 
     private var dossierGrid: some View {

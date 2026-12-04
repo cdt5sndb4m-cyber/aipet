@@ -18,6 +18,23 @@ private struct CharacterDayProfile {
     let night: CharacterMoment
 }
 
+/// 一天里的一段安排。角色卡用它画“今天”的时间轴。
+struct CharacterScheduleEntry: Identifiable, Equatable {
+    let id: Int
+    let startHour: Int
+    let endHour: Int
+    let moment: CharacterMoment
+
+    var timeText: String {
+        String(format: "%02d:00–%02d:00", startHour, endHour)
+    }
+
+    func contains(hour: Int) -> Bool {
+        if startHour <= endHour { return hour >= startHour && hour < endHour }
+        return hour >= startHour || hour < endHour
+    }
+}
+
 /// 不追求精确到分钟，但至少让“她现在在干嘛”随时有个说得通的答案。
 enum CharacterDay {
     static let asleep = CharacterMoment(
@@ -56,6 +73,30 @@ enum CharacterDay {
         _ line: String
     ) -> CharacterMoment {
         CharacterMoment(title: title, emoji: emoji, place: place, line: line, isAwake: true)
+    }
+
+    /// 六段白天安排 + 夜里的睡觉，按时间顺序。
+    static func schedule(for id: String) -> [CharacterScheduleEntry] {
+        guard let profile = profiles[id] else {
+            return [CharacterScheduleEntry(id: 0, startHour: 0, endHour: 24,
+                                           moment: CharacterMoment(title: "在家", emoji: "🏠", place: "家里",
+                                                                   line: "我在。", isAwake: true))]
+        }
+        return [
+            CharacterScheduleEntry(id: 0, startHour: 0, endHour: 7, moment: asleep),
+            CharacterScheduleEntry(id: 1, startHour: 7, endHour: 9, moment: profile.morning),
+            CharacterScheduleEntry(id: 2, startHour: 9, endHour: 12, moment: profile.work),
+            CharacterScheduleEntry(id: 3, startHour: 12, endHour: 14, moment: profile.lunch),
+            CharacterScheduleEntry(id: 4, startHour: 14, endHour: 18, moment: profile.afternoon),
+            CharacterScheduleEntry(id: 5, startHour: 18, endHour: 21, moment: profile.evening),
+            CharacterScheduleEntry(id: 6, startHour: 21, endHour: 23, moment: profile.night),
+            CharacterScheduleEntry(id: 7, startHour: 23, endHour: 24, moment: asleep)
+        ]
+    }
+
+    static func currentEntry(for id: String, at date: Date = .now) -> CharacterScheduleEntry? {
+        let hour = Calendar.current.component(.hour, from: date)
+        return schedule(for: id).first { $0.contains(hour: hour) }
     }
 
     private static let profiles: [String: CharacterDayProfile] = [

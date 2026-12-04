@@ -1102,7 +1102,12 @@ struct TownMapView: View {
             }
         case .facility(let id):
             if let facility = TownFacilityCatalog.facility(id: id, townID: blueprint.regionID) {
-                FacilityDetailView(facility: facility)
+                FacilityDetailView(
+                    facility: facility,
+                    state: state,
+                    townName: blueprint.name,
+                    districtName: trail.count >= 2 ? trail[trail.count - 2] : AddressBook.districtName
+                )
             } else {
                 Text("这处设施找不到了").foregroundStyle(.secondary)
             }

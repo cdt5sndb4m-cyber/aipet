@@ -1,11 +1,28 @@
 import Foundation
 
+struct TownDoor {
+    let road: TownRoad
+    let spot: RoadSpot
+
+    var numberText: String { spot.numberText }
+}
+
 /// 每个镇街的道路。海湾小镇用 AddressBook 里手工铺的九条路，
 /// 其余镇街按模板生成三条街，沿街门牌来自生活设施。
 enum TownRoadCatalog {
     static func roads(for townID: String) -> [TownRoad] {
         if townID == WorldCatalog.bayTownID { return AddressBook.roads }
         return byTown[townID] ?? []
+    }
+
+    /// 设施和沿街门牌是一一对应的；海湾小镇的老设施没有门牌数据，返回 nil。
+    static func door(for facility: TownFacility) -> TownDoor? {
+        for road in roads(for: facility.townID) {
+            if let spot = road.spots.first(where: { $0.name == facility.name }) {
+                return TownDoor(road: road, spot: spot)
+            }
+        }
+        return nil
     }
 
     static func road(_ id: String) -> TownRoad? {
