@@ -455,6 +455,7 @@ enum TownSimEngine {
         var dayEventCount = 0
         var dayMeetCount = 0
         var guardCount = 0
+        let startedAt = cursor
         let step = TimeInterval(stepMinutes * 60)
 
         while cursor < now && guardCount < 600 {
@@ -467,12 +468,10 @@ enum TownSimEngine {
                 currentDay = key
                 dayEventCount = 0
                 dayMeetCount = 0
-                if !truncated || cursor > earliest.addingTimeInterval(86_400) {
-                    append(&state, kind: .weather, at: cursor,
-                           text: weatherLine(weather, at: cursor, residents: residents, names: names),
-                           participants: [])
-                    dayEventCount += 1
-                }
+                append(&state, kind: .weather, at: cursor,
+                       text: weatherLine(weather, at: cursor, residents: residents, names: names),
+                       participants: [])
+                dayEventCount += 1
             }
 
             simulateBucket(&state, at: cursor, weather: weather, residents: residents,
@@ -483,6 +482,13 @@ enum TownSimEngine {
         if truncated {
             append(&state, kind: .milestone, at: now,
                    text: "你离开了一阵子，小镇还是照常过日子", participants: [])
+        } else if now.timeIntervalSince(startedAt) > 7_200 {
+            // 出门一趟回来，总不能一条记录都没有
+            let today = dayKey(now)
+            if !state.events.contains(where: { dayKey($0.date) == today }) {
+                append(&state, kind: .weather, at: now,
+                       text: "这几个小时镇上安安静静的，只有海风一直吹", participants: [])
+            }
         }
 
         state.lastTick = now
@@ -545,20 +551,43 @@ enum TownSimEngine {
             state.shopDays[shop.plotID] = day
         }
 
-        // 上午十点、下午三点各挑一个人写一条生活流水
-        let hour = calendar.component(.hour, from: date)
-        let minute = calendar.component(.minute, from: date)
-        if (hour == 10 || hour == 15) && minute < stepMinutes && dayEventCount < 6 {
-            var random = TownRandom(seed: "\(dayKey(date))-life-\(hour)")
-            if let id = random.pick(residents), let zone = state.residents[id]?.zoneRaw, zone >= 0,
-               let zoneCase = TownZone(rawValue: zone) {
-                let name = names[id] ?? "有人"
-                let activity = state.residents[id]?.activity ?? "待着"
-                append(&state, kind: .life, at: date,
-                       text: "\(name)在\(zoneCase.name)\(activity)，一待就是小半天",
-                       participants: [id])
-                dayEventCount += 1
-            }
+        // 时不时记一条生活流水：每格 12% 概率，一天最多六条
+        var random = TownRandom(seed: "\(dayKey(date))-life-\(hourBucket(date))")
+        if dayEventCount < 6, random.chance(0.12), let id = random.pick(residents),
+           let zoneRaw = state.residents[id]?.zoneRaw, zoneRaw >= 0,
+           let zone = TownZone(rawValue: zoneRaw) {
+            let name = names[id] ?? "有人"
+            let activity = state.residents[id]?.activity ?? "待着"
+            append(&state, kind: .life, at: date,
+                   text: lifeLine(name: name, zone: zone, activity: activity, hour: calendar.component(.hour, from: date)),
+                   participants: [id])
+            dayEventCount += 1
+        }
+    }
+
+    private static func lifeLine(name: String, zone: TownZone, activity: String, hour: Int) -> String {
+        let period: String
+        switch hour {
+        case 5..<11: period = "早上"
+        case 11..<14: period = "中午"
+        case 14..<18: period = "下午"
+        default: period = "傍晚"
+        }
+        switch (zone, hour) {
+        case (.seaside, 0..<11):
+            return "\(period)，\(name)一个人在\(zone.name)走了很久，鞋边都湿了"
+        case (.seaside, _):
+            return "\(period)的\(zone.name)风不大，\(name)在那儿\(activity)"
+        case (.campus, _):
+            return "\(period)，\(name)在\(zone.name)\(activity)，一直到天色暗下来"
+        case (.plaza, _):
+            return "路过\(zone.name)的时候，看见\(name)在\(activity)"
+        case (.dock, _):
+            return "\(name)\(period)在\(zone.name)\(activity)，手上沾了点咸味"
+        case (.newtown, _):
+            return "\(period)的\(zone.name)人不多，\(name)在\(activity)"
+        case (.residential, _):
+            return "\(name)\(period)在\(zone.name)\(activity)，顺手给门口的花浇了水"
         }
     }
 
