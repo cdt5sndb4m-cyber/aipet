@@ -669,6 +669,22 @@ final class TownMapModel: ObservableObject {
         }
     }
 
+    /// 你走到跟前，她转过来先说一句
+    func greet(_ id: String, towardX x: Double) {
+        guard let index = residents.firstIndex(where: { $0.id == id }) else { return }
+        let line = TownGreeting.line(for: id)
+        residents[index].facing = x >= residents[index].x ? 1 : -1
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+            residents[index].bubble = line
+        }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            guard let self, let idx = self.residents.firstIndex(where: { $0.id == id }),
+                  self.residents[idx].bubble == line else { return }
+            withAnimation(.easeOut(duration: 0.3)) { self.residents[idx].bubble = nil }
+        }
+    }
+
     // MARK: AI 想法
 
     private func startAI() {
@@ -864,6 +880,8 @@ struct TownMapView: View {
     @State private var meArrival: String?
     @State private var meCompanion: String?
     @AppStorage("town.meHint") private var meHintShown = false
+    @AppStorage("town.meX") private var storedMeX = 0.30
+    @AppStorage("town.meY") private var storedMeY = 0.42
     @AppStorage("town.areaLabels") private var showAreaLabels = true
     @State private var residentSignature = ""
 
@@ -1002,7 +1020,7 @@ struct TownMapView: View {
                     lastZoom = zoom
                 }
                 startTown()
-                if me == nil { me = CGPoint(x: 0.30, y: 0.42) }
+                if me == nil { me = CGPoint(x: storedMeX, y: storedMeY) }
                 if !meHintShown {
                     meHintShown = true
                     withAnimation(.easeOut(duration: 0.2)) { toast = "点地图任意位置，你就走过去" }
@@ -1430,6 +1448,10 @@ struct TownMapView: View {
             try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
             guard trip == meTrip else { return }
             meWalking = false
+            if let me {
+                storedMeX = me.x
+                storedMeY = me.y
+            }
             arriveAtMe()
         }
     }
@@ -1450,6 +1472,9 @@ struct TownMapView: View {
             let names = visitors.map { state.name(of: $0.id) }.joined(separator: "、")
             meArrival = "你到了 \(addressText)，\(names)在这"
             meCompanion = visitors.first?.id
+            if let first = visitors.first {
+                town.greet(first.id, towardX: me.x)
+            }
         }
     }
 
