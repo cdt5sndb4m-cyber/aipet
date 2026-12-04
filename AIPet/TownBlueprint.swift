@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 镇街地形模板。前四套给海湾小镇以外的 14 个镇街复用，海湾小镇仍用自己的手绘大地图。
+/// 镇街地形模板。前四套给海湾小镇以外的镇街复用，海湾小镇仍用自己的手绘大地图。
 enum TownTemplate: String {
     case bay
     case oldPort
@@ -262,24 +262,59 @@ enum TownBlueprintCatalog {
         ("山道口", "溪谷·山道", 0.55, 0.30, 100)
     ])
 
-    // MARK: - 十四镇街
+    // MARK: - 其余镇街
 
     static let all: [TownBlueprint] = [
         bayTown,
+
+        // 海湾区
         make("old_street", "老城街道", .oldPort, oldPlots, oldZones, oldZoneNames, oldAreas, oldPins, ["shen", "claude", "glm"]),
-        make("donggang_street", "东港街道", .oldPort, oldPlots, oldZones, oldZoneNames, oldAreas, oldPins, ["grok", "gpt", "qwen"]),
-        make("lingang", "临港镇", .oldPort, oldPlots, oldZones, oldZoneNames, oldAreas, oldPins, ["gpt", "glm", "grok"]),
         make("binhai", "滨海街道", .coast, coastPlots, coastZones, coastZoneNames, coastAreas, coastPins, ["gemini", "qwen", "doubao"]),
         make("lighthouse", "灯塔街道", .coast, coastPlots, coastZones, coastZoneNames, coastAreas, coastPins, ["kimi", "shen", "claude"]),
-        make("shayu", "沙屿镇", .coast, coastPlots, coastZones, coastZoneNames, coastAreas, coastPins, ["grok", "doubao", "gemini"]),
-        make("nanyu_town", "南屿镇", .coast, coastPlots, coastZones, coastZoneNames, coastAreas, coastPins, ["shen", "kimi", "qwen"]),
-        make("huaao", "花岙乡", .coast, coastPlots, coastZones, coastZoneNames, coastAreas, coastPins, ["claude", "gemini", "glm"]),
-        make("baifan", "白帆镇", .coast, coastPlots, coastZones, coastZoneNames, coastAreas, coastPins, ["kimi", "shen", "gpt"]),
+        make("jiangbin", "江滨街道", .oldPort, oldPlots, oldZones, oldZoneNames, oldAreas, oldPins, ["qwen", "gpt", "kimi"]),
+        make("wutian", "梧田街道", .oldPort, oldPlots, oldZones, oldZoneNames, oldAreas, oldPins, ["grok", "glm", "doubao"]),
+        make("nantang", "南塘街道", .oldPort, oldPlots, oldZones, oldZoneNames, oldAreas, oldPins, ["shen", "gemini", "claude"]),
+        make("daxuecheng", "大学城街道", .oldPort, oldPlots, oldZones, oldZoneNames, oldAreas, oldPins, ["claude", "kimi", "gpt"]),
+
+        // 云岭区
         make("yunling_town", "云岭镇", .mountain, mountainPlots, mountainZones, mountainZoneNames, mountainAreas, mountainPins, ["doubao", "claude", "kimi"]),
         make("songfeng", "松风街道", .mountain, mountainPlots, mountainZones, mountainZoneNames, mountainAreas, mountainPins, ["kimi", "glm", "claude"]),
         make("beishan", "北山乡", .mountain, mountainPlots, mountainZones, mountainZoneNames, mountainAreas, mountainPins, ["gpt", "doubao", "shen"]),
+        make("baiyun", "白云镇", .mountain, mountainPlots, mountainZones, mountainZoneNames, mountainAreas, mountainPins, ["doubao", "glm", "shen"]),
+        make("zhuxi", "竹溪乡", .mountain, mountainPlots, mountainZones, mountainZoneNames, mountainAreas, mountainPins, ["kimi", "qwen", "grok"]),
+        make("shiqiao", "石桥镇", .mountain, mountainPlots, mountainZones, mountainZoneNames, mountainAreas, mountainPins, ["claude", "gpt", "doubao"]),
+        make("chating", "茶亭街道", .mountain, mountainPlots, mountainZones, mountainZoneNames, mountainAreas, mountainPins, ["glm", "shen", "kimi"]),
+        make("yanhui", "雁回镇", .mountain, mountainPlots, mountainZones, mountainZoneNames, mountainAreas, mountainPins, ["gpt", "doubao", "claude"]),
+
+        // 东港区
+        make("donggang_street", "东港街道", .oldPort, oldPlots, oldZones, oldZoneNames, oldAreas, oldPins, ["grok", "gpt", "qwen"]),
+        make("lingang", "临港镇", .oldPort, oldPlots, oldZones, oldZoneNames, oldAreas, oldPins, ["gpt", "glm", "grok"]),
+        make("shayu", "沙屿镇", .coast, coastPlots, coastZones, coastZoneNames, coastAreas, coastPins, ["grok", "doubao", "gemini"]),
+        make("gangbei", "港北街道", .oldPort, oldPlots, oldZones, oldZoneNames, oldAreas, oldPins, ["grok", "gpt", "glm"]),
+        make("jintang", "金塘镇", .oldPort, oldPlots, oldZones, oldZoneNames, oldAreas, oldPins, ["qwen", "doubao", "shen"]),
+        make("aokou", "岙口镇", .coast, coastPlots, coastZones, coastZoneNames, coastAreas, coastPins, ["gemini", "kimi", "claude"]),
+        make("nangang", "南港街道", .oldPort, oldPlots, oldZones, oldZoneNames, oldAreas, oldPins, ["gpt", "glm", "grok"]),
+        make("haimen", "海门乡", .coast, coastPlots, coastZones, coastZoneNames, coastAreas, coastPins, ["shen", "claude", "gemini"]),
+
+        // 南屿县
+        make("nanyu_town", "南屿镇", .coast, coastPlots, coastZones, coastZoneNames, coastAreas, coastPins, ["shen", "kimi", "qwen"]),
+        make("huaao", "花岙乡", .coast, coastPlots, coastZones, coastZoneNames, coastAreas, coastPins, ["claude", "gemini", "glm"]),
+        make("baifan", "白帆镇", .coast, coastPlots, coastZones, coastZoneNames, coastAreas, coastPins, ["kimi", "shen", "gpt"]),
+        make("qingyu", "青屿镇", .coast, coastPlots, coastZones, coastZoneNames, coastAreas, coastPins, ["grok", "doubao", "qwen"]),
+        make("beiao", "北岙乡", .coast, coastPlots, coastZones, coastZoneNames, coastAreas, coastPins, ["claude", "glm", "kimi"]),
+        make("yushan", "渔山乡", .coast, coastPlots, coastZones, coastZoneNames, coastAreas, coastPins, ["shen", "gpt", "gemini"]),
+        make("dengao", "灯岙镇", .coast, coastPlots, coastZones, coastZoneNames, coastAreas, coastPins, ["kimi", "qwen", "claude"]),
+        make("shuangjiao", "双礁乡", .coast, coastPlots, coastZones, coastZoneNames, coastAreas, coastPins, ["doubao", "grok", "shen"]),
+
+        // 北麓区
         make("beilu_town", "北麓镇", .forest, forestPlots, forestZones, forestZoneNames, forestAreas, forestPins, ["claude", "shen", "gemini"]),
-        make("wentang", "温汤街道", .forest, forestPlots, forestZones, forestZoneNames, forestAreas, forestPins, ["kimi", "doubao", "glm"])
+        make("wentang", "温汤街道", .forest, forestPlots, forestZones, forestZoneNames, forestAreas, forestPins, ["kimi", "doubao", "glm"]),
+        make("linquan", "林泉乡", .forest, forestPlots, forestZones, forestZoneNames, forestAreas, forestPins, ["kimi", "glm", "claude"]),
+        make("fengling", "枫岭镇", .forest, forestPlots, forestZones, forestZoneNames, forestAreas, forestPins, ["shen", "gemini", "doubao"]),
+        make("shigu", "石鼓镇", .mountain, mountainPlots, mountainZones, mountainZoneNames, mountainAreas, mountainPins, ["gpt", "qwen", "grok"]),
+        make("xiyuan", "溪源乡", .mountain, mountainPlots, mountainZones, mountainZoneNames, mountainAreas, mountainPins, ["claude", "kimi", "shen"]),
+        make("yunhu", "云湖街道", .forest, forestPlots, forestZones, forestZoneNames, forestAreas, forestPins, ["glm", "doubao", "qwen"]),
+        make("tangkou", "汤口镇", .forest, forestPlots, forestZones, forestZoneNames, forestAreas, forestPins, ["gemini", "claude", "kimi"])
     ]
 
     static let byID: [String: TownBlueprint] = Dictionary(uniqueKeysWithValues: all.map { ($0.regionID, $0) })

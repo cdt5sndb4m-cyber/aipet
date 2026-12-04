@@ -183,7 +183,7 @@ struct WorldMapView: View {
                         .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
                         .position(x: px, y: py)
 
-                    WorldPlaceTag(region: child)
+                    WorldPlaceTag(region: child, compact: children.count > 5)
                         .position(x: px, y: py - 27)
                         .onTapGesture { open(child) }
 
@@ -380,30 +380,33 @@ struct WorldMapView: View {
 
 private struct WorldPlaceTag: View {
     let region: WorldRegion
+    var compact: Bool = false
 
     private var isBig: Bool { region.level == .district }
 
     var body: some View {
-        HStack(spacing: 5) {
-            Text(region.badge)
-                .font(.system(size: isBig ? 8 : 7, weight: .bold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 4)
-                .padding(.vertical, 1.5)
-                .background(Capsule().fill(region.tint.opacity(region.available || isBig ? 1 : 0.45)))
+        HStack(spacing: compact ? 0 : 5) {
+            if !compact {
+                Text(region.badge)
+                    .font(.system(size: isBig ? 8 : 7, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 1.5)
+                    .background(Capsule().fill(region.tint.opacity(region.available || isBig ? 1 : 0.45)))
+            }
 
             Text(region.name)
-                .font(.system(size: isBig ? 12 : 10.5, weight: .bold, design: .rounded))
+                .font(.system(size: compact ? 9 : (isBig ? 12 : 10.5), weight: .bold, design: .rounded))
                 .foregroundStyle(PetTheme.deep.opacity(region.available || isBig ? 1 : 0.72))
 
-            if !region.available && !isBig {
+            if !region.available && !isBig && !compact {
                 Text("建设中")
                     .font(.system(size: 6.5, weight: .semibold))
                     .foregroundStyle(PetTheme.deep.opacity(0.4))
             }
         }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 4)
+        .padding(.horizontal, compact ? 5 : 7)
+        .padding(.vertical, compact ? 3 : 4)
         .background(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .fill(Color(red: 1.0, green: 0.98, blue: 0.93).opacity(0.94))
