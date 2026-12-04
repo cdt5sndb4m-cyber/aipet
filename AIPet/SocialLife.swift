@@ -292,6 +292,11 @@ final class SocialFeedStore: ObservableObject {
         }
     }
 
+    /// 小镇上的所有人都过日子，不要求她刚好在“出场阵容”里。
+    private var townCast: [String] {
+        CharacterCatalog.all.filter { !$0.locked }.map(\.id)
+    }
+
     func generateIfDue(at date: Date = .now) {
         if let last = events.first, date.timeIntervalSince(last.date) < 600 { return }
         _ = generate(at: date)
@@ -299,7 +304,7 @@ final class SocialFeedStore: ObservableObject {
 
     @discardableResult
     func generate(at date: Date = .now) -> SocialEvent? {
-        let lineup = PetStore.load().lineup
+        let lineup = townCast
         let awake = lineup.filter { CharacterDay.isAwake($0, at: date) }
         guard awake.count >= 2 else { return nil }
 
@@ -414,7 +419,7 @@ final class SocialFeedStore: ObservableObject {
     }
 
     private func seed() {
-        let lineup = PetStore.load().lineup
+        let lineup = townCast
         guard lineup.count >= 2 else { return }
         let seeds: [(String, String, SocialEventKind, Int, Int)] = [
             ("doubao", "gemini", .shopping, 1, 16),

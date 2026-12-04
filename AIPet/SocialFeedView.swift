@@ -9,7 +9,9 @@ struct SocialFeedView: View {
     @State private var petState = PetStore.load()
     @State private var now = Date()
 
-    private var lineup: [String] { petState.lineup }
+    private var lineup: [String] {
+        CharacterCatalog.all.filter { !$0.locked }.map(\.id)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
