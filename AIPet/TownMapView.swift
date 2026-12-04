@@ -1025,6 +1025,7 @@ struct TownMapView: View {
                 townName: blueprint.name,
                 blurb: areaBlurb(area),
                 facilities: facilities(in: area),
+                buildings: AreaBuildingCatalog.buildings(for: blueprint, area: area),
                 plots: plots(in: area),
                 residents: residents(in: area),
                 state: state,
@@ -1363,7 +1364,8 @@ struct TownMapView: View {
     }
 
     private func pinLabels(width: CGFloat, height: CGFloat) -> some View {
-        ForEach(blueprint.pins) { pin in
+        // 默认缩放只留片区标签，放大地图才浮出操场、图书馆这些小地标，免得糊成一片。
+        ForEach(zoom >= 1.55 ? blueprint.pins : []) { pin in
             MapPinTag(emoji: pin.emoji, text: pin.text, scale: zoom)
                 .position(x: pin.x * width, y: pin.y * height)
                 .allowsHitTesting(false)
@@ -1630,6 +1632,7 @@ private struct TownAreaPanel: View {
     let townName: String
     let blurb: String
     let facilities: [TownFacility]
+    let buildings: [AreaBuilding]
     let plots: [TownPlot]
     let residents: [MapResident]
     let state: PetState
@@ -1638,6 +1641,8 @@ private struct TownAreaPanel: View {
     var onPlot: (String) -> Void
     var onHideLabels: () -> Void
     var onClose: () -> Void
+
+    @State private var expandedBuildingID: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -1674,35 +1679,62 @@ private struct TownAreaPanel: View {
                         .lineSpacing(3)
                         .foregroundStyle(PetTheme.deep.opacity(0.72))
 
-                    if !facilities.isEmpty {
-                        section("这片有什么") {
-                            ForEach(facilities) { facility in
-                                Button {
-                                    onFacility(facility.id)
-                                } label: {
+                    if !buildings.isEmpty {
+                        section("建筑") {
+                            ForEach(buildings) { building in
+                                let expanded = expandedBuildingID == building.id
+                                VStack(alignment: .leading, spacing: 5) {
                                     HStack(spacing: 9) {
-                                        Text(facility.kind.emoji)
+                                        Text(building.emoji)
                                             .font(.system(size: 15))
                                             .frame(width: 24)
                                         VStack(alignment: .leading, spacing: 1) {
-                                            Text(facility.name)
+                                            Text(building.name)
                                                 .font(.system(size: 12, weight: .semibold))
                                                 .foregroundStyle(PetTheme.deep)
-                                            Text("\(facility.kind.shortTitle) · \(facility.hoursText)")
+                                            Text(building.kind)
                                                 .font(.system(size: 8.5))
                                                 .foregroundStyle(PetTheme.deep.opacity(0.45))
                                         }
                                         Spacer()
-                                        Image(systemName: "chevron.right")
+                                        Image(systemName: expanded ? "chevron.up" : "chevron.down")
                                             .font(.system(size: 8, weight: .bold))
-                                            .foregroundStyle(PetTheme.deep.opacity(0.25))
+                                            .foregroundStyle(PetTheme.deep.opacity(0.28))
                                     }
-                                    .padding(.horizontal, 11)
-                                    .padding(.vertical, 9)
-                                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(.white.opacity(0.82)))
+
+                                    if expanded {
+                                        Text(building.detail)
+                                            .font(.system(size: 10.5))
+                                            .lineSpacing(2)
+                                            .foregroundStyle(PetTheme.deep.opacity(0.65))
+                                            .fixedSize(horizontal: false, vertical: true)
+
+                                        if let facility = facility(for: building) {
+                                            Button {
+                                                onFacility(facility.id)
+                                            } label: {
+                                                HStack(spacing: 3) {
+                                                    Text("看设施详情")
+                                                    Image(systemName: "arrow.up.right")
+                                                        .font(.system(size: 6.5, weight: .bold))
+                                                }
+                                                .font(.system(size: 9, weight: .semibold))
+                                                .foregroundStyle(PetTheme.mid)
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
+                                    }
                                 }
-                                .buttonStyle(.plain)
+                                .padding(.horizontal, 11)
+                                .padding(.vertical, 9)
+                                .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(.white.opacity(0.82)))
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    withAnimation(.easeOut(duration: 0.18)) {
+                                        expandedBuildingID = expanded ? nil : building.id
+                                    }
+                                }
                             }
                         }
                     }
@@ -1793,6 +1825,11 @@ private struct TownAreaPanel: View {
             }
         }
         .background(Color(red: 0.975, green: 0.98, blue: 1.0))
+    }
+
+    private func facility(for building: AreaBuilding) -> TownFacility? {
+        guard let name = building.facilityName else { return nil }
+        return facilities.first { $0.name == name }
     }
 
     private func plotStatus(_ plot: TownPlot) -> String {
