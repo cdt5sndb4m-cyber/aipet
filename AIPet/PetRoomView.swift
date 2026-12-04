@@ -938,25 +938,44 @@ private struct RoomLayout {
     func centerX(_ unit: CGFloat) -> CGFloat { left(unit) + petW / 2 }
 }
 
-/// 把 6 格横向动作条裁成单帧播放，避免整张条被当成一个小人
+/// 把 6 格横向动作条在内存里裁成单帧，避免整张条被当成一个小人、也避免偏移裁切在真机上错位
+final class WalkSpriteCache {
+    static let shared = WalkSpriteCache()
+    private var cache: [String: [UIImage]] = [:]
+
+    func frames(_ name: String, count: Int = 6) -> [UIImage] {
+        if let hit = cache[name] { return hit }
+        guard let image = UIImage(named: name), let cg = image.cgImage, cg.width >= count else { return [] }
+        let frameW = cg.width / count
+        let frameH = cg.height
+        var out: [UIImage] = []
+        for index in 0..<count {
+            let rect = CGRect(x: index * frameW, y: 0, width: frameW, height: frameH)
+            if let part = cg.cropping(to: rect) {
+                out.append(UIImage(cgImage: part, scale: image.scale, orientation: .up))
+            }
+        }
+        cache[name] = out
+        return out
+    }
+}
+
 struct WalkStripView: View {
     let name: String
     let frame: Int
     let height: CGFloat
 
-    private let frameCount = 6
-    private let frameAspect: CGFloat = 90.0 / 110.0
-
     var body: some View {
-        let frameW = height * frameAspect
-        let totalW = frameW * CGFloat(frameCount)
-
-        Image(name)
-            .resizable()
-            .interpolation(.none)
-            .frame(width: totalW, height: height, alignment: .leading)
-            .offset(x: -CGFloat(frame % frameCount) * frameW)
-            .frame(width: frameW, height: height, alignment: .leading)
-            .clipped()
+        let frames = WalkSpriteCache.shared.frames(name)
+        if frames.isEmpty {
+            Color.clear
+        } else {
+            Image(uiImage: frames[frame % frames.count])
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                .frame(height: height)
+                .clipped()
+        }
     }
 }
