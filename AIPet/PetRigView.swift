@@ -7,6 +7,9 @@ import Foundation
 /// 小鲸的 2D 分层骨骼。所有层共用 627×941 的画布，
 /// 每个部件按自己的关节锚点旋转，叠出呼吸、眨眼、摆尾、抬手。
 enum PetRigAssets {
+    /// 2D 分层骨骼收益太低，先关掉入口；代码和素材保留，以后想开再改回 true。
+    static let isEnabled = false
+
     static func hasRig(_ base: String) -> Bool {
         UIImage(named: "\(base)_rig_body") != nil
     }

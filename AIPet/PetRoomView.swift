@@ -1172,7 +1172,7 @@ struct PetRoomView: View {
         let skin = state.skins[state.selectedID]
         let base = PetSkinCatalog.base(state.selectedID, skin: skin)
         // 小鲸的 idle/happy 用分层骨骼接管；像素模式和其他姿势继续用整张立绘
-        let rigActive = !pixel && (mood == .idle || mood == .happy) && PetRigAssets.hasRig(base)
+        let rigActive = PetRigAssets.isEnabled && !pixel && (mood == .idle || mood == .happy) && PetRigAssets.hasRig(base)
         let asset = assetName(id: state.selectedID, mood: mood)
         // 不同姿势的立绘画布宽度不一样（挥手、困倦会宽很多）。统一按高度缩放，
         // 再给宽度留 1.35 倍余量，换姿势时人才不会突然缩一圈。
