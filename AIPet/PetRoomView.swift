@@ -31,6 +31,19 @@ final class PetRoomModel: ObservableObject {
     @Published var sleeping = false
     @Published var isNight = false
 
+    // 同伴：位置、朝向、临时表情、是否在挪动
+    @Published var partnerX: [String: CGFloat] = [:]
+    @Published var partnerFacing: [String: Int] = [:]
+    @Published var partnerMood: [String: PetMood] = [:]
+    @Published var partnerMoving: Set<String> = []
+
+    /// 碰撞半宽，按地板可用宽度归一化
+    let heroHalf: CGFloat = 0.052
+    let partnerHalf: CGFloat = 0.05
+
+    private var crowdTask: Task<Void, Never>?
+    private var partnerIDs: [String] = []
+
     /// 小窝固定在地板左侧
     let cushionX: CGFloat = 0.12
 
@@ -272,7 +285,7 @@ final class PetRoomModel: ObservableObject {
     }
 
     func dragChanged(dx: CGFloat, dy: CGFloat) {
-        x = min(0.92, max(0.08, x + dx))
+        x = heroSpot(min(0.92, max(0.08, x + dx)))
         lift = max(0, -dy)
         stretch = 1 + min(0.06, lift / 500)
     }
@@ -370,11 +383,85 @@ final class PetRoomModel: ObservableObject {
         status = "在发呆"
     }
 
+    // MARK: 同伴（碰撞 + 自主小动作）
+
+    /// 同步出场阵容，给新角色安排站位
+    func syncPartners(_ ids: [String]) {
+        let trimmed = Array(ids.prefix(2))
+        partnerIDs = trimmed
+        for (index, id) in trimmed.enumerated() where partnerX[id] == nil {
+            partnerX[id] = index == 0 ? 0.05 : 0.95
+            partnerFacing[id] = index == 0 ? 1 : -1
+        }
+        partnerX = partnerX.filter { trimmed.contains($0.key) }
+        partnerFacing = partnerFacing.filter { trimmed.contains($0.key) }
+        partnerMood = partnerMood.filter { trimmed.contains($0.key) }
+        startCrowdIfNeeded()
+    }
+
+    private func startCrowdIfNeeded() {
+        guard crowdTask == nil else { return }
+        crowdTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: UInt64(Double.random(in: 4.5...9) * 1_000_000_000))
+                guard !Task.isCancelled, let self else { return }
+                guard let id = self.partnerIDs.randomElement() else { continue }
+                await self.partnerAct(id)
+            }
+        }
+    }
+
+    /// 同伴自己找点事做：挪个位置，或者原地蹦一下 / 换个表情
+    private func partnerAct(_ id: String) async {
+        guard let from = partnerX[id] else { return }
+        if Int.random(in: 0..<10) < 6 {
+            let target = freeSpot(near: CGFloat.random(in: 0.05...0.95), for: id)
+            guard abs(target - from) > 0.04 else { return }
+            partnerMoving.insert(id)
+            partnerFacing[id] = target > from ? 1 : -1
+            let duration = max(0.9, Double(abs(target - from) / 0.11))
+            withAnimation(.linear(duration: duration)) { partnerX[id] = target }
+            try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
+            partnerMoving.remove(id)
+        } else {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                partnerMood[id] = Bool.random() ? .happy : .dizzy
+            }
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            withAnimation(.easeInOut(duration: 0.2)) { partnerMood[id] = nil }
+        }
+    }
+
+    /// 给同伴找一个不和主角、其他同伴重叠的落点
+    private func freeSpot(near candidate: CGFloat, for id: String) -> CGFloat {
+        var spot = min(0.95, max(0.05, candidate))
+        var blockers: [(CGFloat, CGFloat)] = [(x, heroHalf + partnerHalf)]
+        for (other, px) in partnerX where other != id {
+            blockers.append((px, partnerHalf * 2))
+        }
+        for (blocker, gap) in blockers where abs(spot - blocker) < gap {
+            spot = blocker + (spot >= blocker ? gap : -gap)
+        }
+        return min(0.95, max(0.05, spot))
+    }
+
+    /// 主角的落点：不能挤进其他角色身体里
+    func heroSpot(_ target: CGFloat) -> CGFloat {
+        var spot = min(0.9, max(0.1, target))
+        for (_, px) in partnerX {
+            let gap = heroHalf + partnerHalf
+            if abs(spot - px) < gap {
+                spot = px + (spot >= px ? gap : -gap)
+            }
+        }
+        return min(0.9, max(0.1, spot))
+    }
+
     // MARK: 基础动作
 
     /// 走到某个归一化位置。返回 false 表示中途被打断
     private func walk(to target: CGFloat, fast: Bool) async -> Bool {
-        let destination = min(0.9, max(0.1, target))
+        let destination = heroSpot(target)
         let distance = abs(destination - x)
         guard distance > 0.015 else { return !Task.isCancelled }
 
@@ -581,6 +668,15 @@ struct PetRoomView: View {
         }
         .frame(height: 352)
         .shadow(color: PetTheme.mid.opacity(model.isNight ? 0.28 : 0.16), radius: 26, y: 14)
+        .onAppear {
+            model.syncPartners(state.lineup.filter { $0 != state.selectedID })
+        }
+        .onChange(of: state.lineup) { _, lineup in
+            model.syncPartners(lineup.filter { $0 != state.selectedID })
+        }
+        .onChange(of: state.selectedID) { _, _ in
+            model.syncPartners(state.lineup.filter { $0 != state.selectedID })
+        }
     }
 
     // MARK: 场景
@@ -749,22 +845,25 @@ struct PetRoomView: View {
     // MARK: 角色
 
     private func partners(_ l: RoomLayout) -> some View {
-        let others = state.lineup.filter { $0 != state.selectedID }
+        let others = Array(state.lineup.filter { $0 != state.selectedID }.prefix(2))
         let height = l.petH * 0.52
 
-        return ForEach(Array(others.prefix(2).enumerated()), id: \.element) { index, id in
+        return ForEach(Array(others.enumerated()), id: \.element) { index, id in
+            let px = model.partnerX[id] ?? (index == 0 ? 0.05 : 0.95)
             PartnerFigure(
-                asset: assetName(id: id, mood: state.mood(id)),
+                asset: assetName(id: id, mood: model.partnerMood[id] ?? state.mood(id)),
                 name: state.name(of: id),
                 height: height,
                 pixel: pixel,
                 isNight: model.isNight,
-                delay: Double(index) * 1.1
+                delay: Double(index) * 1.1,
+                facing: model.partnerFacing[id] ?? (index == 0 ? 1 : -1),
+                moving: model.partnerMoving.contains(id)
             )
             .contentShape(Rectangle())
             .onTapGesture { onTapPartner(id) }
             .position(
-                x: l.centerX(index == 0 ? 0.02 : 0.98),
+                x: l.centerX(px),
                 y: l.floorY - height / 2 - 4
             )
         }
@@ -1063,6 +1162,8 @@ private struct PartnerFigure: View {
     let pixel: Bool
     let isNight: Bool
     let delay: Double
+    var facing: Int = 1
+    var moving: Bool = false
 
     @State private var sway = false
 
@@ -1072,9 +1173,10 @@ private struct PartnerFigure: View {
                 .resizable()
                 .interpolation(pixel ? .none : .medium)
                 .scaledToFit()
+                .scaleEffect(x: facing >= 0 ? 1 : -1, y: 1)
                 .frame(height: height)
-                .offset(y: sway ? -3 : 0.5)
-                .rotationEffect(.degrees(sway ? 1.3 : -1.3))
+                .offset(y: moving ? (sway ? -4 : -1) : (sway ? -3 : 0.5))
+                .rotationEffect(.degrees(sway ? (moving ? 2.0 : 1.3) : (moving ? -2.0 : -1.3)))
 
             Text(name)
                 .font(.system(size: 8, weight: .medium))
