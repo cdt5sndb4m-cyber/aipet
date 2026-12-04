@@ -70,6 +70,8 @@ enum QuestKind: String, Codable {
     case pat
     case game
     case bath
+    /// 在房间舞台里陪她做点小事（点小窝、窗户、书架、挂钟）
+    case room
 }
 
 struct CareQuest: Identifiable, Hashable {
@@ -86,7 +88,8 @@ enum QuestCatalog {
         CareQuest(id: "q_feed", title: "喂她吃点东西", icon: "🍙", target: 3, reward: 30, kind: .feed),
         CareQuest(id: "q_pat", title: "摸摸头 5 次", icon: "🤚", target: 5, reward: 25, kind: .pat),
         CareQuest(id: "q_game", title: "陪她玩一局猜拳", icon: "✊", target: 1, reward: 35, kind: .game),
-        CareQuest(id: "q_bath", title: "给她洗个澡", icon: "🛁", target: 1, reward: 20, kind: .bath)
+        CareQuest(id: "q_bath", title: "给她洗个澡", icon: "🛁", target: 1, reward: 20, kind: .bath),
+        CareQuest(id: "q_room", title: "在房间里陪她 3 次", icon: "🛋️", target: 3, reward: 20, kind: .room)
     ]
 }
 
@@ -165,6 +168,7 @@ struct CareProgress: Codable {
         case .pat: pats += amount
         case .game: games += amount
         case .bath: baths += amount
+        case .room: break
         }
         for quest in QuestCatalog.daily where quest.kind == kind {
             let current = questProgress[quest.id] ?? 0

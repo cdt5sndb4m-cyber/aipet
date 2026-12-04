@@ -200,6 +200,11 @@ struct PetState: Codable, Equatable, Sendable {
         characters[id, default: CharacterState()].play()
     }
 
+    /// 房间里的陪伴行为给一点经验（不刷新 lastInteraction，避免影响心情判定）
+    mutating func gainExp(_ amount: Int, id: String) {
+        characters[id, default: CharacterState()].gainExp(amount)
+    }
+
     mutating func rename(_ id: String, to newName: String, owner: String? = nil) {
         let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         if name.isEmpty {

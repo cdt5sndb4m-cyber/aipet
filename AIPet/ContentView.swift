@@ -264,6 +264,9 @@ struct ContentView: View {
             onTapPartner: { id in switchHero(id) },
             onTapFloor: { unit in
                 room.walkTo(unit)
+            },
+            onRoomMoment: { place in
+                roomMoment(place)
             }
         )
     }
@@ -630,6 +633,30 @@ struct ContentView: View {
             showToast("好吃！经验 +12")
         }
         syncStage()
+    }
+
+    /// 房间家具互动：计入每日「在房间里陪她」任务，前 3 次每天加一点经验和金币
+    private func roomMoment(_ place: String) {
+        let quest = QuestCatalog.daily.first { $0.kind == .room }
+        let before = quest.map { care.progress($0) } ?? 0
+        let target = quest?.target ?? 3
+        let rewarded = before < target
+
+        if rewarded {
+            state = PetStore.update { current in
+                current.gainExp(2, id: current.selectedID)
+            }
+        }
+
+        let name = state.heroName
+        care = CareStore.update { progress in
+            progress.bump(.room)
+            if rewarded {
+                progress.coins += 1
+                progress.addDiary("在\(place)边陪了一会儿\(name)")
+            }
+        }
+        PetDirector.shared.sync(state)
     }
 
     /// 摸摸 C 位：戳她、按按钮、锁屏上点，都走这一条
