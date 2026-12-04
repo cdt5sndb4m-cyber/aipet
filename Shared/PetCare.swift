@@ -101,6 +101,77 @@ enum QuestCatalog {
     ]
 }
 
+// MARK: - 每周目标
+
+enum WeeklyQuestKind: String, Codable {
+    case task
+    case checkin
+    case wish
+}
+
+struct WeeklyQuest: Identifiable {
+    let id: String
+    let title: String
+    let icon: String
+    let target: Int
+    let reward: Int
+    let kind: WeeklyQuestKind
+}
+
+enum WeeklyQuestCatalog {
+    static let all: [WeeklyQuest] = [
+        WeeklyQuest(id: "w_task", title: "完成 8 个今日任务", icon: "📋",
+                    target: 8, reward: 80, kind: .task),
+        WeeklyQuest(id: "w_checkin", title: "本周签到 3 天", icon: "📅",
+                    target: 3, reward: 60, kind: .checkin),
+        WeeklyQuest(id: "w_wish", title: "实现 2 个心愿", icon: "🎁",
+                    target: 2, reward: 100, kind: .wish)
+    ]
+}
+
+/// 周目标按 ISO 周存进度，周一 0 点自动换一页；不碰旧存档。
+enum WeeklyQuestStore {
+    static func weekKey(_ date: Date = .now) -> String {
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.firstWeekday = 2
+        let parts = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
+        let year = parts.yearForWeekOfYear ?? 0
+        let week = parts.weekOfYear ?? 0
+        return String(format: "%04d-W%02d", year, week)
+    }
+
+    private static func key(_ suffix: String) -> String {
+        "pet.weekly.\(weekKey()).\(suffix)"
+    }
+
+    private static func claimed() -> [String] {
+        UserDefaults.standard.stringArray(forKey: key("claimed")) ?? []
+    }
+
+    static func progress(_ kind: WeeklyQuestKind) -> Int {
+        UserDefaults.standard.integer(forKey: key(kind.rawValue))
+    }
+
+    static func bump(_ kind: WeeklyQuestKind, by amount: Int = 1) {
+        let next = progress(kind) + amount
+        UserDefaults.standard.set(next, forKey: key(kind.rawValue))
+    }
+
+    static func isClaimed(_ id: String) -> Bool {
+        claimed().contains(id)
+    }
+
+    /// 返回是否刚领到
+    @discardableResult
+    static func claim(_ quest: WeeklyQuest) -> Bool {
+        guard progress(quest.kind) >= quest.target, !isClaimed(quest.id) else { return false }
+        var ids = claimed()
+        ids.append(quest.id)
+        UserDefaults.standard.set(ids, forKey: key("claimed"))
+        return true
+    }
+}
+
 // MARK: - 存档
 
 struct CareDiary: Codable, Identifiable, Hashable {
