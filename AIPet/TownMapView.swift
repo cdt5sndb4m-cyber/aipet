@@ -571,7 +571,7 @@ struct TownMapView: View {
                 Text("海湾小镇")
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(PetTheme.deep)
-                Text("\(residentIDs.count) 位居民 · \(town.builtCount) 家店 · \(weatherLine)")
+                Text("\(residentIDs.count) 位居民 · 每人一个家 · \(weatherLine)")
                     .font(.system(size: 9.5, weight: .medium))
                     .foregroundStyle(PetTheme.deep.opacity(0.55))
             }
@@ -610,6 +610,8 @@ struct TownMapView: View {
 
     private var bottomBar: some View {
         VStack(spacing: 6) {
+            residentStrip
+
             HStack(spacing: 6) {
                 if town.isThinking {
                     ProgressView().controlSize(.mini)
@@ -637,6 +639,40 @@ struct TownMapView: View {
             .background(Capsule().fill(.white.opacity(0.66)))
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// 住户条：每家一个人，点一下就去她家。
+    private var residentStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(residentIDs, id: \.self) { id in
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        onSelect(id)
+                    } label: {
+                        VStack(spacing: 2) {
+                            Image(assetName(id))
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 28, height: 28)
+                                .background(Circle().fill(.white.opacity(0.9)))
+                                .clipShape(Circle())
+                            Text(state.name(of: id))
+                                .font(.system(size: 8, weight: .medium))
+                                .foregroundStyle(PetTheme.deep.opacity(0.75))
+                                .lineLimit(1)
+                        }
+                        .frame(width: 38)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("去\(state.name(of: id))家"))
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(.white.opacity(0.86)))
+        }
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     private func showToast(_ text: String) {
