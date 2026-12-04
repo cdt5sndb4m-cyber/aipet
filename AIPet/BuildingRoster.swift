@@ -161,16 +161,38 @@ enum BuildingRoster {
             detail = "窗口开着，桌上摞着表格和一盆小小的绿植。"
         }
 
+        let kind: RoadSpotKind = (style == .family || style == .dorm) ? .neighbor : .facility
         return RoadSpot(
             number: number,
             name: name,
-            kind: .neighbor,
+            kind: kind,
             detail: detail,
             characterID: nil,
             building: item.name,
             floor: floor,
             door: door
         )
+    }
+
+    /// 本地住户的作息：按名字稳定分到早班、晚班或夜班，夜里大多数人在家。
+    static func isHome(name: String, at hour: Int) -> Bool {
+        var rng = Seeded(seed: "resident|\(name)")
+        let shift = rng.int(4)
+        let start: Int
+        let end: Int
+        switch shift {
+        case 0: start = 8; end = 18
+        case 1: start = 10; end = 20
+        case 2: start = 7; end = 16
+        default: start = 20; end = 4
+        }
+        let working: Bool
+        if start < end {
+            working = hour >= start && hour < end
+        } else {
+            working = hour >= start || hour < end
+        }
+        return !working
     }
 
     private static func surnames(for template: TownTemplate) -> [String] {

@@ -730,6 +730,27 @@ struct BuildingView: View {
     var onChat: (String) -> Void = { _ in }
     var onClose: () -> Void = {}
 
+    @State private var now = Date()
+
+    private var hour: Int { Calendar.current.component(.hour, from: now) }
+    private var residenceUnits: [BuildingUnit] {
+        building.units.filter { $0.spot?.kind == .home || $0.spot?.kind == .neighbor }
+    }
+    private var homeCount: Int { residenceUnits.filter { unit in unit.spot.map { isAtHome($0) } ?? false }.count }
+    private var headerDetail: String {
+        let base = "\(AddressBook.cityName) · \(districtName) · \(townName) · \(building.floorCount) 层 · \(building.occupiedCount) \(unitWord)在用"
+        guard !residenceUnits.isEmpty else { return base }
+        return base + " · \(homeCount)/\(residenceUnits.count) \(unitWord)在家"
+    }
+
+    private func isAtHome(_ spot: RoadSpot) -> Bool {
+        if let id = spot.characterID {
+            return CharacterRhythmCatalog.isAtHome(id, at: now)
+        }
+        guard spot.kind == .neighbor else { return false }
+        return BuildingRoster.isHome(name: spot.name, at: hour)
+    }
+
     private var floors: [Int] {
         Array((1...max(building.floorCount, 1)).reversed())
     }
@@ -746,6 +767,7 @@ struct BuildingView: View {
             .padding(.bottom, 24)
         }
         .background(PetTheme.background.ignoresSafeArea())
+        .onAppear { now = .now }
     }
 
     private var header: some View {
@@ -760,7 +782,7 @@ struct BuildingView: View {
                 Text("\(building.roadName) · \(building.name)")
                     .font(.system(size: 17, weight: .bold, design: .rounded))
                     .foregroundStyle(PetTheme.deep)
-                Text("\(AddressBook.cityName) · \(districtName) · \(townName) · \(building.floorCount) 层 · \(building.occupiedCount) \(unitWord)在用")
+                Text(headerDetail)
                     .font(.system(size: 9.5, weight: .medium))
                     .foregroundStyle(PetTheme.deep.opacity(0.5))
             }
@@ -830,6 +852,17 @@ struct BuildingView: View {
                         .font(.system(size: 9))
                         .foregroundStyle(PetTheme.deep.opacity(0.5))
                         .lineLimit(1)
+                    if spot.kind == .home || spot.kind == .neighbor {
+                        let home = isAtHome(spot)
+                        HStack(spacing: 3) {
+                            Circle()
+                                .fill(home ? Color(red: 0.24, green: 0.62, blue: 0.36) : PetTheme.deep.opacity(0.22))
+                                .frame(width: 4.5, height: 4.5)
+                            Text(home ? "在家" : "出门了")
+                                .font(.system(size: 8.5, weight: .medium))
+                                .foregroundStyle(home ? Color(red: 0.22, green: 0.52, blue: 0.32) : PetTheme.deep.opacity(0.35))
+                        }
+                    }
                 }
 
                 Spacer(minLength: 0)
@@ -842,6 +875,10 @@ struct BuildingView: View {
                     Image(systemName: "person.2.fill")
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(PetTheme.deep.opacity(0.25))
+                } else if spot.kind == .facility {
+                    Image(systemName: "building.columns.fill")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(PetTheme.deep.opacity(0.22))
                 }
             }
             .padding(9)
