@@ -265,7 +265,10 @@ final class TownMapModel: ObservableObject {
             simNames[id] = CharacterCatalog.profile(id)?.name ?? id
         }
         let shops = shopSpecs()
-        TownSimEngine.catchUp(&sim, weather: self.weather, names: simNames, shops: shops)
+        let birthdays = Dictionary(uniqueKeysWithValues: CharacterCatalog.all.map {
+            ($0.id, DossierCatalog.dossier($0.id).birthday)
+        })
+        TownSimEngine.catchUp(&sim, weather: self.weather, names: simNames, shops: shops, birthdays: birthdays)
         if firstOpen {
             sim.lastReportDay = TownSimEngine.dayKey(.now)
             TownSimStore.save(sim)

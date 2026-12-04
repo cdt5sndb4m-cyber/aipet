@@ -469,7 +469,7 @@ enum TownSimEngine {
 
     /// 补算离开期间的世界。返回是否有新的日报内容。
     @discardableResult
-    static func catchUp(_ state: inout TownSimState, now: Date = .now, weather: TownWeather, names: [String: String], shops: [TownShopSpec] = []) -> Bool {
+    static func catchUp(_ state: inout TownSimState, now: Date = .now, weather: TownWeather, names: [String: String], shops: [TownShopSpec] = [], birthdays: [String: String] = [:]) -> Bool {
         let residents = ids()
         guard !residents.isEmpty else { return false }
 
@@ -520,6 +520,7 @@ enum TownSimEngine {
                        text: weatherLine(weather, at: cursor, residents: residents, names: names),
                        participants: [])
                 dayEventCount += 1
+                appendDayMarkers(&state, at: cursor, birthdays: birthdays, names: names)
             }
 
             simulateBucket(&state, at: cursor, weather: weather, residents: residents,
@@ -545,6 +546,42 @@ enum TownSimEngine {
         state.events = Array(state.events.suffix(maxEvents))
         TownSimStore.save(state)
         return state.events.count > hadEventsBefore
+    }
+
+    // MARK: 日子里的节点
+
+    private static func appendDayMarkers(_ state: inout TownSimState, at date: Date,
+                                         birthdays: [String: String], names: [String: String]) {
+        let dayNo = dayIndex(from: state.firstDay, to: date)
+        if let line = milestoneLine(dayNo) {
+            append(&state, kind: .milestone, at: date, text: line, participants: [])
+        }
+
+        guard !birthdays.isEmpty else { return }
+        let parts = calendar.dateComponents([.month, .day], from: date)
+        for (id, birthday) in birthdays {
+            guard let (month, day) = parseBirthday(birthday),
+                  month == parts.month, day == parts.day else { continue }
+            append(&state, kind: .milestone, at: date,
+                   text: "今天是\(names[id] ?? "有人")的生日，傍晚大家会去她家坐一会儿",
+                   participants: [id])
+        }
+    }
+
+    private static func milestoneLine(_ day: Int) -> String? {
+        switch day {
+        case 7: return "你搬来第 7 天，小镇在广场办了个小集市"
+        case 30: return "你搬来第 30 天，晚上海边放了烟花"
+        case 100: return "你搬来第 100 天，大家在广场拍了张合影"
+        default: return nil
+        }
+    }
+
+    private static func parseBirthday(_ text: String) -> (Int, Int)? {
+        let parts = text.replacingOccurrences(of: " ", with: "")
+            .split(whereSeparator: { $0 == "月" || $0 == "日" })
+        guard parts.count >= 2, let month = Int(parts[0]), let day = Int(parts[1]) else { return nil }
+        return (month, day)
     }
 
     // MARK: 单格推进
