@@ -6,101 +6,38 @@ struct PetLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: PetActivityAttributes.self) { context in
             LockScreenPetView(context: context)
-                .activityBackgroundTint(PetTheme.deep.opacity(0.92))
+                .activityBackgroundTint(Color.black.opacity(0.92))
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.trailing) {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(context.attributes.title)
-                            .font(.caption.bold())
-                            .lineLimit(1)
-                        Text("Lv.\(context.state.level) · \(context.state.stage.pose.label)")
-                            .font(.system(size: 9))
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.trailing, 4)
-                }
-
-                DynamicIslandExpandedRegion(.center) {
-                    Text(context.state.message)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-
+                // 长按展开：一整条横幅，左边小人在动，右边是 hello + 日期 + 位置天气
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 3) {
-                        PetStageView(
-                            characterID: self.heroID(context),
+                    VStack(spacing: 7) {
+                        PetGreetingBanner(
+                            characterID: heroID(context),
                             stage: context.state.stage,
-                            height: 64
+                            place: context.state.place,
+                            weatherEmoji: context.state.weatherEmoji,
+                            tempLow: context.state.tempLow,
+                            tempHigh: context.state.tempHigh,
+                            petHeight: 56
                         )
-                        .padding(.horizontal, 2)
 
-                        HStack(spacing: 7) {
-                            Text(timerInterval: context.state.remaining, countsDown: true)
-                                .monospacedDigit()
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.9))
-                                .frame(width: 42, alignment: .leading)
-
-                            Text("专注 \(context.state.focusMinutes) 分钟")
-                                .font(.system(size: 9))
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-
-                            Spacer(minLength: 2)
-
-                            Button(intent: PetFeedIntent()) {
-                                Image(systemName: "fork.knife")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(PetTheme.sky)
-                                    .padding(.horizontal, 7)
-                                    .padding(.vertical, 3)
-                                    .background(Capsule().fill(PetTheme.sky.opacity(0.16)))
-                            }
-                            .buttonStyle(.plain)
-
-                            Button(intent: PetPatIntent()) {
-                                Image(systemName: "hand.raised.fill")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(PetTheme.sky)
-                                    .padding(.horizontal, 7)
-                                    .padding(.vertical, 3)
-                                    .background(Capsule().fill(PetTheme.sky.opacity(0.16)))
-                            }
-                            .buttonStyle(.plain)
-
-                            Button(intent: PetSpeakIntent()) {
-                                HStack(spacing: 3) {
-                                    Image(systemName: "play.circle.fill")
-                                        .font(.system(size: 12))
-                                    Text("念一遍")
-                                        .font(.system(size: 9, weight: .semibold))
-                                }
-                                .foregroundStyle(PetTheme.sky)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 3)
-                                .background(Capsule().fill(PetTheme.sky.opacity(0.16)))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .padding(.horizontal, 2)
+                        PetActionChips()
                     }
+                    .padding(.top, 2)
+                    .padding(.horizontal, 2)
                 }
             } compactLeading: {
-                PixelBadge(characterID: self.heroID(context), diameter: 22)
-                    .offset(y: context.state.frame == 1 ? -1 : 1)
-                    .animation(.easeInOut(duration: 0.35), value: context.state.frame)
-                    .padding(.leading, 1)
+                // 收起来的时候也让她在胶囊里走，而不是一个圆形头像
+                CompactPet(characterID: heroID(context), stage: context.state.stage)
             } compactTrailing: {
                 Text(timerInterval: context.state.remaining, countsDown: true)
                     .monospacedDigit()
                     .font(.system(size: 12, weight: .semibold))
-                    .frame(width: 42)
+                    .frame(width: 40)
             } minimal: {
-                PixelBadge(characterID: self.heroID(context), diameter: 18)
+                CompactPet(characterID: heroID(context), stage: context.state.stage, height: 14, width: 16)
             }
             .keylineTint(PetTheme.sky)
         }
@@ -111,6 +48,148 @@ struct PetLiveActivity: Widget {
     }
 }
 
+// MARK: - 收起态的小人
+
+/// 灵动岛胶囊里的小人：整只都在，跟着舞台动作换姿势、迈步、转身，
+/// 还会在胶囊里左右溜达一小段，而不是缩成圆形头像
+struct CompactPet: View {
+    let characterID: String
+    let stage: StageState
+    var height: CGFloat = 25
+    var width: CGFloat = 46
+
+    private var assetName: String {
+        stage.pose.usesExtraArt ? "\(characterID)_px_\(stage.pose.rawValue)" : "\(characterID)_px"
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let petWidth = height * 0.82
+            let travel = max(0, geo.size.width - petWidth)
+
+            Image(assetName)
+                .resizable()
+                .interpolation(.none)
+                .scaledToFit()
+                .frame(width: petWidth, height: height)
+                .scaleEffect(x: stage.facing >= 0 ? 1 : -1, y: 1)
+                .offset(
+                    x: CGFloat(stage.x) * travel,
+                    y: stage.frame == 1 ? -1.2 : 1.2
+                )
+                .animation(.easeInOut(duration: 0.5), value: stage.x)
+                .animation(.easeInOut(duration: 0.2), value: stage.frame)
+        }
+        .frame(width: width, height: height)
+    }
+}
+
+// MARK: - hello 横幅
+
+/// 「hello 今天是 12月4日 / 当前位置 上海 天气 ☀️15-23°」
+struct PetGreetingBanner: View {
+    let characterID: String
+    let stage: StageState
+    let place: String
+    let weatherEmoji: String
+    let tempLow: Int
+    let tempHigh: Int
+    var petHeight: CGFloat = 56
+
+    private var dateText: String {
+        Date.now.formatted(.dateTime.month().day())
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            PetStageView(
+                characterID: characterID,
+                stage: stage,
+                height: petHeight,
+                showsGround: false
+            )
+            .frame(width: petHeight * 0.92)
+
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("hello")
+                        .font(.custom("Snell Roundhand", size: petHeight > 60 ? 30 : 26))
+                        .foregroundStyle(.white)
+
+                    Text("今天是 📅 \(dateText)")
+                        .font(.system(size: petHeight > 60 ? 14 : 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+
+                HStack(spacing: 9) {
+                    Text("当前位置")
+                        .foregroundStyle(.white.opacity(0.45))
+
+                    HStack(spacing: 3) {
+                        Image(systemName: "location.fill")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(Color(red: 0.36, green: 0.9, blue: 0.62))
+                        Text(place)
+                            .foregroundStyle(.white.opacity(0.85))
+                    }
+
+                    Text("天气")
+                        .foregroundStyle(.white.opacity(0.45))
+
+                    Text("\(weatherEmoji) \(tempLow)-\(tempHigh)°")
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+                .font(.system(size: 10.5))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+// MARK: - 三个小按钮
+
+struct PetActionChips: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(intent: PetFeedIntent()) {
+                chip("投喂", icon: "fork.knife")
+            }
+            .buttonStyle(.plain)
+
+            Button(intent: PetPatIntent()) {
+                chip("摸摸", icon: "hand.raised.fill")
+            }
+            .buttonStyle(.plain)
+
+            Button(intent: PetSpeakIntent()) {
+                chip("念", icon: "play.circle.fill")
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func chip(_ title: String, icon: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon)
+                .font(.system(size: 9, weight: .semibold))
+            Text(title)
+                .font(.system(size: 10, weight: .medium))
+        }
+        .foregroundStyle(.white.opacity(0.9))
+        .padding(.horizontal, 9)
+        .padding(.vertical, 4)
+        .background(Capsule().fill(.white.opacity(0.14)))
+    }
+}
+
+// MARK: - 锁屏卡
+
 private struct LockScreenPetView: View {
     let context: ActivityViewContext<PetActivityAttributes>
 
@@ -119,77 +198,75 @@ private struct LockScreenPetView: View {
     }
 
     var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        Text(context.attributes.title)
-                            .font(.subheadline.bold())
-                            .foregroundStyle(.white)
-                        Text("Lv.\(context.state.level)")
-                            .font(.system(size: 9, weight: .bold))
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .background(Capsule().fill(.white.opacity(0.18)))
-                            .foregroundStyle(.white.opacity(0.85))
-                        Spacer(minLength: 0)
-                        Text(context.state.stage.pose.label)
-                            .font(.system(size: 9))
-                            .foregroundStyle(.white.opacity(0.55))
-                    }
-                    Text(context.state.message)
-                        .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.65))
-                        .lineLimit(2)
-                }
-
-                ProgressView(timerInterval: context.state.remaining, countsDown: true) {
-                    EmptyView()
-                } currentValueLabel: {
-                    EmptyView()
-                }
-                .progressViewStyle(.circular)
-                .tint(PetTheme.sky)
-                .frame(width: 26, height: 26)
-            }
-
-            // 锁屏地方大，让她自己在地上溜达
-            PetStageView(
+        VStack(spacing: 9) {
+            PetGreetingBanner(
                 characterID: heroID,
                 stage: context.state.stage,
-                height: 96
+                place: context.state.place,
+                weatherEmoji: context.state.weatherEmoji,
+                tempLow: context.state.tempLow,
+                tempHigh: context.state.tempHigh,
+                petHeight: 62
             )
-            .padding(.horizontal, 2)
 
-            HStack(spacing: 10) {
-                ForEach(Array(context.attributes.characterIDs.prefix(3)), id: \.self) { id in
-                    PixelBadge(characterID: id, diameter: 22)
-                }
-                Spacer()
+            Text(context.state.message)
+                .font(.system(size: 10))
+                .foregroundStyle(.white.opacity(0.55))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-                Button(intent: PetFeedIntent()) {
-                    Label("投喂", systemImage: "fork.knife")
-                        .font(.system(size: 11, weight: .semibold))
-                }
-                .buttonStyle(.plain)
-                .tint(.white)
-
-                Button(intent: PetPatIntent()) {
-                    Label("摸摸", systemImage: "hand.raised.fill")
-                        .font(.system(size: 11, weight: .semibold))
-                }
-                .buttonStyle(.plain)
-                .tint(.white)
-
-                Button(intent: PetSpeakIntent()) {
-                    Label("念一遍", systemImage: "play.circle.fill")
-                        .font(.system(size: 11, weight: .semibold))
-                }
-                .buttonStyle(.plain)
-                .tint(.white)
+            HStack(spacing: 14) {
+                PetStatusBar(
+                    title: "饱食",
+                    value: context.state.fullness,
+                    tint: Color(red: 1.0, green: 0.64, blue: 0.26)
+                )
+                PetStatusBar(
+                    title: "亲密",
+                    value: context.state.affection,
+                    tint: Color(red: 1.0, green: 0.38, blue: 0.56)
+                )
             }
-            .foregroundStyle(.white.opacity(0.9))
+
+            HStack(spacing: 8) {
+                ForEach(Array(context.attributes.characterIDs.prefix(3)), id: \.self) { id in
+                    PixelBadge(characterID: id, diameter: 20)
+                }
+                Spacer(minLength: 0)
+                PetActionChips()
+            }
         }
         .padding(12)
+    }
+}
+
+private struct PetStatusBar: View {
+    let title: String
+    let value: Int
+    let tint: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                Text(title)
+                    .font(.system(size: 9))
+                    .foregroundStyle(.white.opacity(0.55))
+                Spacer(minLength: 0)
+                Text("\(value)")
+                    .font(.system(size: 9, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.85))
+            }
+
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.16))
+                    Capsule()
+                        .fill(tint.opacity(0.9))
+                        .frame(width: max(6, geo.size.width * CGFloat(value) / 100))
+                }
+            }
+            .frame(height: 5)
+        }
+        .frame(maxWidth: .infinity)
     }
 }

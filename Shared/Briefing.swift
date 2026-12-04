@@ -9,6 +9,12 @@ struct Briefing: Codable, Equatable, Sendable {
     var speakerID: String = CharacterCatalog.defaultID
     var updatedAt: Date = .distantPast
 
+    // MARK: 环境快照（灵动岛横幅用：当前位置 / 天气 / 温度区间）
+    var place: String? = nil
+    var weatherEmoji: String? = nil
+    var tempLow: Int? = nil
+    var tempHigh: Int? = nil
+
     var isFresh: Bool { Date.now.timeIntervalSince(updatedAt) < 30 * 60 }
 
     static let empty = Briefing()
@@ -43,6 +49,12 @@ enum BriefingMode: String, CaseIterable, Identifiable {
 struct WeatherFacts {
     let degree: Int
     let sky: String
+    /// 全天的温度区间，横幅上显示成「15-23°」
+    var low: Int
+    var high: Int
+    var emoji: String
+    /// 反查出来的城市名，失败时为空
+    var place: String
 }
 
 struct QuoteFacts {
@@ -120,7 +132,15 @@ enum BriefingService {
             ? await BriefingAI.polish(draft, persona: CharacterCatalog.profile(speaker)?.name ?? "小鲸")
             : draft
 
-        return Briefing(text: text, speakerID: speaker, updatedAt: .now)
+        return Briefing(
+            text: text,
+            speakerID: speaker,
+            updatedAt: .now,
+            place: weatherFacts?.place,
+            weatherEmoji: weatherFacts?.emoji,
+            tempLow: weatherFacts?.low,
+            tempHigh: weatherFacts?.high
+        )
     }
 
     /// 自动模式下按时段只挑最该说的两件事，避免灵动岛那行被截断
@@ -162,7 +182,12 @@ enum BriefingService {
             let temperature_2m: Double
             let weather_code: Int
         }
+        struct Daily: Decodable {
+            let temperature_2m_min: [Double]
+            let temperature_2m_max: [Double]
+        }
         let current: Current
+        let daily: Daily
     }
 
     static func fetchWeather() async -> WeatherFacts? {
@@ -173,21 +198,61 @@ enum BriefingService {
             URLQueryItem(name: "latitude", value: String(format: "%.3f", coordinate.latitude)),
             URLQueryItem(name: "longitude", value: String(format: "%.3f", coordinate.longitude)),
             URLQueryItem(name: "current", value: "temperature_2m,weather_code"),
+            URLQueryItem(name: "daily", value: "temperature_2m_min,temperature_2m_max"),
+            URLQueryItem(name: "forecast_days", value: "1"),
             URLQueryItem(name: "timezone", value: "auto")
         ]
         guard let url = components?.url else { return nil }
+
+        async let place = placeName(for: coordinate)
 
         do {
             var request = URLRequest(url: url)
             request.timeoutInterval = 8
             let (data, _) = try await URLSession.shared.data(for: request)
             let decoded = try JSONDecoder().decode(OpenMeteo.self, from: data)
+            let degree = Int(decoded.current.temperature_2m.rounded())
+            let low = decoded.daily.temperature_2m_min.first.map { Int($0.rounded()) } ?? degree
+            let high = decoded.daily.temperature_2m_max.first.map { Int($0.rounded()) } ?? degree
             return WeatherFacts(
-                degree: Int(decoded.current.temperature_2m.rounded()),
-                sky: weatherText(decoded.current.weather_code)
+                degree: degree,
+                sky: weatherText(decoded.current.weather_code),
+                low: min(low, high),
+                high: max(low, high),
+                emoji: weatherEmoji(decoded.current.weather_code),
+                place: await place
             )
         } catch {
             return nil
+        }
+    }
+
+    /// 反查城市名；拿不到就用「上海」兜底（和 fallbackCoordinate 对齐）
+    static func placeName(for coordinate: CLLocationCoordinate2D) async -> String {
+        let geocoder = CLGeocoder()
+        let location = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+        guard let placemark = try? await geocoder.reverseGeocodeLocation(location).first else {
+            return "上海"
+        }
+        if let city = placemark.locality, !city.isEmpty { return city }
+        if let area = placemark.administrativeArea, !area.isEmpty { return area }
+        return "上海"
+    }
+
+    /// 天气码 → 横幅上的小图标
+    static func weatherEmoji(_ code: Int) -> String {
+        switch code {
+        case 0: return "☀️"
+        case 1, 2: return "🌤"
+        case 3: return "☁️"
+        case 45, 48: return "🌫"
+        case 51...57: return "🌦"
+        case 61...67: return "🌧"
+        case 71...77: return "❄️"
+        case 80...82: return "🌦"
+        case 85, 86: return "🌨"
+        case 95...99: return "⛈"
+        default: return "🌤"
         }
     }
 

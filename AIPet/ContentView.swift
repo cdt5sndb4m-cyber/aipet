@@ -21,16 +21,8 @@ struct ContentView: View {
     @State private var tapTimes: [Date] = []
     @State private var showSplash = true
     @AppStorage("pet.soundOn") private var soundOn = true
+    @AppStorage("pet.voiceID") private var voiceID = ""
 
-    /// 当前该播哪套动作
-    private var heroAction: String {
-        switch heroMood {
-        case .eating: return "eat"
-        case .sleeping, .sleepy: return "sleep"
-        case .happy: return "wave"
-        default: return "idle"
-        }
-    }
 
     private var heroMood: PetMood {
         if let tempMood { return tempMood }
@@ -197,10 +189,20 @@ struct ContentView: View {
 
         return ZStack(alignment: .bottom) {
             ForEach(Array(others.prefix(2).enumerated()), id: \.element) { index, id in
-                PetAvatar(characterID: id, mood: state.mood(id), pixel: state.pixelMode)
-                    .frame(height: 176)
-                    .offset(x: index == 0 ? -94 : 94, y: 2)
-                    .opacity(0.95)
+                VStack(spacing: 2) {
+                    PetAvatar(characterID: id, mood: state.mood(id), pixel: state.pixelMode)
+                        .frame(height: 176)
+                    Text(state.name(of: id))
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(PetTheme.deep.opacity(0.45))
+                }
+                .offset(x: index == 0 ? -94 : 94, y: 2)
+                .opacity(0.95)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    switchHero(id)
+                }
             }
 
             Group {
@@ -317,6 +319,32 @@ struct ContentView: View {
                     }
                     Toggle("自动朗读", isOn: speakBinding)
                     Toggle("端上模型润色", isOn: aiBinding)
+                    Divider()
+                    Menu {
+                        Button {
+                            voiceID = ""
+                            showToast("音色已改成自动分配")
+                        } label: {
+                            Label("自动（按角色分配）", systemImage: voiceID.isEmpty ? "checkmark.circle.fill" : "circle")
+                        }
+                        ForEach(PetVoiceCatalog.chineseVoices) { option in
+                            Button {
+                                voiceID = option.id
+                                voice.speak("我是\(state.heroName)，今天也一起加油吧。", as: state.selectedID)
+                            } label: {
+                                Label("\(option.name) · \(option.quality)", systemImage: voiceID == option.id ? "checkmark.circle.fill" : "circle")
+                            }
+                        }
+                        Divider()
+                        Button {
+                            voiceID = ""
+                            voice.speak("我是\(state.heroName)，今天天气不错，要不要出去走走？", as: state.selectedID)
+                        } label: {
+                            Label("试听自动音色", systemImage: "waveform")
+                        }
+                    } label: {
+                        Label("音色", systemImage: "music.mic")
+                    }
                 } label: {
                     HStack(spacing: 3) {
                         Image(systemName: currentMode.icon)
@@ -378,6 +406,11 @@ struct ContentView: View {
                 }
                 .buttonStyle(.plain)
             }
+
+            Text("想更好听：设置 → 辅助功能 → 朗读内容 → 声音 → 中文，下载“增强”音质后回这里选。")
+                .font(.system(size: 9))
+                .foregroundStyle(PetTheme.deep.opacity(0.32))
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(16)
         .background(
@@ -395,12 +428,12 @@ struct ContentView: View {
                     .font(.caption.bold())
                     .foregroundStyle(PetTheme.deep.opacity(0.6))
                 Spacer()
-                Text("\(state.lineup.count)/\(PetState.maxLineup) · 点卡片换主位")
+                Text("阵容 \(state.lineup.count)/\(PetState.maxLineup) · 点立绘换主位")
                     .font(.system(size: 10))
                     .foregroundStyle(PetTheme.deep.opacity(0.4))
             }
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 62), spacing: 10)], spacing: 10) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 80), spacing: 10)], spacing: 12) {
                 ForEach(CharacterCatalog.all) { profile in
                     characterThumb(profile)
                 }
@@ -414,74 +447,82 @@ struct ContentView: View {
         let inLineup = state.lineup.contains(profile.id)
         let locked = profile.locked
 
-        return ZStack(alignment: .topTrailing) {
-            VStack(spacing: 3) {
-                Image(state.pixelMode ? profile.pixelBody : profile.asset(for: .idle))
-                    .resizable()
-                    .interpolation(state.pixelMode ? .none : .medium)
-                    .scaledToFit()
-                    .frame(height: 54)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
-                    .opacity(locked ? 0.42 : 1)
-                    .background(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(.white.opacity(isHero ? 0.92 : 0.5))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(isHero ? profile.tint.opacity(0.55) : Color.clear, lineWidth: 1.6)
-                    )
-
-                Text(state.name(of: profile.id))
-                    .font(.system(size: 10, weight: isHero ? .bold : .regular))
-                    .foregroundStyle(PetTheme.deep.opacity(isHero ? 0.9 : 0.55))
-                    .lineLimit(1)
-            }
-            .contentShape(Rectangle())
-            .onTapGesture {
+        return VStack(spacing: 5) {
+            Button {
                 guard !locked else {
-                    showToast("小豆的动作还在做，先锁着")
+                    showToast("小豆还在做动作，先锁着")
                     return
                 }
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                    state = PetStore.update { $0.focus(profile.id) }
-                }
-                PetDirector.shared.sync(state)
-                if activity != nil {
-                    Task { await restartCompanion() }
-                }
-                showToast("换到 \(state.name(of: profile.id)) 了")
-            }
+                switchHero(profile.id)
+            } label: {
+                ZStack(alignment: .topTrailing) {
+                    Image(state.pixelMode ? profile.pixelBody : profile.asset(for: .idle))
+                        .resizable()
+                        .interpolation(state.pixelMode ? .none : .medium)
+                        .scaledToFit()
+                        .frame(height: 56)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 7)
+                        .opacity(locked ? 0.4 : 1)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(.white.opacity(isHero ? 0.95 : 0.5))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .stroke(isHero ? profile.tint : Color.clear, lineWidth: isHero ? 2 : 0)
+                        )
 
-            if locked {
-                Image(systemName: "lock.fill")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(.white)
-                    .padding(4)
-                    .background(Circle().fill(Color.gray.opacity(0.65)))
-                    .offset(x: 3, y: -3)
+                    if locked {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(4)
+                            .background(Circle().fill(Color.gray.opacity(0.7)))
+                            .padding(4)
+                    } else if isHero {
+                        Text("主位")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(profile.tint))
+                            .padding(4)
+                    }
+                }
             }
+            .buttonStyle(.plain)
+
+            Text(state.name(of: profile.id))
+                .font(.system(size: 11, weight: isHero ? .bold : .regular))
+                .foregroundStyle(PetTheme.deep.opacity(isHero ? 0.92 : 0.55))
+                .lineLimit(1)
 
             Button {
-                guard !locked else {
-                    showToast("小豆的动作还在做，先锁着")
+                guard !locked else { return }
+                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                if !inLineup && state.lineup.count >= PetState.maxLineup {
+                    showToast("阵容满了，先移出一位")
                     return
                 }
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
                     state = PetStore.update { $0.toggleLineup(profile.id) }
                 }
+                if activity != nil { Task { await restartCompanion() } }
             } label: {
-                Image(systemName: inLineup ? "checkmark.circle.fill" : "plus.circle.fill")
-                    .font(.system(size: 15))
-                    .symbolRenderingMode(.palette)
-                    .foregroundStyle(inLineup ? profile.tint : Color.gray.opacity(0.35), Color.white)
+                Text(locked ? "未解锁" : (inLineup ? "已加入" : "＋加入"))
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(locked ? Color.gray : (inLineup ? profile.tint : PetTheme.deep.opacity(0.5)))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(.white.opacity(inLineup ? 0.95 : 0.55)))
+                    .overlay(Capsule().stroke(inLineup ? profile.tint.opacity(0.5) : Color.clear, lineWidth: 1))
             }
             .buttonStyle(.plain)
-            .offset(x: 3, y: -3)
+            .disabled(locked)
         }
-        .frame(width: 74)
+        .frame(width: 80)
     }
 
     // MARK: - 状态
@@ -598,6 +639,19 @@ struct ContentView: View {
         showEditor = true
     }
 
+    /// 换主位：阵容置顶 + 导演跟着换 + 灵动岛重启
+    private func switchHero(_ id: String) {
+        guard id != state.selectedID else { return }
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+            state = PetStore.update { $0.focus(id) }
+        }
+        PetDirector.shared.sync(state)
+        if activity != nil {
+            Task { await restartCompanion() }
+        }
+        showToast("换到 \(state.name(of: id)) 了")
+    }
+
     private func showToast(_ text: String) {
         withAnimation { toast = text }
         Task {
@@ -664,6 +718,12 @@ struct ContentView: View {
         if let activity {
             var content = activity.content.state
             content.message = String(briefing.text.prefix(40))
+            if let place = briefing.place, !place.isEmpty { content.place = place }
+            if let emoji = briefing.weatherEmoji, !emoji.isEmpty { content.weatherEmoji = emoji }
+            if let low = briefing.tempLow { content.tempLow = low }
+            if let high = briefing.tempHigh { content.tempHigh = high }
+            content.fullness = state.hero.fullness
+            content.affection = state.hero.affection
             await activity.update(ActivityContent(state: content, staleDate: nil))
         }
 
@@ -731,7 +791,13 @@ struct ContentView: View {
                 message: state.briefing.isFresh ? String(state.briefing.text.prefix(40)) : "陪你专注中",
                 focusMinutes: minutes,
                 startedAt: .now,
-                level: state.hero.level
+                level: state.hero.level,
+                place: state.briefing.place ?? "上海",
+                weatherEmoji: state.briefing.weatherEmoji ?? "☀️",
+                tempLow: state.briefing.tempLow ?? 15,
+                tempHigh: state.briefing.tempHigh ?? 23,
+                fullness: state.hero.fullness,
+                affection: state.hero.affection
             ),
             staleDate: Date.now.addingTimeInterval(TimeInterval(minutes * 60))
         )

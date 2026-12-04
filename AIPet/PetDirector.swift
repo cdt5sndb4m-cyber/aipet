@@ -70,12 +70,18 @@ final class PetDirector {
         try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
     }
 
-    /// App 内状态变化时同步一下（等级、心情、播报文字）
+    /// App 内状态变化时同步一下（等级、心情、播报文字、横幅上的位置天气）
     func sync(_ state: PetState, message: String? = nil) {
         guard var content = baseState else { return }
         content.level = state.hero.level
         content.moodRaw = state.mood(state.selectedID).rawValue
+        content.fullness = state.hero.fullness
+        content.affection = state.hero.affection
         if let message { content.message = String(message.prefix(40)) }
+        if let place = state.briefing.place, !place.isEmpty { content.place = place }
+        if let emoji = state.briefing.weatherEmoji, !emoji.isEmpty { content.weatherEmoji = emoji }
+        if let low = state.briefing.tempLow { content.tempLow = low }
+        if let high = state.briefing.tempHigh { content.tempHigh = high }
         baseState = content
     }
 
