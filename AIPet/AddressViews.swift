@@ -25,6 +25,7 @@ struct AddressView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header
+                nowPill
                 if let address { addressCard(address) }
                 if let road { roadCard(road) }
                 dayCard
@@ -138,6 +139,51 @@ struct AddressView: View {
         .padding(.trailing, 26)
     }
 
+    @ViewBuilder
+    private var nowPill: some View {
+        let plan = DayPlanner.plan(for: characterID)
+        let hour = Calendar.current.component(.hour, from: .now)
+        if let hit = plan.first(where: { hour >= $0.fromHour && hour < $0.toHour }) {
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(PetTheme.mid)
+                    .frame(width: 6, height: 6)
+                Text("此刻在 \(roadName(hit.roadID)) \(hit.number) 号")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(PetTheme.deep.opacity(0.9))
+                Text("·")
+                    .foregroundStyle(PetTheme.deep.opacity(0.3))
+                Text(hit.activity)
+                    .font(.system(size: 10))
+                    .foregroundStyle(PetTheme.deep.opacity(0.55))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 8)
+            .background(Capsule().fill(.white.opacity(0.85)))
+        } else {
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(PetTheme.deep.opacity(0.25))
+                    .frame(width: 6, height: 6)
+                Text("此刻在家")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(PetTheme.deep.opacity(0.75))
+                Text("·")
+                    .foregroundStyle(PetTheme.deep.opacity(0.3))
+                Text(plan.isEmpty ? "今天不出门" : "还没出门，或者已经回来了")
+                    .font(.system(size: 10))
+                    .foregroundStyle(PetTheme.deep.opacity(0.5))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 8)
+            .background(Capsule().fill(.white.opacity(0.85)))
+        }
+    }
+
     private func addressCard(_ address: TownAddress) -> some View {
         VStack(spacing: 0) {
             ForEach(Array(address.steps.enumerated()), id: \.offset) { index, step in
@@ -236,9 +282,9 @@ struct AddressView: View {
                 Text("\(name)今天")
                     .font(.system(size: 11, weight: .semibold))
                 Spacer(minLength: 0)
-                Text(nowLine(plan, hour))
+                Text(DayPlanner.headline(for: characterID))
                     .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(PetTheme.mid)
+                    .foregroundStyle(PetTheme.deep.opacity(0.45))
             }
             .foregroundStyle(PetTheme.deep.opacity(0.8))
 
@@ -279,7 +325,7 @@ struct AddressView: View {
                     )
                 }
 
-                Text("\(DayPlanner.headline(for: characterID)) · 其余时间在家 \(AddressBook.address(of: characterID)?.short ?? "")")
+                Text("其余时间在家 \(AddressBook.address(of: characterID)?.short ?? "")")
                     .font(.system(size: 9))
                     .foregroundStyle(PetTheme.deep.opacity(0.4))
             }
@@ -299,13 +345,6 @@ struct AddressView: View {
         guard let road = AddressBook.road(item.roadID),
               let spot = road.spots.first(where: { $0.number == item.number }) else { return "\(item.number) 号" }
         return spot.name.isEmpty ? "\(name)家" : spot.name
-    }
-
-    private func nowLine(_ plan: [PlannedStop], _ hour: Int) -> String {
-        if let hit = plan.first(where: { hour >= $0.fromHour && hour < $0.toHour }) {
-            return "此刻在 \(roadName(hit.roadID)) \(hit.number) 号"
-        }
-        return plan.isEmpty ? "今天在家" : "此刻在家"
     }
 
     private var neighborCard: some View {
@@ -843,6 +882,7 @@ struct ShopTarget: Identifiable {
 }
 
 struct ShopView: View {
+    let state: PetState
     let road: TownRoad
     let spot: RoadSpot
     let shop: ShopInfo
@@ -856,6 +896,7 @@ struct ShopView: View {
             VStack(alignment: .leading, spacing: 14) {
                 header
                 status
+                hereNow
 
                 VStack(spacing: 10) {
                     infoRow(icon: "sparkles", title: "招牌", value: shop.signature)
@@ -927,6 +968,63 @@ struct ShopView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
         .background(Capsule().fill(.white.opacity(0.85)))
+    }
+
+    private var hereNow: some View {
+        let visitors = DayPlanner.visitors(roadID: road.id, number: spot.number)
+        return VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 5) {
+                Image(systemName: "figure.wave")
+                    .font(.system(size: 10, weight: .semibold))
+                Text(visitors.isEmpty ? "此刻没人" : "此刻在这里")
+                    .font(.system(size: 11, weight: .semibold))
+                Spacer(minLength: 0)
+                if visitors.isEmpty, isOpen {
+                    Text("\(shop.keeper)在柜台后面")
+                        .font(.system(size: 9))
+                        .foregroundStyle(PetTheme.deep.opacity(0.45))
+                }
+            }
+            .foregroundStyle(PetTheme.deep.opacity(0.8))
+
+            if visitors.isEmpty {
+                Text(isOpen ? "推门进去没有熟人，改天再来。" : "门关着，里面黑着灯。")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(PetTheme.deep.opacity(0.55))
+            } else {
+                ForEach(visitors, id: \.id) { visitor in
+                    HStack(spacing: 9) {
+                        Image(shopAvatar(visitor.id))
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 30, height: 30)
+                            .background(Circle().fill(.white))
+                            .clipShape(Circle())
+
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(state.name(of: visitor.id))
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .foregroundStyle(PetTheme.deep.opacity(0.9))
+                            Text(visitor.activity)
+                                .font(.system(size: 9))
+                                .foregroundStyle(PetTheme.deep.opacity(0.5))
+                                .lineLimit(2)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(.white.opacity(0.9))
+        )
+    }
+
+    private func shopAvatar(_ id: String) -> String {
+        let skin = state.skins[id]
+        return CharacterCatalog.profile(id)?.asset(for: .idle, skin: skin) ?? "\(id)_idle"
     }
 
     private func infoRow(icon: String, title: String, value: String) -> some View {
@@ -1009,7 +1107,7 @@ struct RoadDetailView: View {
             if let road = AddressBook.road(target.roadID),
                let spot = road.spots.first(where: { $0.number == target.number }),
                let shop = AddressBook.shop(roadID: target.roadID, number: target.number) {
-                ShopView(road: road, spot: spot, shop: shop, onClose: { shopTarget = nil })
+                ShopView(state: state, road: road, spot: spot, shop: shop, onClose: { shopTarget = nil })
             }
         }
     }
@@ -1048,6 +1146,7 @@ struct RoadDetailView: View {
         let isHome = spot.kind == .home
         let isOpen = expanded.contains(spot.id)
         let shop = AddressBook.shop(roadID: road.id, number: spot.number)
+        let here = DayPlanner.visitors(roadID: road.id, number: spot.number)
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
                 Text(spot.numberText)
@@ -1060,9 +1159,19 @@ struct RoadDetailView: View {
                     )
 
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(spot.characterID.map { "\(state.name(of: $0))家" } ?? spot.name)
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(PetTheme.deep.opacity(0.9))
+                    HStack(spacing: 4) {
+                        Text(spot.characterID.map { "\(state.name(of: $0))家" } ?? spot.name)
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(PetTheme.deep.opacity(0.9))
+                        if !here.isEmpty {
+                            Text(here.map { state.name(of: $0.id) }.joined(separator: "、") + "在这")
+                                .font(.system(size: 8.5, weight: .semibold))
+                                .foregroundStyle(PetTheme.mid)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(PetTheme.mid.opacity(0.11)))
+                        }
+                    }
                     Text("\(spot.kind.label) · \(spot.building) \(spot.floor) 楼 \(spot.door) 室")
                         .font(.system(size: 9))
                         .foregroundStyle(PetTheme.deep.opacity(0.45))

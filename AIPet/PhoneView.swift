@@ -956,6 +956,24 @@ struct PhoneView: View {
                         }
                         .foregroundStyle(PetTheme.mid.opacity(0.75))
                     }
+                    if let stop = DayPlanner.stop(for: profile.id, at: .now) {
+                        HStack(spacing: 3) {
+                            Image(systemName: "location.fill")
+                                .font(.system(size: 7, weight: .semibold))
+                            Text("\(stop.road.name) \(stop.spot.number) 号 · \(stop.activity)")
+                                .font(.system(size: 8.5, weight: .medium))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(PetTheme.mid.opacity(0.9))
+                    } else {
+                        HStack(spacing: 3) {
+                            Image(systemName: "moon.zzz.fill")
+                                .font(.system(size: 7, weight: .semibold))
+                            Text("此刻在家")
+                                .font(.system(size: 8.5, weight: .medium))
+                        }
+                        .foregroundStyle(PetTheme.deep.opacity(0.4))
+                    }
                     Text("\(CharacterDay.moment(for: profile.id).emoji) \(CharacterDay.moment(for: profile.id).title)")
                         .font(.system(size: 9))
                         .foregroundStyle(PetTheme.deep.opacity(0.46))

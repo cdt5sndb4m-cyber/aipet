@@ -12,6 +12,12 @@ struct PlannedStop: Hashable {
     var timeRangeText: String { String(format: "%02d:00 - %02d:00", fromHour, toHour) }
 }
 
+/// 此刻在某处的人
+struct DayVisitor: Identifiable, Hashable {
+    let id: String
+    let activity: String
+}
+
 /// 每天现排的行程：同一个人同一天固定，换一天就换一套。
 /// 以「角色 + 日期」为种子，所以关掉 App 再进来还是同一天的样子，过了零点就变。
 enum DayPlanner {
@@ -324,5 +330,15 @@ enum DayPlanner {
         let weekday = Calendar(identifier: .gregorian).component(.weekday, from: date)
         if weekday == 1 || weekday == 7 { return "周末，出去转转" }
         return "平常的一天"
+    }
+
+    /// 此刻在这个门牌的人
+    static func visitors(roadID: String, number: Int, at date: Date = .now) -> [DayVisitor] {
+        AddressBook.WorldCatalogUnlockedIDs().compactMap { id in
+            guard let stop = stop(for: id, at: date),
+                  stop.road.id == roadID,
+                  stop.spot.number == number else { return nil }
+            return DayVisitor(id: id, activity: stop.activity)
+        }
     }
 }
