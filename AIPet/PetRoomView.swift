@@ -1044,7 +1044,7 @@ struct PetRoomView: View {
 
     /// 点小窝：回窝睡一觉（新房间的小窝是床）
     private func bedTap(_ l: RoomLayout) -> some View {
-        let width = min(l.w * 0.34, l.petW * 0.82)
+        let width = min(l.w * 0.38, l.petW * 0.98)
         return Color.clear
             .frame(width: width * 0.86, height: 52)
             .contentShape(Rectangle())
@@ -1089,7 +1089,7 @@ struct PetRoomView: View {
             .frame(width: min(l.w * 0.16, 56) + 10, height: 102)
             .contentShape(Rectangle())
             .onTapGesture { model.readBook(); onRoomMoment("书架") }
-            .position(x: l.w * 0.59, y: l.floorY - 126)
+            .position(x: l.w * 0.61, y: l.floorY - 126)
     }
 
     /// 点挂钟：报时
@@ -1603,3 +1603,4 @@ private struct SpeechBubbleShape: Shape {
         return path
     }
 }
+

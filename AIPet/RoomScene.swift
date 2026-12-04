@@ -301,7 +301,7 @@ struct RoomBackdrop: View {
     }
 
     private var pendant: some View {
-        let x = layout.w * 0.59
+        let x = layout.w * 0.61
         return ZStack(alignment: .top) {
             Rectangle()
                 .fill(p.woodDark.opacity(isNight ? 0.8 : 0.55))
@@ -392,7 +392,7 @@ struct RoomBackdrop: View {
     }
 
     private var kitchenWidth: CGFloat { min(layout.w * 0.26, 96) }
-    private var kitchenCenterX: CGFloat { layout.w * 0.59 }
+    private var kitchenCenterX: CGFloat { layout.w * 0.61 }
 
     private var kitchen: some View {
         RoomKitchen(width: kitchenWidth, night: isNight, palette: p)
@@ -416,7 +416,7 @@ struct RoomBackdrop: View {
 
     private var wallArt: some View {
         RoomWallArt(width: min(layout.w * 0.10, 38), height: 30, night: isNight, palette: p)
-            .position(x: layout.w * 0.49, y: layout.floorY * 0.22)
+            .position(x: layout.w * 0.44, y: layout.floorY * 0.22)
     }
 
     private var clock: some View {
@@ -455,7 +455,7 @@ struct RoomBackdrop: View {
     }
 
     private var bed: some View {
-        let width = min(layout.w * 0.34, layout.petW * 0.82)
+        let width = min(layout.w * 0.38, layout.petW * 0.98)
         return RoomBed(width: width, night: isNight, palette: p)
             .position(x: layout.centerX(bedX), y: layout.standY - 12 - 18)
     }
@@ -505,7 +505,7 @@ struct RoomBackdrop: View {
                     endRadius: 90
                 )
                 .frame(width: 180, height: 180)
-                .position(x: layout.w * 0.59, y: layout.floorY - 130)
+                .position(x: layout.w * 0.61, y: layout.floorY - 130)
 
                 // 吊灯的光锥和地面光斑：灯不是只亮一个灯泡，而是真的照到房间里
                 RadialGradient(
@@ -515,13 +515,13 @@ struct RoomBackdrop: View {
                     endRadius: 70
                 )
                 .frame(width: 140, height: 140)
-                .position(x: layout.w * 0.59, y: 55)
+                .position(x: layout.w * 0.61, y: 55)
 
                 Path { path in
-                    path.move(to: CGPoint(x: layout.w * 0.59 - 16, y: 48))
-                    path.addLine(to: CGPoint(x: layout.w * 0.59 + 16, y: 48))
-                    path.addLine(to: CGPoint(x: layout.w * 0.59 + 42, y: layout.floorY + 12))
-                    path.addLine(to: CGPoint(x: layout.w * 0.59 - 42, y: layout.floorY + 12))
+                    path.move(to: CGPoint(x: layout.w * 0.61 - 16, y: 48))
+                    path.addLine(to: CGPoint(x: layout.w * 0.61 + 16, y: 48))
+                    path.addLine(to: CGPoint(x: layout.w * 0.61 + 42, y: layout.floorY + 12))
+                    path.addLine(to: CGPoint(x: layout.w * 0.61 - 42, y: layout.floorY + 12))
                     path.closeSubpath()
                 }
                 .fill(p.warm.opacity(0.10))
@@ -530,7 +530,7 @@ struct RoomBackdrop: View {
                 Ellipse()
                     .fill(p.warm.opacity(0.13))
                     .frame(width: 118, height: 24)
-                    .position(x: layout.w * 0.59, y: layout.floorY + 24)
+                    .position(x: layout.w * 0.61, y: layout.floorY + 24)
                     .blur(radius: 9)
             } else {
                 RadialGradient(
@@ -1820,3 +1820,4 @@ private struct RoomFloorPotShape: Shape {
         return path
     }
 }
+
