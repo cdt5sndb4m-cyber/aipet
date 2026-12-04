@@ -276,39 +276,37 @@ final class TownMapModel: ObservableObject {
 
     /// 按现在的日程把居民摆到该在的地方；在家的人先显示在家里
     private func syncResidents(ids: [String]) {
-        if residents.isEmpty {
-            residents = ids.enumerated().map { index, id in
-                let block = TownSchedule.block(for: id, at: .now, weather: weather)
-                let seed = Double.random(in: 0...100) + Double(index) * 13
-                if let zone = block.zone {
-                    let spot = pickPoint(in: zoneRect(zone), avoiding: nil, seed: Double(index))
-                    return MapResident(id: id, x: Double(spot.x), y: Double(spot.y),
-                                       facing: spot.x > 0.5 ? -1 : 1,
-                                       activity: block.activity, atHome: false, seed: seed)
-                }
-                if let home = homePoint(of: id) {
-                    return MapResident(id: id, x: Double(home.x), y: Double(home.y),
-                                       facing: 1, activity: block.activity, atHome: true, seed: seed)
-                }
-                let base = zones.first ?? TownZone.plaza.rect
-                let spot = pickPoint(in: base, avoiding: nil, seed: Double(index))
-                return MapResident(id: id, x: Double(spot.x), y: Double(spot.y),
-                                   facing: 1, activity: "在住处", atHome: false, seed: seed)
-            }
-        } else {
-            for index in residents.indices {
-                let id = residents[index].id
-                let block = TownSchedule.block(for: id, at: .now, weather: weather)
-                let home = homePoint(of: id)
-                residents[index].atHome = block.zone == nil && home != nil
-                residents[index].activity = block.zone == nil && home == nil ? "在住处" : block.activity
+        let existing = Dictionary(uniqueKeysWithValues: residents.map { ($0.id, $0) })
+        residents = ids.enumerated().map { index, id in
+            let block = TownSchedule.block(for: id, at: .now, weather: weather)
+            let seed = existing[id]?.seed ?? (Double.random(in: 0...100) + Double(index) * 13)
+
+            if var resident = existing[id] {
+                resident.activity = block.zone == nil && homePoint(of: id) == nil ? "在住处" : block.activity
+                resident.atHome = block.zone == nil && homePoint(of: id) != nil
                 if block.zone == nil {
                     let base = zones.first ?? TownZone.plaza.rect
-                    let spot = home ?? CGPoint(x: base.midX, y: base.midY)
-                    residents[index].x = Double(spot.x)
-                    residents[index].y = Double(spot.y)
+                    let spot = homePoint(of: id) ?? CGPoint(x: base.midX, y: base.midY)
+                    resident.x = Double(spot.x)
+                    resident.y = Double(spot.y)
                 }
+                return resident
             }
+
+            if let zone = block.zone {
+                let spot = pickPoint(in: zoneRect(zone), avoiding: nil, seed: Double(index))
+                return MapResident(id: id, x: Double(spot.x), y: Double(spot.y),
+                                   facing: spot.x > 0.5 ? -1 : 1,
+                                   activity: block.activity, atHome: false, seed: seed)
+            }
+            if let home = homePoint(of: id) {
+                return MapResident(id: id, x: Double(home.x), y: Double(home.y),
+                                   facing: 1, activity: block.activity, atHome: true, seed: seed)
+            }
+            let base = zones.first ?? TownZone.plaza.rect
+            let spot = pickPoint(in: base, avoiding: nil, seed: Double(index))
+            return MapResident(id: id, x: Double(spot.x), y: Double(spot.y),
+                               facing: 1, activity: "在住处", atHome: false, seed: seed)
         }
     }
 
