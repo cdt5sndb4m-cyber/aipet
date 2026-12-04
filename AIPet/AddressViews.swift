@@ -226,7 +226,6 @@ struct AddressView: View {
     }
 
     @ViewBuilder
-    @ViewBuilder
     private var dayCard: some View {
         let plan = DayPlanner.plan(for: characterID)
         let hour = Calendar.current.component(.hour, from: .now)
