@@ -119,12 +119,12 @@ struct ContentView: View {
             GroupChatView()
         }
         .fullScreenCover(isPresented: $showTown) {
-            TownView(state: state, care: care, pixel: state.pixelMode,
-                     onSelect: { id in
-                         switchHero(id)
-                         showTown = false
-                     },
-                     onClose: { showTown = false })
+            TownMapView(state: state, care: $care, pixel: state.pixelMode,
+                        onSelect: { id in
+                            switchHero(id)
+                            showTown = false
+                        },
+                        onClose: { showTown = false })
         }
         .onReceive(NotificationCenter.default.publisher(for: .petDidChange)) { _ in
             state = PetStore.load()
@@ -598,7 +598,7 @@ struct ContentView: View {
                     Text("海湾小镇")
                         .font(.subheadline.bold())
                         .foregroundStyle(PetTheme.deep)
-                    Text("\(residents.count) 位居民住在这里 · 去逛逛")
+                    Text("\(residents.count) 位居民 · 大地图 · 买地开店")
                         .font(.system(size: 10))
                         .foregroundStyle(PetTheme.deep.opacity(0.45))
                 }

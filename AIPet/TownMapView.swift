@@ -1,0 +1,1317 @@
+import SwiftUI
+import UIKit
+
+// MARK: - 店铺
+
+enum TownShop: String, Codable, CaseIterable, Identifiable {
+    case grocery, cafe, flower, bookstore, bakery, arcade
+
+    var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .grocery: return "便利店"
+        case .cafe: return "咖啡店"
+        case .flower: return "花店"
+        case .bookstore: return "书店"
+        case .bakery: return "面包房"
+        case .arcade: return "游戏厅"
+        }
+    }
+
+    var emoji: String {
+        switch self {
+        case .grocery: return "🏪"
+        case .cafe: return "☕️"
+        case .flower: return "💐"
+        case .bookstore: return "📚"
+        case .bakery: return "🥐"
+        case .arcade: return "🕹️"
+        }
+    }
+
+    var cost: Int {
+        switch self {
+        case .grocery: return 60
+        case .cafe: return 100
+        case .flower: return 70
+        case .bookstore: return 90
+        case .bakery: return 80
+        case .arcade: return 120
+        }
+    }
+
+    var income: Int {
+        switch self {
+        case .grocery: return 8
+        case .cafe: return 14
+        case .flower: return 10
+        case .bookstore: return 12
+        case .bakery: return 11
+        case .arcade: return 18
+        }
+    }
+
+    var blurb: String {
+        switch self {
+        case .grocery: return "居民买水买零食，细水长流"
+        case .cafe: return "海边歇脚的人最多，慢慢赚"
+        case .flower: return "路过的人带一支花回家"
+        case .bookstore: return "旧书和明信片都很好卖"
+        case .bakery: return "早上出炉，香味飘一条街"
+        case .arcade: return "小孩和大人都爱来两局"
+        }
+    }
+}
+
+// MARK: - 地块
+
+struct TownPlot: Codable, Identifiable {
+    let id: String
+    var title: String
+    var area: String
+    var x: Double
+    var y: Double
+    var price: Int
+    var owned: Bool = false
+    var shop: TownShop? = nil
+    var lastCollect: Date? = nil
+
+    var collectInterval: TimeInterval { 4 * 3600 }
+}
+
+enum TownPlotCatalog {
+    static let defaults: [TownPlot] = [
+        TownPlot(id: "plot_north", title: "北山梯田", area: "北山脊·梯田边", x: 0.085, y: 0.225, price: 40),
+        TownPlot(id: "plot_west", title: "西山脚下", area: "住宅区·西口", x: 0.055, y: 0.600, price: 50),
+        TownPlot(id: "plot_south", title: "南山坡地", area: "南山脊·林间", x: 0.415, y: 0.675, price: 60),
+        TownPlot(id: "plot_campus", title: "大学城旁", area: "大学城·操场东", x: 0.335, y: 0.795, price: 70),
+        TownPlot(id: "plot_newtown", title: "新城工地", area: "海滨新城·路口", x: 0.645, y: 0.865, price: 80),
+        TownPlot(id: "plot_beach", title: "沙滩边", area: "滨海区·沙滩入口", x: 0.415, y: 0.515, price: 90)
+    ]
+}
+
+enum TownPlotStore {
+    static let key = "town.plots.v1"
+
+    static func load() -> [TownPlot] {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let saved = try? JSONDecoder().decode([TownPlot].self, from: data) else {
+            return TownPlotCatalog.defaults
+        }
+        var merged = saved
+        for item in TownPlotCatalog.defaults where !merged.contains(where: { $0.id == item.id }) {
+            merged.append(item)
+        }
+        return merged
+    }
+
+    static func save(_ plots: [TownPlot]) {
+        guard let data = try? JSONEncoder().encode(plots) else { return }
+        UserDefaults.standard.set(data, forKey: key)
+    }
+}
+
+// MARK: - 居民
+
+struct MapResident: Identifiable {
+    let id: String
+    var x: Double
+    var y: Double
+    var facing: Int = 1
+    var moving: Bool = false
+    var duration: Double = 2.4
+    var bubble: String? = nil
+    let seed: Double
+}
+
+// MARK: - 地图模型
+
+@MainActor
+final class TownMapModel: ObservableObject {
+    @Published var plots: [TownPlot] = TownPlotStore.load()
+    @Published var residents: [MapResident] = []
+    @Published var news = "海湾小镇的一天开始了"
+    @Published var aiEnabled = false
+    @Published var isThinking = false
+
+    private var names: [String: String] = [:]
+    private var weatherText = "晴"
+    private var loop: Task<Void, Never>?
+    private var aiLoop: Task<Void, Never>?
+    private var aiFailures = 0
+
+    /// 居民平时活动的几块区域（相对地图坐标）
+    private let zones: [CGRect] = [
+        CGRect(x: 0.20, y: 0.31, width: 0.20, height: 0.13), // 老城广场
+        CGRect(x: 0.41, y: 0.46, width: 0.19, height: 0.07), // 海边栈道
+        CGRect(x: 0.64, y: 0.40, width: 0.15, height: 0.07), // 码头
+        CGRect(x: 0.05, y: 0.32, width: 0.13, height: 0.13), // 西侧住宅
+        CGRect(x: 0.10, y: 0.76, width: 0.22, height: 0.10), // 大学城
+        CGRect(x: 0.58, y: 0.73, width: 0.17, height: 0.11)  // 海滨新城
+    ]
+
+    var builtCount: Int { plots.filter { $0.shop != nil }.count }
+
+    func plot(_ id: String) -> TownPlot? {
+        plots.first(where: { $0.id == id })
+    }
+
+    // MARK: 生命周期
+
+    func start(ids: [String], names: [String: String], weather: String) {
+        self.names = names
+        weatherText = weather
+
+        if residents.isEmpty {
+            residents = ids.enumerated().map { index, id in
+                let zone = zones[index % zones.count]
+                let spot = pickPoint(in: zone, avoiding: nil, seed: Double(index))
+                return MapResident(
+                    id: id,
+                    x: spot.x,
+                    y: spot.y,
+                    facing: spot.x > 0.5 ? -1 : 1,
+                    seed: Double.random(in: 0...100) + Double(index) * 13
+                )
+            }
+        }
+
+        loop?.cancel()
+        loop = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                let wait = UInt64(Double.random(in: 2.6...4.6) * 1_000_000_000)
+                try? await Task.sleep(nanoseconds: wait)
+                guard !Task.isCancelled else { return }
+                await self?.step()
+            }
+        }
+
+        if LLMConfigStore.shared.isReady {
+            aiEnabled = true
+            startAI()
+        }
+    }
+
+    func stop() {
+        loop?.cancel()
+        loop = nil
+        aiLoop?.cancel()
+        aiLoop = nil
+    }
+
+    func setAI(_ on: Bool) {
+        aiEnabled = on && LLMConfigStore.shared.isReady
+        aiFailures = 0
+        if aiEnabled {
+            startAI()
+        } else {
+            aiLoop?.cancel()
+            aiLoop = nil
+        }
+    }
+
+    // MARK: 地块操作
+
+    func markOwned(_ id: String) {
+        guard let index = plots.firstIndex(where: { $0.id == id }) else { return }
+        plots[index].owned = true
+        TownPlotStore.save(plots)
+    }
+
+    func build(_ id: String, shop: TownShop) {
+        guard let index = plots.firstIndex(where: { $0.id == id }) else { return }
+        plots[index].owned = true
+        plots[index].shop = shop
+        plots[index].lastCollect = nil
+        TownPlotStore.save(plots)
+    }
+
+    func collect(_ id: String) -> Int? {
+        guard let index = plots.firstIndex(where: { $0.id == id }),
+              let shop = plots[index].shop else { return nil }
+        if let last = plots[index].lastCollect,
+           Date.now.timeIntervalSince(last) < plots[index].collectInterval {
+            return nil
+        }
+        plots[index].lastCollect = .now
+        TownPlotStore.save(plots)
+        return shop.income
+    }
+
+    // MARK: 居民行为
+
+    private func pickPoint(in zone: CGRect, avoiding index: Int?, seed: Double) -> CGPoint {
+        for _ in 0..<24 {
+            let x = Double.random(in: Double(zone.minX + 0.01)...Double(zone.maxX - 0.01))
+            let y = Double.random(in: Double(zone.minY + 0.008)...Double(zone.maxY - 0.008))
+            let clear = residents.enumerated().allSatisfy { pair in
+                if pair.offset == index { return true }
+                return hypot(pair.element.x - x, pair.element.y - y) > 0.075
+            }
+            if clear { return CGPoint(x: x, y: y) }
+        }
+        return CGPoint(x: zone.midX + Double(seed).truncatingRemainder(dividingBy: 0.02),
+                       y: zone.midY)
+    }
+
+    private func step() async {
+        let idle = residents.indices.filter { !residents[$0].moving }
+        guard let index = idle.randomElement() else { return }
+        guard Double.random(in: 0...1) < 0.7 else { return }
+        let zone = zones.randomElement() ?? zones[0]
+        let spot = pickPoint(in: zone, avoiding: index, seed: Double(index))
+        move(index, to: spot)
+    }
+
+    private func move(_ index: Int, to target: CGPoint) {
+        guard residents.indices.contains(index) else { return }
+        let dx = target.x - residents[index].x
+        let dy = target.y - residents[index].y
+        let distance = hypot(dx, dy * 1.25)
+
+        // 转身必须在动画事务外，避免镜像时宽度扫过 0 的闪现
+        residents[index].facing = dx >= 0 ? 1 : -1
+        residents[index].moving = true
+        residents[index].duration = min(3.6, max(1.3, distance * 9))
+        let duration = residents[index].duration
+
+        withAnimation(.easeInOut(duration: duration)) {
+            residents[index].x = min(0.97, max(0.03, target.x))
+            residents[index].y = min(0.94, max(0.05, target.y))
+        }
+
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
+            guard let self, self.residents.indices.contains(index) else { return }
+            self.residents[index].moving = false
+        }
+    }
+
+    func sayHi(_ id: String) {
+        guard let index = residents.firstIndex(where: { $0.id == id }) else { return }
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+            residents[index].bubble = "👋"
+        }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 1_600_000_000)
+            guard let self, let idx = self.residents.firstIndex(where: { $0.id == id }) else { return }
+            withAnimation(.easeOut(duration: 0.22)) { self.residents[idx].bubble = nil }
+        }
+    }
+
+    // MARK: AI 想法
+
+    private func startAI() {
+        aiLoop?.cancel()
+        aiLoop = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 12_000_000_000)
+            while !Task.isCancelled {
+                guard let self, self.aiEnabled else { return }
+                await self.thinkOnce()
+                guard !Task.isCancelled else { return }
+                let wait = UInt64(Double.random(in: 24...38) * 1_000_000_000)
+                try? await Task.sleep(nanoseconds: wait)
+            }
+        }
+    }
+
+    private func thinkOnce() async {
+        guard !isThinking, !residents.isEmpty else { return }
+        guard LLMConfigStore.shared.isReady else {
+            aiEnabled = false
+            return
+        }
+        let store = LLMConfigStore.shared
+
+        let index = Int.random(in: 0..<residents.count)
+        let resident = residents[index]
+        let name = names[resident.id] ?? "居民"
+        let profile = CharacterCatalog.profile(resident.id)
+        let nearby = residents
+            .filter { $0.id != resident.id && hypot($0.x - resident.x, $0.y - resident.y) < 0.14 }
+            .compactMap { names[$0.id] }
+
+        let hour = Calendar.current.component(.hour, from: .now)
+        let scene = nearby.isEmpty
+            ? "你一个人站在海湾小镇的街上"
+            : "你旁边有\(nearby.joined(separator: "、"))"
+
+        let prompt = """
+        你是《海湾小镇》的居民\(name)，\(profile?.subtitle ?? "住在海边的少女")。
+        \(PersonaCatalog.persona(resident.id))
+
+        现在是\(hour)点，天气\(weatherText)。\(scene)。
+        按你的性格，想一句不超过 18 个字的自言自语或对旁边人的话，并选接下来要做的一件事：
+        - walk：随便走走
+        - sea：走到海边看海
+        - chat：找旁边的人说话
+        - idle：原地发呆
+        只输出一行 JSON，不要解释、不要代码块：{"line":"...","act":"walk"}
+        """
+
+        isThinking = true
+        defer { isThinking = false }
+
+        do {
+            let text = try await LLMClient.shared.complete(
+                turns: [
+                    LLMTurn(role: "system", content: prompt),
+                    LLMTurn(role: "user", content: "现在")
+                ],
+                settings: store.settings,
+                apiKey: store.apiKey
+            )
+            aiFailures = 0
+            let thought = parseThought(text)
+            await apply(thought, at: index, name: name)
+        } catch {
+            aiFailures += 1
+            if aiFailures >= 3 {
+                aiEnabled = false
+                news = "AI 思考暂时连不上，先切回本地行为"
+            }
+        }
+    }
+
+    private struct Thought {
+        let line: String
+        let act: String
+    }
+
+    private func parseThought(_ text: String) -> Thought {
+        if let start = text.firstIndex(of: "{"), let end = text.lastIndex(of: "}") {
+            let json = String(text[start...end])
+            if let data = json.data(using: .utf8),
+               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let line = object["line"] as? String, !line.isEmpty {
+                return Thought(line: String(line.prefix(30)), act: (object["act"] as? String) ?? "idle")
+            }
+        }
+        let cleaned = text
+            .replacingOccurrences(of: "```json", with: "")
+            .replacingOccurrences(of: "```", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return Thought(line: String(cleaned.prefix(30)), act: "idle")
+    }
+
+    private func apply(_ thought: Thought, at index: Int, name: String) async {
+        guard residents.indices.contains(index) else { return }
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.72)) {
+            residents[index].bubble = thought.line
+        }
+        news = "\(name)：\(thought.line)"
+
+        switch thought.act {
+        case "sea":
+            let zone = zones[1]
+            move(index, to: pickPoint(in: zone, avoiding: index, seed: Double(index)))
+            try? await Task.sleep(nanoseconds: 2_800_000_000)
+        case "chat":
+            if let buddy = residents.enumerated().first(where: {
+                $0.offset != index && hypot($0.element.x - residents[index].x, $0.element.y - residents[index].y) < 0.14
+            }) {
+                let side: Double = buddy.element.x >= residents[index].x ? -0.032 : 0.032
+                move(index, to: CGPoint(x: buddy.element.x + side, y: buddy.element.y + 0.006))
+                try? await Task.sleep(nanoseconds: 2_600_000_000)
+                guard residents.indices.contains(index), residents.indices.contains(buddy.offset) else { return }
+                residents[buddy.offset].facing = residents[index].x >= residents[buddy.offset].x ? 1 : -1
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.72)) {
+                    residents[buddy.offset].bubble = "💬"
+                }
+                try? await Task.sleep(nanoseconds: 3_200_000_000)
+                if residents.indices.contains(buddy.offset) {
+                    withAnimation(.easeOut(duration: 0.25)) { residents[buddy.offset].bubble = nil }
+                }
+            }
+        case "walk":
+            let zone = zones.randomElement() ?? zones[0]
+            move(index, to: pickPoint(in: zone, avoiding: index, seed: Double(index)))
+            try? await Task.sleep(nanoseconds: 2_800_000_000)
+        default:
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+        }
+
+        guard residents.indices.contains(index) else { return }
+        try? await Task.sleep(nanoseconds: 1_800_000_000)
+        if residents.indices.contains(index), residents[index].bubble == thought.line {
+            withAnimation(.easeOut(duration: 0.3)) { residents[index].bubble = nil }
+        }
+    }
+}
+
+// MARK: - 小镇大地图
+
+struct TownMapView: View {
+    let state: PetState
+    @Binding var care: CareProgress
+    let pixel: Bool
+    var onSelect: (String) -> Void
+    var onClose: () -> Void
+
+    @StateObject private var town = TownMapModel()
+    @State private var zoom: CGFloat = 1.4
+    @State private var lastZoom: CGFloat = 1.4
+    @State private var sheet: TownSheet?
+    @State private var toast: String?
+    @State private var didFit = false
+
+    private let mapRatio: CGFloat = 1717.0 / 1373.0
+
+    private var residentIDs: [String] {
+        CharacterCatalog.all.filter { !$0.locked }.map(\.id)
+    }
+
+    private var weatherLine: String {
+        let emoji = state.briefing.weatherEmoji ?? "🌤"
+        if let low = state.briefing.tempLow, let high = state.briefing.tempHigh {
+            return "\(emoji) \(low)°~\(high)°"
+        }
+        return emoji
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let baseW = geo.size.width
+            let baseH = baseW * mapRatio
+            let w = baseW * zoom
+            let h = baseH * zoom
+
+            ZStack {
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.80, green: 0.90, blue: 0.95),
+                        Color(red: 0.93, green: 0.96, blue: 0.97)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea()
+
+                ScrollView([.horizontal, .vertical], showsIndicators: false) {
+                    mapCanvas(width: w, height: h)
+                        .frame(width: w, height: h)
+                }
+                .defaultScrollAnchor(.center)
+                .scrollBounceBehavior(.basedOnSize)
+                .ignoresSafeArea(edges: .bottom)
+                .simultaneousGesture(magnifyGesture)
+
+                VStack(spacing: 0) {
+                    topBar
+                    Spacer(minLength: 0)
+                    bottomBar
+                }
+                .padding(.horizontal, 12)
+                .padding(.top, 4)
+                .padding(.bottom, 8)
+
+                if let toast {
+                    Text(toast)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(Capsule().fill(PetTheme.deep.opacity(0.82)))
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .padding(.bottom, 84)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                }
+            }
+            .onAppear {
+                if !didFit {
+                    didFit = true
+                    let target = (geo.size.height - 150) / baseH
+                    zoom = min(2.0, max(1.05, target))
+                    lastZoom = zoom
+                }
+                startTown()
+            }
+            .onDisappear { town.stop() }
+        }
+        .sheet(item: $sheet) { item in
+            sheetContent(item)
+        }
+    }
+
+    private var magnifyGesture: some Gesture {
+        MagnificationGesture()
+            .onChanged { value in
+                zoom = min(2.8, max(0.95, lastZoom * value))
+            }
+            .onEnded { _ in
+                lastZoom = zoom
+            }
+    }
+
+    private func startTown() {
+        var map: [String: String] = [:]
+        for id in residentIDs { map[id] = state.name(of: id) }
+        town.start(ids: residentIDs, names: map, weather: weatherLine)
+    }
+
+    // MARK: 顶栏 / 底栏
+
+    private var topBar: some View {
+        HStack(spacing: 10) {
+            Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                onClose()
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(PetTheme.deep)
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(.white.opacity(0.92)))
+                    .shadow(color: .black.opacity(0.08), radius: 4, y: 2)
+            }
+            .buttonStyle(.plain)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text("海湾小镇")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(PetTheme.deep)
+                Text("\(residentIDs.count) 位居民 · \(town.builtCount) 家店 · \(weatherLine)")
+                    .font(.system(size: 9.5, weight: .medium))
+                    .foregroundStyle(PetTheme.deep.opacity(0.55))
+            }
+
+            Spacer(minLength: 4)
+
+            HStack(spacing: 4) {
+                Text("🪙").font(.system(size: 12))
+                Text("\(care.coins)")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(PetTheme.deep)
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(.white.opacity(0.92)))
+            .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
+
+            Button {
+                if LLMConfigStore.shared.isReady {
+                    town.setAI(!town.aiEnabled)
+                    showToast(town.aiEnabled ? "居民开始自己动脑子了" : "切回本地行为")
+                } else {
+                    sheet = .settings
+                }
+            } label: {
+                Image(systemName: "brain.head.profile")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(town.aiEnabled ? .white : PetTheme.deep.opacity(0.45))
+                    .frame(width: 32, height: 32)
+                    .background(Circle().fill(town.aiEnabled ? PetTheme.mid : .white.opacity(0.88)))
+                    .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var bottomBar: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 6) {
+                if town.isThinking {
+                    ProgressView().controlSize(.mini)
+                    Text("居民正在想事情…")
+                } else {
+                    Image(systemName: "sparkles")
+                    Text(town.news)
+                        .lineLimit(1)
+                }
+            }
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(PetTheme.deep.opacity(0.72))
+            .padding(.horizontal, 11)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(.white.opacity(0.78)))
+
+            HStack(spacing: 5) {
+                Image(systemName: "hand.draw")
+                Text("点空地买地开店 · 双指缩放 · 拖动逛小镇")
+            }
+            .font(.system(size: 9.5, weight: .medium))
+            .foregroundStyle(PetTheme.deep.opacity(0.55))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(.white.opacity(0.66)))
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func showToast(_ text: String) {
+        withAnimation(.easeOut(duration: 0.2)) { toast = text }
+        Task {
+            try? await Task.sleep(nanoseconds: 1_800_000_000)
+            withAnimation(.easeIn(duration: 0.2)) { toast = nil }
+        }
+    }
+
+    // MARK: 地图内容
+
+    private func mapCanvas(width: CGFloat, height: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            Image("town_map")
+                .resizable()
+                .interpolation(.high)
+                .frame(width: width, height: height)
+                .clipped()
+
+            Color.white.opacity(0.03)
+                .frame(width: width, height: height)
+                .allowsHitTesting(false)
+
+            areaLabels(width: width, height: height)
+            pinLabels(width: width, height: height)
+            plotLayer(width: width, height: height)
+            residentLayer(width: width, height: height)
+        }
+        .frame(width: width, height: height, alignment: .topLeading)
+    }
+
+    private func areaLabels(width: CGFloat, height: CGFloat) -> some View {
+        ForEach(Self.areas) { area in
+            AreaTag(text: area.text, color: area.color, scale: zoom)
+                .position(x: area.x * width, y: area.y * height)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func pinLabels(width: CGFloat, height: CGFloat) -> some View {
+        ForEach(Self.pins) { pin in
+            MapPinTag(emoji: pin.emoji, text: pin.text, scale: zoom)
+                .position(x: pin.x * width, y: pin.y * height)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func plotLayer(width: CGFloat, height: CGFloat) -> some View {
+        ForEach(town.plots) { plot in
+            PlotMarker(plot: plot, scale: zoom) {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                sheet = .plot(plot.id)
+            }
+            .position(x: plot.x * width, y: plot.y * height)
+            .zIndex(2)
+        }
+    }
+
+    private func residentLayer(width: CGFloat, height: CGFloat) -> some View {
+        ForEach(town.residents) { resident in
+            MapFigure(
+                asset: assetName(resident.id),
+                name: state.name(of: resident.id),
+                resident: resident,
+                scale: zoom,
+                pixel: pixel
+            )
+            .position(x: resident.x * width, y: resident.y * height)
+            .zIndex(10 + resident.y)
+            .onTapGesture {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                sheet = .resident(resident.id)
+            }
+        }
+    }
+
+    private func assetName(_ id: String) -> String {
+        let skin = state.skins[id]
+        if pixel {
+            return CharacterCatalog.profile(id)?.pixelBodyName(skin: skin) ?? "\(id)_px"
+        }
+        return CharacterCatalog.profile(id)?.asset(for: .idle, skin: skin) ?? "\(id)_idle"
+    }
+
+    // MARK: 弹窗
+
+    @ViewBuilder
+    private func sheetContent(_ item: TownSheet) -> some View {
+        switch item {
+        case .plot(let id):
+            TownPlotPanel(town: town, care: $care, plotID: id)
+        case .resident(let id):
+            TownResidentPanel(state: state, id: id, town: town) {
+                onSelect(id)
+                sheet = nil
+            }
+        case .settings:
+            ModelSettingsView()
+        }
+    }
+
+    // MARK: 标签数据
+
+    private struct AreaTagModel: Identifiable {
+        let id: String
+        let text: String
+        let color: Color
+        let x: Double
+        let y: Double
+    }
+
+    private struct PinTagModel: Identifiable {
+        let id: String
+        let emoji: String
+        let text: String
+        let x: Double
+        let y: Double
+    }
+
+    private static let areas: [AreaTagModel] = [
+        AreaTagModel(id: "north", text: "北山脊", color: Color(red: 0.25, green: 0.45, blue: 0.30), x: 0.40, y: 0.045),
+        AreaTagModel(id: "west", text: "西山", color: Color(red: 0.32, green: 0.48, blue: 0.28), x: 0.085, y: 0.140),
+        AreaTagModel(id: "old", text: "老城区", color: Color(red: 0.78, green: 0.47, blue: 0.24), x: 0.285, y: 0.245),
+        AreaTagModel(id: "res", text: "住宅区", color: Color(red: 0.33, green: 0.52, blue: 0.78), x: 0.085, y: 0.360),
+        AreaTagModel(id: "bay", text: "滨海区", color: Color(red: 0.20, green: 0.58, blue: 0.65), x: 0.635, y: 0.300),
+        AreaTagModel(id: "south", text: "南山脊", color: Color(red: 0.27, green: 0.46, blue: 0.30), x: 0.330, y: 0.650),
+        AreaTagModel(id: "uni", text: "大学城", color: Color(red: 0.38, green: 0.42, blue: 0.68), x: 0.185, y: 0.735),
+        AreaTagModel(id: "new", text: "海滨新城", color: Color(red: 0.38, green: 0.47, blue: 0.55), x: 0.735, y: 0.770)
+    ]
+
+    private static let pins: [PinTagModel] = [
+        PinTagModel(id: "lighthouse", emoji: "🗼", text: "灯塔", x: 0.800, y: 0.335),
+        PinTagModel(id: "harbor", emoji: "⛵️", text: "码头", x: 0.705, y: 0.438),
+        PinTagModel(id: "beach", emoji: "🏖️", text: "沙滩", x: 0.370, y: 0.525),
+        PinTagModel(id: "plaza", emoji: "⛲️", text: "广场", x: 0.285, y: 0.408),
+        PinTagModel(id: "track", emoji: "🏃", text: "操场", x: 0.175, y: 0.838),
+        PinTagModel(id: "library", emoji: "📖", text: "图书馆", x: 0.065, y: 0.785),
+        PinTagModel(id: "metro", emoji: "🚇", text: "地铁 1 号线", x: 0.470, y: 0.690),
+        PinTagModel(id: "bus", emoji: "🚌", text: "37 路", x: 0.545, y: 0.480)
+    ]
+}
+
+// MARK: - 弹窗路由
+
+private enum TownSheet: Identifiable {
+    case plot(String)
+    case resident(String)
+    case settings
+
+    var id: String {
+        switch self {
+        case .plot(let id): return "plot-\(id)"
+        case .resident(let id): return "resident-\(id)"
+        case .settings: return "settings"
+        }
+    }
+}
+
+// MARK: - 地图标签
+
+private struct AreaTag: View {
+    let text: String
+    let color: Color
+    let scale: CGFloat
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 9.5 * scale, weight: .bold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 7 * scale)
+            .padding(.vertical, 3 * scale)
+            .background(Capsule().fill(color.opacity(0.90)))
+            .overlay(Capsule().stroke(.white.opacity(0.75), lineWidth: 0.8 * scale))
+            .shadow(color: .black.opacity(0.14), radius: 2.5 * scale, y: 1 * scale)
+    }
+}
+
+private struct MapPinTag: View {
+    let emoji: String
+    let text: String
+    let scale: CGFloat
+
+    var body: some View {
+        HStack(spacing: 2.5 * scale) {
+            Text(emoji).font(.system(size: 9 * scale))
+            Text(text)
+                .font(.system(size: 8 * scale, weight: .semibold))
+                .foregroundStyle(PetTheme.deep.opacity(0.78))
+        }
+        .padding(.horizontal, 5 * scale)
+        .padding(.vertical, 2.5 * scale)
+        .background(Capsule().fill(.white.opacity(0.88)))
+        .shadow(color: .black.opacity(0.08), radius: 2 * scale, y: 0.8 * scale)
+    }
+}
+
+// MARK: - 地块标记
+
+private struct PlotMarker: View {
+    let plot: TownPlot
+    let scale: CGFloat
+    let action: () -> Void
+
+    private var ready: Bool {
+        guard plot.shop != nil else { return false }
+        guard let last = plot.lastCollect else { return true }
+        return Date.now.timeIntervalSince(last) >= plot.collectInterval
+    }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 1.5 * scale) {
+                HStack(spacing: 3 * scale) {
+                    Text(plot.shop?.emoji ?? (plot.owned ? "🏗️" : "🪧"))
+                        .font(.system(size: 12 * scale))
+                    Text(plot.shop?.name ?? (plot.owned ? "待建造" : "空地"))
+                        .font(.system(size: 8.5 * scale, weight: .semibold))
+                        .foregroundStyle(PetTheme.deep.opacity(0.85))
+                }
+                if let shop = plot.shop {
+                    Text(ready ? "可收 +\(shop.income)" : "+\(shop.income) / 4h")
+                        .font(.system(size: 7.5 * scale, weight: .medium))
+                        .foregroundStyle(ready ? Color(red: 0.20, green: 0.55, blue: 0.35) : PetTheme.deep.opacity(0.45))
+                } else {
+                    Text(plot.owned ? "点我开店" : "\(plot.price) 金币")
+                        .font(.system(size: 7.5 * scale, weight: .medium))
+                        .foregroundStyle(plot.owned ? PetTheme.mid : Color(red: 0.75, green: 0.44, blue: 0.18))
+                }
+            }
+            .padding(.horizontal, 6 * scale)
+            .padding(.vertical, 3.5 * scale)
+            .background(
+                RoundedRectangle(cornerRadius: 7 * scale, style: .continuous)
+                    .fill(plot.shop == nil ? Color(red: 1.0, green: 0.975, blue: 0.88).opacity(0.94) : Color.white.opacity(0.94))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 7 * scale, style: .continuous)
+                    .strokeBorder(
+                        plot.shop == nil ? Color(red: 0.86, green: 0.55, blue: 0.22).opacity(0.9) : Color(red: 0.30, green: 0.62, blue: 0.48).opacity(0.55),
+                        style: StrokeStyle(lineWidth: 1.1 * scale, dash: plot.shop == nil ? [3 * scale, 2.2 * scale] : [])
+                    )
+            )
+            .shadow(color: .black.opacity(0.12), radius: 2.5 * scale, y: 1 * scale)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - 地图上的居民
+
+private struct MapFigure: View {
+    let asset: String
+    let name: String
+    let resident: MapResident
+    let scale: CGFloat
+    let pixel: Bool
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate + resident.seed
+            let bob = resident.moving
+                ? CGFloat(-abs(sin(t * 5.4))) * 2.0 * scale
+                : CGFloat(-abs(sin(t * 1.5))) * 0.6 * scale
+
+            ZStack(alignment: .bottom) {
+                Ellipse()
+                    .fill(Color.black.opacity(0.17))
+                    .frame(width: 23 * scale, height: 4 * scale)
+                    .blur(radius: 1.2 * scale)
+                    .offset(y: 1.5 * scale)
+
+                Group {
+                    if let image = UIImage(named: asset) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .interpolation(pixel ? .none : .high)
+                            .scaledToFit()
+                            .frame(height: 42 * scale)
+                    } else {
+                        Circle()
+                            .fill(PetTheme.mid.opacity(0.25))
+                            .frame(width: 20 * scale)
+                    }
+                }
+                .scaleEffect(x: resident.facing >= 0 ? 1 : -1, y: 1, anchor: .bottom)
+                .offset(y: bob)
+                .animation(nil, value: resident.facing)
+
+                Text(name)
+                    .font(.system(size: 7 * scale, weight: .medium))
+                    .foregroundStyle(PetTheme.deep.opacity(0.70))
+                    .lineLimit(1)
+                    .padding(.horizontal, 4 * scale)
+                    .padding(.vertical, 1 * scale)
+                    .background(Capsule().fill(.white.opacity(0.72)))
+                    .offset(y: 9 * scale)
+                    .allowsHitTesting(false)
+            }
+            .frame(width: 64 * scale, height: 50 * scale, alignment: .bottom)
+            .overlay(alignment: .top) {
+                if let bubble = resident.bubble {
+                    Text(bubble)
+                        .font(.system(size: 9 * scale, weight: .medium))
+                        .foregroundStyle(PetTheme.deep.opacity(0.85))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 6 * scale)
+                        .padding(.vertical, 3.5 * scale)
+                        .frame(maxWidth: 108 * scale)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8 * scale, style: .continuous)
+                                .fill(.white.opacity(0.95))
+                        )
+                        .shadow(color: .black.opacity(0.10), radius: 2.5 * scale, y: 1 * scale)
+                        .offset(y: -6 * scale)
+                        .transition(.scale.combined(with: .opacity))
+                        .allowsHitTesting(false)
+                }
+            }
+            .animation(.spring(response: 0.28, dampingFraction: 0.7), value: resident.bubble)
+        }
+        .animation(.easeInOut(duration: resident.duration), value: resident.x)
+        .animation(.easeInOut(duration: resident.duration), value: resident.y)
+    }
+}
+
+// MARK: - 地块面板
+
+private struct TownPlotPanel: View {
+    @ObservedObject var town: TownMapModel
+    @Binding var care: CareProgress
+    let plotID: String
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var justBuilt = false
+
+    private var plot: TownPlot? { town.plot(plotID) }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let plot {
+                    content(plot)
+                } else {
+                    Text("这块地找不到了").foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle(plot?.title ?? "地块")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    @ViewBuilder
+    private func content(_ plot: TownPlot) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 8) {
+                    Text(plot.area)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    if let shop = plot.shop {
+                        Text("\(shop.emoji) \(shop.name)")
+                            .font(.system(size: 11, weight: .semibold))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(PetTheme.mid.opacity(0.12)))
+                    }
+                }
+
+                if !plot.owned {
+                    buySection(plot)
+                } else if let shop = plot.shop {
+                    shopSection(plot, shop: shop)
+                } else {
+                    buildSection(plot)
+                }
+            }
+            .padding(16)
+        }
+    }
+
+    // MARK: 买地
+
+    private func buySection(_ plot: TownPlot) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("这块临街空地还空着。买下来，就能在这里盖一家自己的店。")
+                .font(.system(size: 13))
+                .foregroundStyle(PetTheme.deep.opacity(0.72))
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text("🪙").font(.system(size: 16))
+                Text("\(plot.price)")
+                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .foregroundStyle(PetTheme.deep)
+                Text("金币")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("现有 \(care.coins)")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+
+            Button {
+                buy(plot)
+            } label: {
+                Text(care.coins >= plot.price ? "买下这块地" : "还差 \(plot.price - care.coins) 金币")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 13)
+                    .background(
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .fill(care.coins >= plot.price ? PetTheme.mid : Color.gray.opacity(0.45))
+                    )
+            }
+            .disabled(care.coins < plot.price)
+
+            Text("买地只是第一步，开店还要一笔建造费。小镇的店每 4 小时能收一次租。")
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: 建造
+
+    private func buildSection(_ plot: TownPlot) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(justBuilt ? "开好了！" : "这块地是你的了，选一个想开的店：")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(PetTheme.deep.opacity(0.75))
+
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach(TownShop.allCases) { shop in
+                    Button {
+                        build(plot, shop: shop)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack(spacing: 5) {
+                                Text(shop.emoji).font(.system(size: 20))
+                                Text(shop.name)
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .foregroundStyle(PetTheme.deep)
+                                Spacer(minLength: 0)
+                            }
+                            Text(shop.blurb)
+                                .font(.system(size: 9))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
+                            HStack(spacing: 3) {
+                                Text("🪙 \(shop.cost)")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(care.coins >= shop.cost ? PetTheme.mid : .secondary)
+                                Spacer()
+                                Text("+\(shop.income)/4h")
+                                    .font(.system(size: 9, weight: .medium))
+                                    .foregroundStyle(Color(red: 0.20, green: 0.55, blue: 0.35))
+                            }
+                        }
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(care.coins >= shop.cost ? Color.white : Color.gray.opacity(0.08))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(PetTheme.mid.opacity(care.coins >= shop.cost ? 0.18 : 0.06), lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(care.coins < shop.cost)
+                }
+            }
+
+            Text("现有 \(care.coins) 金币。店建好后点地图上的店，就能收租。")
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: 已开店
+
+    private func shopSection(_ plot: TownPlot, shop: TownShop) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                Text(shop.emoji)
+                    .font(.system(size: 44))
+                    .frame(width: 64, height: 64)
+                    .background(RoundedRectangle(cornerRadius: 16).fill(PetTheme.mid.opacity(0.08)))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(shop.name)
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(PetTheme.deep)
+                    Text(shop.blurb)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            Divider()
+
+            TimelineView(.periodic(from: .now, by: 30)) { _ in
+                let remain = remainTime(plot)
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(remain > 0 ? "下次收租" : "今天的租可以收了")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                        Text(remain > 0 ? clockText(remain) : "+\(shop.income) 金币")
+                            .font(.system(size: 18, weight: .bold, design: .rounded))
+                            .foregroundStyle(remain > 0 ? PetTheme.deep.opacity(0.55) : Color(red: 0.20, green: 0.55, blue: 0.35))
+                    }
+                    Spacer()
+                    Button {
+                        collect(plot)
+                    } label: {
+                        Text(remain > 0 ? "还没到时间" : "收租 +\(shop.income)")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 10)
+                            .background(
+                                Capsule().fill(remain > 0 ? Color.gray.opacity(0.4) : PetTheme.mid)
+                            )
+                    }
+                    .disabled(remain > 0)
+                }
+            }
+
+            Text("每 4 小时可收一次。离线也会照常累计，回来点一下就行。")
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func remainTime(_ plot: TownPlot) -> TimeInterval {
+        guard let last = plot.lastCollect else { return 0 }
+        return max(0, plot.collectInterval - Date.now.timeIntervalSince(last))
+    }
+
+    private func clockText(_ seconds: TimeInterval) -> String {
+        let total = Int(seconds)
+        return String(format: "%d:%02d 后", total / 3600, (total % 3600) / 60)
+    }
+
+    // MARK: 操作
+
+    private func buy(_ plot: TownPlot) {
+        guard !plot.owned, care.coins >= plot.price else { return }
+        care.coins -= plot.price
+        care.diary.insert(CareDiary(date: .now, text: "在海湾小镇买下了「\(plot.title)」"), at: 0)
+        if care.diary.count > 80 { care.diary.removeLast(care.diary.count - 80) }
+        CareStore.save(care)
+        town.markOwned(plot.id)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+
+    private func build(_ plot: TownPlot, shop: TownShop) {
+        guard care.coins >= shop.cost else { return }
+        care.coins -= shop.cost
+        care.diary.insert(CareDiary(date: .now, text: "在海湾小镇开了一家\(shop.name)"), at: 0)
+        if care.diary.count > 80 { care.diary.removeLast(care.diary.count - 80) }
+        CareStore.save(care)
+        town.build(plot.id, shop: shop)
+        justBuilt = true
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+
+    private func collect(_ plot: TownPlot) {
+        guard let amount = town.collect(plot.id) else { return }
+        care.coins += amount
+        CareStore.save(care)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+}
+
+// MARK: - 居民面板
+
+private struct TownResidentPanel: View {
+    let state: PetState
+    let id: String
+    @ObservedObject var town: TownMapModel
+    var onSelect: () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var showChat = false
+
+    private var profile: CharacterProfile? { CharacterCatalog.profile(id) }
+    private var data: CharacterState { state.state(id) }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Capsule()
+                .fill(Color.black.opacity(0.12))
+                .frame(width: 36, height: 4)
+                .padding(.top, 8)
+
+            if let profile {
+                Image(profile.asset(for: .idle, skin: state.skins[id]))
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .frame(height: 104)
+            }
+
+            Text(state.name(of: id))
+                .font(.system(size: 20, weight: .bold))
+                .foregroundStyle(PetTheme.deep)
+
+            Text("Lv.\(data.level) · \(CareCatalog.title(for: data.affection)) · 亲密度 \(data.affection)")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+
+            if let profile {
+                Text(profile.line(for: state.mood(id), owner: state.ownerName))
+                    .font(.system(size: 12))
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(PetTheme.deep.opacity(0.65))
+                    .padding(.horizontal, 20)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    town.sayHi(id)
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                } label: {
+                    Text("打个招呼")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(PetTheme.mid)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(Capsule().fill(PetTheme.mid.opacity(0.12)))
+                }
+
+                Button {
+                    onSelect()
+                } label: {
+                    Text("设为主位")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(Capsule().fill(PetTheme.mid))
+                }
+            }
+
+            Button {
+                showChat = true
+            } label: {
+                Text("聊两句")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(PetTheme.deep.opacity(0.55))
+            }
+            .padding(.bottom, 10)
+        }
+        .presentationDetents([.height(430)])
+        .presentationDragIndicator(.hidden)
+        .fullScreenCover(isPresented: $showChat) {
+            ChatView(characterID: id)
+        }
+    }
+}
