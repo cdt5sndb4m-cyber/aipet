@@ -383,11 +383,17 @@ final class TownMapModel: ObservableObject {
             ? "你从海湾小镇来\(blueprint.name)串门"
             : "你住在\(blueprint.name)"
 
+        let facilityNames = TownFacilityCatalog.facilities(for: blueprint.regionID)
+            .prefix(8)
+            .map(\.name)
+            .joined(separator: "、")
+
         let prompt = """
         你是《栖澜市》\(blueprint.name)的\(isVisiting ? "访客" : "居民")\(name)，\(profile?.subtitle ?? "住在海边的少女")。
         \(PersonaCatalog.persona(resident.id))
 
         现在是\(hour)点，天气\(weatherText)。\(whereText)。\(scene)。
+        街上的生活设施有：\(facilityNames)。
         按你的性格，想一句不超过 18 个字的自言自语或对旁边人的话，并选接下来要做的一件事：
         - walk：随便走走
         - sea：走到海边看海
@@ -536,10 +542,11 @@ struct TownMapView: View {
     private var subtitleLine: String {
         let whereText = trail.dropLast().joined(separator: " / ")
         let tail = blueprint.isBay ? "每人一个家" : "从海湾小镇来串门"
+        let facilityText = "\(TownFacilityCatalog.facilities(for: blueprint.regionID).count) 处设施"
         if whereText.isEmpty {
-            return "\(residentCountText) · \(tail) · \(weatherLine)"
+            return "\(residentCountText) · \(facilityText) · \(tail) · \(weatherLine)"
         }
-        return "\(whereText) · \(residentCountText) · \(tail) · \(weatherLine)"
+        return "\(whereText) · \(residentCountText) · \(facilityText) · \(weatherLine)"
     }
 
     private var weatherLine: String {
@@ -746,6 +753,23 @@ struct TownMapView: View {
             .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
 
             Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                sheet = .facilities
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "building.2.fill")
+                    Text("设施")
+                }
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(PetTheme.deep.opacity(0.72))
+                .padding(.horizontal, 8)
+                .frame(height: 32)
+                .background(Capsule().fill(.white.opacity(0.88)))
+                .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
+            }
+            .buttonStyle(.plain)
+
+            Button {
                 if LLMConfigStore.shared.isReady {
                     town.setAI(!town.aiEnabled)
                     showToast(town.aiEnabled ? "居民开始自己动脑子了" : "切回本地行为")
@@ -786,7 +810,7 @@ struct TownMapView: View {
 
             HStack(spacing: 5) {
                 Image(systemName: "hand.draw")
-                Text("点空地买地开店 · 长按头像看档案 · 点门牌进屋")
+                Text("点空地买地 · 点设施看介绍 · 长按头像看档案")
             }
             .font(.system(size: 9.5, weight: .medium))
             .foregroundStyle(PetTheme.deep.opacity(0.55))
@@ -857,6 +881,7 @@ struct TownMapView: View {
             roadLayer(width: width, height: height)
             homeLayer(width: width, height: height)
             pinLabels(width: width, height: height)
+            facilityLayer(width: width, height: height)
             plotLayer(width: width, height: height)
             residentLayer(width: width, height: height)
         }
@@ -982,6 +1007,17 @@ struct TownMapView: View {
         }
     }
 
+    private func facilityLayer(width: CGFloat, height: CGFloat) -> some View {
+        ForEach(TownFacilityCatalog.facilities(for: blueprint.regionID).filter(\.onMap)) { facility in
+            FacilityMarker(facility: facility, scale: zoom) {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                sheet = .facility(facility.id)
+            }
+            .position(x: facility.x * width, y: facility.y * height)
+            .zIndex(5)
+        }
+    }
+
     private func plotLayer(width: CGFloat, height: CGFloat) -> some View {
         ForEach(town.plots) { plot in
             PlotMarker(plot: plot, scale: zoom) {
@@ -1062,6 +1098,14 @@ struct TownMapView: View {
                 onSelect(id)
                 sheet = nil
             }
+        case .facility(let id):
+            if let facility = TownFacilityCatalog.facility(id: id, townID: blueprint.regionID) {
+                FacilityDetailView(facility: facility)
+            } else {
+                Text("这处设施找不到了").foregroundStyle(.secondary)
+            }
+        case .facilities:
+            TownFacilityListView(townID: blueprint.regionID, townName: blueprint.name)
         case .settings:
             ModelSettingsView()
         }
@@ -1074,12 +1118,16 @@ struct TownMapView: View {
 private enum TownSheet: Identifiable {
     case plot(String)
     case resident(String)
+    case facility(String)
+    case facilities
     case settings
 
     var id: String {
         switch self {
         case .plot(let id): return "plot-\(id)"
         case .resident(let id): return "resident-\(id)"
+        case .facility(let id): return "facility-\(id)"
+        case .facilities: return "facilities"
         case .settings: return "settings"
         }
     }
@@ -1120,6 +1168,50 @@ private struct MapPinTag: View {
         .padding(.vertical, 2.5 * scale)
         .background(Capsule().fill(.white.opacity(0.88)))
         .shadow(color: .black.opacity(0.08), radius: 2 * scale, y: 0.8 * scale)
+    }
+}
+
+// MARK: - 生活设施标记
+
+private struct FacilityMarker: View {
+    let facility: TownFacility
+    let scale: CGFloat
+    let action: () -> Void
+
+    private var s: CGFloat { min(scale, 1.6) }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 1 * s) {
+                ZStack(alignment: .topTrailing) {
+                    Text(facility.kind.emoji)
+                        .font(.system(size: 11 * s))
+                        .frame(width: 26 * s, height: 26 * s)
+                        .background(Circle().fill(.white.opacity(0.94)))
+                        .overlay(Circle().stroke(facility.kind.tint.opacity(0.62), lineWidth: 1.2 * s))
+                        .shadow(color: .black.opacity(0.14), radius: 2.5 * s, y: 1 * s)
+
+                    if facility.isOpenNow {
+                        Circle()
+                            .fill(Color(red: 0.20, green: 0.62, blue: 0.36))
+                            .frame(width: 6 * s, height: 6 * s)
+                            .overlay(Circle().stroke(.white, lineWidth: 1.2 * s))
+                            .offset(x: 1 * s, y: -1 * s)
+                    }
+                }
+
+                Text(facility.kind.shortTitle)
+                    .font(.system(size: 6.5 * s, weight: .semibold))
+                    .foregroundStyle(PetTheme.deep.opacity(0.78))
+                    .lineLimit(1)
+                    .padding(.horizontal, 3.5 * s)
+                    .padding(.vertical, 0.8 * s)
+                    .background(Capsule().fill(.white.opacity(0.84)))
+            }
+            .frame(width: 46 * s, height: 42 * s, alignment: .bottom)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("\(facility.name)，\(facility.kind.title)，\(facility.statusText)"))
     }
 }
 
