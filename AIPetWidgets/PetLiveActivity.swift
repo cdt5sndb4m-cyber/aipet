@@ -306,12 +306,6 @@ struct PetActionChips: View {
                 chip("摸摸", icon: "hand.raised.fill")
             }
             .buttonStyle(.plain)
-
-            // 她的老本行：念叨
-            Button(intent: PetSpeakIntent()) {
-                chip("念叨", icon: "text.bubble.fill")
-            }
-            .buttonStyle(.plain)
         }
     }
 

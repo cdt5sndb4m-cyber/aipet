@@ -140,9 +140,6 @@ struct PetWidgetView: View {
                     Link(destination: PetDeepLink.pat) {
                         SmallCapsuleLabel(title: "摸摸", icon: "hand.raised.fill")
                     }
-                    Link(destination: PetDeepLink.speak) {
-                        SmallCapsuleLabel(title: "念", icon: "play.circle.fill")
-                    }
                 }
                 .padding(.top, 2)
             }

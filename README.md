@@ -188,7 +188,7 @@ App 主界面右上角有个九宫格按钮，点了房间和出场角色列表�
 - 第二行：她当下正在说的那句话（实时活动里的 `message`，随播报更新），语气按角色走
 - 第三行：`📍上海 · ☀️ 15-23°`（城市由 `CLGeocoder` 反查，温度区间由 Open-Meteo 的 `daily.temperature_2m_min/max` 取）
 
-不套 iScreen 的固定「hello 今天是…」，文案、配色、图标都跟着当前角色变：名字用用户改过的名字，主题色取角色色提亮，按钮是投喂（鱼）/ 摸摸 / 念叨。锁屏那张实时活动卡用同一套名片，下面加饱食/亲密两条和「已经陪你 N 分钟」。
+不套 iScreen 的固定「hello 今天是…」，文案、配色、图标都跟着当前角色变：名字用用户改过的名字，主题色取角色色提亮，按钮是投喂（鱼）/ 摸摸。锁屏那张实时活动卡用同一套名片，下面加饱食/亲密两条和「已经陪你 N 分钟」。
 
 两条边界先说清楚：
 
@@ -206,23 +206,9 @@ App 里多了一张「播报」卡片，内容是**一条拼好的口语播报**
 
 **分角色播报**：深夜由小鲸说，盘中或行情由小格说，有待办时小千来催，其余时间小双报天气；其余角色按自己的口吻（小克文气、小G 元气、小月慢热、小谱清冷、小豆话痨）。卡片底部会显示是谁在说。
 
-### 念出声（九种声线）
+### 只在屏幕上显示
 
-`PetVoiceSpeaker` 用系统 `AVSpeechSynthesizer` 念中文，没有网络、没有额外包。九个角色只有一套中文女声可用，所以差异全在**语速、音高、开口前的停顿**上：小鲸慢而软（0.44 / 1.18），小格压得低（0.82），小豆最跳（0.57 / 1.32），小谱最懒（0.39 / 0.90）。
-
-音频走 `.ambient + duckOthers`：手机静音就不出声，你正在放的音乐会自动压低、念完还原。播报卡右下角是「念一遍 / 停下」，卡右上角菜单里有「自动朗读」开关（存在 `speakBriefing`）。
-
-念的时候角色会切到开心姿态，念完自己回落。**注意**：打开 App 那一次取数是静音的，只有你点刷新、换播报模式，或者手动点「念一遍」才会出声——不然每次启动都被念一遍天气会烦。
-
-### 锁屏 / 灵动岛直接点「念一遍」
-
-锁屏卡右侧有个 ▶️ 圆钮，灵动岛展开态底部有「念一遍」胶囊，点它不用先找 App。
-
-实现走的是深链接而不是 AppIntent：Live Activity 里放 `Link(destination: aipet://speak)`，点按系统会把 App 拉起来，App 用 `.onOpenURL` 接住、直接开始念。为什么不用 `Button(intent:)`——因为自用模式没有 App Group，widget 进程读不到 App 里的播报文本，AppIntent 拿到的会是空的；深链接让 App 自己读自己的存档，绕开了这个限制。
-
-代价是会**跳到 App**（不是原地在锁屏出声）。原地出声需要 `AudioPlaybackIntent`，那条路要求 App Group + 真机验证，等你有付费开发者账号再换。
-
-冷启动时如果还没有播报文本，会先取一条再念。
+语音已经移除：播报只作为文字出现在卡片、锁屏和灵动岛上，不再出声，也不再调用系统语音。音频通道只留给投喂、摸摸那几个短音效，以及灵动岛保活用的静音循环。
 
 ### 四个预设 + 一套台词
 
@@ -251,9 +237,9 @@ static let fallbackCoordinate = CLLocationCoordinate2D(latitude: 31.2304, longit
 static let watchlist = ["sh000001", "sz399001"]                                              // sh/sz + 代码
 ```
 
-## 快捷指令：让她念任何东西
+## 快捷指令：把任何文字写进播报
 
-工程里有一个 App Intent「告诉桌宠一句话」（`AIPet/TellPetIntent.swift`），参数是「要说的话」和可选的「谁来念」（小鲸 / 小格 / 小千 / 小双 / 小克 / 小G / 小月 / 小谱 / 小豆，留空就用当前 C 位）。
+工程里有一个 App Intent「告诉桌宠一句话」（`AIPet/TellPetIntent.swift`），参数是「要说的话」和可选的「谁来说」（小鲸 / 小格 / 小千 / 小双 / 小克 / 小G / 小月 / 小谱 / 小豆，留空就用当前 C 位）。
 
 在「快捷指令」App 里新建一条，搜「告诉桌宠」，把上游 App 的输出接到「要说的话」上就行。运行后：
 
@@ -261,20 +247,20 @@ static let watchlist = ["sh000001", "sz399001"]                                 
 - 如果正在陪伴，会同时更新灵动岛上的那行字；
 - 执行完会回一句「小鲸：……」确认。
 
-于是任何能进快捷指令的东西都能联动：别的 App 的分享动作、剪贴板、RSS、日历下个日程、健康步数、电费账单截图 OCR……iOS 读不到别的 App 内部数据，但只要能变成文字，她就能念。定时播报也可以这么搭：个人自动化 → 每个整点 → 运行一条抓天气/股价的快捷指令 → 最后一环接「告诉桌宠一句话」。
+于是任何能进快捷指令的东西都能联动：别的 App 的分享动作、剪贴板、RSS、日历下个日程、健康步数、电费账单截图 OCR……iOS 读不到别的 App 内部数据，但只要能变成文字，就能写进她的播报卡。定时播报也可以这么搭：个人自动化 → 每个整点 → 运行一条抓天气/股价的快捷指令 → 最后一环接「告诉桌宠一句话」。
 
 ## 自用要知道的四件事
 
 1. **免费 Apple ID 签的 App 只有 7 天有效期**，过期后重新连 Mac 跑一次即可。
-2. **免费账号一般开不出 App Groups**，所以这版默认不依赖它：App 和小组件各存各的状态。组件里的按钮不是"就地改数值"，而是用深链接 `aipet://feed`、`aipet://pat`、`aipet://speak` 把 App 叫起来，由 App 自己改自己的存档——所以每次点都会跳到 App，但数据一定是对的。
-3. 想恢复三端同步（有付费账号时）：`Shared/PetStore.swift` 里把 `appGroupID` 填成 `group.你的前缀.aipet`，两个 `.entitlements` 里加回 `com.apple.security.application-groups`，并在 Xcode 给两个 target 勾上 App Groups。有了它，组件的 `Button(intent:)` 才能真正就地生效，锁屏也能换成 `AudioPlaybackIntent` 原地出声。
+2. **免费账号一般开不出 App Groups**，所以这版默认不依赖它：App 和小组件各存各的状态。组件里的按钮不是"就地改数值"，而是用深链接 `aipet://feed`、`aipet://pat` 把 App 叫起来，由 App 自己改自己的存档——所以每次点都会跳到 App，但数据一定是对的。
+3. 想恢复三端同步（有付费账号时）：`Shared/PetStore.swift` 里把 `appGroupID` 填成 `group.你的前缀.aipet`，两个 `.entitlements` 里加回 `com.apple.security.application-groups`，并在 Xcode 给两个 target 勾上 App Groups。有了它，组件的 `Button(intent:)` 才能真正就地生效。
 4. **只有 iPhone 14 Pro 及以上有灵动岛**，其他机型自动降级成锁屏实时活动卡片。
 
 ### 哪些按钮能"就地"生效，哪些必须跳 App
 
 关键区别是 **intent 跑在谁的进程里**：
 
-- **锁屏卡 / 灵动岛展开态**：`Button(intent:)` 里的 AppIntent 由 **App 进程**执行（系统把 App 唤醒到后台，不用切前台）。所以 `PetFeedIntent` / `PetPatIntent` 能直接改 App 的存档，`PetSpeakIntent` 能直接把播报念出来——**不需要 App Group，也不跳 App**。念的时候用 `AudioPlaybackIntent` + `UIBackgroundModes: audio` 保证后台不被掐断。
+- **锁屏卡 / 灵动岛展开态**：`Button(intent:)` 里的 AppIntent 由 **App 进程**执行（系统把 App 唤醒到后台，不用切前台）。所以 `PetFeedIntent` / `PetPatIntent` 能直接改 App 的存档——**不需要 App Group，也不跳 App**。
 - **桌面小组件**：intent 跑在 **widget 扩展**进程，写的是扩展自己的 `UserDefaults`，和 App 那份是两个沙盒。所以那里的 `Link(destination: aipet://feed)` 只能把 App 拉起来执行——**点一下会跳 App**，但数据一定对。
 
 桌面组件要做到"点了不跳、数值真的变"，只有一条路：付费开发者账号开 App Group，让两个进程共用容器，然后把 `Link` 换回 `Button(intent:)`。免费签名开不出这个 capability，绕不过去。

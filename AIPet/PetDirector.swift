@@ -87,7 +87,7 @@ final class PetDirector {
 
     // MARK: - 互动反应
 
-    /// 投喂 → 当场开吃；摸头 → 招手冒心；念一遍 → 冒音符
+    /// 投喂 → 当场开吃；摸头 → 招手冒心
     func react(_ pose: PetPose, prop: PetProp = .none, ticks: Int = 5) {
         guard activity != nil else { return }
         behavior = pose

@@ -40,19 +40,3 @@ struct PetPatIntent: AppIntent {
         return .result()
     }
 }
-
-/// AudioPlaybackIntent：告诉系统"这次要出声"，锁屏上点按不会被立刻掐断
-struct PetSpeakIntent: AudioPlaybackIntent {
-    static var title: LocalizedStringResource = "念一遍"
-    static var description = IntentDescription("让当前角色把最新播报念出来")
-    static var openAppWhenRun: Bool = false
-
-    func perform() async throws -> some IntentResult {
-        let state = PetStore.load()
-        let text = state.briefing.text
-        guard !text.isEmpty else { return .result() }
-
-        await PetVoiceSpeaker.shared.speakAndWait(text, as: state.briefing.speakerID)
-        return .result()
-    }
-}

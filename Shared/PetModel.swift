@@ -136,8 +136,6 @@ struct PetState: Codable, Equatable, Sendable {
     var useOnDeviceAI: Bool = false
     /// 像素小人模式：立绘换成 8-bit 像素画（灵动岛始终是像素版）
     var pixelMode: Bool = false
-    /// 播报时自动念出声
-    var speakBriefing: Bool = true
     /// 最近一次播报
     var briefing: Briefing = Briefing()
 
@@ -245,7 +243,7 @@ struct PetState: Codable, Equatable, Sendable {
 
 extension PetState {
     enum CodingKeys: String, CodingKey {
-        case ownerName, selectedID, lineup, characters, customNames, focusMinutes, briefingMode, useOnDeviceAI, briefing, pixelMode, speakBriefing
+        case ownerName, selectedID, lineup, characters, customNames, focusMinutes, briefingMode, useOnDeviceAI, briefing, pixelMode
         // 旧版单角色存档
         case displayName, level, exp, fullness, affection, lastTick, lastInteraction
     }
@@ -258,7 +256,6 @@ extension PetState {
         briefingMode = try c.decodeIfPresent(String.self, forKey: .briefingMode) ?? BriefingMode.auto.rawValue
         useOnDeviceAI = try c.decodeIfPresent(Bool.self, forKey: .useOnDeviceAI) ?? false
         pixelMode = try c.decodeIfPresent(Bool.self, forKey: .pixelMode) ?? false
-        speakBriefing = try c.decodeIfPresent(Bool.self, forKey: .speakBriefing) ?? true
         customNames = try c.decodeIfPresent([String: String].self, forKey: .customNames) ?? [:]
         briefing = try c.decodeIfPresent(Briefing.self, forKey: .briefing) ?? Briefing()
 
@@ -309,7 +306,6 @@ extension PetState {
         try c.encode(briefingMode, forKey: .briefingMode)
         try c.encode(useOnDeviceAI, forKey: .useOnDeviceAI)
         try c.encode(pixelMode, forKey: .pixelMode)
-        try c.encode(speakBriefing, forKey: .speakBriefing)
         try c.encode(briefing, forKey: .briefing)
     }
 }

@@ -21,12 +21,10 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var isBriefing = false
     @StateObject private var shaker = ShakeDetector()
-    @ObservedObject private var voice = PetVoiceSpeaker.shared
     @State private var tempMood: PetMood?
     @State private var tapTimes: [Date] = []
     @State private var showSplash = true
     @AppStorage("pet.soundOn") private var soundOn = true
-    @AppStorage("pet.voiceID") private var voiceID = ""
 
 
     private var heroMood: PetMood {
@@ -72,8 +70,8 @@ struct ContentView: View {
             await bootstrap()
             eventDoneToday = JourneyStore.hasEventToday()
             if !state.briefing.isFresh {
-                // 打开 App 先安静取数，等用户点刷新或换模式再念
-                await refreshBriefing(speak: false)
+                // 打开 App 先安静取一条，不打扰
+                await refreshBriefing()
             }
             if !eventDoneToday {
                 // 等她安顿下来，再让今天的小事发生
@@ -122,12 +120,6 @@ struct ContentView: View {
             UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
             SoundPlayer.shared.play("whoosh")
             setTempMood(.dizzy, for: 2.2)
-        }
-        .onChange(of: voice.speakingID) { _, newValue in
-            if newValue == nil, tempMood == .happy {
-                // 念完了，表情自然回落
-                setTempMood(.happy, for: 0.6)
-            }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -284,16 +276,6 @@ struct ContentView: View {
         )
     }
 
-    private var speakBinding: Binding<Bool> {
-        Binding(
-            get: { state.speakBriefing },
-            set: { newValue in
-                state = PetStore.update { $0.speakBriefing = newValue }
-                if !newValue { voice.stop() }
-            }
-        )
-    }
-
     private var aiBinding: Binding<Bool> {
         Binding(
             get: { state.useOnDeviceAI },
@@ -321,34 +303,7 @@ struct ContentView: View {
                             Label(item.label, systemImage: item.icon).tag(item)
                         }
                     }
-                    Toggle("自动朗读", isOn: speakBinding)
                     Toggle("端上模型润色", isOn: aiBinding)
-                    Divider()
-                    Menu {
-                        Button {
-                            voiceID = ""
-                            showToast("音色已改成自动分配")
-                        } label: {
-                            Label("自动（按角色分配）", systemImage: voiceID.isEmpty ? "checkmark.circle.fill" : "circle")
-                        }
-                        ForEach(PetVoiceCatalog.chineseVoices) { option in
-                            Button {
-                                voiceID = option.id
-                                voice.speak("我是\(state.heroName)，今天也一起加油吧。", as: state.selectedID)
-                            } label: {
-                                Label("\(option.name) · \(option.quality)", systemImage: voiceID == option.id ? "checkmark.circle.fill" : "circle")
-                            }
-                        }
-                        Divider()
-                        Button {
-                            voiceID = ""
-                            voice.speak("我是\(state.heroName)，今天天气不错，要不要出去走走？", as: state.selectedID)
-                        } label: {
-                            Label("试听自动音色", systemImage: "waveform")
-                        }
-                    } label: {
-                        Label("音色", systemImage: "music.mic")
-                    }
                 } label: {
                     HStack(spacing: 3) {
                         Image(systemName: currentMode.icon)
@@ -388,33 +343,7 @@ struct ContentView: View {
                     .font(.system(size: 10))
                     .foregroundStyle(PetTheme.deep.opacity(0.4))
                 Spacer(minLength: 0)
-
-                Button {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    if voice.speakingID == nil {
-                        speakCurrentBriefing()
-                    } else {
-                        voice.stop()
-                    }
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: voice.speakingID == nil ? "play.circle.fill" : "stop.circle.fill")
-                            .font(.system(size: 14))
-                        Text(voice.speakingID == nil ? "念一遍" : "停下")
-                            .font(.system(size: 10, weight: .medium))
-                    }
-                    .foregroundStyle(PetTheme.mid.opacity(0.85))
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
-                    .background(Capsule().fill(.white.opacity(0.85)))
-                }
-                .buttonStyle(.plain)
             }
-
-            Text("想更好听：设置 → 辅助功能 → 朗读内容 → 声音 → 中文，下载“增强”音质后回这里选。")
-                .font(.system(size: 9))
-                .foregroundStyle(PetTheme.deep.opacity(0.32))
-                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(16)
         .background(
@@ -829,8 +758,6 @@ struct ContentView: View {
     @MainActor
     private func handle(_ action: PetDeepLink.Action) {
         switch action {
-        case .speak:
-            handleSpeakRequest()
         case .feed:
             feedHero()
         case .pat:
@@ -878,7 +805,7 @@ struct ContentView: View {
     }
 
     @MainActor
-    private func refreshBriefing(speak: Bool = true) async {
+    private func refreshBriefing() async {
         guard !isBriefing else { return }
         isBriefing = true
         defer { isBriefing = false }
@@ -901,29 +828,6 @@ struct ContentView: View {
             content.affection = state.hero.affection
             await activity.update(ActivityContent(state: content, staleDate: nil))
         }
-
-        if speak && state.speakBriefing {
-            speakCurrentBriefing()
-        }
-    }
-
-    /// 从灵动岛 / 锁屏点「念一遍」过来：没有播报就先取一条
-    @MainActor
-    private func handleSpeakRequest() {
-        if state.briefing.text.isEmpty {
-            Task { await refreshBriefing(speak: true) }
-        } else {
-            speakCurrentBriefing()
-        }
-    }
-
-    /// 念当前这条播报：换表情 + 交给角色声线
-    @MainActor
-    private func speakCurrentBriefing() {
-        let text = state.briefing.text
-        guard !text.isEmpty else { return }
-        setTempMood(.happy, for: 6)
-        voice.speak(text, as: state.briefing.speakerID)
     }
 
     private func applyProfile(_ newName: String, _ newOwner: String) {
