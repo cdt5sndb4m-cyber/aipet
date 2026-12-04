@@ -17,7 +17,7 @@ enum SharedConfig {
 
 /// 状态存储。开了 App Group 就写共享域，没开就各自写自己的 standard。
 enum PetStore {
-    static var isShared: Bool { appGroupID != nil }
+    static var isShared: Bool { SharedConfig.appGroupID != nil }
 
     static var defaults: UserDefaults {
         if let id = SharedConfig.appGroupID, let shared = UserDefaults(suiteName: id) {
