@@ -16,6 +16,7 @@ struct ContentView: View {
     @State private var care = CareStore.load()
     @State private var showCare = false
     @State private var showChat = false
+    @State private var showPhone = false
     @State private var showGroup = false
     @State private var showTalkMenu = false
     @State private var dossierID: String?
@@ -135,6 +136,9 @@ struct ContentView: View {
         }
         .fullScreenCover(isPresented: $showGroup) {
             GroupChatView()
+        }
+        .fullScreenCover(isPresented: $showPhone) {
+            PhoneView()
         }
         .fullScreenCover(isPresented: $showTown) {
             TownMapView(state: state, care: $care, pixel: state.pixelMode,
@@ -260,16 +264,16 @@ struct ContentView: View {
 
             Button {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                showChat = true
+                showPhone = true
             } label: {
-                Image(systemName: "bubble.left.and.bubble.right.fill")
-                    .font(.system(size: 13, weight: .semibold))
+                Image(systemName: "iphone")
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(PetTheme.mid.opacity(0.8))
                     .padding(7)
                     .background(Circle().fill(.white.opacity(0.78)))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text("和她聊天"))
+            .accessibilityLabel(Text("打开手机"))
 
             Button {
                 soundOn.toggle()
@@ -348,9 +352,14 @@ struct ContentView: View {
         }
     }
 
-    /// 点她头顶那句话，冒出的小条：聊天 / 群聊 / 改名。
+    /// 点她头顶那句话，冒出的小条：手机 / 聊天 / 群聊 / 改名。
     private var talkMenu: some View {
         HStack(spacing: 0) {
+            talkMenuButton("手机", icon: "iphone") {
+                showTalkMenu = false
+                showPhone = true
+            }
+            Divider().frame(height: 16)
             talkMenuButton("聊天", icon: "bubble.left.fill") {
                 showTalkMenu = false
                 showChat = true

@@ -541,7 +541,7 @@ struct TownView: View {
                     UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                     onSelect(id)
                 } label: {
-                    Label("设为主位", systemImage: "star.fill")
+                    Label("去她家", systemImage: "house.fill")
                         .font(.system(size: 12, weight: .semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 9)
@@ -773,10 +773,79 @@ struct TownView: View {
 
     private func houses(size: CGSize, boardTop: CGFloat) -> some View {
         ZStack {
-            TownHouse(width: 140, height: 110, roof: Color(red: 0.70, green: 0.42, blue: 0.36), wall: Color(red: 0.94, green: 0.90, blue: 0.82), night: isNight)
-                .position(x: size.width - 270, y: boardTop - 55)
-            TownHouse(width: 112, height: 88, roof: Color(red: 0.42, green: 0.52, blue: 0.62), wall: Color(red: 0.90, green: 0.92, blue: 0.88), night: isNight)
-                .position(x: size.width - 150, y: boardTop - 44)
+            ForEach(houseLots(size: size, boardTop: boardTop), id: \.id) { lot in
+                TownHouse(
+                    width: lot.width,
+                    height: lot.height,
+                    roof: lot.roof,
+                    wall: lot.wall,
+                    night: isNight
+                )
+                .position(x: lot.x, y: lot.y)
+                .onTapGesture {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) {
+                        selected = lot.id
+                    }
+                }
+
+                Text(state.name(of: lot.id))
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(PetTheme.deep.opacity(0.85))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(
+                        Capsule()
+                            .fill(.white.opacity(0.9))
+                            .overlay(Capsule().strokeBorder(PetTheme.deep.opacity(0.08), lineWidth: 1))
+                    )
+                    .position(x: lot.x, y: lot.y - lot.height / 2 - 12)
+            }
+        }
+    }
+
+    private struct HouseLot {
+        let id: String
+        let x: CGFloat
+        let y: CGFloat
+        let width: CGFloat
+        let height: CGFloat
+        let roof: Color
+        let wall: Color
+    }
+
+    /// 九位居民各一栋小房子，沿街排开，门口挂名字。
+    private func houseLots(size: CGSize, boardTop: CGFloat) -> [HouseLot] {
+        let ids = residentIDs
+        guard !ids.isEmpty else { return [] }
+
+        let startX: CGFloat = 262
+        let endX: CGFloat = max(startX + 100, size.width - 110)
+        let step = ids.count > 1 ? (endX - startX) / CGFloat(ids.count - 1) : 0
+
+        let roofs: [Color] = [
+            Color(red: 0.70, green: 0.42, blue: 0.36),
+            Color(red: 0.42, green: 0.52, blue: 0.62),
+            Color(red: 0.55, green: 0.45, blue: 0.62),
+            Color(red: 0.38, green: 0.55, blue: 0.48)
+        ]
+        let walls: [Color] = [
+            Color(red: 0.94, green: 0.90, blue: 0.82),
+            Color(red: 0.90, green: 0.92, blue: 0.88),
+            Color(red: 0.95, green: 0.88, blue: 0.86)
+        ]
+
+        return ids.enumerated().map { index, id in
+            let tall = index % 2 == 0
+            return HouseLot(
+                id: id,
+                x: startX + step * CGFloat(index),
+                y: boardTop - (tall ? 100 : 88),
+                width: 92,
+                height: tall ? 92 : 74,
+                roof: roofs[index % roofs.count],
+                wall: walls[index % walls.count]
+            )
         }
     }
 

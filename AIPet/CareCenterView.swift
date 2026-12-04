@@ -231,6 +231,24 @@ struct CareCenterView: View {
                 )
             }
 
+            sectionHeader("本周的三件事", subtitle: "每周一 0 点刷新，不用赶")
+
+            VStack(spacing: 0) {
+                ForEach(WeeklyQuestCatalog.all) { quest in
+                    weeklyRow(quest)
+                    if quest.id != WeeklyQuestCatalog.all.last?.id {
+                        Divider()
+                            .padding(.leading, 52)
+                            .opacity(0.35)
+                    }
+                }
+            }
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(.white.opacity(0.6))
+            )
+
             diaryCard
         }
     }
@@ -851,6 +869,7 @@ struct CareCenterView: View {
                         id: hero)
             }
             progress.addDiary("实现了\(pet.heroName)今天的心愿：\(item.name)")
+            WeeklyQuestStore.bump(.wish)
             wishDone = true
         }
 
@@ -934,10 +953,64 @@ struct CareCenterView: View {
         finish()
     }
 
+    private func weeklyRow(_ quest: WeeklyQuest) -> some View {
+        let value = min(WeeklyQuestStore.progress(quest.kind), quest.target)
+        let done = value >= quest.target
+        let claimed = WeeklyQuestStore.isClaimed(quest.id)
+
+        return HStack(spacing: 12) {
+            Text(quest.icon)
+                .font(.system(size: 18))
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(.white.opacity(0.9)))
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text(quest.title)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(PetTheme.deep)
+                HStack(spacing: 6) {
+                    ProgressView(value: Double(value), total: Double(quest.target))
+                        .tint(claimed ? .gray : PetTheme.mid)
+                        .scaleEffect(x: 1, y: 0.65, anchor: .center)
+                    Text("\(value)/\(quest.target)")
+                        .font(.system(size: 9))
+                        .monospacedDigit()
+                        .foregroundStyle(PetTheme.deep.opacity(0.4))
+                }
+            }
+
+            Button {
+                claimWeekly(quest)
+            } label: {
+                Text(claimed ? "已领" : (done ? "领 \(quest.reward)" : "🪙\(quest.reward)"))
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(claimed ? Color.gray : (done ? .white : PetTheme.deep.opacity(0.35)))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(
+                        Capsule().fill(done && !claimed ? PetTheme.mid : Color.white.opacity(0.8))
+                    )
+            }
+            .buttonStyle(.plain)
+            .disabled(!done || claimed)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+    }
+
+    private func claimWeekly(_ quest: WeeklyQuest) {
+        guard WeeklyQuestStore.claim(quest) else { return }
+        progress.coins += quest.reward
+        progress.addDiary("完成本周目标「\(quest.title)」，领 \(quest.reward) 金币")
+        show("领到 \(quest.reward) 金币")
+        finish()
+    }
+
     private func claim(_ quest: CareQuest) {
         guard progress.progress(quest) >= quest.target, !progress.isClaimed(quest) else { return }
         progress.coins += quest.reward
         progress.questClaimed.append(quest.id)
+        WeeklyQuestStore.bump(.task)
         progress.addDiary("完成任务「\(quest.title)」，领 \(quest.reward) 金币")
         show("领到 \(quest.reward) 金币")
         finish()
@@ -946,6 +1019,7 @@ struct CareCenterView: View {
     private func checkIn() {
         guard progress.canCheckIn else { return }
         let reward = progress.checkIn()
+        WeeklyQuestStore.bump(.checkin)
         show("签到成功，+\(reward) 金币")
         finish()
     }
