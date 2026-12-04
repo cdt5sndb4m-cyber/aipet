@@ -228,14 +228,22 @@ final class TownMapModel: ObservableObject {
 
         sim = TownSimStore.load()
         let firstOpen = sim.lastTick == nil
-        TownSimEngine.catchUp(&sim, weather: self.weather, names: names)
+        var simNames = names
+        for id in TownSimEngine.ids() where simNames[id] == nil {
+            simNames[id] = CharacterCatalog.profile(id)?.name ?? id
+        }
+        TownSimEngine.catchUp(&sim, weather: self.weather, names: simNames)
         if firstOpen {
             sim.lastReportDay = TownSimEngine.dayKey(.now)
             TownSimStore.save(sim)
         }
         syncResidents(ids: ids)
-        news = sim.events.last?.text ?? "\(blueprint.name)的一天开始了"
-        if !residents.isEmpty, residents.allSatisfy({ $0.atHome }) {
+        if blueprint.isBay {
+            news = sim.events.last?.text ?? "\(blueprint.name)的一天开始了"
+        } else {
+            news = "\(blueprint.name)的日常，居民还是从海湾小镇来的那几位"
+        }
+        if blueprint.isBay, !residents.isEmpty, residents.allSatisfy({ $0.atHome }) {
             let hour = Calendar.current.component(.hour, from: .now)
             if hour >= 22 || hour < 5 {
                 news = "夜深了，大家都回家了，镇上只剩路灯亮着"
@@ -305,7 +313,8 @@ final class TownMapModel: ObservableObject {
         let today = TownSimEngine.dayKey(.now)
         let day = TownSimEngine.recentDays(sim, count: 1).first
         reportDay = day
-        showReport = sim.lastReportDay != today && !(day?.events.isEmpty ?? true)
+        // 日报说的是海湾小镇的事，去别的镇街不弹
+        showReport = blueprint.isBay && sim.lastReportDay != today && !(day?.events.isEmpty ?? true)
     }
 
     func markReportSeen() {
