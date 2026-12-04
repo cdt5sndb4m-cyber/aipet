@@ -460,7 +460,8 @@ enum TownSimEngine {
 
         while cursor < now && guardCount < 600 {
             guardCount += 1
-            cursor = cursor.addingTimeInterval(step)
+            // 最后一格不要落到未来
+            cursor = min(cursor.addingTimeInterval(step), now)
             let key = dayKey(cursor)
 
             if key != currentDay {
