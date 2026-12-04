@@ -14,6 +14,7 @@ struct SocialFeedView: View {
     @State private var showingBonds = false
     @State private var commentingID: UUID?
     @State private var commentDrafts: [UUID: String] = [:]
+    @State private var expandedComments: Set<UUID> = []
     @FocusState private var commentFocused: Bool
 
     var body: some View {
@@ -361,15 +362,38 @@ struct SocialFeedView: View {
 
             if !event.comments.isEmpty {
                 VStack(alignment: .leading, spacing: 5) {
-                    ForEach(event.comments) { comment in
+                    ForEach(visibleComments(for: event)) { comment in
                         HStack(alignment: .top, spacing: 5) {
                             avatar(comment.authorID, size: 17)
                             Text(commentLabel(comment, in: event))
                                 .font(.system(size: 9))
                                 .lineSpacing(1.5)
                                 .foregroundStyle(PetTheme.deep.opacity(0.72))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+
+                            commentLikeButton(comment, in: event)
                         }
                         .padding(.leading, comment.replyToID == nil ? 0 : 12)
+                    }
+
+                    if event.comments.count > 3 {
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.18)) {
+                                if expandedComments.contains(event.id) {
+                                    expandedComments.remove(event.id)
+                                } else {
+                                    expandedComments.insert(event.id)
+                                }
+                            }
+                        } label: {
+                            Text(expandedComments.contains(event.id)
+                                 ? "收起评论"
+                                 : "查看全部 \(event.comments.count) 条")
+                                .font(.system(size: 8.5, weight: .medium))
+                                .foregroundStyle(PetTheme.mid.opacity(0.8))
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.leading, 22)
                     }
                 }
                 .padding(.horizontal, 8)
@@ -446,6 +470,7 @@ struct SocialFeedView: View {
     private func sendComment(_ event: SocialEvent) {
         let text = commentDrafts[event.id] ?? ""
         guard feed.addUserComment(eventID: event.id, text: text) else { return }
+        expandedComments.insert(event.id)
         commentDrafts[event.id] = ""
         commentingID = nil
         commentFocused = false
@@ -503,6 +528,29 @@ struct SocialFeedView: View {
             return "\(author) 回复 \(name(parent.authorID))：\(comment.text) · \(time)"
         }
         return "\(author)：\(comment.text) · \(time)"
+    }
+
+    private func visibleComments(for event: SocialEvent) -> [SocialComment] {
+        expandedComments.contains(event.id) ? event.comments : Array(event.comments.prefix(3))
+    }
+
+    private func commentLikeButton(_ comment: SocialComment, in event: SocialEvent) -> some View {
+        let likes = comment.likedBy ?? []
+        let liked = likes.contains("me")
+        return Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            feed.toggleCommentLike(eventID: event.id, commentID: comment.id)
+        } label: {
+            HStack(spacing: 2) {
+                Image(systemName: liked ? "heart.fill" : "heart")
+                if !likes.isEmpty {
+                    Text("\(likes.count)")
+                }
+            }
+            .font(.system(size: 8))
+            .foregroundStyle(liked ? Color.red.opacity(0.72) : PetTheme.deep.opacity(0.3))
+        }
+        .buttonStyle(.plain)
     }
 
     private func likeNames(_ ids: [String]) -> String {

@@ -151,19 +151,23 @@ struct SocialComment: Identifiable, Codable, Hashable {
     let date: Date
     /// 这条评论是在回谁；旧存档没有这个字段，读出来是 nil。
     var replyToID: UUID? = nil
+    /// 谁给这条评论点了赞；旧存档没有这个字段。
+    var likedBy: [String]? = nil
 
     init(
         id: UUID = UUID(),
         authorID: String,
         text: String,
         date: Date = .now,
-        replyToID: UUID? = nil
+        replyToID: UUID? = nil,
+        likedBy: [String]? = nil
     ) {
         self.id = id
         self.authorID = authorID
         self.text = text
         self.date = date
         self.replyToID = replyToID
+        self.likedBy = likedBy
     }
 }
 
@@ -454,6 +458,38 @@ final class SocialFeedStore: ObservableObject {
         bonds.bump(authorID, event.posterID, by: 0.2)
         bonds.bump(authorID, event.partnerID, by: 0.15)
         return true
+    }
+
+    @discardableResult
+    func toggleCommentLike(eventID: UUID, commentID: UUID, by id: String = "me") -> Bool {
+        guard let eventIndex = events.firstIndex(where: { $0.id == eventID }) else { return false }
+        var event = events[eventIndex]
+        guard let commentIndex = event.comments.firstIndex(where: { $0.id == commentID }) else {
+            return false
+        }
+        var comment = event.comments[commentIndex]
+        var likes = comment.likedBy ?? []
+        if let index = likes.firstIndex(of: id) {
+            likes.remove(at: index)
+        } else {
+            likes.append(id)
+        }
+        comment.likedBy = likes
+        event.comments[commentIndex] = comment
+        events[eventIndex] = event
+        save()
+        return true
+    }
+
+    /// 她们刷到别人的评论，顺手点个赞。
+    @discardableResult
+    func likeRandomComment(eventID: UUID, by id: String) -> Bool {
+        guard let event = events.first(where: { $0.id == eventID }) else { return false }
+        let candidates = event.comments.filter { comment in
+            comment.authorID != id && !(comment.likedBy ?? []).contains(id)
+        }
+        guard let target = candidates.randomElement() else { return false }
+        return toggleCommentLike(eventID: eventID, commentID: target.id, by: id)
     }
 
     /// 小镇上的所有人都过日子，不要求她刚好在“出场阵容”里。
@@ -1385,6 +1421,9 @@ final class SocialCommentLife {
                 replyToID: target.id
             )
             if added {
+                if Double.random(in: 0...1) < 0.45 {
+                    store.likeRandomComment(eventID: event.id, by: speaker)
+                }
                 maybePlan(from: speaker, to: target.authorID, event: event, text: text)
             }
         } else {
@@ -1400,6 +1439,9 @@ final class SocialCommentLife {
                 text: text
             )
             if added {
+                if Double.random(in: 0...1) < 0.45 {
+                    store.likeRandomComment(eventID: event.id, by: speaker)
+                }
                 maybePlan(from: speaker, to: event.posterID, event: event, text: text)
             }
         }
