@@ -35,6 +35,7 @@ struct ContentView: View {
                 VStack(spacing: 16) {
                     header
                     petRoom
+                    interactionBar
                     bubble
                     briefingCard
                     crewPicker
@@ -505,10 +506,6 @@ struct ContentView: View {
                 playHero()
             }
 
-            ActionButton(title: "哄睡", icon: "moon.zzz.fill") {
-                sleepHero()
-            }
-
             ActionButton(
                 title: activity == nil ? "陪伴" : "结束",
                 icon: activity == nil ? "bolt.heart.fill" : "stop.circle.fill",
@@ -614,11 +611,91 @@ struct ContentView: View {
         }
     }
 
-    /// 哄睡：回小窝趴一会儿
-    private func sleepHero() {
+    /// 举高高：拎到半空停一下
+    private func liftHero() {
+        UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
         SoundPlayer.shared.play("whoosh")
+        state = PetStore.update { current in
+            current.pat(current.selectedID)
+        }
+        setTempMood(.happy, for: 2.0)
+        room.liftUp()
+        PetDirector.shared.react(.wave, prop: .spark, ticks: 4)
+        PetDirector.shared.sync(state)
+        showToast("举高高——")
+    }
+
+    /// 哄睡：回小窝趴一会儿
+    private func sootheHero() {
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        SoundPlayer.shared.play("whoosh")
+        setTempMood(.sleeping, for: 4.0)
         room.sleep()
-        showToast("嘘——她回小窝了")
+        PetDirector.shared.react(.sleep, prop: .zzz, ticks: 10)
+        PetDirector.shared.sync(state)
+        showToast("小声一点，她睡着了")
+    }
+
+    /// 逗她：假装生气
+    private func teaseHero() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        SoundPlayer.shared.play("pop")
+        setTempMood(.angry, for: 1.6)
+        room.tease()
+        PetDirector.shared.react(.dizzy, prop: .sweat, ticks: 3)
+        PetDirector.shared.sync(state)
+    }
+
+    /// 抱抱
+    private func hugHero() {
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        SoundPlayer.shared.play("pop")
+        let before = state.hero.level
+        state = PetStore.update { current in
+            current.pat(current.selectedID)
+            current.pat(current.selectedID)
+        }
+        setTempMood(.happy, for: 2.6)
+        room.hug()
+        PetDirector.shared.react(.wave, prop: .heart, ticks: 6)
+        PetDirector.shared.sync(state)
+        if state.hero.level > before {
+            room.celebrate()
+            showToast("升级啦！Lv.\(state.hero.level)")
+        } else {
+            showToast("抱抱～")
+        }
+    }
+
+    /// 一排明牌互动，不用猜手势
+    private var interactionBar: some View {
+        HStack(spacing: 8) {
+            interactionButton("逗她", icon: "sparkles") { teaseHero() }
+            interactionButton("抱抱", icon: "heart.fill") { hugHero() }
+            interactionButton("举高高", icon: "arrow.up.circle.fill") { liftHero() }
+            interactionButton("哄睡", icon: "moon.zzz.fill") { sootheHero() }
+        }
+    }
+
+    private func interactionButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 11, weight: .medium))
+            }
+            .foregroundStyle(PetTheme.mid)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 9)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(.white.opacity(0.72))
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     /// 组件的深链接统一在这里分发

@@ -20,7 +20,7 @@ struct PetLiveActivity: Widget {
                             weatherEmoji: context.state.weatherEmoji,
                             tempLow: context.state.tempLow,
                             tempHigh: context.state.tempHigh,
-                            petHeight: 56
+                            petHeight: 64
                         )
 
                         PetActionChips()
@@ -113,7 +113,7 @@ struct PetGreetingBanner: View {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("hello")
-                        .font(.custom("Snell Roundhand", size: petHeight > 60 ? 30 : 26))
+                        .font(.custom("SnellRoundhand-Bold", size: petHeight > 60 ? 30 : 26))
                         .foregroundStyle(.white)
 
                     Text("今天是 📅 \(dateText)")
@@ -206,7 +206,7 @@ private struct LockScreenPetView: View {
                 weatherEmoji: context.state.weatherEmoji,
                 tempLow: context.state.tempLow,
                 tempHigh: context.state.tempHigh,
-                petHeight: 62
+                petHeight: 66
             )
 
             Text(context.state.message)

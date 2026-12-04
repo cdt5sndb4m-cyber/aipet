@@ -178,6 +178,53 @@ final class PetRoomModel: ObservableObject {
         }
     }
 
+    /// 举高高：拎到半空停一下
+    func liftUp() {
+        begin { [weak self] in
+            guard let self else { return }
+            self.status = "被举高高"
+            self.burst("🎈")
+            withAnimation(.easeInOut(duration: 0.2)) { self.moodOverride = .happy }
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.5)) { self.lift = 42 }
+            guard await self.pause(0.9) else { return }
+            withAnimation(.easeIn(duration: 0.24)) { self.lift = 0 }
+            guard await self.pause(0.4) else { return }
+            _ = await self.pause(0.8)
+        }
+    }
+
+    /// 抱抱：贴近、冒心
+    func hug() {
+        begin { [weak self] in
+            guard let self else { return }
+            self.status = "被抱抱"
+            self.burst("🫂")
+            withAnimation(.easeInOut(duration: 0.2)) { self.moodOverride = .happy }
+            guard await self.hop(times: 2) else { return }
+            _ = await self.pause(1.0)
+        }
+    }
+
+    /// 逗她：假装生气
+    func tease() {
+        begin { [weak self] in
+            guard let self else { return }
+            let lines = ["诶嘿～", "别戳啦！", "你在干嘛呀", "再闹我要生气了", "哼，才不理你"]
+            self.status = "被逗到了"
+            self.burst(lines.randomElement() ?? "哼")
+            withAnimation(.spring(response: 0.22, dampingFraction: 0.5)) {
+                self.moodOverride = .angry
+                self.prop = .sweat
+                self.lift = 8
+            }
+            guard await self.pause(0.35) else { return }
+            withAnimation(.easeIn(duration: 0.2)) { self.lift = 0 }
+            guard await self.pause(1.2) else { return }
+            withAnimation(.easeInOut(duration: 0.2)) { self.moodOverride = .happy }
+            _ = await self.pause(0.6)
+        }
+    }
+
     /// 连戳五下：生气
     func angry() {
         begin { [weak self] in
