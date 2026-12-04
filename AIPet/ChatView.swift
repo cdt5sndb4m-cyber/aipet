@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Combine
 
 // MARK: - 聊天状态
 
@@ -41,6 +42,7 @@ final class ChatViewModel: ObservableObject {
     /// 空聊天页不再只摆一张立绘，等半秒让她先开口。
     func greetIfNeeded(name: String, owner: String) {
         guard messages.isEmpty else { return }
+        guard CharacterDay.isAwake(characterID) else { return }
         Task { [weak self] in
             try? await Task.sleep(nanoseconds: 1_200_000_000)
             guard let self else { return }
@@ -76,7 +78,12 @@ final class ChatViewModel: ObservableObject {
         var turns: [LLMTurn] = [
             LLMTurn(
                 role: "system",
-                content: PersonaCatalog.systemPrompt(id: characterID, name: name, owner: owner)
+                content: PersonaCatalog.systemPrompt(
+                    id: characterID,
+                    name: name,
+                    owner: owner,
+                    activity: currentMoment.isAwake ? "\(currentMoment.title)，在\(currentMoment.place)" : nil
+                )
             )
         ]
         for message in messages.suffix(20) {
@@ -171,6 +178,7 @@ struct ChatView: View {
     @State private var showClearConfirm = false
     @State private var showGroup = false
     @State private var petState = PetStore.load()
+    @State private var now = Date()
 
     init(characterID: String) {
         self.characterID = characterID
@@ -180,6 +188,15 @@ struct ChatView: View {
     private var profile: CharacterProfile? { CharacterCatalog.profile(characterID) }
     private var heroName: String { petState.name(of: characterID) }
     private var ownerName: String { petState.ownerName }
+    private var currentMoment: CharacterMoment { CharacterDay.moment(for: characterID, at: now) }
+    private var statusText: String {
+        if vm.isStreaming { return "正在输入…" }
+        return currentMoment.title
+    }
+    private var statusDotColor: Color {
+        if vm.isStreaming { return PetTheme.mid }
+        return currentMoment.isAwake ? Color(red: 0.32, green: 0.75, blue: 0.48) : Color.gray.opacity(0.55)
+    }
 
     var body: some View {
         NavigationStack {
@@ -208,6 +225,9 @@ struct ChatView: View {
             .onChange(of: store.sessions[characterID]?.count) { _, _ in
                 vm.reload()
                 ChatStore.shared.markRead(characterID)
+            }
+            .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { date in
+                now = date
             }
             .fullScreenCover(isPresented: $showGroup) {
                 GroupChatView()
@@ -248,11 +268,12 @@ struct ChatView: View {
                         .foregroundStyle(PetTheme.deep)
                     HStack(spacing: 3) {
                         Circle()
-                            .fill(vm.isStreaming ? PetTheme.mid : Color(red: 0.32, green: 0.75, blue: 0.48))
+                            .fill(statusDotColor)
                             .frame(width: 5, height: 5)
-                        Text(vm.isStreaming ? "正在输入…" : "在线")
+                        Text(statusText)
                             .font(.system(size: 9))
                             .foregroundStyle(PetTheme.deep.opacity(0.5))
+                            .lineLimit(1)
                     }
                 }
             }
@@ -366,8 +387,10 @@ struct ChatView: View {
     }
 
     private var openingLine: String {
-        guard let profile else { return "" }
-        return profile.line(for: .happy, owner: ownerName)
+        if !currentMoment.isAwake {
+            return "她好像睡着了。手机放在枕边，屏幕还亮着。"
+        }
+        return "\(currentMoment.emoji) \(currentMoment.title)\n\(currentMoment.line)"
     }
 
     private func bubble(_ message: ChatMessage) -> some View {

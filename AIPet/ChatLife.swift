@@ -49,6 +49,10 @@ final class ChatLifeEngine: ObservableObject {
             // 已经有未读就先不叠第二条，免得一打开手机全是红点。
             guard store.unreadCount(for: id) == 0 else { continue }
 
+            // 睡着的人不会主动发消息；这一点比“定时问候”更像活人。
+            let moment = CharacterDay.moment(for: id, at: now)
+            guard moment.isAwake else { continue }
+
             let history = store.messages(for: id)
             let lastDate = history.last?.date ?? .distantPast
             let silence = now.timeIntervalSince(lastDate)
@@ -61,12 +65,16 @@ final class ChatLifeEngine: ObservableObject {
         }
 
         guard let id = candidates.randomElement() else { return }
+        let moment = CharacterDay.moment(for: id, at: now)
+        let history = store.messages(for: id)
         let text = ChatLifeScript.line(
             for: id,
-            last: store.messages(for: id).last,
+            last: history.last,
+            recent: Array(history.suffix(8)),
             name: state.name(of: id),
             owner: state.ownerName,
-            at: now
+            at: now,
+            moment: moment
         )
         store.append(ChatMessage(role: "assistant", text: text), for: id)
         lastNudge[id] = now
@@ -174,21 +182,29 @@ enum ChatLifeScript {
     ]
 
     static func opener(for id: String, name: String, owner: String, at date: Date) -> String {
-        if let line = openers[id]?.randomElement() { return line }
-        return "\(name)在。"
+        let moment = CharacterDay.moment(for: id, at: date)
+        guard moment.isAwake else { return "……（她好像睡着了）" }
+        let lead = ["你来了。", "来了？", "在呢。"].randomElement() ?? ""
+        return lead + moment.line
     }
 
     static func line(
         for id: String,
         last: ChatMessage?,
+        recent: [ChatMessage],
         name: String,
         owner: String,
-        at date: Date
+        at date: Date,
+        moment: CharacterMoment
     ) -> String {
         if let last, last.isUser, date.timeIntervalSince(last.date) > 600 {
             if let line = lateReplies[id]?.randomElement() { return line }
         }
-        if let line = lines[id]?.randomElement() { return line }
-        return "\(name)在。"
+        let recentTexts = Set(recent.map(\.text))
+        if !recentTexts.contains(moment.line) { return moment.line }
+        if let alternate = lines[id]?.filter({ !recentTexts.contains($0) }).randomElement() {
+            return alternate
+        }
+        return moment.line
     }
 }

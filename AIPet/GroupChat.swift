@@ -297,6 +297,7 @@ final class GroupChatViewModel: ObservableObject {
 
     private func seedIfNeeded() async {
         guard !isSeeding, roster.count >= 2 else { return }
+        guard roster.filter({ CharacterDay.isAwake($0) }).count >= 2 else { return }
 
         // 群里已经有旧消息时，不硬塞开场白；但如果上次说话已经过去很久，
         // 进来后先让一个人接一句，别让页面像停摆。
@@ -386,9 +387,11 @@ final class GroupChatViewModel: ObservableObject {
     }
 
     private func pickAmbientSpeaker(from cast: [String]) -> String? {
+        let awake = cast.filter { CharacterDay.isAwake($0) }
+        guard awake.count >= 2 else { return nil }
         let recent = messages.suffix(2).compactMap { $0.speakerID }
-        let fresh = cast.filter { !recent.contains($0) }
-        return (fresh.isEmpty ? cast : fresh).randomElement()
+        let fresh = awake.filter { !recent.contains($0) }
+        return (fresh.isEmpty ? awake : fresh).randomElement()
     }
 
     private func turns(
@@ -400,6 +403,10 @@ final class GroupChatViewModel: ObservableObject {
     ) -> [LLMTurn] {
         let others = roster.filter { $0 != speaker }.compactMap { name(of: $0) }
         let rosterLine = ([speakerName] + others).joined(separator: "、")
+        let moment = CharacterDay.moment(for: speaker)
+        let activityLine = moment.isAwake
+            ? "你现在\(moment.title)，在\(moment.place)。聊到相关的事可以自然带一句，但不要每句都汇报自己在干嘛。"
+            : ""
 
         let modeLine = ambient
             ? "现在没有用户说话。你们在群里自己聊，不要等用户开口。你可以主动起一个话题，也可以接上一条消息；不要连续追问，不要每句都叫\(owner)。"
@@ -409,6 +416,7 @@ final class GroupChatViewModel: ObservableObject {
         你们是\(owner)手机里的 AI娘，现在在一个临时群里聊天。大家各自住在自己家，平时不一定认识；这个群只是临时凑到一起。群里的人：\(rosterLine)。
         \(PersonaCatalog.persona(speaker))
         你是\(speakerName)，现在轮到你在群里说话。
+        \(activityLine)
         \(modeLine)
         规则：
         1. 只说 1～2 句，像在群里发消息，不要长篇大论，不要用列表和标题。

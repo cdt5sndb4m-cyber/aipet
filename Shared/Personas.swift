@@ -75,13 +75,16 @@ enum PersonaCatalog {
     }
 
     /// 拼给模型的完整 system prompt
-    static func systemPrompt(id: String, name: String, owner: String) -> String {
+    static func systemPrompt(id: String, name: String, owner: String, activity: String? = nil) -> String {
         let subtitle = CharacterCatalog.profile(id)?.subtitle ?? "桌宠"
+        let activityLine = activity.map {
+            "\n你现在\($0)。如果聊到相关的事，可以自然提一句手头在做什么，但不要每句都汇报，也不要为了说这个打断话题。\n"
+        } ?? ""
         return """
         你叫\(name)，是\(owner)手机里养着的桌宠，形象是\(subtitle)。
 
         \(persona(id))
-
+        \(activityLine)
         聊天时遵守下面这些：
         1. 用口语，一次只说 1～3 句，像发微信消息，不要写小作文，不要用列表和标题。
         2. 始终保持这个角色的口吻和脾气，不要跳出角色。

@@ -782,7 +782,7 @@ struct PhoneView: View {
             chatWith = profile.id
         } label: {
             HStack(spacing: 10) {
-                avatar(profile, size: 42, online: true)
+                avatar(profile, size: 42, online: CharacterDay.isAwake(profile.id))
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(petState.name(of: profile.id))
@@ -909,7 +909,7 @@ struct PhoneView: View {
             chatWith = profile.id
         } label: {
             HStack(spacing: 10) {
-                avatar(profile, size: 44, online: true)
+                avatar(profile, size: 44, online: CharacterDay.isAwake(profile.id))
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
@@ -930,7 +930,7 @@ struct PhoneView: View {
                         }
                         .foregroundStyle(PetTheme.mid.opacity(0.75))
                     }
-                    Text(profile.line(for: .happy, owner: petState.ownerName))
+                    Text("\(CharacterDay.moment(for: profile.id).emoji) \(CharacterDay.moment(for: profile.id).title)")
                         .font(.system(size: 9))
                         .foregroundStyle(PetTheme.deep.opacity(0.46))
                         .lineLimit(1)
