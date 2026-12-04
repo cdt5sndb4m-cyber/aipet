@@ -593,124 +593,44 @@ struct CareCenterView: View {
     }
 
     private var gardenCard: some View {
-        let seed = GardenCatalog.seed(garden.seedID)
-        let today = CareProgress.dayKey()
-        let ready = seed.map { garden.growthDays >= $0.days } ?? false
-        let wateredToday = garden.lastWateredDay == today
-
-        return VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("阳台小园")
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(PetTheme.deep)
-                    Text("种下去，每天浇一次水；忘了也不会枯，只是长得慢")
+                    Text("每天浇一次水；忘了也不会枯，只是长得慢")
                         .font(.system(size: 10))
                         .foregroundStyle(PetTheme.deep.opacity(0.45))
                 }
                 Spacer()
-                Text("收获 \(garden.harvests) 次")
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(PetTheme.mid)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(PetTheme.mid.opacity(0.1)))
-            }
-
-            if let seed {
-                HStack(spacing: 12) {
-                    Text(gardenEmoji(seed))
-                        .font(.system(size: 34))
-                        .frame(width: 58, height: 58)
-                        .background(Circle().fill(.white.opacity(0.85)))
-
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(seed.name)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(PetTheme.deep)
-                        Text("第 \(min(garden.growthDays, seed.days))/\(seed.days) 天")
-                            .font(.system(size: 10, weight: .medium))
-                            .monospacedDigit()
-                            .foregroundStyle(PetTheme.deep.opacity(0.5))
-
-                        HStack(spacing: 4) {
-                            ForEach(0..<seed.days, id: \.self) { index in
-                                Circle()
-                                    .fill(index < garden.growthDays ? PetTheme.mid : PetTheme.deep.opacity(0.1))
-                                    .frame(width: 6, height: 6)
-                            }
-                        }
-                    }
-
-                    Spacer(minLength: 4)
-
-                    if ready {
-                        Button {
-                            harvestGarden(seed)
-                        } label: {
-                            Text("收获")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 8)
-                                .background(Capsule().fill(PetTheme.mid))
-                        }
-                        .buttonStyle(.plain)
-                    } else if wateredToday {
-                        Text("今天浇过了")
-                            .font(.system(size: 9, weight: .medium))
-                            .foregroundStyle(PetTheme.deep.opacity(0.35))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                            .background(Capsule().fill(.white.opacity(0.65)))
-                    } else {
-                        Button {
-                            waterGarden(seed)
-                        } label: {
-                            Text("浇水")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(PetTheme.mid)
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 8)
-                                .background(Capsule().fill(PetTheme.mid.opacity(0.12)))
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            } else {
-                Text("花盆还空着，挑一颗种子吧。")
-                    .font(.system(size: 11))
-                    .foregroundStyle(PetTheme.deep.opacity(0.5))
-
-                HStack(spacing: 8) {
-                    ForEach(GardenCatalog.seeds) { item in
-                        let affordable = progress.coins >= item.cost
-                        Button {
-                            plantGarden(item)
-                        } label: {
-                            VStack(spacing: 4) {
-                                Text(item.emoji)
-                                    .font(.system(size: 24))
-                                Text(item.name)
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(PetTheme.deep.opacity(affordable ? 0.75 : 0.35))
-                                Text("🪙\(item.cost) · \(item.days) 天")
-                                    .font(.system(size: 8))
-                                    .monospacedDigit()
-                                    .foregroundStyle(PetTheme.deep.opacity(affordable ? 0.42 : 0.22))
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 9)
-                            .background(
-                                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                                    .fill(.white.opacity(0.8))
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(!affordable)
-                    }
+                VStack(alignment: .trailing, spacing: 3) {
+                    Text("收获 \(garden.totalHarvests) 次 · 花盆 \(garden.unlockedPlots)/3")
+                        .font(.system(size: 9, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(PetTheme.mid)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(PetTheme.mid.opacity(0.1)))
+                    Text(garden.nextUnlockHint)
+                        .font(.system(size: 8))
+                        .foregroundStyle(PetTheme.deep.opacity(0.3))
                 }
             }
+
+            ForEach(0..<3, id: \.self) { index in
+                if index < garden.unlockedPlots {
+                    gardenPlotRow(index)
+                } else {
+                    lockedGardenRow(index)
+                }
+            }
+
+            Text("向日葵收获 2 次解锁；月光花收获 6 次解锁。")
+                .font(.system(size: 8))
+                .foregroundStyle(PetTheme.deep.opacity(0.3))
+
+            gardenAlbum
         }
         .padding(14)
         .background(
@@ -719,14 +639,181 @@ struct CareCenterView: View {
         )
     }
 
-    private func gardenEmoji(_ seed: GardenSeed) -> String {
-        if garden.growthDays >= seed.days { return seed.emoji }
-        if garden.growthDays >= max(1, seed.days - 1) { return "🌿" }
+    private func gardenPlotRow(_ index: Int) -> some View {
+        let today = CareProgress.dayKey()
+        let plot = garden.plots[index]
+        let seed = GardenCatalog.seed(plot.seedID)
+        let icon = seed.map { gardenEmoji($0, in: plot) } ?? "🪴"
+        let ready = seed.map { plot.growthDays >= $0.days } ?? false
+        let wateredToday = plot.lastWateredDay == today
+
+        return HStack(spacing: 10) {
+            Text(icon)
+                .font(.system(size: 28))
+                .frame(width: 48, height: 48)
+                .background(Circle().fill(.white.opacity(0.85)))
+
+            if let seed {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(seed.name)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(PetTheme.deep)
+                    Text("第 \(min(plot.growthDays, seed.days))/\(seed.days) 天")
+                        .font(.system(size: 9, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(PetTheme.deep.opacity(0.5))
+                    HStack(spacing: 3) {
+                        ForEach(0..<seed.days, id: \.self) { day in
+                            Circle()
+                                .fill(day < plot.growthDays ? PetTheme.mid : PetTheme.deep.opacity(0.1))
+                                .frame(width: 5, height: 5)
+                        }
+                    }
+                }
+
+                Spacer(minLength: 4)
+
+                if ready {
+                    Button {
+                        harvestGarden(seed, at: index)
+                    } label: {
+                        Text("收获")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(Capsule().fill(PetTheme.mid))
+                    }
+                    .buttonStyle(.plain)
+                } else if wateredToday {
+                    Text("今天浇过了")
+                        .font(.system(size: 8, weight: .medium))
+                        .foregroundStyle(PetTheme.deep.opacity(0.35))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(.white.opacity(0.65)))
+                } else {
+                    Button {
+                        waterGarden(seed, at: index)
+                    } label: {
+                        Text("浇水")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(PetTheme.mid)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(Capsule().fill(PetTheme.mid.opacity(0.12)))
+                    }
+                    .buttonStyle(.plain)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("空花盆")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(PetTheme.deep.opacity(0.7))
+                    Text("第 \(index + 1) 只盆")
+                        .font(.system(size: 9))
+                        .foregroundStyle(PetTheme.deep.opacity(0.35))
+                }
+
+                Spacer(minLength: 4)
+
+                Menu {
+                    ForEach(GardenCatalog.seeds) { item in
+                        let unlocked = garden.totalHarvests >= item.unlockHarvests
+                        Button {
+                            plantGarden(item, at: index)
+                        } label: {
+                            Text(unlocked
+                                 ? "\(item.emoji) \(item.name) · 🪙\(item.cost)"
+                                 : "🔒 \(item.name) · 收获 \(item.unlockHarvests) 次解锁")
+                        }
+                        .disabled(!unlocked || progress.coins < item.cost)
+                    }
+                } label: {
+                    Text("种点什么")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(PetTheme.mid)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(Capsule().fill(PetTheme.mid.opacity(0.12)))
+                }
+            }
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .fill(.white.opacity(0.72))
+        )
+    }
+
+    private func lockedGardenRow(_ index: Int) -> some View {
+        let need = index == 1 ? max(0, 3 - garden.totalHarvests) : max(0, 10 - garden.totalHarvests)
+
+        return HStack(spacing: 10) {
+            Text("🔒")
+                .font(.system(size: 20))
+                .frame(width: 48, height: 48)
+                .background(Circle().fill(PetTheme.deep.opacity(0.05)))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("第 \(index + 1) 只花盆")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(PetTheme.deep.opacity(0.45))
+                Text("再收获 \(need) 次解锁")
+                    .font(.system(size: 9))
+                    .foregroundStyle(PetTheme.deep.opacity(0.32))
+            }
+
+            Spacer()
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                .fill(.white.opacity(0.35))
+        )
+    }
+
+    private var gardenAlbum: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("花谱")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(PetTheme.deep.opacity(0.4))
+
+            HStack(spacing: 7) {
+                ForEach(GardenCatalog.seeds) { seed in
+                    let owned = garden.harvestedSeeds.contains(seed.id)
+                    VStack(spacing: 2) {
+                        Text(owned ? seed.emoji : "❔")
+                            .font(.system(size: 18))
+                        Text(owned ? seed.name : "未收获")
+                            .font(.system(size: 8, weight: .medium))
+                            .foregroundStyle(PetTheme.deep.opacity(owned ? 0.6 : 0.25))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(owned ? PetTheme.mid.opacity(0.08) : .white.opacity(0.45))
+                    )
+                }
+            }
+        }
+    }
+
+    private func gardenEmoji(_ seed: GardenSeed, in plot: GardenPlot) -> String {
+        if plot.growthDays >= seed.days { return seed.emoji }
+        if plot.growthDays >= max(1, seed.days - 1) { return "🌿" }
         return "🌱"
     }
 
-    private func plantGarden(_ seed: GardenSeed) {
-        guard garden.seedID == nil else { return }
+    private func plantGarden(_ seed: GardenSeed, at index: Int) {
+        guard garden.plots.indices.contains(index),
+              index < garden.unlockedPlots,
+              garden.plots[index].seedID == nil else { return }
+        guard garden.totalHarvests >= seed.unlockHarvests else {
+            toast = "再收获 \(seed.unlockHarvests - garden.totalHarvests) 次，才能种\(seed.name)"
+            return
+        }
         guard progress.coins >= seed.cost else {
             toast = "金币不够，先去做点任务吧"
             return
@@ -737,29 +824,36 @@ struct CareCenterView: View {
         CareStore.save(next)
         progress = next
 
-        garden.seedID = seed.id
-        garden.plantedAt = .now
-        garden.growthDays = 1
-        garden.lastWateredDay = CareProgress.dayKey()
+        garden.plots[index] = GardenPlot(
+            seedID: seed.id,
+            plantedAt: .now,
+            growthDays: 1,
+            lastWateredDay: CareProgress.dayKey()
+        )
         GardenStore.save(garden)
         toast = "种下了\(seed.name)，明天记得来浇水"
     }
 
-    private func waterGarden(_ seed: GardenSeed) {
+    private func waterGarden(_ seed: GardenSeed, at index: Int) {
         let today = CareProgress.dayKey()
-        guard garden.seedID == seed.id,
-              garden.growthDays < seed.days,
-              garden.lastWateredDay != today else { return }
+        guard garden.plots.indices.contains(index),
+              let growing = GardenCatalog.seed(garden.plots[index].seedID),
+              growing.id == seed.id,
+              garden.plots[index].growthDays < seed.days,
+              garden.plots[index].lastWateredDay != today else { return }
 
-        garden.growthDays += 1
-        garden.lastWateredDay = today
+        garden.plots[index].growthDays += 1
+        garden.plots[index].lastWateredDay = today
         GardenStore.save(garden)
-        toast = garden.growthDays >= seed.days ? "\(seed.name)可以收获了" : "浇过水了，明天再来"
+        toast = garden.plots[index].growthDays >= seed.days ? "\(seed.name)可以收获了" : "浇过水了，明天再来"
     }
 
-    private func harvestGarden(_ seed: GardenSeed) {
-        guard garden.seedID == seed.id, garden.growthDays >= seed.days else { return }
+    private func harvestGarden(_ seed: GardenSeed, at index: Int) {
+        guard garden.plots.indices.contains(index),
+              garden.plots[index].seedID == seed.id,
+              garden.plots[index].growthDays >= seed.days else { return }
 
+        let before = garden.unlockedPlots
         var next = CareStore.load()
         next.coins += seed.coins
         next.addDiary("\(pet.heroName)：\(seed.line)")
@@ -771,13 +865,19 @@ struct CareCenterView: View {
             state.apply(affection: seed.affection, exp: seed.exp, id: heroID)
         }
 
-        garden.seedID = nil
-        garden.plantedAt = nil
-        garden.growthDays = 0
-        garden.lastWateredDay = ""
-        garden.harvests += 1
+        garden.plots[index] = GardenPlot()
+        garden.totalHarvests += 1
+        if !garden.harvestedSeeds.contains(seed.id) {
+            garden.harvestedSeeds.append(seed.id)
+        }
         GardenStore.save(garden)
-        toast = "收获\(seed.name)：🪙 +\(seed.coins) · 💗 +\(seed.affection)"
+
+        let after = garden.unlockedPlots
+        var message = "收获\(seed.name)：🪙 +\(seed.coins) · 💗 +\(seed.affection)"
+        if after > before {
+            message += " · 第 \(after) 只花盆开了"
+        }
+        toast = message
     }
 
     private var bathCard: some View {
