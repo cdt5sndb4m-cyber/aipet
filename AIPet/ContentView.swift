@@ -10,6 +10,7 @@ struct ContentView: View {
     @State private var showEditor = false
     @State private var draftName = ""
     @State private var draftOwner = ""
+    @State private var draftSkin = ""
 
     @StateObject private var room = PetRoomModel()
     @State private var care = CareStore.load()
@@ -83,8 +84,10 @@ struct ContentView: View {
             }
         }
         .sheet(isPresented: $showEditor) {
-            PetProfileEditor(name: draftName, owner: draftOwner) { newName, newOwner in
-                applyProfile(newName, newOwner)
+            PetProfileEditor(name: draftName, owner: draftOwner,
+                             characterID: state.selectedID,
+                             skin: draftSkin) { newName, newOwner, newSkin in
+                applyProfile(newName, newOwner, newSkin)
             }
         }
         .sheet(isPresented: $showCare) {
@@ -335,7 +338,7 @@ struct ContentView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 5) {
-                Image(speaker?.asset(for: .idle) ?? "shen_idle")
+                Image(speaker.map { $0.asset(for: .idle, skin: state.skins[$0.id]) } ?? "shen_idle")
                     .resizable()
                     .scaledToFit()
                     .frame(height: 26)
@@ -390,7 +393,9 @@ struct ContentView: View {
                 switchHero(profile.id)
             } label: {
                 ZStack(alignment: .topTrailing) {
-                    Image(state.pixelMode ? profile.pixelBody : profile.asset(for: .idle))
+                    Image(state.pixelMode
+                          ? profile.pixelBodyName(skin: state.skins[profile.id])
+                          : profile.asset(for: .idle, skin: state.skins[profile.id]))
                         .resizable()
                         .interpolation(state.pixelMode ? .none : .medium)
                         .scaledToFit()
@@ -768,6 +773,7 @@ struct ContentView: View {
     private func openEditor() {
         draftName = state.name(of: state.selectedID)
         draftOwner = state.ownerName
+        draftSkin = state.skins[state.selectedID] ?? ""
         showEditor = true
     }
 
@@ -830,10 +836,15 @@ struct ContentView: View {
         }
     }
 
-    private func applyProfile(_ newName: String, _ newOwner: String) {
+    private func applyProfile(_ newName: String, _ newOwner: String, _ newSkin: String) {
         state = PetStore.update { current in
             let id = current.selectedID
             current.rename(id, to: newName, owner: newOwner)
+            if newSkin.isEmpty {
+                current.skins[id] = nil
+            } else {
+                current.skins[id] = newSkin
+            }
         }
         showToast("记住啦，我叫\(state.heroName)")
         if activity != nil {
@@ -915,12 +926,21 @@ private struct PetProfileEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
     @State private var owner: String
-    let onSave: (String, String) -> Void
+    @State private var skin: String
+    let characterID: String
+    let onSave: (String, String, String) -> Void
 
-    init(name: String, owner: String, onSave: @escaping (String, String) -> Void) {
+    init(name: String, owner: String, characterID: String, skin: String,
+         onSave: @escaping (String, String, String) -> Void) {
         _name = State(initialValue: name)
         _owner = State(initialValue: owner)
+        _skin = State(initialValue: skin)
+        self.characterID = characterID
         self.onSave = onSave
+    }
+
+    private var skinOptions: [PetSkinCatalog.Option] {
+        PetSkinCatalog.options(for: characterID)
     }
 
     var body: some View {
@@ -932,8 +952,18 @@ private struct PetProfileEditor: View {
                 Section("她怎么称呼你") {
                     TextField("主人", text: $owner)
                 }
+                if !skinOptions.isEmpty {
+                    Section("她的造型") {
+                        Picker("造型", selection: $skin) {
+                            ForEach(skinOptions) { option in
+                                Text(option.name).tag(option.id)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                }
                 Section {
-                    Text("名字只改当前站 C 位的这位，每个角色可以单独起名。改完小组件和灵动岛一起变。")
+                    Text("名字和造型只改当前站 C 位的这位，每个角色可以单独设置。改完 App 里立刻生效。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -946,17 +976,18 @@ private struct PetProfileEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存") {
-                        onSave(name, owner)
+                        onSave(name, owner, skin)
                         dismiss()
                     }
                 }
             }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
     }
 }
 
-private struct ActionButton: View {    let title: String
+private struct ActionButton: View {
+    let title: String
     let icon: String
     var highlighted: Bool = false
     let action: () -> Void

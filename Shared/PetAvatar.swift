@@ -7,17 +7,20 @@ struct PetAvatar: View {
     var animated: Bool = true
     /// 换成像素小人立绘（和灵动岛一致的风格）
     var pixel: Bool = false
+    /// 角色皮肤，nil 为默认造型
+    var skin: String? = nil
 
     @State private var floating = false
 
     private var imageName: String {
         if pixel {
-            return CharacterCatalog.profile(characterID)?.pixelBody ?? "\(characterID)_px"
+            return CharacterCatalog.profile(characterID)?.pixelBodyName(skin: skin)
+                ?? "\(PetSkinCatalog.base(characterID, skin: skin))_px"
         }
         if let profile = CharacterCatalog.profile(characterID) {
-            return profile.asset(for: mood)
+            return profile.asset(for: mood, skin: skin)
         }
-        return "\(characterID)_\(mood.pose)"
+        return "\(PetSkinCatalog.base(characterID, skin: skin))_\(mood.pose)"
     }
 
     var body: some View {

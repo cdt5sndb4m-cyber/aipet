@@ -129,6 +129,8 @@ struct PetState: Codable, Equatable, Sendable {
     var characters: [String: CharacterState] = [CharacterCatalog.defaultID: CharacterState()]
     /// 自定义名字，留空则用角色默认名
     var customNames: [String: String] = [:]
+    /// 每个角色选的皮肤，留空则用默认造型（目前只有小克、小G有旧版女仆皮肤）
+    var skins: [String: String] = [:]
     var focusMinutes: Int = 0
     /// 播报模式：auto / morning / market / todo
     var briefingMode: String = BriefingMode.auto.rawValue
@@ -243,7 +245,7 @@ struct PetState: Codable, Equatable, Sendable {
 
 extension PetState {
     enum CodingKeys: String, CodingKey {
-        case ownerName, selectedID, lineup, characters, customNames, focusMinutes, briefingMode, useOnDeviceAI, briefing, pixelMode
+        case ownerName, selectedID, lineup, characters, customNames, focusMinutes, briefingMode, useOnDeviceAI, briefing, pixelMode, skins
         // 旧版单角色存档
         case displayName, level, exp, fullness, affection, lastTick, lastInteraction
     }
@@ -257,6 +259,7 @@ extension PetState {
         useOnDeviceAI = try c.decodeIfPresent(Bool.self, forKey: .useOnDeviceAI) ?? false
         pixelMode = try c.decodeIfPresent(Bool.self, forKey: .pixelMode) ?? false
         customNames = try c.decodeIfPresent([String: String].self, forKey: .customNames) ?? [:]
+        skins = try c.decodeIfPresent([String: String].self, forKey: .skins) ?? [:]
         briefing = try c.decodeIfPresent(Briefing.self, forKey: .briefing) ?? Briefing()
 
         if let saved = try c.decodeIfPresent([String: CharacterState].self, forKey: .characters) {
@@ -302,6 +305,7 @@ extension PetState {
         try c.encode(lineup, forKey: .lineup)
         try c.encode(characters, forKey: .characters)
         try c.encode(customNames, forKey: .customNames)
+        try c.encode(skins, forKey: .skins)
         try c.encode(focusMinutes, forKey: .focusMinutes)
         try c.encode(briefingMode, forKey: .briefingMode)
         try c.encode(useOnDeviceAI, forKey: .useOnDeviceAI)

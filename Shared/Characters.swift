@@ -13,22 +13,30 @@ struct CharacterProfile: Identifiable, Hashable {
     /// 还没做动作素材的角色先锁着
     var locked: Bool = false
 
-    func asset(for mood: PetMood) -> String {
+    func asset(for mood: PetMood, skin: String? = nil) -> String {
         let resolved: PetMood
         if mood.isExtra && !extraPoses.contains(mood) {
             resolved = mood == .eating ? .happy : .idle
         } else {
             resolved = mood
         }
-        return "\(id)_\(resolved.pose)"
+        return "\(PetSkinCatalog.base(id, skin: skin))_\(resolved.pose)"
     }
 
     var tint: Color { Color(hex: accent) }
 
     /// 像素小人全身（灵动岛展开态、锁屏）
-    var pixelBody: String { "\(id)_px" }
+    var pixelBody: String { pixelBodyName(skin: nil) }
     /// 像素小人头像（灵动岛紧凑态、最小态）
-    var pixelHead: String { "\(id)_px_head" }
+    var pixelHead: String { pixelHeadName(skin: nil) }
+
+    func pixelBodyName(skin: String?) -> String {
+        "\(PetSkinCatalog.base(id, skin: skin))_px"
+    }
+
+    func pixelHeadName(skin: String?) -> String {
+        "\(PetSkinCatalog.base(id, skin: skin))_px_head"
+    }
 
     /// 按心情说的一句话。九个角色各说各的，不再共用一句问候。
     func line(for mood: PetMood, owner: String) -> String {
@@ -141,11 +149,14 @@ struct CharacterProfile: Identifiable, Hashable {
 struct PixelPet: View {
     let characterID: String
     var head: Bool = false
+    var skin: String? = nil
 
     private var assetName: String {
         let profile = CharacterCatalog.profile(characterID)
-        return head ? (profile?.pixelHead ?? "\(characterID)_px_head")
-                    : (profile?.pixelBody ?? "\(characterID)_px")
+        if head {
+            return profile?.pixelHeadName(skin: skin) ?? "\(PetSkinCatalog.base(characterID, skin: skin))_px_head"
+        }
+        return profile?.pixelBodyName(skin: skin) ?? "\(PetSkinCatalog.base(characterID, skin: skin))_px"
     }
 
     var body: some View {
@@ -160,11 +171,12 @@ struct PixelPet: View {
 struct PixelBadge: View {
     let characterID: String
     var diameter: CGFloat = 22
+    var skin: String? = nil
 
     var body: some View {
         ZStack {
             Circle().fill(.white.opacity(0.94))
-            PixelPet(characterID: characterID, head: true)
+            PixelPet(characterID: characterID, head: true, skin: skin)
                 .padding(diameter * 0.07)
         }
         .frame(width: diameter, height: diameter)

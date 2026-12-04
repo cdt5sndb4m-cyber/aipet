@@ -879,7 +879,8 @@ struct PetRoomView: View {
 
     private func hero(_ l: RoomLayout) -> some View {
         let asset = assetName(id: state.selectedID, mood: model.moodOverride ?? heroMood)
-        let walkName = pixel ? "\(state.selectedID)_px_walk" : "\(state.selectedID)_walk"
+        let walkBase = PetSkinCatalog.base(state.selectedID, skin: state.skins[state.selectedID])
+        let walkName = pixel ? "\(walkBase)_px_walk" : "\(walkBase)_walk"
         let centerY = l.floorY - l.petH / 2 + 12
         let heroImage: UIImage? = {
             if model.walking {
@@ -1083,17 +1084,19 @@ struct PetRoomView: View {
     }
 
     private func assetName(id: String, mood: PetMood) -> String {
+        let skin = state.skins[id]
+        let base = PetSkinCatalog.base(id, skin: skin)
         guard pixel else {
-            return CharacterCatalog.profile(id)?.asset(for: mood) ?? "\(id)_idle"
+            return CharacterCatalog.profile(id)?.asset(for: mood, skin: skin) ?? "\(base)_idle"
         }
         switch mood {
-        case .idle: return "\(id)_px"
-        case .happy: return "\(id)_px_wave"
-        case .sleepy: return "\(id)_px_sleepy"
-        case .sleeping: return "\(id)_px_sleep"
-        case .eating: return "\(id)_px_eat"
-        case .angry: return "\(id)_px_angry"
-        case .dizzy: return "\(id)_px_dizzy"
+        case .idle: return "\(base)_px"
+        case .happy: return "\(base)_px_wave"
+        case .sleepy: return "\(base)_px_sleepy"
+        case .sleeping: return "\(base)_px_sleep"
+        case .eating: return "\(base)_px_eat"
+        case .angry: return "\(base)_px_angry"
+        case .dizzy: return "\(base)_px_dizzy"
         }
     }
 }

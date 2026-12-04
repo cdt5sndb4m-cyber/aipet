@@ -84,7 +84,9 @@ struct PetWidgetView: View {
                     .foregroundStyle(PetTheme.mid)
             }
 
-            PetAvatar(characterID: entry.state.selectedID, mood: entry.heroMood, animated: false, pixel: entry.state.pixelMode)
+            PetAvatar(characterID: entry.state.selectedID, mood: entry.heroMood, animated: false,
+                      pixel: entry.state.pixelMode,
+                      skin: entry.state.skins[entry.state.selectedID])
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             HStack(spacing: 4) {
@@ -110,7 +112,9 @@ struct PetWidgetView: View {
         HStack(spacing: 12) {
             HStack(spacing: -18) {
                 ForEach(Array(entry.state.lineup.prefix(2)), id: \.self) { id in
-                    PetAvatar(characterID: id, mood: entry.state.mood(id, at: entry.date), animated: false, pixel: entry.state.pixelMode)
+                    PetAvatar(characterID: id, mood: entry.state.mood(id, at: entry.date), animated: false,
+                              pixel: entry.state.pixelMode,
+                              skin: entry.state.skins[id])
                         .frame(height: id == entry.state.selectedID ? 124 : 96)
                 }
             }
