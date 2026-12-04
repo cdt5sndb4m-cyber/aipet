@@ -1530,9 +1530,9 @@ struct TownMapView: View {
                     meArrival = "\(state.name(of: id))回家了"
                     return
                 }
-                guard let me else { return }
-                let dx = resident.x - me.x
-                let dy = resident.y - me.y
+                guard let myPoint = me else { return }
+                let dx = resident.x - myPoint.x
+                let dy = resident.y - myPoint.y
                 let distance = hypot(dx, dy)
                 followTicks += 1
                 if distance > 0.026 {
@@ -1549,7 +1549,7 @@ struct TownMapView: View {
                     meWalking = false
                 }
                 if followTicks == 9 {
-                    town.greet(id, towardX: me.x)
+                    town.greet(id, towardX: myPoint.x)
                 }
             }
         }
