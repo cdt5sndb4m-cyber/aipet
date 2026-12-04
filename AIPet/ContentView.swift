@@ -16,6 +16,7 @@ struct ContentView: View {
     @State private var care = CareStore.load()
     @State private var showCare = false
     @State private var showChat = false
+    @State private var showTown = false
     @State private var activeEvent: PetEvent?
     @State private var eventDoneToday = JourneyStore.hasEventToday()
     @State private var newStage: PetStage?
@@ -43,6 +44,7 @@ struct ContentView: View {
                 VStack(spacing: 16) {
                     header
                     petRoom
+                    townBanner
                     journeyCard
                     interactionBar
                     bubble
@@ -110,6 +112,14 @@ struct ContentView: View {
         }
         .fullScreenCover(isPresented: $showChat) {
             ChatView(characterID: state.selectedID)
+        }
+        .fullScreenCover(isPresented: $showTown) {
+            TownView(state: state, care: care, pixel: state.pixelMode,
+                     onSelect: { id in
+                         switchHero(id)
+                         showTown = false
+                     },
+                     onClose: { showTown = false })
         }
         .onReceive(NotificationCenter.default.publisher(for: .petDidChange)) { _ in
             state = PetStore.load()
@@ -492,6 +502,70 @@ struct ContentView: View {
             .disabled(locked)
         }
         .frame(width: 80)
+    }
+
+    // MARK: - 小镇入口
+
+    private var townBanner: some View {
+        let residents = CharacterCatalog.all.filter { !$0.locked }
+        return Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            showTown = true
+        } label: {
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    Color(red: 0.42, green: 0.74, blue: 0.84),
+                                    Color(red: 0.68, green: 0.88, blue: 0.90)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 38, height: 38)
+                    Image(systemName: "water.waves")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("海湾小镇")
+                        .font(.subheadline.bold())
+                        .foregroundStyle(PetTheme.deep)
+                    Text("\(residents.count) 位居民住在这里 · 去逛逛")
+                        .font(.system(size: 10))
+                        .foregroundStyle(PetTheme.deep.opacity(0.45))
+                }
+
+                Spacer(minLength: 4)
+
+                HStack(spacing: -9) {
+                    ForEach(residents.prefix(4)) { profile in
+                        Image(profile.asset(for: .idle, skin: state.skins[profile.id]))
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 26, height: 26)
+                            .clipShape(Circle())
+                            .background(Circle().fill(.white.opacity(0.9)))
+                            .overlay(Circle().stroke(.white, lineWidth: 1))
+                    }
+                }
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(PetTheme.deep.opacity(0.35))
+            }
+            .padding(.horizontal, 13)
+            .padding(.vertical, 11)
+            .background(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(.white.opacity(0.62))
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - 状态
