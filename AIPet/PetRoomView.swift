@@ -736,16 +736,20 @@ struct PetRoomView: View {
     var body: some View {
         GeometryReader { geo in
             let layout = RoomLayout(size: geo.size)
+            let temperature: String? = {
+                guard let low = state.briefing.tempLow, let high = state.briefing.tempHigh else { return nil }
+                return "\(low)° ~ \(high)°"
+            }()
 
             ZStack(alignment: .topLeading) {
-                backdrop(layout)
-                window(layout)
-                weatherTag(layout)
-                wallArt(layout)
-                clock(layout)
-                rug(layout)
-                plant(layout)
-                cushion(layout)
+                RoomBackdrop(
+                    layout: layout,
+                    isNight: model.isNight,
+                    bedX: model.cushionX,
+                    weatherEmoji: state.briefing.weatherEmoji,
+                    temperature: temperature
+                )
+                .allowsHitTesting(false)
 
                 if let bowlX = model.bowlX {
                     bowl(layout, at: bowlX)
@@ -795,207 +799,24 @@ struct PetRoomView: View {
         }
     }
 
-    // MARK: 场景
-
-    private func backdrop(_ l: RoomLayout) -> some View {
-        ZStack(alignment: .topLeading) {
-            wallPaint
-                .frame(width: l.w, height: l.floorY)
-
-            floorPaint
-                .frame(width: l.w, height: l.h - l.floorY)
-                .offset(y: l.floorY)
-
-            Rectangle()
-                .fill(.white.opacity(model.isNight ? 0.10 : 0.55))
-                .frame(width: l.w, height: 3)
-                .offset(y: l.floorY)
-
-            ForEach(1..<5, id: \.self) { i in
-                Rectangle()
-                    .fill(Color.black.opacity(model.isNight ? 0.10 : 0.05))
-                    .frame(width: l.w, height: 1)
-                    .offset(y: l.floorY + CGFloat(i) * (l.h - l.floorY) / 5)
-            }
-        }
-        .frame(width: l.w, height: l.h, alignment: .topLeading)
-    }
-
-    private func window(_ l: RoomLayout) -> some View {
-        let winW = l.w * 0.30
-        let winH = l.floorY * 0.34
-
-        return ZStack {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(windowPaint)
-
-            if model.isNight {
-                Circle().fill(.white.opacity(0.92))
-                    .frame(width: winH * 0.20)
-                    .offset(x: winW * 0.22, y: -winH * 0.20)
-                Circle().fill(.white.opacity(0.55))
-                    .frame(width: 2.5)
-                    .offset(x: -winW * 0.24, y: winH * 0.14)
-                Circle().fill(.white.opacity(0.4))
-                    .frame(width: 2)
-                    .offset(x: winW * 0.04, y: -winH * 0.28)
-            } else if let emoji = state.briefing.weatherEmoji, !emoji.isEmpty {
-                // 窗外按当天真实天气来：晴、云、雨、雪直接用天气符号
-                Text(emoji)
-                    .font(.system(size: winH * 0.30))
-                    .offset(x: winW * 0.20, y: -winH * 0.16)
-                Capsule()
-                    .fill(.white.opacity(0.8))
-                    .frame(width: winW * 0.34, height: 6)
-                    .offset(x: -winW * 0.12, y: winH * 0.16)
-            } else {
-                Circle()
-                    .fill(Color(red: 1.0, green: 0.90, blue: 0.62))
-                    .frame(width: winH * 0.26)
-                    .offset(x: winW * 0.22, y: -winH * 0.18)
-                Capsule()
-                    .fill(.white.opacity(0.8))
-                    .frame(width: winW * 0.34, height: 6)
-                    .offset(x: -winW * 0.12, y: winH * 0.16)
-                Capsule()
-                    .fill(.white.opacity(0.55))
-                    .frame(width: winW * 0.22, height: 5)
-                    .offset(x: winW * 0.12, y: winH * 0.28)
-            }
-
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(.white.opacity(0.92), lineWidth: 5)
-
-            Rectangle().fill(.white.opacity(0.9)).frame(width: 3)
-            Rectangle().fill(.white.opacity(0.9)).frame(height: 3)
-        }
-        .frame(width: winW, height: winH)
-        .offset(x: l.w * 0.07, y: l.floorY * 0.12)
-        .shadow(color: .black.opacity(0.08), radius: 6, y: 3)
-    }
-
-    private func weatherTag(_ l: RoomLayout) -> some View {
-        Group {
-            if let low = state.briefing.tempLow, let high = state.briefing.tempHigh {
-                Text("\(low)° ~ \(high)°")
-                    .font(.system(size: 8, weight: .semibold))
-                    .foregroundStyle(model.isNight ? Color.white.opacity(0.75) : PetTheme.deep.opacity(0.55))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(
-                        Capsule().fill(.white.opacity(model.isNight ? 0.16 : 0.72))
-                    )
-                    .position(
-                        x: l.w * 0.07 + l.w * 0.15,
-                        y: l.floorY * 0.12 + l.floorY * 0.34 + 14
-                    )
-            }
-        }
-        .allowsHitTesting(false)
-    }
-
-    private func wallArt(_ l: RoomLayout) -> some View {
-        let w = l.w * 0.13
-
-        return RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .fill(.white.opacity(model.isNight ? 0.18 : 0.75))
-            .frame(width: w, height: w * 0.78)
-            .overlay(
-                Image(systemName: "heart.fill")
-                    .font(.system(size: w * 0.30))
-                    .foregroundStyle(Color(red: 0.98, green: 0.55, blue: 0.66).opacity(0.9))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .strokeBorder(.white.opacity(model.isNight ? 0.25 : 0.7), lineWidth: 2)
-            )
-            .offset(x: l.w * 0.72, y: l.floorY * 0.16)
-    }
-
-    private func clock(_ l: RoomLayout) -> some View {
-        TimelineView(.periodic(from: .now, by: 20)) { context in
-            let comps = Calendar.current.dateComponents([.hour, .minute], from: context.date)
-            let hourAngle = Double((comps.hour ?? 0) % 12) * 30 + Double(comps.minute ?? 0) * 0.5
-            let minuteAngle = Double(comps.minute ?? 0) * 6
-
-            ZStack {
-                Circle().fill(.white.opacity(model.isNight ? 0.24 : 0.92))
-                Circle().strokeBorder(PetTheme.mid.opacity(0.30), lineWidth: 1.2)
-
-                Capsule()
-                    .fill(PetTheme.deep.opacity(0.72))
-                    .frame(width: 1.8, height: 10)
-                    .offset(y: -5)
-                    .rotationEffect(.degrees(hourAngle))
-
-                Capsule()
-                    .fill(PetTheme.deep.opacity(0.42))
-                    .frame(width: 1.3, height: 14)
-                    .offset(y: -7)
-                    .rotationEffect(.degrees(minuteAngle))
-
-                Circle()
-                    .fill(PetTheme.deep.opacity(0.80))
-                    .frame(width: 3)
-            }
-            .frame(width: 40, height: 40)
-        }
-        .position(x: l.w * 0.45, y: l.floorY * 0.30)
-    }
-
-    private func rug(_ l: RoomLayout) -> some View {
-        Ellipse()
-            .fill(.white.opacity(model.isNight ? 0.08 : 0.32))
-            .frame(width: l.w * 0.64, height: (l.h - l.floorY) * 0.46)
-            .overlay(
-                Ellipse()
-                    .strokeBorder(.white.opacity(model.isNight ? 0.06 : 0.45), lineWidth: 1.5)
-                    .padding(6)
-            )
-            .position(x: l.w * 0.52, y: l.floorY + (l.h - l.floorY) * 0.40)
-    }
-
-    private func plant(_ l: RoomLayout) -> some View {
-        ZStack(alignment: .bottom) {
-            ForEach(0..<5, id: \.self) { i in
-                Ellipse()
-                    .fill(Color(red: 0.45, green: 0.72, blue: 0.55).opacity(0.88))
-                    .frame(width: 15, height: 40)
-                    .rotationEffect(.degrees(Double(i - 2) * 20), anchor: .bottom)
-                    .offset(y: -16)
-            }
-            Trapezoid()
-                .fill(Color(red: 0.86, green: 0.60, blue: 0.46))
-                .frame(width: 34, height: 24)
-        }
-        .frame(width: 74, height: 72, alignment: .bottom)
-        .position(x: l.w - 44, y: l.floorY - 18)
-    }
-
-    private func cushion(_ l: RoomLayout) -> some View {
-        let w = l.w * 0.16
-
-        return RoundedRectangle(cornerRadius: w * 0.34, style: .continuous)
-            .fill(Color(red: 0.93, green: 0.76, blue: 0.84))
-            .frame(width: w, height: w * 0.42)
-            .overlay(
-                RoundedRectangle(cornerRadius: w * 0.34, style: .continuous)
-                    .strokeBorder(.white.opacity(0.65), lineWidth: 2)
-                    .padding(2)
-            )
-            .position(x: l.centerX(model.cushionX), y: l.floorY + 7)
-            .shadow(color: .black.opacity(0.08), radius: 3, y: 2)
-    }
+    // MARK: 道具
 
     private func bowl(_ l: RoomLayout, at unit: CGFloat) -> some View {
-        PetPropView(kind: .bowl, frame: 0, scale: 1.5)
-            .position(x: l.centerX(unit), y: l.floorY + 6)
+        ZStack {
+            Ellipse()
+                .fill(.black.opacity(model.isNight ? 0.28 : 0.12))
+                .frame(width: 26, height: 7)
+                .offset(y: 7)
+                .blur(radius: 1.5)
+            PetPropView(kind: .bowl, frame: 0, scale: 1.5)
+        }
+        .position(x: l.centerX(unit), y: l.standY + 6)
     }
 
     private func ball(_ l: RoomLayout, at unit: CGFloat) -> some View {
         ZStack {
             Ellipse()
-                .fill(.black.opacity(0.10))
+                .fill(.black.opacity(model.isNight ? 0.28 : 0.12))
                 .frame(width: 16, height: 5)
                 .offset(y: 8)
             Circle()
@@ -1015,14 +836,14 @@ struct PetRoomView: View {
                 .frame(width: 4, height: 4)
                 .offset(x: -4, y: -4)
         }
-        .position(x: l.centerX(unit), y: l.floorY - 4)
+        .position(x: l.centerX(unit), y: l.standY - 4)
     }
 
     // MARK: 角色
 
     private func partners(_ l: RoomLayout) -> some View {
         let others = Array(state.lineup.filter { $0 != state.selectedID }.prefix(2))
-        let height = l.petH * 0.52
+        let height = l.petH * 0.42
 
         return ForEach(Array(others.enumerated()), id: \.element) { index, id in
             let px = model.partnerX[id] ?? (index == 0 ? 0.05 : 0.95)
@@ -1041,14 +862,16 @@ struct PetRoomView: View {
             .onTapGesture { onTapPartner(id) }
             .position(
                 x: l.centerX(px),
-                y: l.floorY - height / 2 - 4
+                y: l.standY - height / 2
             )
         }
     }
 
     private func hero(_ l: RoomLayout) -> some View {
         let asset = assetName(id: state.selectedID, mood: model.moodOverride ?? heroMood)
-        let centerY = l.floorY - l.petH / 2 + 12
+        let imageMaxW = l.petW
+        let imageMaxH = l.petH * 0.94
+        let centerY = l.standY - imageMaxH / 2
         let heroImage = UIImage(named: asset)
 
         // 步伐幅度压小、节奏放慢，靠位移和起伏表达走路，不再切换走路贴图
@@ -1064,27 +887,41 @@ struct PetRoomView: View {
         let idleSway = model.walking ? 0 : (swaying ? 0.7 : -0.7)
         let lean = walkLean + idleSway
 
-        // 离地越高，影子越小越淡
-        let liftRatio = min(1, model.lift / 120)
-        let shadowW = l.petW * 0.62 * (1 - 0.38 * liftRatio)
-        let shadowH = 10 * (1 - 0.28 * liftRatio)
-        let shadowOpacity = Double(model.isNight ? 0.22 : 0.13) * Double(1 - 0.55 * liftRatio)
+        // 离地越高，贴地影越小越淡；另一层软影负责“阳光/灯光把影子拉出去”的方向感
+        let liftRatio = min(1, model.lift / 110)
+        let contactW = l.petW * (model.sleeping ? 0.94 : (model.walking ? 0.50 : 0.62)) * (1 - 0.28 * liftRatio)
+        let contactH = 7 * (1 - 0.34 * liftRatio)
+        let contactOpacity = Double(model.isNight ? 0.30 : 0.18) * Double(1 - 0.55 * liftRatio)
+        let castW = l.petW * (model.sleeping ? 1.06 : 0.84) * (1 - 0.18 * liftRatio)
+        let castH = 12 * (1 - 0.22 * liftRatio)
+        let castOpacity = Double(model.isNight ? 0.20 : 0.085) * Double(1 - 0.4 * liftRatio)
+        let castX = l.centerX(model.x) + (model.isNight ? -7 : 8)
 
         return ZStack {
             Ellipse()
-                .fill(Color.black.opacity(shadowOpacity))
-                .frame(width: shadowW, height: shadowH)
-                .position(x: l.centerX(model.x), y: l.floorY + 9)
+                .fill(Color.black.opacity(castOpacity))
+                .frame(width: castW, height: castH)
+                .blur(radius: 5)
+                .position(x: castX, y: l.standY + 6)
+                .allowsHitTesting(false)
+
+            Ellipse()
+                .fill(Color.black.opacity(contactOpacity))
+                .frame(width: contactW, height: contactH)
+                .blur(radius: 1.4)
+                .position(x: l.centerX(model.x), y: l.standY + 2)
+                .allowsHitTesting(false)
 
             Group {
                 if let heroImage {
-                    Image(uiImage: heroImage)
-                        .resizable()
-                        .interpolation(pixel ? .none : .high)
-                        .scaledToFit()
-                        .frame(width: l.petW, height: l.petH)
+                    GroundedSprite(
+                        image: heroImage,
+                        maxWidth: imageMaxW,
+                        maxHeight: imageMaxH,
+                        pixel: pixel
+                    )
                 } else {
-                    Color.clear.frame(width: l.petW, height: l.petH)
+                    Color.clear.frame(width: imageMaxW, height: imageMaxH)
                 }
             }
             .scaleEffect(
@@ -1095,6 +932,7 @@ struct PetRoomView: View {
             .rotationEffect(.degrees(lean), anchor: .bottom)
             .offset(y: -(model.lift + stepBob))
             .animation(.easeInOut(duration: 0.18), value: model.stepPhase)
+            .animation(.easeInOut(duration: 0.2), value: model.sleeping)
             .contentShape(Rectangle())
             .onTapGesture { onTapHero() }
             .highPriorityGesture(
@@ -1125,7 +963,7 @@ struct PetRoomView: View {
                     .shadow(color: .black.opacity(0.22), radius: 2, y: 1)
                     .position(
                         x: l.centerX(model.x) + l.petW * 0.34,
-                        y: l.floorY - l.petH * 0.56 - model.lift
+                        y: l.standY - (model.sleeping ? l.petH * 0.30 : l.petH * 0.56) - model.lift
                     )
                     .allowsHitTesting(false)
                     .transition(.opacity)
@@ -1144,7 +982,7 @@ struct PetRoomView: View {
                     .foregroundStyle(PetTheme.deep.opacity(0.8))
                     .position(
                         x: min(l.w - 34, max(34, l.centerX(model.x))),
-                        y: l.floorY - l.petH + 2 - model.lift
+                        y: l.standY - l.petH + 2 - model.lift
                     )
                     .transition(.scale.combined(with: .opacity))
                     .allowsHitTesting(false)
@@ -1178,70 +1016,7 @@ struct PetRoomView: View {
             .padding(10)
     }
 
-    // MARK: 配色与素材
-
-    private var wallPaint: LinearGradient {
-        if model.isNight {
-            return LinearGradient(
-                colors: [
-                    Color(red: 0.13, green: 0.16, blue: 0.32),
-                    Color(red: 0.24, green: 0.26, blue: 0.46)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-        return LinearGradient(
-            colors: [
-                Color(red: 0.95, green: 0.96, blue: 1.0),
-                Color(red: 0.87, green: 0.91, blue: 1.0)
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-    }
-
-    private var floorPaint: LinearGradient {
-        if model.isNight {
-            return LinearGradient(
-                colors: [
-                    Color(red: 0.32, green: 0.28, blue: 0.40),
-                    Color(red: 0.23, green: 0.20, blue: 0.31)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-        return LinearGradient(
-            colors: [
-                Color(red: 0.95, green: 0.89, blue: 0.81),
-                Color(red: 0.89, green: 0.81, blue: 0.72)
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-    }
-
-    private var windowPaint: LinearGradient {
-        if model.isNight {
-            return LinearGradient(
-                colors: [
-                    Color(red: 0.10, green: 0.13, blue: 0.31),
-                    Color(red: 0.26, green: 0.30, blue: 0.56)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-        return LinearGradient(
-            colors: [
-                Color(red: 0.72, green: 0.87, blue: 1.0),
-                Color(red: 0.93, green: 0.97, blue: 1.0)
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-    }
+    // MARK: 素材
 
     private func assetName(id: String, mood: PetMood) -> String {
         let skin = state.skins[id]
@@ -1259,23 +1034,6 @@ struct PetRoomView: View {
         case .dizzy: return "\(base)_px_dizzy"
         }
     }
-}
-
-// MARK: - 布局
-
-private struct RoomLayout {
-    let size: CGSize
-
-    var w: CGFloat { size.width }
-    var h: CGFloat { size.height }
-    var floorY: CGFloat { h * 0.66 }
-    var petH: CGFloat { min(h * 0.56, 200) }
-    var petW: CGFloat { petH * 0.80 }
-    var margin: CGFloat { 16 }
-    var travel: CGFloat { max(1, w - petW - margin * 2) }
-
-    func left(_ unit: CGFloat) -> CGFloat { margin + unit * travel }
-    func centerX(_ unit: CGFloat) -> CGFloat { left(unit) + petW / 2 }
 }
 
 /// 把 6 格横向动作条在内存里裁成单帧，避免整张条被当成一个小人、也避免偏移裁切在真机上错位
@@ -1321,7 +1079,7 @@ struct WalkStripView: View {
     }
 }
 
-/// 伴舞角色：站着也有呼吸和轻微摇摆，不会像贴纸一样钉死
+/// 伴舞角色：站着也有呼吸和轻微摇摆；脚底有接触影，名字牌落在她脚前的地板上
 private struct PartnerFigure: View {
     let asset: String
     let name: String
@@ -1333,33 +1091,59 @@ private struct PartnerFigure: View {
     var moving: Bool = false
     var reaction: String?
 
+    private var maxWidth: CGFloat { height * 1.22 }
+
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
             let t = context.date.timeIntervalSinceReferenceDate + delay
             // 走动时迈步起伏，站着时只是轻轻呼吸，不会像滑冰一样飘
             let wave = sin(t * 7.2)
-            let bob: CGFloat = moving ? CGFloat(-abs(wave)) * 2.4 : CGFloat(sin(t * 1.9)) * 1.6
+            let bob: CGFloat = moving ? CGFloat(-abs(wave)) * 2.4 : CGFloat(-abs(sin(t * 1.9))) * 0.9
             let tilt: Double = moving ? wave * 1.8 : sin(t * 0.9) * 1.0
 
-            VStack(spacing: 0) {
-                Image(asset)
-                    .resizable()
-                    .interpolation(pixel ? .none : .medium)
-                    .scaledToFit()
-                    .scaleEffect(x: facing >= 0 ? 1 : -1, y: 1)
-                    .frame(height: height)
-                    .offset(y: bob)
-                    .rotationEffect(.degrees(tilt))
+            ZStack(alignment: .bottom) {
+                Ellipse()
+                    .fill(Color.black.opacity(isNight ? 0.22 : 0.10))
+                    .frame(width: height * 0.78, height: 8)
+                    .offset(x: isNight ? -4 : 5, y: 5)
+                    .blur(radius: 3)
+                    .allowsHitTesting(false)
+
+                Ellipse()
+                    .fill(Color.black.opacity(isNight ? 0.28 : 0.16))
+                    .frame(width: height * 0.54, height: 5)
+                    .offset(y: 2)
+                    .blur(radius: 1.2)
+                    .allowsHitTesting(false)
+
+                Group {
+                    if let image = UIImage(named: asset) {
+                        GroundedSprite(
+                            image: image,
+                            maxWidth: maxWidth,
+                            maxHeight: height,
+                            pixel: pixel
+                        )
+                    } else {
+                        Color.clear.frame(width: maxWidth, height: height)
+                    }
+                }
+                .scaleEffect(x: facing >= 0 ? 1 : -1, y: 1, anchor: .bottom)
+                .rotationEffect(.degrees(tilt), anchor: .bottom)
+                .offset(y: bob)
 
                 Text(name)
                     .font(.system(size: 8, weight: .medium))
-                    .foregroundStyle(isNight ? Color.white.opacity(0.7) : PetTheme.deep.opacity(0.55))
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 1)
+                    .foregroundStyle(isNight ? Color.white.opacity(0.72) : PetTheme.deep.opacity(0.58))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1.5)
                     .background(
-                        Capsule().fill(isNight ? Color.black.opacity(0.3) : Color.white.opacity(0.65))
+                        Capsule().fill(isNight ? Color.black.opacity(0.34) : Color.white.opacity(0.72))
                     )
+                    .offset(y: 18)
+                    .allowsHitTesting(false)
             }
+            .frame(width: maxWidth, height: height, alignment: .bottom)
             .overlay(alignment: .top) {
                 if let reaction {
                     Text(reaction)
