@@ -71,13 +71,13 @@ struct PetStage: Identifiable, Equatable {
 
     /// 当前等级内的进度
     static func progress(for affection: Int) -> PetStageProgress {
-        let stage = stage(for: affection)
-        let next = stage(atLevel: stage.id + 1)
+        let current = stage(for: affection)
+        let next = stage(atLevel: current.id + 1)
         return PetStageProgress(
-            stage: stage,
+            stage: current,
             next: next,
-            current: max(0, affection - stage.affection),
-            span: max(1, next.affection - stage.affection)
+            current: max(0, affection - current.affection),
+            span: max(1, next.affection - current.affection)
         )
     }
 }
