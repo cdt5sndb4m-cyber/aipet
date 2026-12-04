@@ -750,6 +750,121 @@ struct BuildingView: View {
     }
 }
 
+// MARK: - 一家店
+
+struct ShopTarget: Identifiable {
+    let roadID: String
+    let number: Int
+    var id: String { "\(roadID)-\(number)" }
+}
+
+struct ShopView: View {
+    let road: TownRoad
+    let spot: RoadSpot
+    let shop: ShopInfo
+    var onClose: () -> Void = {}
+
+    private var hour: Int { Calendar.current.component(.hour, from: Date()) }
+    private var isOpen: Bool { shop.isOpen(at: hour) }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                header
+                status
+
+                VStack(spacing: 10) {
+                    infoRow(icon: "sparkles", title: "招牌", value: shop.signature)
+                    Divider().opacity(0.3)
+                    infoRow(icon: "person.fill", title: "老板", value: shop.keeper)
+                    Divider().opacity(0.3)
+                    infoRow(icon: "text.quote", title: "说一句", value: shop.note)
+                }
+                .padding(14)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(.white.opacity(0.9))
+                )
+
+                Text("\(AddressBook.cityName)\(AddressBook.districtName)\(AddressBook.townName)\(road.name)\(spot.number)号\(spot.building)\(spot.floor)楼\(spot.door)室")
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(PetTheme.deep.opacity(0.45))
+                    .textSelection(.enabled)
+            }
+            .padding(16)
+            .padding(.bottom, 20)
+        }
+        .background(PetTheme.background.ignoresSafeArea())
+    }
+
+    private var header: some View {
+        HStack(spacing: 11) {
+            Image(systemName: spot.kind == .facility ? "building.columns.fill" : "bag.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(PetTheme.mid)
+                .frame(width: 38, height: 38)
+                .background(Circle().fill(PetTheme.mid.opacity(0.12)))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(spot.name)
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .foregroundStyle(PetTheme.deep)
+                Text("\(road.name) \(spot.number) 号 · \(spot.kind.label)")
+                    .font(.system(size: 10))
+                    .foregroundStyle(PetTheme.deep.opacity(0.5))
+            }
+
+            Spacer(minLength: 0)
+
+            Button { onClose() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(PetTheme.deep.opacity(0.6))
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(.white.opacity(0.9)))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var status: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(isOpen ? Color.green.opacity(0.75) : Color.gray.opacity(0.45))
+                .frame(width: 7, height: 7)
+            Text(isOpen ? "营业中" : "已打烊")
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(PetTheme.deep.opacity(0.8))
+            Spacer(minLength: 0)
+            Text(shop.hours)
+                .font(.system(size: 10))
+                .foregroundStyle(PetTheme.deep.opacity(0.5))
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(Capsule().fill(.white.opacity(0.85)))
+    }
+
+    private func infoRow(icon: String, title: String, value: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: icon)
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(PetTheme.mid.opacity(0.8))
+                .frame(width: 14)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 9))
+                    .foregroundStyle(PetTheme.deep.opacity(0.4))
+                Text(value)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(PetTheme.deep.opacity(0.85))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
 // MARK: - 一条路的详情（地图上点路牌进这里）
 
 struct RoadDetailView: View {
@@ -762,6 +877,9 @@ struct RoadDetailView: View {
     var onClose: () -> Void = {}
 
     @State private var expanded: Set<String> = []
+    @State private var shopTarget: ShopTarget?
+
+    private var hour: Int { Calendar.current.component(.hour, from: Date()) }
 
     private var homeSpot: RoadSpot? { road.homeSpot }
 
@@ -803,6 +921,13 @@ struct RoadDetailView: View {
             .padding(.bottom, 24)
         }
         .background(PetTheme.background.ignoresSafeArea())
+        .sheet(item: $shopTarget) { target in
+            if let road = AddressBook.road(target.roadID),
+               let spot = road.spots.first(where: { $0.number == target.number }),
+               let shop = AddressBook.shop(roadID: target.roadID, number: target.number) {
+                ShopView(road: road, spot: spot, shop: shop, onClose: { shopTarget = nil })
+            }
+        }
     }
 
     private var header: some View {
@@ -838,6 +963,7 @@ struct RoadDetailView: View {
     private func row(_ spot: RoadSpot) -> some View {
         let isHome = spot.kind == .home
         let isOpen = expanded.contains(spot.id)
+        let shop = AddressBook.shop(roadID: road.id, number: spot.number)
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
                 Text(spot.numberText)
@@ -864,6 +990,15 @@ struct RoadDetailView: View {
                     Image(systemName: "house.fill")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(PetTheme.mid)
+                } else if let shop {
+                    HStack(spacing: 2) {
+                        Circle()
+                            .fill(shop.isOpen(at: hour) ? Color.green.opacity(0.7) : Color.gray.opacity(0.4))
+                            .frame(width: 5, height: 5)
+                        Text(shop.isOpen(at: hour) ? "营业中" : "打烊")
+                            .font(.system(size: 8, weight: .medium))
+                            .foregroundStyle(PetTheme.deep.opacity(0.45))
+                    }
                 } else {
                     Image(systemName: isOpen ? "chevron.up" : "chevron.down")
                         .font(.system(size: 9, weight: .bold))
@@ -891,8 +1026,13 @@ struct RoadDetailView: View {
         .contentShape(Rectangle())
         .onTapGesture {
             guard !isHome else { return }
-            withAnimation(.easeOut(duration: 0.16)) {
-                if isOpen { expanded.remove(spot.id) } else { expanded.insert(spot.id) }
+            if shop != nil {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                shopTarget = ShopTarget(roadID: road.id, number: spot.number)
+            } else {
+                withAnimation(.easeOut(duration: 0.16)) {
+                    if isOpen { expanded.remove(spot.id) } else { expanded.insert(spot.id) }
+                }
             }
         }
     }

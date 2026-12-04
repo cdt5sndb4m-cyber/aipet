@@ -415,6 +415,74 @@ enum AddressBook {
         return pts[pts.count - 1]
     }
 
+    /// 沿街店铺的营业信息，key 为 "路id-号"
+    static let shops: [String: ShopInfo] = [
+        "chaoxi-3": ShopInfo(hours: "06:30 - 13:00", open: 6, close: 13,
+                             signature: "手打鱼丸汤 8 元", keeper: "陈师傅",
+                             note: "三十年的老摊，早上第一锅汤最清。小鲸每天来一碗，不要葱。"),
+        "chaoxi-11": ShopInfo(hours: "10:00 - 20:00", open: 10, close: 20,
+                              signature: "航海旧书、海图", keeper: "阿禾",
+                              note: "只卖海和船的书。柜台玻璃下压着小鲸寄卖的一枚贝壳，标价写着「不卖」。"),
+        "chaoxi-15": ShopInfo(hours: "全天开放", open: 0, close: 24,
+                              signature: "看海、看栈桥", keeper: "市政",
+                              note: "栏杆上挂满木牌。退潮能下到礁石，风大的时候站不稳。",
+                              alwaysOpen: true),
+        "heishi-2": ShopInfo(hours: "08:00 - 17:00", open: 8, close: 17,
+                             signature: "手打菜刀、门环", keeper: "老铁",
+                             note: "炉子一年到头不熄。小格来配过一次斧柄，被夸了手劲。"),
+        "heishi-8": ShopInfo(hours: "09:00 - 18:00", open: 9, close: 18,
+                             signature: "旧货、旧地图、旧钟", keeper: "胖姐",
+                             note: "什么都收。小格在这儿淘到过半张海图，缺的那半在灯塔。"),
+        "heishi-12": ShopInfo(hours: "10:00 - 16:00", open: 10, close: 16,
+                              signature: "修表、换电池", keeper: "老周",
+                              note: "一张小桌一盏灯，修一块表要三天，但他从不误期。"),
+        "zhonglou-9": ShopInfo(hours: "09:30 - 21:00", open: 9, close: 21,
+                               signature: "改衣、量体", keeper: "织岸",
+                               note: "量体不用尺子，看一眼就报数。小千的裙子都在这儿改。"),
+        "zhonglou-13": ShopInfo(hours: "14:00 - 23:00", open: 14, close: 23,
+                                signature: "胶片放映，两场", keeper: "老麦",
+                                note: "只有一个厅，椅子是木头的。散场后他会站在门口抽烟。"),
+        "zhonglou-17": ShopInfo(hours: "06:00 - 20:00", open: 6, close: 20,
+                                signature: "雪菜黄鱼面 12 元", keeper: "阿婆",
+                                note: "汤是前一天熬的。七点以后要排队，熟客都坐里间。"),
+        "beike-6": ShopInfo(hours: "08:00 - 18:00", open: 8, close: 18,
+                            signature: "冲浪板 20 元/小时", keeper: "阿海",
+                            note: "租板免费教半小时。小双的板常年存在最里面那格。"),
+        "beike-26": ShopInfo(hours: "17:00 - 01:00", open: 17, close: 1,
+                             signature: "椒盐皮皮虾 38 元", keeper: "大勇",
+                             note: "塑料凳、白炽灯，虾是活的。风一吹塑料布就哗哗响。"),
+        "tushu-12": ShopInfo(hours: "08:30 - 19:00", open: 8, close: 19,
+                             signature: "论文装订 5 元", keeper: "小赵",
+                             note: "能背出所有学院的名字，也记得谁延毕了。"),
+        "tushu-16": ShopInfo(hours: "24 小时", open: 0, close: 24,
+                             signature: "通宵自习", keeper: "学校",
+                             note: "刷学生卡进。凌晨三点还有四个位置亮着灯。",
+                             alwaysOpen: true),
+        "tushu-20": ShopInfo(hours: "06:30 - 21:00", open: 6, close: 21,
+                             signature: "二楼小炒、三楼面食", keeper: "食堂",
+                             note: "阿姨手不抖。八点后只剩面和汤。"),
+        "boli-66": ShopInfo(hours: "24 小时", open: 0, close: 24,
+                            signature: "关东煮、热咖啡", keeper: "夜班店员",
+                            note: "值夜班的那个总在看书，结账时才抬头。",
+                            alwaysOpen: true),
+        "boli-92": ShopInfo(hours: "09:00 - 22:00", open: 9, close: 22,
+                            signature: "手冲 28 元", keeper: "阿岚",
+                            note: "开在裙楼顶层，露台能看见塔吊转。小G 常坐最靠窗那桌。"),
+        "dengshou-5": ShopInfo(hours: "07:00 - 17:00", open: 7, close: 17,
+                               signature: "咸茶 3 元", keeper: "守塔人",
+                               note: "只有一张桌子，茶是咸的，加了炒米。风大时杯子要按住。"),
+        "yunshang-9": ShopInfo(hours: "08:00 - 18:00", open: 8, close: 18,
+                               signature: "云雾茶 40 元/两", keeper: "老李",
+                               note: "只卖当季的。可以坐下喝一碗，不收茶位费。"),
+        "xingang-55": ShopInfo(hours: "05:30 - 20:00", open: 5, close: 20,
+                               signature: "十元一份，米饭管够", keeper: "工地食堂",
+                               note: "水泥车司机和钢筋工都在这吃。小豆偶尔来蹭一顿。")
+    ]
+
+    static func shop(roadID: String, number: Int) -> ShopInfo? {
+        shops["\(roadID)-\(number)"]
+    }
+
     static func road(_ id: String) -> TownRoad? { roads.first { $0.id == id } }
     /// 某个角色住在哪条路
     static func road(of characterID: String) -> TownRoad? {
@@ -490,6 +558,24 @@ enum AddressBook {
         }
         return Building(roadID: road.id, roadName: road.name, name: name,
                         floorCount: floorCount, units: units)
+    }
+}
+
+// MARK: - 店铺
+
+struct ShopInfo: Hashable {
+    let hours: String        // "06:30 - 13:00"
+    let open: Int            // 开门整点
+    let close: Int           // 关门整点，小于 open 表示跨夜
+    let signature: String    // 招牌
+    let keeper: String       // 老板
+    let note: String         // 一句
+    var alwaysOpen: Bool = false
+
+    func isOpen(at hour: Int) -> Bool {
+        if alwaysOpen { return true }
+        if close > open { return hour >= open && hour < close }
+        return hour >= open || hour < close
     }
 }
 
