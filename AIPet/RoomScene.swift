@@ -329,6 +329,12 @@ struct RoomBackdrop: View {
 
     private var p: RoomPalette { .of(isNight) }
 
+    private var isWetWeather: Bool {
+        let key = (weatherEmoji ?? "").lowercased()
+        return key.contains("雨") || key.contains("🌧") || key.contains("🌦") || key.contains("⛈") || key.contains("rain")
+            || key.contains("雪") || key.contains("❄") || key.contains("🌨") || key.contains("snow")
+    }
+
     var body: some View {
         ZStack(alignment: .topLeading) {
             wall
@@ -354,6 +360,10 @@ struct RoomBackdrop: View {
             diningSet
             desk
             entryCabinet
+            if isWetWeather {
+                RoomUmbrellaStand(night: isNight, palette: p)
+                    .position(x: layout.w * 0.915, y: layout.standY - 27)
+            }
             floorLamp
             plant
             doormat
@@ -2097,6 +2107,81 @@ private struct RoomDiningSet: View {
 }
 
 /// 玄关鞋柜：门边有放鞋、挂包的地方，才像真的从这扇门进出
+/// 雨雪天放在门边的伞桶：让天气不只停在窗外
+private struct RoomUmbrellaStand: View {
+    let night: Bool
+    let palette: RoomPalette
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Ellipse()
+                .fill(Color.black.opacity(night ? 0.26 : 0.10))
+                .frame(width: 28, height: 5)
+                .offset(y: 3)
+                .blur(radius: 3)
+
+            // 伞桶
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [palette.trim, palette.trim.opacity(night ? 0.58 : 0.76)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(width: 18, height: 25)
+                .overlay(
+                    Capsule()
+                        .fill(Color.white.opacity(night ? 0.14 : 0.32))
+                        .frame(width: 13, height: 2)
+                        .offset(y: -5)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .strokeBorder(palette.woodDark.opacity(0.16), lineWidth: 0.8)
+                )
+
+            // 收好的伞：深蓝伞面、白束带、木柄
+            ZStack(alignment: .bottom) {
+                Capsule()
+                    .fill(palette.woodDark.opacity(0.85))
+                    .frame(width: 2, height: 43)
+                    .offset(y: -5)
+
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                palette.bedBlanket.opacity(night ? 0.62 : 0.92),
+                                palette.bedBlanket.opacity(night ? 0.38 : 0.68)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .frame(width: 11, height: 35)
+                    .offset(y: -9)
+
+                Capsule()
+                    .fill(Color.white.opacity(night ? 0.30 : 0.62))
+                    .frame(width: 12, height: 2)
+                    .offset(y: -20)
+
+                // 弯手柄
+                Circle()
+                    .trim(from: 0.05, to: 0.72)
+                    .stroke(palette.woodDark.opacity(0.9), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .frame(width: 9, height: 9)
+                    .rotationEffect(.degrees(18))
+                    .offset(y: -48)
+            }
+            .rotationEffect(.degrees(11), anchor: .bottom)
+            .offset(x: 3, y: -17)
+        }
+        .frame(width: 32, height: 58, alignment: .bottom)
+    }
+}
+
 private struct RoomEntryCabinet: View {
     let width: CGFloat
     let night: Bool

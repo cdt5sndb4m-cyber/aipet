@@ -22,6 +22,8 @@ struct ContentView: View {
     @State private var dossierID: String?
     @State private var showWorld = false
     @State private var showLocalMap = false
+    /// 「我家」空房间的门：点门出门时也让它开一下
+    @State private var homeDoorOpen = false
     /// nil = 在我家；有值 = 正在这个角色自己家串门
     @State private var visitingID: String?
     @State private var activeEvent: PetEvent?
@@ -179,6 +181,7 @@ struct ContentView: View {
                          onClose: { showWorld = false })
         }
         .fullScreenCover(isPresented: $showLocalMap, onDismiss: {
+            homeDoorOpen = false
             if visitingID != nil {
                 room.comeHome()
             }
@@ -366,12 +369,16 @@ struct ContentView: View {
                             isNight: homeIsNight,
                             weatherEmoji: state.briefing.weatherEmoji,
                             temperature: homeTemperature,
-                            plantWater: 0
+                            plantWater: 0,
+                            doorOpen: homeDoorOpen
                         )
                         .allowsHitTesting(false)
 
                         RoomDoorHitArea(layout: l) {
-                            openLocalMap()
+                            withAnimation(.easeOut(duration: 0.28)) { homeDoorOpen = true }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.34) {
+                                openLocalMap()
+                            }
                         }
                     }
                 }
