@@ -828,7 +828,8 @@ struct ContentView: View {
             return
         }
 
-        let title = state.lineup.compactMap { CharacterCatalog.profile($0)?.name }.joined(separator: " · ")
+        // 用用户改过的名字，灵动岛横幅第一位就是她现在的名字
+        let title = state.lineup.map { state.name(of: $0) }.joined(separator: " · ")
         let attributes = PetActivityAttributes(
             characterIDs: state.lineup,
             title: title.isEmpty ? state.heroName : title

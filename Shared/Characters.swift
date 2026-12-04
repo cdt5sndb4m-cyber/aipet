@@ -97,6 +97,44 @@ struct CharacterProfile: Identifiable, Hashable {
             return "眼、眼前在转……"
         }
     }
+
+    /// 灵动岛用的主题色：保留角色色相，提亮、降饱和，黑底上也看得清
+    var softTint: Color {
+        let cleaned = accent.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+        let value = UInt64(cleaned, radix: 16) ?? 0x4D6BFE
+        let r = Double((value & 0xFF0000) >> 16) / 255
+        let g = Double((value & 0x00FF00) >> 8) / 255
+        let b = Double(value & 0x0000FF) / 255
+
+        let maxV = max(r, g, b)
+        let minV = min(r, g, b)
+        let delta = maxV - minV
+
+        var hue = 0.0
+        if delta > 0.0001 {
+            if maxV == r {
+                hue = ((g - b) / delta).truncatingRemainder(dividingBy: 6)
+            } else if maxV == g {
+                hue = (b - r) / delta + 2
+            } else {
+                hue = (r - g) / delta + 4
+            }
+            hue /= 6
+            if hue < 0 { hue += 1 }
+        }
+
+        let saturation = maxV == 0 ? 0 : delta / maxV
+        let softSaturation = min(0.52, max(0.18, saturation * 0.75))
+        return Color(hue: hue, saturation: softSaturation, brightness: 0.93)
+    }
+
+    /// 「DeepSeek · 鲸鲨女仆」里取后半段，做灵动岛上的小标签
+    var roleTag: String {
+        let parts = subtitle.split(separator: "·", maxSplits: 1).map {
+            $0.trimmingCharacters(in: .whitespaces)
+        }
+        return parts.count > 1 ? parts[1] : subtitle
+    }
 }
 
 /// 像素风立绘。用 .interpolation(.none) 保证放大后是硬边像素块
