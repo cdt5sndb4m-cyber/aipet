@@ -79,7 +79,7 @@ struct TownFacilityListView: View {
                         .padding(.vertical, 1.5)
                         .background(Capsule().fill(facility.isOpenNow ? Color(red: 0.88, green: 0.95, blue: 0.86) : Color.black.opacity(0.05)))
                 }
-                Text(doorLine)
+                Text(doorLine(facility))
                     .font(.system(size: 9.5))
                     .foregroundStyle(PetTheme.deep.opacity(0.48))
                 Text(facility.detail)
@@ -92,7 +92,7 @@ struct TownFacilityListView: View {
         .padding(.vertical, 3)
     }
 
-    private var doorLine: String {
+    private func doorLine(_ facility: TownFacility) -> String {
         if let door = TownRoadCatalog.door(for: facility) {
             return "\(door.road.name) \(door.numberText) · \(facility.hoursText)"
         }
