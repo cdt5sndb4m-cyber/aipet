@@ -228,7 +228,8 @@ struct JourneyCard: View {
         next.id < PetStage.named.count ? "「\(next.title)」" : "亲密 Lv.\(next.id + 1)"
     }
 
-    private func need(_ icon: String, _ value: Int, _ tint: Color, total: Int = 100) -> some View {        VStack(alignment: .leading, spacing: 4) {
+    private func need(_ icon: String, _ value: Int, _ tint: Color, total: Int = 100) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 3) {
                 Text(icon).font(.system(size: 10))
                 Text(total == 100 ? "\(value)" : "\(value)/\(total)")
