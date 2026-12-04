@@ -1,5 +1,57 @@
 import SwiftUI
 
+// MARK: - 相伴纪念
+
+/// 从第一次打开（或最早一条日记）算起，记录一起走过多少天。
+enum PetTogetherStore {
+    private static let sinceKey = "pet.together.since"
+    private static let celebratedKey = "pet.together.celebrated"
+
+    static let milestones = [7, 30, 100, 365]
+
+    static func since(fallback: Date? = nil) -> Date {
+        if let value = UserDefaults.standard.object(forKey: sinceKey) as? Double {
+            return Date(timeIntervalSince1970: value)
+        }
+        let start = fallback ?? .now
+        UserDefaults.standard.set(start.timeIntervalSince1970, forKey: sinceKey)
+        return start
+    }
+
+    static func days(fallback: Date? = nil, now: Date = .now) -> Int {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: since(fallback: fallback))
+        let today = calendar.startOfDay(for: now)
+        let diff = calendar.dateComponents([.day], from: start, to: today).day ?? 0
+        return max(1, diff + 1)
+    }
+
+    /// 已经到了、但还没庆祝过的最高里程碑
+    static func pending(days: Int) -> Int? {
+        let celebrated = UserDefaults.standard.integer(forKey: celebratedKey)
+        return milestones.last { $0 <= days && $0 > celebrated }
+    }
+
+    static func markCelebrated(_ milestone: Int) {
+        let celebrated = UserDefaults.standard.integer(forKey: celebratedKey)
+        guard milestone > celebrated else { return }
+        UserDefaults.standard.set(milestone, forKey: celebratedKey)
+    }
+
+    static func reward(for milestone: Int) -> (coins: Int, affection: Int, line: String) {
+        switch milestone {
+        case 365:
+            return (500, 20, "一年了，她还是会在你开门时抬头。")
+        case 100:
+            return (300, 15, "窗台上的日历被她画满了圈。")
+        case 30:
+            return (150, 10, "她学会在你回家前，先趴在门口等。")
+        default:
+            return (50, 5, "她把她最喜欢的小石子放进了你的手心。")
+        }
+    }
+}
+
 // MARK: - 首页成长卡
 
 /// 把「养成」搬到首页：阶段、经验、三条需求、今日进度和下一目标都在这儿。
@@ -17,6 +69,7 @@ struct JourneyCard: View {
     }
     private var wish: CareItem { CareWishStore.wish(for: state.selectedID) }
     private var wishDone: Bool { CareWishStore.isDone(for: state.selectedID) }
+    private var togetherDays: Int { PetTogetherStore.days(fallback: care.diary.last?.date) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -42,6 +95,9 @@ struct JourneyCard: View {
                     Text(stage.caption)
                         .font(.system(size: 9))
                         .foregroundStyle(PetTheme.deep.opacity(0.45))
+                    Text("相伴第 \(togetherDays) 天")
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(PetTheme.deep.opacity(0.35))
                 }
 
                 Spacer(minLength: 4)
@@ -382,5 +438,75 @@ struct DailyEventSheet: View {
 
     private func signed(_ value: Int) -> String {
         value > 0 ? "+\(value)" : "\(value)"
+    }
+}
+
+// MARK: - 相伴纪念弹层
+
+struct AnniversaryView: View {
+    let days: Int
+    let name: String
+    let onClose: () -> Void
+
+    private var reward: (coins: Int, affection: Int, line: String) {
+        PetTogetherStore.reward(for: days)
+    }
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.45)
+                .ignoresSafeArea()
+                .onTapGesture(perform: onClose)
+
+            VStack(spacing: 10) {
+                Text("🎉")
+                    .font(.system(size: 52))
+                    .padding(.bottom, 2)
+
+                Text("相伴纪念")
+                    .font(.system(size: 10, weight: .semibold))
+                    .tracking(4)
+                    .foregroundStyle(PetTheme.mid)
+
+                Text("第 \(days) 天")
+                    .font(.system(size: 30, weight: .black))
+                    .foregroundStyle(PetTheme.deep)
+
+                Text("和\(name)一起走过的第 \(days) 天")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(PetTheme.deep.opacity(0.6))
+                    .multilineTextAlignment(.center)
+
+                Text(reward.line)
+                    .font(.system(size: 11))
+                    .foregroundStyle(PetTheme.deep.opacity(0.45))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 4)
+
+                Text("🪙 +\(reward.coins) 金币  ·  💗 亲密 +\(reward.affection)")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(PetTheme.mid)
+                    .padding(.top, 2)
+
+                Button(action: onClose) {
+                    Text("继续一起走")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 28)
+                        .padding(.vertical, 10)
+                        .background(Capsule().fill(PetTheme.mid))
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 8)
+            }
+            .padding(.horizontal, 30)
+            .padding(.vertical, 26)
+            .background(
+                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                    .fill(.white)
+            )
+            .padding(.horizontal, 40)
+        }
+        .transition(.opacity)
     }
 }

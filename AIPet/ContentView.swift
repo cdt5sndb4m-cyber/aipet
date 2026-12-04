@@ -19,6 +19,7 @@ struct ContentView: View {
     @State private var activeEvent: PetEvent?
     @State private var eventDoneToday = JourneyStore.hasEventToday()
     @State private var newStage: PetStage?
+    @State private var anniversary: Int?
     @State private var didOfferEvent = false
     @Environment(\.scenePhase) private var scenePhase
     @State private var isBriefing = false
@@ -70,6 +71,7 @@ struct ContentView: View {
         }
         .task {
             await bootstrap()
+            checkAnniversary()
             eventDoneToday = JourneyStore.hasEventToday()
             if !state.briefing.isFresh {
                 // 打开 App 先安静取一条，不打扰
@@ -149,6 +151,13 @@ struct ContentView: View {
                 StageUpView(stage: stage, name: state.heroName,
                             reward: stage.id == 2 && hasMaidSkin ? "解锁「旧版女仆」造型" : nil) {
                     withAnimation(.easeOut(duration: 0.2)) { newStage = nil }
+                }
+            }
+        }
+        .overlay {
+            if let days = anniversary {
+                AnniversaryView(days: days, name: state.heroName) {
+                    withAnimation(.easeOut(duration: 0.2)) { anniversary = nil }
                 }
             }
         }
@@ -587,6 +596,31 @@ struct ContentView: View {
         PetDirector.shared.sync(state)
         showToast(choice.affection >= 0 ? "她好像更亲近你了" : "她把这件事记下了")
         syncStage()
+    }
+
+    /// 相伴满 7 / 30 / 100 / 365 天时，给一次纪念礼物
+    private func checkAnniversary() {
+        let days = PetTogetherStore.days(fallback: care.diary.last?.date)
+        guard let milestone = PetTogetherStore.pending(days: days) else { return }
+        PetTogetherStore.markCelebrated(milestone)
+
+        let reward = PetTogetherStore.reward(for: milestone)
+        care = CareStore.update { progress in
+            progress.coins += reward.coins
+            progress.addDiary("相伴第 \(milestone) 天：\(reward.line)")
+        }
+        state = PetStore.update { current in
+            current.apply(affection: reward.affection, exp: 10)
+        }
+        PetDirector.shared.sync(state)
+
+        didOfferEvent = true
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        SoundPlayer.shared.play("pop")
+        withAnimation(.easeOut(duration: 0.3)) { showSplash = false }
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
+            anniversary = milestone
+        }
     }
 
     private var hasMaidSkin: Bool {
