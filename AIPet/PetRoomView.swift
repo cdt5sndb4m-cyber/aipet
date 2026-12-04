@@ -28,6 +28,9 @@ final class PetRoomModel: ObservableObject {
     @Published var ballX: CGFloat?
     @Published var status = "在发呆"
     @Published var reaction: String?
+    @Published var plantWater = UserDefaults.standard.integer(forKey: "pet.plantWater") {
+        didSet { UserDefaults.standard.set(plantWater, forKey: "pet.plantWater") }
+    }
     @Published var sleeping = false
     @Published var isNight = false
 
@@ -391,6 +394,35 @@ final class PetRoomModel: ObservableObject {
         status = "在发呆"
     }
 
+    /// 点绿植：浇点水，绿植会一点点长大
+    func waterPlant() {
+        guard !sleeping else { return }
+        plantWater = min(6, plantWater + 1)
+        burst("💧")
+        status = "给绿植浇了点水"
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 1_600_000_000)
+            guard let self, !self.sleeping else { return }
+            self.status = "在发呆"
+        }
+    }
+
+    /// 点窗户：走到窗边看看今天的天气
+    func lookOutside(weather: String?, temperature: String?) {
+        begin { [weak self] in
+            guard let self else { return }
+            self.status = "去窗边看看天气"
+            guard await self.walk(to: 0.20, fast: false) else { return }
+            self.status = "在看窗外"
+            self.burst(weather ?? "🌤")
+            if let temperature {
+                self.status = "窗外 \(temperature)"
+            }
+            _ = await self.pause(2.4)
+            self.status = "在发呆"
+        }
+    }
+
     // MARK: 报时
 
     private func startClock() {
@@ -751,6 +783,9 @@ struct PetRoomView: View {
                 )
                 .allowsHitTesting(false)
 
+                bedTap(layout)
+                windowTap(layout)
+
                 if let bowlX = model.bowlX {
                     bowl(layout, at: bowlX)
                 }
@@ -800,6 +835,34 @@ struct PetRoomView: View {
     }
 
     // MARK: 道具
+
+    /// 点小窝：回窝睡一觉（新房间的小窝是床）
+    private func bedTap(_ l: RoomLayout) -> some View {
+        let width = min(l.w * 0.46, l.petW * 1.04)
+        return Color.clear
+            .frame(width: width * 0.86, height: 52)
+            .contentShape(Rectangle())
+            .onTapGesture { model.sleep() }
+            .position(x: l.centerX(model.cushionX), y: l.standY - 26)
+    }
+
+    /// 点窗户：走到窗边看今天的天气
+    private func windowTap(_ l: RoomLayout) -> some View {
+        let winW = min(l.w * 0.48, 166)
+        let winH = min(l.floorY * 0.86, 188)
+        let top = max(26, l.floorY - winH - 12)
+        return Color.clear
+            .frame(width: winW * 0.94, height: winH * 0.94)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                let temp: String? = {
+                    guard let low = state.briefing.tempLow, let high = state.briefing.tempHigh else { return nil }
+                    return "\(low)° ~ \(high)°"
+                }()
+                model.lookOutside(weather: state.briefing.weatherEmoji, temperature: temp)
+            }
+            .position(x: -2 + winW / 2, y: top + winH / 2)
+    }
 
     private func bowl(_ l: RoomLayout, at unit: CGFloat) -> some View {
         ZStack {
@@ -1010,7 +1073,7 @@ struct PetRoomView: View {
     }
 
     private var hint: some View {
-        Text("点地板会走过来")
+        Text("点地板走过来 · 点小窝睡觉 · 点窗户看天气")
             .font(.system(size: 8))
             .foregroundStyle(model.isNight ? Color.white.opacity(0.45) : PetTheme.deep.opacity(0.35))
             .padding(10)
