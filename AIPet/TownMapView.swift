@@ -1022,6 +1022,7 @@ struct TownMapView: View {
         .sheet(item: $areaTarget) { area in
             TownAreaPanel(
                 area: area,
+                blueprint: blueprint,
                 townName: blueprint.name,
                 blurb: areaBlurb(area),
                 facilities: facilities(in: area),
@@ -1668,6 +1669,7 @@ private enum TownSheet: Identifiable {
 
 private struct TownAreaPanel: View {
     let area: TownAreaLabel
+    let blueprint: TownBlueprint
     let townName: String
     let blurb: String
     let facilities: [TownFacility]
@@ -1682,6 +1684,8 @@ private struct TownAreaPanel: View {
     var onClose: () -> Void
 
     @State private var expandedBuildingID: String?
+    @State private var mapMode = true
+    @State private var selectedBuildingID: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -1698,6 +1702,24 @@ private struct TownAreaPanel: View {
                         .foregroundStyle(PetTheme.deep.opacity(0.45))
                 }
                 Spacer()
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        mapMode.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: mapMode ? "list.bullet" : "map")
+                            .font(.system(size: 8.5, weight: .bold))
+                        Text(mapMode ? "列表" : "地图")
+                            .font(.system(size: 9.5, weight: .semibold))
+                    }
+                    .foregroundStyle(PetTheme.mid)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(PetTheme.mid.opacity(0.10)))
+                }
+                .buttonStyle(.plain)
+
                 Button(action: onClose) {
                     Image(systemName: "xmark")
                         .font(.system(size: 10, weight: .bold))
@@ -1718,7 +1740,32 @@ private struct TownAreaPanel: View {
                         .lineSpacing(3)
                         .foregroundStyle(PetTheme.deep.opacity(0.72))
 
-                    if !buildings.isEmpty {
+                    if mapMode {
+                        AreaSketchMap(
+                            blueprint: blueprint,
+                            area: area,
+                            buildings: buildings,
+                            selectedBuildingID: $selectedBuildingID
+                        )
+
+                        if let building = selectedBuilding {
+                            mapBuildingCard(building)
+                        } else {
+                            Text("点地图上的建筑，看看里面是什么。")
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(PetTheme.deep.opacity(0.5))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(11)
+                                .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(.white.opacity(0.6)))
+                        }
+
+                        if buildings.count > 9 {
+                            Text("地图上先摆 9 处，切到列表能看全部 \(buildings.count) 处。")
+                                .font(.system(size: 9))
+                                .foregroundStyle(PetTheme.deep.opacity(0.42))
+                        }
+                    } else if !buildings.isEmpty {
                         section("建筑") {
                             ForEach(buildings) { building in
                                 let expanded = expandedBuildingID == building.id
@@ -1864,6 +1911,59 @@ private struct TownAreaPanel: View {
             }
         }
         .background(Color(red: 0.975, green: 0.98, blue: 1.0))
+        .onAppear {
+            if selectedBuildingID == nil {
+                selectedBuildingID = buildings.first?.id
+            }
+        }
+    }
+
+    private var selectedBuilding: AreaBuilding? {
+        guard let id = selectedBuildingID else { return nil }
+        return buildings.first { $0.id == id }
+    }
+
+    private func mapBuildingCard(_ building: AreaBuilding) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text(building.emoji)
+                    .font(.system(size: 18))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(building.name)
+                        .font(.system(size: 12.5, weight: .bold))
+                        .foregroundStyle(PetTheme.deep)
+                    Text(building.kind)
+                        .font(.system(size: 8.5))
+                        .foregroundStyle(PetTheme.deep.opacity(0.42))
+                }
+                Spacer()
+                if let facility = facility(for: building) {
+                    Button {
+                        onFacility(facility.id)
+                    } label: {
+                        HStack(spacing: 3) {
+                            Text("设施")
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 6.5, weight: .bold))
+                        }
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(PetTheme.mid)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(PetTheme.mid.opacity(0.10)))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            Text(building.detail)
+                .font(.system(size: 10.5))
+                .lineSpacing(2)
+                .foregroundStyle(PetTheme.deep.opacity(0.65))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(11)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .fill(.white.opacity(0.82)))
     }
 
     private func facility(for building: AreaBuilding) -> TownFacility? {
