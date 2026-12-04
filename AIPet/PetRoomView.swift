@@ -870,6 +870,8 @@ struct PetRoomView: View {
     var onTapFloor: (CGFloat) -> Void = { _ in }
     /// 房间家具互动（小窝/窗户/书架/挂钟），用于每日陪伴任务
     var onRoomMoment: (String) -> Void = { _ in }
+    /// 长按她，冒出发消息的入口
+    var onLongPressHero: () -> Void = {}
 
     @State private var dragging = false
     @State private var breathing = false
@@ -1177,6 +1179,10 @@ struct PetRoomView: View {
             .animation(.easeInOut(duration: 0.2), value: model.sleeping)
             .contentShape(Rectangle())
             .onTapGesture { onTapHero() }
+            .simultaneousGesture(
+                LongPressGesture(minimumDuration: 0.45)
+                    .onEnded { _ in onLongPressHero() }
+            )
             .highPriorityGesture(
                 DragGesture(minimumDistance: 8)
                     .onChanged { value in

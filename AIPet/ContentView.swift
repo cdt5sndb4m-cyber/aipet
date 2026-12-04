@@ -16,6 +16,8 @@ struct ContentView: View {
     @State private var care = CareStore.load()
     @State private var showCare = false
     @State private var showChat = false
+    @State private var showGroup = false
+    @State private var showTalkMenu = false
     @State private var showTown = false
     @State private var activeEvent: PetEvent?
     @State private var eventDoneToday = JourneyStore.hasEventToday()
@@ -112,6 +114,9 @@ struct ContentView: View {
         }
         .fullScreenCover(isPresented: $showChat) {
             ChatView(characterID: state.selectedID)
+        }
+        .fullScreenCover(isPresented: $showGroup) {
+            GroupChatView()
         }
         .fullScreenCover(isPresented: $showTown) {
             TownView(state: state, care: care, pixel: state.pixelMode,
@@ -286,8 +291,16 @@ struct ContentView: View {
             },
             onRoomMoment: { place in
                 roomMoment(place)
-            }
+            },
+            onLongPressHero: { openTalkMenu() }
         )
+        .overlay(alignment: .top) {
+            if showTalkMenu {
+                talkMenu
+                    .padding(.top, 96)
+                    .transition(.scale(scale: 0.92).combined(with: .opacity))
+            }
+        }
     }
 
     private var bubble: some View {
@@ -301,7 +314,57 @@ struct ContentView: View {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .fill(.white.opacity(0.78))
             )
-            .onTapGesture { openEditor() }
+            .onTapGesture { openTalkMenu() }
+    }
+
+    private func openTalkMenu() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        withAnimation(.spring(response: 0.26, dampingFraction: 0.82)) {
+            showTalkMenu.toggle()
+        }
+        guard showTalkMenu else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+            withAnimation(.easeOut(duration: 0.2)) { showTalkMenu = false }
+        }
+    }
+
+    /// 点她头顶那句话，冒出的小条：聊天 / 群聊 / 改名。
+    private var talkMenu: some View {
+        HStack(spacing: 0) {
+            talkMenuButton("聊天", icon: "bubble.left.fill") {
+                showTalkMenu = false
+                showChat = true
+            }
+            Divider().frame(height: 16)
+            talkMenuButton("群聊", icon: "person.3.fill") {
+                showTalkMenu = false
+                showGroup = true
+            }
+            Divider().frame(height: 16)
+            talkMenuButton("改名", icon: "pencil") {
+                showTalkMenu = false
+                openEditor()
+            }
+        }
+        .padding(.horizontal, 2)
+        .padding(.vertical, 2)
+        .background(Capsule().fill(.white))
+        .shadow(color: PetTheme.deep.opacity(0.14), radius: 10, y: 4)
+    }
+
+    private func talkMenuButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 3) {
+                Image(systemName: icon)
+                    .font(.system(size: 10, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 12, weight: .medium))
+            }
+            .foregroundStyle(PetTheme.deep.opacity(0.85))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - 播报
