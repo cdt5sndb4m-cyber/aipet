@@ -265,6 +265,8 @@ final class CharacterBondStore {
         UserDefaults.standard.set(scores, forKey: key)
     }
 
+    // 注意：pairKey 会把两个人排序后拼接，同一对只能出现一次。
+    // 字典字面量里出现重复键会在首次初始化时直接崩溃。
     private static let seedScores: [String: Double] = [
         pairKey("doubao", "gemini"): 92,
         pairKey("doubao", "qwen"): 84,
@@ -280,12 +282,10 @@ final class CharacterBondStore {
         pairKey("qwen", "shen"): 52,
         pairKey("gpt", "grok"): 74,
         pairKey("gpt", "claude"): 70,
-        pairKey("gpt", "shen"): 55,
         pairKey("kimi", "glm"): 78,
         pairKey("glm", "gemini"): 72,
         pairKey("glm", "claude"): 65,
         pairKey("grok", "qwen"): 55,
-        pairKey("grok", "doubao"): 62,
         pairKey("grok", "kimi"): 48,
         pairKey("grok", "glm"): 44,
         pairKey("gemini", "claude"): 50,
