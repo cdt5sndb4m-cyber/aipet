@@ -364,7 +364,8 @@ final class GroupChatViewModel: ObservableObject {
                   let line = SocialShareScript.promptLine(for: speaker, event: event) else { return nil }
             return line
         }()
-        let text = reply ?? socialLocal ?? GroupAmbientScript.line(
+        let topicLocal = GroupTopicScript.topic(for: speaker, roster: cast, recent: messages)
+        let text = reply ?? socialLocal ?? topicLocal?.text ?? GroupAmbientScript.line(
             for: speaker,
             after: messages.last,
             name: name,
@@ -424,6 +425,12 @@ final class GroupChatViewModel: ObservableObject {
         } else {
             socialLine = ""
         }
+        let topicLine: String
+        if ambient, let topic = GroupTopicScript.topic(for: speaker, roster: roster, recent: history) {
+            topicLine = "群里最近可以聊：\(topic.text) 如果自然，可以接这个话题；不要每句都提。"
+        } else {
+            topicLine = ""
+        }
 
         let modeLine = ambient
             ? "现在没有用户说话。你们在群里自己聊，不要等用户开口。你可以主动起一个话题，也可以接上一条消息；不要连续追问，不要每句都叫\(owner)。"
@@ -435,6 +442,7 @@ final class GroupChatViewModel: ObservableObject {
         你是\(speakerName)，现在轮到你在群里说话。
         \(activityLine)
         \(socialLine)
+        \(topicLine)
         \(modeLine)
         规则：
         1. 只说 1～2 句，像在群里发消息，不要长篇大论，不要用列表和标题。
@@ -454,6 +462,64 @@ final class GroupChatViewModel: ObservableObject {
             turns.append(LLMTurn(role: "user", content: "（现在轮到你说话：\(speakerName)）"))
         }
         return turns
+    }
+}
+
+/// 群里可以拿来开场的一件“别人家的事”。targetID 是在场并被点名的人。
+struct GroupTopic {
+    let text: String
+    let targetID: String?
+    let eventID: UUID
+}
+
+/// 把镇上的动态变成群聊话题：谁和谁出去了、没叫谁、被点到的人怎么接。
+enum GroupTopicScript {
+    static func topic(
+        for speaker: String,
+        roster: [String],
+        recent: [GroupMessage],
+        at date: Date = .now
+    ) -> GroupTopic? {
+        let bonds = CharacterBondStore.shared
+        let recentText = recent.suffix(10).map(\.text).joined(separator: "\n")
+        let candidates = SocialFeedStore.shared.events.filter { event in
+            let age = date.timeIntervalSince(event.date)
+            guard age >= 0, age < 36 * 3_600, !event.contains(speaker) else { return false }
+            return event.participantIDs.contains { bonds.score(speaker, $0) >= 55 }
+        }
+        guard let event = candidates.first(where: { !recentText.contains($0.place) }) ?? candidates.first else {
+            return nil
+        }
+
+        let ranked = event.participantIDs
+            .map { (id: $0, score: bonds.score(speaker, $0)) }
+            .sorted { $0.score > $1.score }
+        guard let friend = ranked.first else { return nil }
+        let otherID = event.participantIDs.first { $0 != friend.id } ?? event.partnerID
+
+        let friendName = PetStore.load().name(of: friend.id)
+        let otherName = PetStore.load().name(of: otherID)
+        let age = date.timeIntervalSince(event.date)
+        let day: String
+        if age < 6 * 3_600 {
+            day = "刚刚"
+        } else if Calendar.current.isDateInToday(event.date) {
+            day = "今天"
+        } else {
+            day = "昨天"
+        }
+
+        let targetInRoster = roster.contains(friend.id)
+        let text: String
+        if targetInRoster {
+            text = "\(friendName)，你\(day)和\(otherName)去\(event.place)了？怎么没说。"
+        } else if friend.score >= 78 {
+            text = "你们看动态没，\(friendName)和\(otherName)\(day)去\(event.place)了，居然没叫我。"
+        } else {
+            text = "\(friendName)她们\(day)去\(event.place)了。"
+        }
+
+        return GroupTopic(text: text, targetID: targetInRoster ? friend.id : nil, eventID: event.id)
     }
 }
 
@@ -551,8 +617,23 @@ enum GroupAmbientScript {
     }
 
     /// 关掉群聊页以后，她们自己接话时用。关系越近，语气越不客气。
-    static func backgroundReply(to starter: String, speaker: String, bond: Double) -> String {
-        let who = CharacterCatalog.profile(starter)?.name ?? "她"
+    static func backgroundReply(
+        to starter: String,
+        speaker: String,
+        bond: Double,
+        topic: GroupTopic? = nil
+    ) -> String {
+        if let topic, topic.targetID == speaker {
+            let pool = [
+                "去了呀，你又没问。",
+                "就逛了逛，下次叫你。",
+                "你怎么什么都知道。",
+                "没有，别听她瞎说。"
+            ]
+            return pool.randomElement() ?? "去了呀。"
+        }
+
+        let who = PetStore.load().name(of: starter)
         let pool: [String]
         if bond >= 78 {
             pool = [
@@ -630,16 +711,23 @@ final class GroupBackgroundLife {
         let awake = store.memberIDs.filter { CharacterDay.isAwake($0) }
         guard awake.count >= 2, let starter = awake.randomElement() else { return }
 
+        let topic = GroupTopicScript.topic(for: starter, roster: awake, recent: store.messages)
         let friends = awake
             .filter { $0 != starter }
             .map { (id: $0, score: CharacterBondStore.shared.score(starter, $0)) }
             .sorted { $0.score > $1.score }
-        guard let responder = Array(friends.prefix(3)).randomElement()?.id else { return }
+        let preferred: String?
+        if let target = topic?.targetID, awake.contains(target), target != starter {
+            preferred = target
+        } else {
+            preferred = nil
+        }
+        guard let responder = preferred ?? Array(friends.prefix(3)).randomElement()?.id else { return }
 
         let owner = PetStore.load().ownerName
         store.append(GroupMessage(
             speakerID: starter,
-            text: GroupAmbientScript.opener(for: starter, owner: owner)
+            text: topic?.text ?? GroupAmbientScript.opener(for: starter, owner: owner)
         ))
 
         // 多数时候另一个人会接一句，像真的在群里聊起来。
@@ -651,7 +739,12 @@ final class GroupBackgroundLife {
         let bond = CharacterBondStore.shared.score(starter, responder)
         store.append(GroupMessage(
             speakerID: responder,
-            text: GroupAmbientScript.backgroundReply(to: starter, speaker: responder, bond: bond)
+            text: GroupAmbientScript.backgroundReply(
+                to: starter,
+                speaker: responder,
+                bond: bond,
+                topic: topic
+            )
         ))
     }
 }
