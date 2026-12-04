@@ -36,6 +36,9 @@ final class PetRoomModel: ObservableObject {
     @Published var partnerFacing: [String: Int] = [:]
     @Published var partnerMood: [String: PetMood] = [:]
     @Published var partnerMoving: Set<String> = []
+    /// 同伴头顶的小气泡
+    @Published var partnerReaction: [String: String] = [:]
+    private var greetCooldown: [String: Date] = [:]
 
     /// 碰撞半宽，按地板可用宽度归一化
     let heroHalf: CGFloat = 0.052
@@ -396,6 +399,7 @@ final class PetRoomModel: ObservableObject {
         partnerX = partnerX.filter { trimmed.contains($0.key) }
         partnerFacing = partnerFacing.filter { trimmed.contains($0.key) }
         partnerMood = partnerMood.filter { trimmed.contains($0.key) }
+        partnerReaction = partnerReaction.filter { trimmed.contains($0.key) }
         startCrowdIfNeeded()
     }
 
@@ -414,6 +418,29 @@ final class PetRoomModel: ObservableObject {
     /// 同伴自己找点事做：挪个位置，或者原地蹦一下 / 换个表情
     private func partnerAct(_ id: String) async {
         guard let from = partnerX[id] else { return }
+
+        // 两个同伴都在场时，偶尔凑在一起说两句
+        let buddies = partnerIDs.filter { $0 != id }
+        if Int.random(in: 0..<10) < 3, let buddy = buddies.randomElement(),
+           let buddyX = partnerX[buddy] {
+            partnerFacing[id] = buddyX > from ? 1 : -1
+            partnerFacing[buddy] = from > buddyX ? 1 : -1
+            withAnimation(.easeInOut(duration: 0.2)) {
+                partnerReaction[id] = "💬"
+                partnerReaction[buddy] = "💬"
+                partnerMood[id] = .happy
+                partnerMood[buddy] = .happy
+            }
+            try? await Task.sleep(nanoseconds: 2_200_000_000)
+            withAnimation(.easeInOut(duration: 0.2)) {
+                partnerReaction[id] = nil
+                partnerReaction[buddy] = nil
+                partnerMood[id] = nil
+                partnerMood[buddy] = nil
+            }
+            return
+        }
+
         if Int.random(in: 0..<10) < 5 {
             let target = freeSpot(near: CGFloat.random(in: 0.05...0.95), for: id)
             guard abs(target - from) > 0.04 else { return }
@@ -443,6 +470,31 @@ final class PetRoomModel: ObservableObject {
             spot = blocker + (spot >= blocker ? gap : -gap)
         }
         return min(0.95, max(0.05, spot))
+    }
+
+    /// 主位走到同伴身边时，两个人打个招呼
+    func greetIfClose() {
+        guard let nearest = partnerX.min(by: { abs($0.value - x) < abs($1.value - x) }) else { return }
+        let gap = heroHalf + partnerHalf
+        guard abs(nearest.value - x) < gap + 0.10 else { return }
+        let id = nearest.key
+        let now = Date()
+        if let last = greetCooldown[id], now.timeIntervalSince(last) < 8 { return }
+        greetCooldown[id] = now
+
+        partnerFacing[id] = x < nearest.value ? -1 : 1
+        withAnimation(.easeInOut(duration: 0.2)) {
+            partnerMood[id] = .happy
+        }
+        partnerReaction[id] = Bool.random() ? "❤️" : "💬"
+        burst("❤️")
+
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 1_600_000_000)
+            guard let self else { return }
+            withAnimation(.easeInOut(duration: 0.2)) { self.partnerMood[id] = nil }
+            self.partnerReaction[id] = nil
+        }
     }
 
     /// 主角的落点：不能挤进其他角色身体里
@@ -491,6 +543,7 @@ final class PetRoomModel: ObservableObject {
         if finished {
             stopStepping()
             walkFrame = 0
+            greetIfClose()
             withAnimation(.spring(response: 0.18, dampingFraction: 0.6)) { stretch = 0.96 }
             _ = await pause(0.08)
             withAnimation(.spring(response: 0.24, dampingFraction: 0.68)) { stretch = 1 }
@@ -867,7 +920,8 @@ struct PetRoomView: View {
                 isNight: model.isNight,
                 delay: Double(index) * 1.1,
                 facing: model.partnerFacing[id] ?? (index == 0 ? 1 : -1),
-                moving: model.partnerMoving.contains(id)
+                moving: model.partnerMoving.contains(id),
+                reaction: model.partnerReaction[id]
             )
             .contentShape(Rectangle())
             .onTapGesture { onTapPartner(id) }
@@ -1163,6 +1217,7 @@ private struct PartnerFigure: View {
     let delay: Double
     var facing: Int = 1
     var moving: Bool = false
+    var reaction: String?
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
@@ -1191,6 +1246,18 @@ private struct PartnerFigure: View {
                         Capsule().fill(isNight ? Color.black.opacity(0.3) : Color.white.opacity(0.65))
                     )
             }
+            .overlay(alignment: .top) {
+                if let reaction {
+                    Text(reaction)
+                        .font(.system(size: 12))
+                        .padding(5)
+                        .background(Circle().fill(.white.opacity(0.92)))
+                        .shadow(color: .black.opacity(0.10), radius: 3, y: 1)
+                        .offset(y: -12)
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .animation(.spring(response: 0.28, dampingFraction: 0.7), value: reaction)
         }
     }
 }
