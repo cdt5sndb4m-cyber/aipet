@@ -505,6 +505,7 @@ struct CareCenterView: View {
         VStack(spacing: 12) {
             archiveHeader
             archiveStats
+            stageLadder
             skinShelf
             collectionShelf
             milestoneShelf
@@ -596,6 +597,55 @@ struct CareCenterView: View {
             statCell("🛁", progress.baths, "洗澡")
             statCell("🎁", CareWishStore.completedCount(), "心愿达成")
             statCell("📅", progress.streak, "连续签到")
+        }
+    }
+
+    private var stageLadder: some View {
+        let current = PetStage.stage(for: pet.hero.affection)
+        var stages = PetStage.named
+        if current.id >= stages.count {
+            stages.append(current)
+        }
+
+        return VStack(alignment: .leading, spacing: 8) {
+            sectionHeader("关系阶梯", subtitle: "3500 之后不封顶，每一阶都算数")
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(stages) { stage in
+                        let passed = pet.hero.affection >= stage.affection
+                        let isCurrent = stage.id == current.id
+
+                        VStack(spacing: 4) {
+                            Text(stage.symbol)
+                                .font(.system(size: 20))
+                            Text(stage.title)
+                                .font(.system(size: 9, weight: .semibold))
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.7)
+                                .multilineTextAlignment(.center)
+                                .frame(height: 24)
+                            Text("\(stage.affection)")
+                                .font(.system(size: 8, weight: .medium))
+                                .monospacedDigit()
+                            Text(isCurrent ? "现在" : (passed ? "已抵达" : "未解锁"))
+                                .font(.system(size: 7, weight: .bold))
+                                .foregroundStyle(isCurrent ? PetTheme.mid : PetTheme.deep.opacity(0.3))
+                        }
+                        .foregroundStyle(PetTheme.deep.opacity(passed ? 0.75 : 0.3))
+                        .frame(width: 78)
+                        .padding(.vertical, 9)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(.white.opacity(isCurrent ? 0.85 : 0.55))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .stroke(isCurrent ? PetTheme.mid.opacity(0.4) : .clear, lineWidth: 1)
+                        )
+                    }
+                }
+            }
         }
     }
 

@@ -34,7 +34,7 @@ struct PetStage: Identifiable, Equatable {
         if level >= 0, level < named.count { return named[level] }
         return PetStage(
             id: level,
-            title: "灵魂伴侣",
+            title: "灵魂伴侣 · \(level - 6) 阶",
             caption: "没有上限，继续一起生活",
             symbol: "💫",
             affection: threshold(forLevel: level)

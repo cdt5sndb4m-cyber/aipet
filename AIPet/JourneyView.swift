@@ -225,7 +225,7 @@ struct JourneyCard: View {
     }
 
     private func nextLabel(_ next: PetStage) -> String {
-        next.id < PetStage.named.count ? "「\(next.title)」" : "亲密 Lv.\(next.id + 1)"
+        "「\(next.title)」"
     }
 
     private func need(_ icon: String, _ value: Int, _ tint: Color, total: Int = 100) -> some View {
