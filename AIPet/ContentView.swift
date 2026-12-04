@@ -12,6 +12,8 @@ struct ContentView: View {
     @State private var draftOwner = ""
 
     @StateObject private var room = PetRoomModel()
+    @State private var care = CareStore.load()
+    @State private var showCare = false
     @State private var isBriefing = false
     @StateObject private var shaker = ShakeDetector()
     @ObservedObject private var voice = PetVoiceSpeaker.shared
@@ -73,6 +75,14 @@ struct ContentView: View {
                 applyProfile(newName, newOwner)
             }
         }
+        .sheet(isPresented: $showCare) {
+            CareCenterView()
+                .onDisappear {
+                    state = PetStore.load()
+                    care = CareStore.load()
+                    PetDirector.shared.sync(state)
+                }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .petDidChange)) { _ in
             state = PetStore.load()
         }
@@ -128,7 +138,7 @@ struct ContentView: View {
                             .font(.system(size: 15))
                             .foregroundStyle(PetTheme.mid.opacity(0.5))
                     }
-                    Text("Lv.\(state.hero.level) · 经验 \(state.hero.exp)/\(state.hero.expToNext)")
+                    Text("Lv.\(state.hero.level) · \(CareCatalog.title(for: state.hero.affection)) · 经验 \(state.hero.exp)/\(state.hero.expToNext)")
                         .font(.caption)
                         .foregroundStyle(PetTheme.deep.opacity(0.55))
                 }
@@ -136,6 +146,24 @@ struct ContentView: View {
             .buttonStyle(.plain)
 
             Spacer()
+
+            Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                showCare = true
+            } label: {
+                HStack(spacing: 3) {
+                    Text("🪙").font(.system(size: 11))
+                    Text("\(care.coins)")
+                        .font(.system(size: 12, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(PetTheme.deep.opacity(0.75))
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(.white.opacity(0.78)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("打开养成小屋"))
 
             Button {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -472,6 +500,7 @@ struct ContentView: View {
         VStack(spacing: 14) {
             StatRow(title: "饱食度", value: state.hero.fullness, tint: .orange)
             StatRow(title: "亲密度", value: state.hero.affection, tint: .pink)
+            StatRow(title: "清洁度", value: care.clean(state.selectedID), tint: .teal)
             Divider().opacity(0.4)
             HStack {
                 Label("累计陪伴 \(state.focusMinutes) 分钟", systemImage: "clock")
@@ -504,6 +533,11 @@ struct ContentView: View {
 
             ActionButton(title: "玩球", icon: "tennisball.fill") {
                 playHero()
+            }
+
+            ActionButton(title: "小屋", icon: "storefront.fill") {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                showCare = true
             }
 
             ActionButton(
@@ -543,6 +577,11 @@ struct ContentView: View {
                 current.feed(id)
             }
         }
+        care = CareStore.update { progress in
+            progress.bump(.feed)
+            progress.coins += 2
+            progress.addDiary("给\(state.heroName)喂了一口")
+        }
         setTempMood(.eating, for: 2.6)
         SoundPlayer.shared.play("eat")
         room.feed()
@@ -565,6 +604,10 @@ struct ContentView: View {
                 let id = current.selectedID
                 current.pat(id)
             }
+        }
+        care = CareStore.update { progress in
+            progress.bump(.pat)
+            progress.coins += 1
         }
         SoundPlayer.shared.play("pop")
         setTempMood(.happy, for: 2.0)
