@@ -180,7 +180,7 @@ struct CareCenterView: View {
 
     private var questList: some View {
         VStack(spacing: 12) {
-            sectionHeader("今天的任务", subtitle: "每天 0 点刷新，做完记得领金币")
+            sectionHeader("今天的任务", subtitle: "每天 0 点刷新，全部领完还有宝箱")
 
             ForEach(QuestCatalog.daily) { quest in
                 let done = progress.progress(quest) >= quest.target
@@ -231,6 +231,8 @@ struct CareCenterView: View {
                 )
             }
 
+            dailyClearCard
+
             sectionHeader("本周的三件事", subtitle: "每周一 0 点刷新，不用赶")
 
             VStack(spacing: 0) {
@@ -251,6 +253,54 @@ struct CareCenterView: View {
 
             diaryCard
         }
+    }
+
+    private var dailyClearCard: some View {
+        let total = QuestCatalog.daily.count
+        let done = QuestCatalog.daily.filter { progress.isClaimed($0) }.count
+        let allDone = done == total
+        let claimed = DailyClearStore.isClaimedToday()
+        let streak = DailyClearStore.currentStreak()
+
+        return HStack(spacing: 12) {
+            Text(claimed ? "🎉" : "🎁")
+                .font(.system(size: 24))
+                .frame(width: 42, height: 42)
+                .background(Circle().fill(.white.opacity(0.9)))
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(claimed ? "今天的宝箱开过了" : "今日全勤宝箱")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(PetTheme.deep)
+                Text(claimed
+                     ? "连续全勤 \(streak) 天，明天再来"
+                     : (allDone ? "五项都领完了，开吧" : "领完今天的任务就能开 · \(done)/\(total)"))
+                    .font(.system(size: 10))
+                    .foregroundStyle(PetTheme.deep.opacity(0.45))
+            }
+
+            Spacer(minLength: 4)
+
+            Button {
+                claimDailyClear()
+            } label: {
+                Text(claimed ? "已开" : (allDone ? "开宝箱" : "🔒"))
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(claimed ? Color.gray : (allDone ? .white : PetTheme.deep.opacity(0.35)))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(
+                        Capsule().fill(allDone && !claimed ? PetTheme.mid : Color.white.opacity(0.8))
+                    )
+            }
+            .buttonStyle(.plain)
+            .disabled(!allDone || claimed)
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(.white.opacity(0.6))
+        )
     }
 
     // MARK: - 玩法
@@ -996,6 +1046,22 @@ struct CareCenterView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
+    }
+
+    private func claimDailyClear() {
+        let allDone = QuestCatalog.daily.allSatisfy { progress.isClaimed($0) }
+        guard allDone, !DailyClearStore.isClaimedToday() else { return }
+        let streak = DailyClearStore.claim()
+        guard streak > 0 else { return }
+        let reward = DailyClearStore.reward(streak: streak)
+        progress.coins += reward.coins
+        let hero = pet.selectedID
+        pet = PetStore.update { s in
+            s.apply(affection: reward.affection, exp: reward.exp, id: hero)
+        }
+        progress.addDiary("今日任务全清，开了全勤宝箱（连续 \(streak) 天）")
+        show("全勤宝箱 +\(reward.coins) 金币")
+        finish()
     }
 
     private func claimWeekly(_ quest: WeeklyQuest) {

@@ -172,6 +172,48 @@ enum WeeklyQuestStore {
     }
 }
 
+// MARK: - 今日全勤宝箱
+
+/// 当天的五项任务全部领完后，可以开一个宝箱；连续全勤天数越多，奖励越高。
+enum DailyClearStore {
+    private static let dayKey = "pet.clear.day"
+    private static let streakKey = "pet.clear.streak"
+
+    static func isClaimedToday(now: Date = .now) -> Bool {
+        UserDefaults.standard.string(forKey: dayKey) == CareProgress.dayKey(now)
+    }
+
+    static func currentStreak(now: Date = .now) -> Int {
+        guard let last = UserDefaults.standard.string(forKey: dayKey) else { return 0 }
+        let today = CareProgress.dayKey(now)
+        if last == today { return UserDefaults.standard.integer(forKey: streakKey) }
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: now) ?? now
+        if last == CareProgress.dayKey(yesterday) {
+            return UserDefaults.standard.integer(forKey: streakKey)
+        }
+        return 0
+    }
+
+    /// 今天第一次开，返回新的连续天数；今天已经开过返回 0
+    static func claim(now: Date = .now) -> Int {
+        let today = CareProgress.dayKey(now)
+        guard UserDefaults.standard.string(forKey: dayKey) != today else { return 0 }
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: now) ?? now
+        let last = UserDefaults.standard.string(forKey: dayKey)
+        let next = last == CareProgress.dayKey(yesterday)
+            ? UserDefaults.standard.integer(forKey: streakKey) + 1
+            : 1
+        UserDefaults.standard.set(today, forKey: dayKey)
+        UserDefaults.standard.set(next, forKey: streakKey)
+        return next
+    }
+
+    static func reward(streak: Int) -> (coins: Int, affection: Int, exp: Int) {
+        let level = min(max(streak, 1), 7)
+        return (50 + level * 10, 3 + level, 5 + level)
+    }
+}
+
 // MARK: - 存档
 
 struct CareDiary: Codable, Identifiable, Hashable {
