@@ -553,15 +553,21 @@ enum TownSimEngine {
                                        residents: [String], names: [String: String], shops: [TownShopSpec],
                                        dayEventCount: inout Int, dayMeetCount: inout Int) {
         var byZone: [TownZone: [String]] = [:]
+        var entered: [TownZone: [String]] = [:]
 
         for id in residents {
             let block = TownSchedule.block(for: id, at: date, weather: weather, calendar: calendar)
+            let previousZone = state.residents[id]?.zoneRaw ?? -1
             var resident = state.residents[id] ?? TownResidentState()
             resident.zoneRaw = block.zone?.rawValue ?? -1
             resident.activity = block.zone == nil ? "在家" : block.activity
             state.residents[id] = resident
             if let zone = block.zone {
                 byZone[zone, default: []].append(id)
+                // 从别的区域走进来才算一次到店，一直待着不重复计
+                if previousZone != zone.rawValue {
+                    entered[zone, default: []].append(id)
+                }
             }
         }
 
@@ -586,13 +592,13 @@ enum TownSimEngine {
             }
         }
 
-        // 店铺客流
+        // 店铺客流：只算新走进这块区域的人
         for shop in shops {
-            guard let people = byZone[shop.zone], !people.isEmpty else { continue }
+            guard let people = entered[shop.zone], !people.isEmpty else { continue }
             var day = state.shopDays[shop.plotID] ?? TownShopDay()
             let add = people.count
             day.visitors += add
-            day.revenue += add * max(1, shop.income / 8) * shop.level
+            day.revenue += add * shop.income * shop.level
             for id in people where !day.customerIDs.contains(id) {
                 day.customerIDs.append(id)
             }

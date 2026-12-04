@@ -53,6 +53,27 @@ enum TownShop: String, Codable, CaseIterable, Identifiable {
         }
     }
 
+    /// 每位客人带来的营业额
+    var guestPrice: Int { income }
+
+    /// 累计接待 30 / 80 位客人升到 2 / 3 级
+    func level(forLifetime lifetime: Int) -> Int {
+        if lifetime >= 80 { return 3 }
+        if lifetime >= 30 { return 2 }
+        return 1
+    }
+
+    var levelName: String {
+        switch self {
+        case .grocery: return "街角小店"
+        case .cafe: return "海边咖啡馆"
+        case .flower: return "花坊"
+        case .bookstore: return "旧书店"
+        case .bakery: return "面包房"
+        case .arcade: return "游戏厅"
+        }
+    }
+
     var blurb: String {
         switch self {
         case .grocery: return "居民买水买零食，细水长流"
@@ -159,7 +180,7 @@ final class TownMapModel: ObservableObject {
     private var weatherText = "晴"
     private var isVisiting = false
     private var weather: TownWeather = .cloudy
-    private var sim: TownSimState = TownSimStore.load()
+    @Published private(set) var sim: TownSimState = TownSimStore.load()
     private var loop: Task<Void, Never>?
     private var aiLoop: Task<Void, Never>?
     private var aiFailures = 0
@@ -221,6 +242,11 @@ final class TownMapModel: ObservableObject {
         plots.first(where: { $0.id == id })
     }
 
+    /// 界面上的名字：优先用用户改过的昵称
+    func displayName(_ id: String) -> String {
+        names[id] ?? CharacterCatalog.profile(id)?.name ?? id
+    }
+
     // MARK: 生命周期
 
     func start(ids: [String], names: [String: String], weather: String, visitors: Bool = false) {
@@ -235,7 +261,8 @@ final class TownMapModel: ObservableObject {
         for id in TownSimEngine.ids() where simNames[id] == nil {
             simNames[id] = CharacterCatalog.profile(id)?.name ?? id
         }
-        TownSimEngine.catchUp(&sim, weather: self.weather, names: simNames)
+        let shops = shopSpecs()
+        TownSimEngine.catchUp(&sim, weather: self.weather, names: simNames, shops: shops)
         if firstOpen {
             sim.lastReportDay = TownSimEngine.dayKey(.now)
             TownSimStore.save(sim)
@@ -371,16 +398,76 @@ final class TownMapModel: ObservableObject {
         TownPlotStore.save(plots, key: blueprint.plotStoreKey)
     }
 
-    func collect(_ id: String) -> Int? {
-        guard let index = plots.firstIndex(where: { $0.id == id }),
-              let shop = plots[index].shop else { return nil }
-        if let last = plots[index].lastCollect,
-           Date.now.timeIntervalSince(last) < plots[index].collectInterval {
-            return nil
+    // MARK: 店铺
+
+    /// 店铺落在哪块活动圈：按地块坐标找最近的圈子
+    func shopZoneIndex(_ plotID: String) -> Int {
+        guard let plot = plot(plotID) else { return 0 }
+        return zoneIndex(x: plot.x, y: plot.y)
+    }
+
+    private func zoneIndex(x: Double, y: Double) -> Int {
+        var best = 0
+        var bestDistance = Double.greatestFiniteMagnitude
+        for (index, zone) in zones.enumerated() {
+            let distance = hypot(Double(zone.midX) - x, Double(zone.midY) - y)
+            if distance < bestDistance {
+                bestDistance = distance
+                best = index
+            }
         }
-        plots[index].lastCollect = .now
-        TownPlotStore.save(plots, key: blueprint.plotStoreKey)
-        return shop.income
+        return best
+    }
+
+    func shopLevel(_ plotID: String) -> Int {
+        guard let shop = plot(plotID)?.shop else { return 1 }
+        return shop.level(forLifetime: sim.lifetimeVisitors[plotID] ?? 0)
+    }
+
+    func shopLifetimeVisitors(_ plotID: String) -> Int {
+        sim.lifetimeVisitors[plotID] ?? 0
+    }
+
+    func shopVisitorsToday(_ plotID: String) -> Int {
+        sim.shopDays[plotID]?.visitors ?? 0
+    }
+
+    func shopRevenueToday(_ plotID: String) -> Int {
+        sim.shopDays[plotID]?.revenue ?? 0
+    }
+
+    /// 此刻正待在店所在区域的人
+    func shopVisitorsNow(_ plotID: String) -> [String] {
+        guard plot(plotID)?.shop != nil else { return [] }
+        let target = shopZoneIndex(plotID)
+        return residents.filter { resident in
+            guard !resident.atHome else { return false }
+            return zoneIndex(x: resident.x, y: resident.y) == target
+        }.map(\.id)
+    }
+
+    var pendingRevenue: Int { sim.pendingRevenue }
+
+    /// 把日报里攒着的营业额一次收进钱包
+    func collectPendingRevenue() -> Int {
+        let amount = sim.pendingRevenue
+        guard amount > 0 else { return 0 }
+        sim.pendingRevenue = 0
+        TownSimStore.save(sim)
+        return amount
+    }
+
+    private func shopSpecs() -> [TownShopSpec] {
+        plots.compactMap { plot in
+            guard let shop = plot.shop else { return nil }
+            let index = zoneIndex(x: plot.x, y: plot.y)
+            let zone = TownZone(rawValue: index) ?? .plaza
+            return TownShopSpec(plotID: plot.id,
+                                name: shop.name,
+                                zone: zone,
+                                income: shop.income,
+                                level: shopLevel(plot.id))
+        }
     }
 
     // MARK: 居民行为
@@ -1208,7 +1295,11 @@ struct TownMapView: View {
 
     private func plotLayer(width: CGFloat, height: CGFloat) -> some View {
         ForEach(town.plots) { plot in
-            PlotMarker(plot: plot, scale: zoom) {
+            PlotMarker(plot: plot,
+                       scale: zoom,
+                       inside: town.shopVisitorsNow(plot.id).count,
+                       today: town.shopVisitorsToday(plot.id),
+                       level: town.shopLevel(plot.id)) {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 sheet = .plot(plot.id)
             }
@@ -1304,9 +1395,16 @@ struct TownMapView: View {
         case .settings:
             ModelSettingsView()
         case .report:
-            TownReportCard(day: town.reportDay) {
-                sheet = nil
-            }
+            TownReportCard(day: town.reportDay,
+                           pending: town.pendingRevenue,
+                           onCollect: {
+                               let amount = town.collectPendingRevenue()
+                               guard amount > 0 else { return }
+                               care.coins += amount
+                               CareStore.save(care)
+                           }) {
+                               sheet = nil
+                           }
         }
     }
 
@@ -1421,13 +1519,10 @@ private struct FacilityMarker: View {
 private struct PlotMarker: View {
     let plot: TownPlot
     let scale: CGFloat
+    let inside: Int
+    let today: Int
+    let level: Int
     let action: () -> Void
-
-    private var ready: Bool {
-        guard plot.shop != nil else { return false }
-        guard let last = plot.lastCollect else { return true }
-        return Date.now.timeIntervalSince(last) >= plot.collectInterval
-    }
 
     var body: some View {
         Button(action: action) {
@@ -1439,10 +1534,26 @@ private struct PlotMarker: View {
                         .font(.system(size: 8.5 * scale, weight: .semibold))
                         .foregroundStyle(PetTheme.deep.opacity(0.85))
                 }
-                if let shop = plot.shop {
-                    Text(ready ? "可收 +\(shop.income)" : "+\(shop.income) / 4h")
-                        .font(.system(size: 7.5 * scale, weight: .medium))
-                        .foregroundStyle(ready ? Color(red: 0.20, green: 0.55, blue: 0.35) : PetTheme.deep.opacity(0.45))
+                if plot.shop != nil {
+                    HStack(spacing: 2 * scale) {
+                        if inside > 0 {
+                            HStack(spacing: 0.5 * scale) {
+                                ForEach(0..<min(3, inside), id: \.self) { _ in
+                                    Image(systemName: "person.fill")
+                                        .font(.system(size: 5.5 * scale))
+                                        .foregroundStyle(Color(red: 0.30, green: 0.55, blue: 0.45))
+                                }
+                            }
+                        }
+                        Text(inside > 0 ? "\(today) 位 · 店里 \(inside) 人" : "今天 \(today) 位")
+                            .font(.system(size: 7.5 * scale, weight: .medium))
+                            .foregroundStyle(inside > 0 ? Color(red: 0.20, green: 0.55, blue: 0.35) : PetTheme.deep.opacity(0.45))
+                        if level > 1 {
+                            Text("Lv.\(level)")
+                                .font(.system(size: 6.5 * scale, weight: .bold))
+                                .foregroundStyle(Color(red: 0.72, green: 0.52, blue: 0.20))
+                        }
+                    }
                 } else {
                     Text(plot.owned ? "点我开店" : "\(plot.price) 金币")
                         .font(.system(size: 7.5 * scale, weight: .medium))
@@ -1770,7 +1881,7 @@ private struct TownPlotPanel: View {
             }
             .disabled(care.coins < plot.price)
 
-            Text("买地只是第一步，开店还要一笔建造费。小镇的店每 4 小时能收一次租。")
+            Text("买地只是第一步，开店还要一笔建造费。店开起来后，按每天到店的客人日结营业额。")
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
         }
@@ -1807,7 +1918,7 @@ private struct TownPlotPanel: View {
                                     .font(.system(size: 10, weight: .semibold))
                                     .foregroundStyle(care.coins >= shop.cost ? PetTheme.mid : .secondary)
                                 Spacer()
-                                Text("+\(shop.income)/4h")
+                                Text("每位 \(shop.guestPrice) 金币")
                                     .font(.system(size: 9, weight: .medium))
                                     .foregroundStyle(Color(red: 0.20, green: 0.55, blue: 0.35))
                             }
@@ -1828,7 +1939,7 @@ private struct TownPlotPanel: View {
                 }
             }
 
-            Text("现有 \(care.coins) 金币。店建好后点地图上的店，就能收租。")
+            Text("现有 \(care.coins) 金币。店建好后按到店客人日结，营业额第二天在日报里收。")
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
         }
@@ -1837,17 +1948,32 @@ private struct TownPlotPanel: View {
     // MARK: 已开店
 
     private func shopSection(_ plot: TownPlot, shop: TownShop) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let level = town.shopLevel(plot.id)
+        let lifetime = town.shopLifetimeVisitors(plot.id)
+        let today = town.shopVisitorsToday(plot.id)
+        let revenue = town.shopRevenueToday(plot.id)
+        let inside = town.shopVisitorsNow(plot.id)
+        let pending = town.pendingRevenue
+
+        return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 Text(shop.emoji)
                     .font(.system(size: 44))
                     .frame(width: 64, height: 64)
                     .background(RoundedRectangle(cornerRadius: 16).fill(PetTheme.mid.opacity(0.08)))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(shop.name)
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(PetTheme.deep)
-                    Text(shop.blurb)
+                    HStack(spacing: 6) {
+                        Text(shop.name)
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundStyle(PetTheme.deep)
+                        Text("Lv.\(level)")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(Color(red: 0.66, green: 0.46, blue: 0.16))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color(red: 0.96, green: 0.90, blue: 0.74)))
+                    }
+                    Text("\(shop.levelName) · \(shop.blurb)")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1856,48 +1982,113 @@ private struct TownPlotPanel: View {
 
             Divider()
 
-            TimelineView(.periodic(from: .now, by: 30)) { _ in
-                let remain = remainTime(plot)
-                HStack {
+            HStack(spacing: 8) {
+                stat("今天到店", "\(today) 位")
+                stat("今日预计", "\(revenue) 金币")
+                stat("累计接待", "\(lifetime) 位")
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("现在在店里")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+                if inside.isEmpty {
+                    Text("这会儿没人，等她们路过。")
+                        .font(.system(size: 12))
+                        .foregroundStyle(PetTheme.deep.opacity(0.55))
+                } else {
+                    Text(inside.prefix(6).map { town.displayName($0) }.joined(separator: "、"))
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color(red: 0.20, green: 0.55, blue: 0.35))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 12).fill(PetTheme.mid.opacity(0.06)))
+
+            upgradeRow(level: level, lifetime: lifetime)
+
+            if pending > 0 {
+                HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(remain > 0 ? "下次收租" : "今天的租可以收了")
-                            .font(.system(size: 11))
+                        Text("账本上还有 \(pending) 金币没拿")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(PetTheme.deep)
+                        Text("攒着不会丢，日报里也能收")
+                            .font(.system(size: 9.5))
                             .foregroundStyle(.secondary)
-                        Text(remain > 0 ? clockText(remain) : "+\(shop.income) 金币")
-                            .font(.system(size: 18, weight: .bold, design: .rounded))
-                            .foregroundStyle(remain > 0 ? PetTheme.deep.opacity(0.55) : Color(red: 0.20, green: 0.55, blue: 0.35))
                     }
                     Spacer()
                     Button {
-                        collect(plot)
+                        takePending()
                     } label: {
-                        Text(remain > 0 ? "还没到时间" : "收租 +\(shop.income)")
-                            .font(.system(size: 13, weight: .semibold))
+                        Text("收下")
+                            .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(.white)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
-                            .background(
-                                Capsule().fill(remain > 0 ? Color.gray.opacity(0.4) : PetTheme.mid)
-                            )
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(Capsule().fill(PetTheme.mid))
                     }
-                    .disabled(remain > 0)
+                    .buttonStyle(.plain)
                 }
+                .padding(12)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color(red: 1.0, green: 0.97, blue: 0.88))
+                )
             }
 
-            Text("每 4 小时可收一次。离线也会照常累计，回来点一下就行。")
+            Text("店里没人守也不影响：每天按到店的客人日结，第二天进账本。")
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
         }
     }
 
-    private func remainTime(_ plot: TownPlot) -> TimeInterval {
-        guard let last = plot.lastCollect else { return 0 }
-        return max(0, plot.collectInterval - Date.now.timeIntervalSince(last))
+    private func stat(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.system(size: 9.5))
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .foregroundStyle(PetTheme.deep)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.75)))
     }
 
-    private func clockText(_ seconds: TimeInterval) -> String {
-        let total = Int(seconds)
-        return String(format: "%d:%02d 后", total / 3600, (total % 3600) / 60)
+    @ViewBuilder
+    private func upgradeRow(level: Int, lifetime: Int) -> some View {
+        let goal = level == 1 ? 30 : 80
+        if level < 3 {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack {
+                    Text("再接待 \(max(0, goal - lifetime)) 位客人，升到 Lv.\(level + 1)")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(PetTheme.deep.opacity(0.7))
+                    Spacer()
+                    Text("\(lifetime) / \(goal)")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                }
+                ProgressView(value: Double(min(lifetime, goal)), total: Double(goal))
+                    .tint(PetTheme.mid)
+            }
+        } else {
+            Text("已经经营成镇上的老店，客人都认得这里。")
+                .font(.system(size: 11))
+                .foregroundStyle(PetTheme.deep.opacity(0.6))
+        }
+    }
+
+    private func takePending() {
+        let amount = town.collectPendingRevenue()
+        guard amount > 0 else { return }
+        care.coins += amount
+        CareStore.save(care)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
 
     // MARK: 操作
@@ -1920,13 +2111,6 @@ private struct TownPlotPanel: View {
         CareStore.save(care)
         town.build(plot.id, shop: shop)
         justBuilt = true
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
-    }
-
-    private func collect(_ plot: TownPlot) {
-        guard let amount = town.collect(plot.id) else { return }
-        care.coins += amount
-        CareStore.save(care)
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
 }
