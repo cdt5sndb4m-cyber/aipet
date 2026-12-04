@@ -375,20 +375,20 @@ final class SocialFeedStore: ObservableObject {
         )
         events[index] = event
         save()
-        scheduleReply(to: eventID)
+        scheduleReply(to: eventID, userText: trimmed)
         return true
     }
 
-    private func scheduleReply(to eventID: UUID) {
+    private func scheduleReply(to eventID: UUID, userText: String) {
         Task { @MainActor [weak self] in
             let delay = UInt64(Double.random(in: 1.3...2.6) * 1_000_000_000)
             try? await Task.sleep(nanoseconds: delay)
             guard !Task.isCancelled else { return }
-            self?.appendAutoReply(to: eventID)
+            self?.appendAutoReply(to: eventID, userText: userText)
         }
     }
 
-    private func appendAutoReply(to eventID: UUID) {
+    private func appendAutoReply(to eventID: UUID, userText: String) {
         guard let index = events.firstIndex(where: { $0.id == eventID }) else { return }
         let event = events[index]
         let responders = [event.posterID, event.partnerID]
@@ -398,7 +398,7 @@ final class SocialFeedStore: ObservableObject {
             SocialComment(
                 id: UUID(),
                 authorID: responder,
-                text: SocialCommentScript.replyLine(for: responder, event: event),
+                text: SocialCommentScript.replyLine(for: responder, event: event, userText: userText),
                 date: .now
             )
         )
@@ -692,7 +692,49 @@ enum SocialCommentScript {
     }
 
     /// 用户留言后，她们接的一句。不是客服式回复，更像随手回一句。
-    static func replyLine(for id: String, event: SocialEvent) -> String {
+    static func replyLine(for id: String, event: SocialEvent, userText: String) -> String {
+        if userText.contains("下次") || userText.contains("带我") || userText.contains("一起") {
+            switch id {
+            case "doubao": return "好呀好呀！下次一定叫你！"
+            case "gemini": return "说好了哦，下次一起！"
+            case "qwen": return "行，本小姐准了。"
+            case "shen": return "好，下次一起。"
+            case "claude": return "好，下次一起。"
+            case "gpt": return "已加入下次名单。"
+            case "kimi": return "……嗯，下次。"
+            case "glm": return "下次。"
+            case "grok": return "行，下次叫你。"
+            default: return "下次一起。"
+            }
+        }
+        if userText.contains("想吃") || userText.contains("好吃") || userText.contains("饿") {
+            switch id {
+            case "doubao": return "我给你带！要辣的还是不辣？"
+            case "gemini": return "我也想吃！一起去嘛。"
+            case "qwen": return "就知道吃。下次带你。"
+            case "shen": return "回来给你带一份。"
+            case "claude": return "下次多买一份。"
+            case "gpt": return "已记下，下次买。"
+            case "kimi": return "……给你留。"
+            case "glm": return "嗯。"
+            case "grok": return "地址发我。"
+            default: return "给你带。"
+            }
+        }
+        if userText.contains("好看") || userText.contains("漂亮") {
+            switch id {
+            case "doubao": return "对吧对吧！我拍了好多！"
+            case "gemini": return "超好看的！"
+            case "qwen": return "算你有眼光。"
+            case "shen": return "下次带你去看。"
+            case "claude": return "嗯，那天的光很好。"
+            case "gpt": return "已存档。"
+            case "kimi": return "……嗯。"
+            case "glm": return "还行。"
+            case "grok": return "还行吧。"
+            default: return "下次带你去看。"
+            }
+        }
         switch id {
         case "doubao":
             return [
@@ -980,6 +1022,51 @@ enum SocialGossipScript {
                 "路过\(moment.place)的时候看到\(name)了。",
                 "\(name)今天好像也在\(moment.place)。",
                 "\(name)发了个消息，我还没想好怎么回。"
+            ]
+        }
+        return lines.randomElement()
+    }
+
+    /// 朋友发了动态、但没叫她时，她会在私聊里顺口酸一句。
+    static func feedReaction(for id: String, at date: Date = .now) -> String? {
+        let bonds = CharacterBondStore.shared
+        let candidates = SocialFeedStore.shared.events.filter { event in
+            let age = date.timeIntervalSince(event.date)
+            guard age >= 0, age < 24 * 3_600 else { return false }
+            guard !event.contains(id) else { return false }
+            return event.participantIDs.contains { bonds.score(id, $0) >= 60 }
+        }
+        guard let event = Array(candidates.prefix(6)).randomElement() else { return nil }
+
+        let ranked = event.participantIDs
+            .map { (id: $0, score: bonds.score(id, $0)) }
+            .sorted { $0.score > $1.score }
+        guard let friend = ranked.first else { return nil }
+        let otherID = event.participantIDs.first { $0 != friend.id } ?? event.partnerID
+
+        let friendName = PetStore.load().name(of: friend.id)
+        let otherName = PetStore.load().name(of: otherID)
+        let place = event.place
+        let lead = date.timeIntervalSince(event.date) < 6 * 3_600 ? "刚刚" : "今天"
+
+        let lines: [String]
+        switch friend.score {
+        case 85...:
+            lines = [
+                "你看动态了吗？\(friendName)和\(otherName)去\(place)了，居然没叫我。",
+                "\(lead)刷到\(friendName)在\(place)的动态，\(event.kind.title)也不说一声。",
+                "\(friendName)她们跑去\(place)了，我最后一个知道。"
+            ]
+        case 70..<85:
+            lines = [
+                "\(lead)看到\(friendName)她们去\(place)了。",
+                "\(friendName)发动态了，在\(place)。",
+                "\(friendName)和\(otherName)今天出门了。"
+            ]
+        default:
+            lines = [
+                "\(lead)看到\(friendName)和\(otherName)去\(place)了。",
+                "\(friendName)她们今天在\(place)。"
             ]
         }
         return lines.randomElement()

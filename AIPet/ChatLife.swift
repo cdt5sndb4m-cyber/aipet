@@ -219,6 +219,12 @@ enum ChatLifeScript {
            let share = SocialShareScript.line(for: id, event: event) {
             return share
         }
+        if Double.random(in: 0...1) < 0.34,
+           let reaction = SocialGossipScript.feedReaction(for: id, at: date),
+           !recentTexts.contains(reaction),
+           !recentTexts.contains(where: { $0.contains(reaction) }) {
+            return reaction
+        }
         if Double.random(in: 0...1) < 0.45,
            let gossip = SocialGossipScript.line(for: id, at: date),
            !recentTexts.contains(gossip),

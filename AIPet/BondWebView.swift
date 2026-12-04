@@ -27,6 +27,10 @@ struct BondWebView: View {
                 LazyVStack(alignment: .leading, spacing: 9) {
                     introCard
 
+                    if !activeEvents.isEmpty {
+                        activeStrip
+                    }
+
                     ForEach(cast, id: \.self) { id in
                         characterCard(id)
                     }
@@ -115,6 +119,59 @@ struct BondWebView: View {
             RoundedRectangle(cornerRadius: 13, style: .continuous)
                 .fill(.white.opacity(0.72))
         )
+    }
+
+    private var activeEvents: [SocialEvent] {
+        SocialFeedStore.shared.events.filter { event in
+            let age = now.timeIntervalSince(event.date)
+            return age >= 0 && age < 3_600
+        }
+        .prefix(3)
+        .map { $0 }
+    }
+
+    private var activeStrip: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 4) {
+                Text("此刻在外面")
+                    .font(.system(size: 9.5, weight: .bold))
+                    .foregroundStyle(PetTheme.deep.opacity(0.62))
+                Text("刚刚还在镇街上")
+                    .font(.system(size: 7))
+                    .foregroundStyle(PetTheme.deep.opacity(0.32))
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(activeEvents) { event in
+                        Button {
+                            onOpenEvent(event)
+                        } label: {
+                            HStack(spacing: 5) {
+                                Text(event.kind.emoji)
+                                    .font(.system(size: 15))
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text("\(name(event.posterID)) × \(name(event.partnerID))")
+                                        .font(.system(size: 8, weight: .semibold))
+                                        .foregroundStyle(PetTheme.deep.opacity(0.72))
+                                    Text(event.place)
+                                        .font(.system(size: 6.5))
+                                        .foregroundStyle(PetTheme.deep.opacity(0.38))
+                                }
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(.white.opacity(0.82))
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .padding(.bottom, 1)
     }
 
     private func characterCard(_ id: String) -> some View {
