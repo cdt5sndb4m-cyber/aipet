@@ -178,7 +178,11 @@ struct ContentView: View {
                          },
                          onClose: { showWorld = false })
         }
-        .fullScreenCover(isPresented: $showLocalMap) {
+        .fullScreenCover(isPresented: $showLocalMap, onDismiss: {
+            if visitingID != nil {
+                room.comeHome()
+            }
+        }) {
             TownMapView(
                 state: state,
                 care: $care,
