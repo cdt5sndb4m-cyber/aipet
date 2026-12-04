@@ -27,6 +27,7 @@ targets:
         buildPhase: resources
       - path: Shared
       - path: Assets.xcassets
+      - path: WorldAssets.xcassets
     settings:
       base:
         INFOPLIST_FILE: AIPet/Info.plist
