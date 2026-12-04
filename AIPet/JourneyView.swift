@@ -223,7 +223,7 @@ struct DailyEventSheet: View {
                         .background(Circle().fill(PetTheme.mid.opacity(0.1)))
 
                     VStack(spacing: 6) {
-                        Text("今天发生了一件小事")
+                        Text("\(heroName)的今日小事")
                             .font(.system(size: 9, weight: .semibold))
                             .tracking(2)
                             .foregroundStyle(PetTheme.deep.opacity(0.35))
@@ -289,7 +289,7 @@ struct DailyEventSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.fraction(0.72), .large])
         .presentationDragIndicator(.visible)
     }
 
