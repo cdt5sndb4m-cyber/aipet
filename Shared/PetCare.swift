@@ -224,6 +224,33 @@ enum DailyClearStore {
     }
 }
 
+// MARK: - 相伴日历
+
+/// 记录哪些天打开过 App 或和她互动过；只为相伴日历，不影响亲密度。
+enum PetPresenceStore {
+    private static let key = "pet.presence.days"
+
+    static func days() -> Set<String> {
+        Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
+    }
+
+    static func mark(_ date: Date = .now) {
+        let day = CareProgress.dayKey(date)
+        var values = days()
+        guard !values.contains(day) else { return }
+        values.insert(day)
+        // 只留最近 500 天，足够翻一年多的日历。
+        UserDefaults.standard.set(Array(values.sorted().suffix(500)), forKey: key)
+    }
+
+    static func count(in month: Date, calendar: Calendar = .current) -> Int {
+        let prefix = String(format: "%04d-%02d-",
+                            calendar.component(.year, from: month),
+                            calendar.component(.month, from: month))
+        return days().filter { $0.hasPrefix(prefix) }.count
+    }
+}
+
 // MARK: - 每日心意额度
 
 /// 正常互动每天能涨的心意，随关系等级递增；心愿、纪念日等奖励不走这里。

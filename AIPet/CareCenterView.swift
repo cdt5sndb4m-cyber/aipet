@@ -18,6 +18,7 @@ struct CareCenterView: View {
     @State private var memoryMoves = 0
     @State private var memoryReward: Int?
     @State private var selectedKeepsake: BondKeepsake?
+    @State private var calendarMonth = Date()
 
     private let moods = ["✊", "✌️", "✋"]
 
@@ -655,6 +656,7 @@ struct CareCenterView: View {
         VStack(spacing: 12) {
             archiveHeader
             archiveStats
+            presenceCard
             stageLadder
             keepsakeShelf
             skinShelf
@@ -748,6 +750,135 @@ struct CareCenterView: View {
             statCell("🛁", progress.baths, "洗澡")
             statCell("🎁", CareWishStore.completedCount(), "心愿达成")
             statCell("📅", progress.streak, "连续签到")
+        }
+    }
+
+    private var presenceCard: some View {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.firstWeekday = 2
+        let month = monthStart(calendarMonth, calendar: calendar)
+        let currentMonth = monthStart(.now, calendar: calendar)
+        let canGoNext = month < currentMonth
+        let parts = calendar.dateComponents([.year, .month], from: month)
+        let year = parts.year ?? 0
+        let monthNumber = parts.month ?? 1
+        let dayCount = calendar.range(of: .day, in: .month, for: month)?.count ?? 30
+        let weekday = calendar.component(.weekday, from: month)
+        let leading = (weekday - calendar.firstWeekday + 7) % 7
+        let activeDays = PetPresenceStore.days()
+        let monthCount = PetPresenceStore.count(in: month, calendar: calendar)
+        let todayKey = CareProgress.dayKey()
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "yyyy年M月"
+        let title = formatter.string(from: month)
+
+        return VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("相伴日历")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(PetTheme.deep)
+                    Text("这个月陪了她 \(monthCount) 天 · 累计 \(activeDays.count) 天")
+                        .font(.system(size: 10))
+                        .foregroundStyle(PetTheme.deep.opacity(0.45))
+                }
+
+                Spacer(minLength: 4)
+
+                Button {
+                    shiftMonth(-1, calendar: calendar)
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(PetTheme.deep.opacity(0.5))
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(.white.opacity(0.75)))
+                }
+                .buttonStyle(.plain)
+
+                Text(title)
+                    .font(.system(size: 10, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(PetTheme.deep.opacity(0.65))
+                    .frame(minWidth: 64)
+
+                Button {
+                    shiftMonth(1, calendar: calendar)
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(PetTheme.deep.opacity(canGoNext ? 0.5 : 0.18))
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(.white.opacity(canGoNext ? 0.75 : 0.35)))
+                }
+                .buttonStyle(.plain)
+                .disabled(!canGoNext)
+            }
+
+            HStack(spacing: 4) {
+                ForEach(["一", "二", "三", "四", "五", "六", "日"], id: \.self) { day in
+                    Text(day)
+                        .font(.system(size: 8, weight: .medium))
+                        .foregroundStyle(PetTheme.deep.opacity(0.35))
+                        .frame(maxWidth: .infinity)
+                }
+            }
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 4) {
+                ForEach(0..<leading, id: \.self) { _ in
+                    Color.clear.frame(height: 30)
+                }
+
+                ForEach(1...dayCount, id: \.self) { day in
+                    let key = String(format: "%04d-%02d-%02d", year, monthNumber, day)
+                    let active = activeDays.contains(key)
+                    let isToday = key == todayKey
+
+                    VStack(spacing: 2) {
+                        Text("\(day)")
+                            .font(.system(size: 10, weight: active ? .semibold : .regular))
+                            .monospacedDigit()
+                            .foregroundStyle(PetTheme.deep.opacity(active ? 0.85 : 0.4))
+                        Circle()
+                            .fill(active ? PetTheme.mid : Color.clear)
+                            .frame(width: 4, height: 4)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 30)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(active ? PetTheme.mid.opacity(0.12) : .clear)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .stroke(isToday ? PetTheme.mid.opacity(0.45) : .clear, lineWidth: 1)
+                    )
+                }
+            }
+
+            Text("从这一版开始记录；打开 App 或和她互动，都会点亮当天。")
+                .font(.system(size: 9))
+                .foregroundStyle(PetTheme.deep.opacity(0.35))
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(.white.opacity(0.6))
+        )
+    }
+
+    private func monthStart(_ date: Date, calendar: Calendar) -> Date {
+        calendar.date(from: calendar.dateComponents([.year, .month], from: date)) ?? date
+    }
+
+    private func shiftMonth(_ delta: Int, calendar: Calendar) {
+        guard let next = calendar.date(byAdding: .month, value: delta, to: calendarMonth) else { return }
+        let nextStart = monthStart(next, calendar: calendar)
+        let currentStart = monthStart(.now, calendar: calendar)
+        guard nextStart <= currentStart else { return }
+        withAnimation(.easeOut(duration: 0.2)) {
+            calendarMonth = next
         }
     }
 

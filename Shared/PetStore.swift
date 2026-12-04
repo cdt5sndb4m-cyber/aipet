@@ -48,6 +48,7 @@ enum PetStore {
     /// 读 -> 结算 -> 修改 -> 写，一步到位
     @discardableResult
     static func update(_ body: (inout PetState) -> Void) -> PetState {
+        PetPresenceStore.mark()
         var state = load()
         state.tick()
         body(&state)

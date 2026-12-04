@@ -906,6 +906,7 @@ struct ContentView: View {
     // MARK: - 行为
 
     private func bootstrap() async {
+        PetPresenceStore.mark()
         var latest = PetStore.load()
         let neglectLoss = latest.tick()
         PetStore.save(latest)
