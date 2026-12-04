@@ -24,6 +24,9 @@ final class ChatViewModel: ObservableObject {
 
     var profile: CharacterProfile? { CharacterCatalog.profile(characterID) }
 
+    /// 聊天请求里也要带上她此刻在做什么；这个属性属于 ViewModel，不能借用 ChatView 的同名属性。
+    private var currentMoment: CharacterMoment { CharacterDay.moment(for: characterID, at: Date()) }
+
     func send(name: String, owner: String) {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
