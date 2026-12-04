@@ -12,6 +12,12 @@ struct CareCenterView: View {
     @State private var rpsHers: Int?
     @State private var rpsText = ""
 
+    @State private var memory: [MemoryCard] = []
+    @State private var memoryFirst: Int?
+    @State private var memoryBusy = false
+    @State private var memoryMoves = 0
+    @State private var memoryReward: Int?
+
     private let moods = ["✊", "✌️", "✋"]
 
     var body: some View {
@@ -56,6 +62,9 @@ struct CareCenterView: View {
             .onAppear {
                 progress.rollover()
                 CareStore.save(progress)
+                if memory.isEmpty {
+                    startMemory()
+                }
             }
         }
     }
@@ -281,9 +290,81 @@ struct CareCenterView: View {
                     .fill(.white.opacity(0.6))
             )
 
+            memoryCard
             bathCard
             cleanSummary
         }
+    }
+
+    private var memoryCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("她的收藏盒")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(PetTheme.deep)
+                    Text("翻开三对小玩意；错得越少，金币越多")
+                        .font(.system(size: 10))
+                        .foregroundStyle(PetTheme.deep.opacity(0.45))
+                }
+                Spacer()
+                Text("今日 \(min(MemoryGameStore.playsToday(), 3))/3")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(PetTheme.mid)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(PetTheme.mid.opacity(0.1)))
+            }
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                ForEach(memory.indices, id: \.self) { index in
+                    let card = memory[index]
+                    Button {
+                        flipMemory(index)
+                    } label: {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(card.matched ? PetTheme.mid.opacity(0.14) : .white.opacity(0.92))
+                            Text(card.faceUp || card.matched ? card.emoji : "❔")
+                                .font(.system(size: 24))
+                                .opacity(card.matched ? 0.55 : 1)
+                        }
+                        .frame(height: 54)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(card.matched ? PetTheme.mid.opacity(0.35) : .clear, lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            if let reward = memoryReward {
+                HStack(spacing: 8) {
+                    Text(reward > 0 ? "整理好啦，+\(reward) 金币" : "今天奖励领完了，纯陪她玩")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(PetTheme.deep.opacity(0.55))
+                    Spacer()
+                    Button {
+                        startMemory()
+                    } label: {
+                        Text("再来一局")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(PetTheme.mid)
+                    }
+                    .buttonStyle(.plain)
+                }
+            } else {
+                Text(memoryMoves == 0 ? "点两张一样的，就能收进盒子" : "已经翻了 \(memoryMoves) 次")
+                    .font(.system(size: 9))
+                    .foregroundStyle(PetTheme.deep.opacity(0.35))
+            }
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(.white.opacity(0.6))
+        )
     }
 
     private var bathCard: some View {
@@ -472,6 +553,62 @@ struct CareCenterView: View {
 
     // MARK: - 行为
 
+    private func startMemory() {
+        let emojis = ["🐚", "🔘", "🍬"]
+        memory = (emojis + emojis).enumerated().map { MemoryCard(id: $0.offset, emoji: $0.element) }.shuffled()
+        memoryFirst = nil
+        memoryBusy = false
+        memoryMoves = 0
+        memoryReward = nil
+    }
+
+    private func flipMemory(_ index: Int) {
+        guard index < memory.count, !memoryBusy, !memory[index].faceUp, !memory[index].matched else { return }
+        memory[index].faceUp = true
+
+        guard let first = memoryFirst else {
+            memoryFirst = index
+            return
+        }
+        memoryMoves += 1
+
+        if memory[first].emoji == memory[index].emoji {
+            memory[first].matched = true
+            memory[index].matched = true
+            memoryFirst = nil
+            if memory.allSatisfy({ $0.matched }) {
+                settleMemory()
+            }
+        } else {
+            memoryBusy = true
+            let a = first
+            let b = index
+            Task {
+                try? await Task.sleep(nanoseconds: 650_000_000)
+                memory[a].faceUp = false
+                memory[b].faceUp = false
+                memoryFirst = nil
+                memoryBusy = false
+            }
+        }
+    }
+
+    private func settleMemory() {
+        let wrong = max(0, memoryMoves - 3)
+        let plays = MemoryGameStore.playsToday()
+        let reward: Int
+        if plays >= 3 {
+            reward = 0
+        } else {
+            MemoryGameStore.recordPlay()
+            reward = wrong == 0 ? 50 : (wrong <= 2 ? 35 : 20)
+            progress.coins += reward
+            progress.addDiary("陪\(pet.heroName)整理收藏盒，赢了 \(reward) 金币")
+        }
+        memoryReward = reward
+        finish()
+    }
+
     private func buy(_ item: CareItem) {
         guard progress.coins >= item.price else {
             show("金币不够，去玩两局猜拳")
@@ -624,5 +761,36 @@ extension CharacterState {
         affection = min(100, affection + item.affection)
         lastInteraction = .now
         gainExp(item.exp)
+    }
+}
+
+// MARK: - 收藏盒
+
+private struct MemoryCard: Identifiable {
+    let id: Int
+    let emoji: String
+    var faceUp = false
+    var matched = false
+}
+
+private enum MemoryGameStore {
+    private static func key(_ suffix: String) -> String {
+        "pet.memory.\(suffix)"
+    }
+
+    static func playsToday(now: Date = .now) -> Int {
+        guard UserDefaults.standard.string(forKey: key("day")) == CareProgress.dayKey(now) else {
+            return 0
+        }
+        return UserDefaults.standard.integer(forKey: key("plays"))
+    }
+
+    static func recordPlay(now: Date = .now) {
+        let day = CareProgress.dayKey(now)
+        if UserDefaults.standard.string(forKey: key("day")) != day {
+            UserDefaults.standard.set(day, forKey: key("day"))
+            UserDefaults.standard.set(0, forKey: key("plays"))
+        }
+        UserDefaults.standard.set(playsToday(now: now) + 1, forKey: key("plays"))
     }
 }
