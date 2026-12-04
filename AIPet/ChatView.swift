@@ -27,6 +27,12 @@ final class ChatViewModel: ObservableObject {
     /// 聊天请求里也要带上她此刻在做什么；这个属性属于 ViewModel，不能借用 ChatView 的同名属性。
     private var currentMoment: CharacterMoment { CharacterDay.moment(for: characterID, at: Date()) }
 
+    /// 她的固定闺蜜（小月 ↔ 小谱）。名字跟着用户的自定义走。
+    private var bestie: (name: String, awake: Bool)? {
+        guard let id = CharacterRhythmCatalog.nightCompanion(of: characterID) else { return nil }
+        return (PetStore.load().name(of: id), CharacterDay.isAwake(id))
+    }
+
     func send(name: String, owner: String) {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
@@ -78,6 +84,9 @@ final class ChatViewModel: ObservableObject {
         let myRun = UUID()
         runID = myRun
 
+        let moment = currentMoment
+        let sleeping = !moment.isAwake
+
         var turns: [LLMTurn] = [
             LLMTurn(
                 role: "system",
@@ -85,7 +94,10 @@ final class ChatViewModel: ObservableObject {
                     id: characterID,
                     name: name,
                     owner: owner,
-                    activity: currentMoment.isAwake ? "\(currentMoment.title)，在\(currentMoment.place)" : nil
+                    activity: sleeping ? nil : "\(moment.title)，在\(moment.place)",
+                    sleeping: sleeping,
+                    companion: bestie?.name,
+                    companionAwake: bestie?.awake ?? false
                 )
             )
         ]
@@ -98,8 +110,11 @@ final class ChatViewModel: ObservableObject {
 
         streamTask = Task { [weak self] in
             guard let self else { return }
-            // 先让“正在输入”停留一会儿，别像接口一按就弹答案。
-            try? await Task.sleep(nanoseconds: UInt64(Double.random(in: 0.8...1.7) * 1_000_000_000))
+            // 先让“正在输入”停留一会儿，别像接口一按就弹答案。睡着被吵醒时反应更慢。
+            let typingDelay = sleeping
+                ? Double.random(in: 2.6...4.6)
+                : Double.random(in: 0.8...1.7)
+            try? await Task.sleep(nanoseconds: UInt64(typingDelay * 1_000_000_000))
             guard !Task.isCancelled else { return }
             do {
                 var reply = ""
@@ -182,6 +197,8 @@ struct ChatView: View {
     @State private var showGroup = false
     @State private var petState = PetStore.load()
     @State private var now = Date()
+    /// 她本来睡着，被这条消息吵醒的时间点
+    @State private var wokeAt: Date?
 
     init(characterID: String) {
         self.characterID = characterID
@@ -192,12 +209,17 @@ struct ChatView: View {
     private var heroName: String { petState.name(of: characterID) }
     private var ownerName: String { petState.ownerName }
     private var currentMoment: CharacterMoment { CharacterDay.moment(for: characterID, at: now) }
+    private var isJustWoken: Bool {
+        guard !currentMoment.isAwake, let wokeAt else { return false }
+        return Date().timeIntervalSince(wokeAt) < 600
+    }
     private var statusText: String {
         if vm.isStreaming { return "正在输入…" }
+        if isJustWoken { return "被你吵醒了" }
         return currentMoment.title
     }
     private var statusDotColor: Color {
-        if vm.isStreaming { return PetTheme.mid }
+        if vm.isStreaming || isJustWoken { return PetTheme.mid }
         return currentMoment.isAwake ? Color(red: 0.32, green: 0.75, blue: 0.48) : Color.gray.opacity(0.55)
     }
 
@@ -391,7 +413,7 @@ struct ChatView: View {
 
     private var openingLine: String {
         if !currentMoment.isAwake {
-            return "她好像睡着了。手机放在枕边，屏幕还亮着。"
+            return "她好像睡着了。手机放在枕边，屏幕还亮着。发消息会把她吵醒。"
         }
         return "\(currentMoment.emoji) \(currentMoment.title)\n\(currentMoment.line)"
     }
@@ -506,7 +528,11 @@ struct ChatView: View {
 
     private var inputBar: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            TextField("和\(heroName)说点什么…", text: $vm.draft, axis: .vertical)
+            TextField(
+                currentMoment.isAwake ? "和\(heroName)说点什么…" : "她睡着了，发消息会吵醒她…",
+                text: $vm.draft,
+                axis: .vertical
+            )
                 .lineLimit(1...4)
                 .font(.system(size: 15))
                 .padding(.horizontal, 13)
@@ -542,6 +568,10 @@ struct ChatView: View {
 
     private func send() {
         petState = PetStore.load()
+        // 她已经睡了，这条消息就是把她吵醒的那声提示音
+        if config.isReady, !CharacterDay.isAwake(characterID) {
+            wokeAt = Date()
+        }
         vm.send(name: heroName, owner: ownerName)
     }
 }

@@ -560,7 +560,7 @@ struct CareCenterView: View {
                     Text(pet.heroName)
                         .font(.system(size: 17, weight: .bold))
                         .foregroundStyle(PetTheme.deep)
-                    Text("\(stage.symbol) \(stage.title)")
+                    Text("\(stage.symbol) \(stage.title) · Lv.\(stage.id + 1)")
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(PetTheme.mid)
                         .padding(.horizontal, 7)
@@ -585,7 +585,11 @@ struct CareCenterView: View {
     }
 
     private var archiveStats: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+        let stage = PetStage.stage(for: pet.hero.affection)
+
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+            statCell("💗", pet.hero.affection, "亲密度")
+            statCell("🏅", stage.id + 1, "关系等级")
             statCell("🍙", progress.feeds, "投喂")
             statCell("🤚", progress.pats, "摸摸")
             statCell("✊", progress.games, "猜拳")
@@ -601,6 +605,8 @@ struct CareCenterView: View {
             Text("\(value)")
                 .font(.system(size: 15, weight: .bold))
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.55)
                 .foregroundStyle(PetTheme.deep)
             Text(label)
                 .font(.system(size: 8))

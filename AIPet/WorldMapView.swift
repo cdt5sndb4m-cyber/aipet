@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 /// 栖澜市大世界：市 → 区县 → 镇街。市/区县只显示 AI 娘的小头像，
 /// 只有进入海湾小镇才切到 TownMapView 的全身立绘。
@@ -16,6 +17,10 @@ struct WorldMapView: View {
     @State private var headRegion: WorldRegion?
     @State private var previewRegion: WorldRegion?
     @State private var toast: String?
+    @State private var showSocial = false
+    @State private var now = Date()
+    @State private var chatTarget: HeadChatTarget?
+    @State private var dossierID: String?
 
     private var current: WorldRegion { stack.last ?? WorldCatalog.city }
 
@@ -41,6 +46,30 @@ struct WorldMapView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: CharacterPresenceStore.changed)) { _ in
             // 位置变化后重绘头像
+        }
+        .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { date in
+            now = date
+        }
+        .fullScreenCover(item: $chatTarget) { target in
+            ChatView(characterID: target.id)
+        }
+        .overlay {
+            if let dossierID {
+                CharacterCardView(
+                    state: state,
+                    care: care,
+                    plots: TownPlotStore.loadAll(),
+                    id: dossierID,
+                    status: CharacterDay.moment(for: dossierID).title,
+                    onClose: {
+                        withAnimation(.easeOut(duration: 0.18)) { self.dossierID = nil }
+                    },
+                    onSelect: { onSelect(dossierID) },
+                    onHi: {}
+                )
+                .transition(.opacity)
+                .zIndex(100)
+            }
         }
     }
 
@@ -120,6 +149,18 @@ struct WorldMapView: View {
                 onEnter: {
                     headRegion = nil
                     jump(to: region.id)
+                },
+                onChat: { id in
+                    headRegion = nil
+                    chatTarget = HeadChatTarget(id: id)
+                },
+                onVisit: { id in
+                    headRegion = nil
+                    jump(to: CharacterPresenceStore.regionID(for: id))
+                },
+                onDossier: { id in
+                    headRegion = nil
+                    dossierID = id
                 }
             )
             .presentationDetents([.medium, .large])
@@ -137,6 +178,9 @@ struct WorldMapView: View {
             )
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showSocial) {
+            SocialFeedView(onClose: { showSocial = false })
         }
     }
 
@@ -234,6 +278,15 @@ struct WorldMapView: View {
 
             Spacer(minLength: 0)
 
+            if current.level == .city {
+                Text(outingText)
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(PetTheme.mid)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(PetTheme.mid.opacity(0.09)))
+            }
+
             if stack.count > 1 {
                 Button {
                     withAnimation(.easeOut(duration: 0.18)) {
@@ -319,6 +372,22 @@ struct WorldMapView: View {
                 Text("镇街都能进")
                     .font(.system(size: 8.5, weight: .medium))
                     .foregroundStyle(PetTheme.deep.opacity(0.42))
+            } else {
+                Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    showSocial = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "bubble.left.and.bubble.right.fill")
+                        Text("城市动态")
+                    }
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(PetTheme.mid)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(PetTheme.mid.opacity(0.10)))
+                }
+                .buttonStyle(.plain)
             }
         }
         .padding(.horizontal, 12)
@@ -328,6 +397,11 @@ struct WorldMapView: View {
                 .fill(Color(red: 0.99, green: 0.98, blue: 0.95).opacity(0.9))
                 .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
         )
+    }
+
+    private var outingText: String {
+        let out = CharacterOuting.outings(at: now).count
+        return out == 0 ? "都在家" : "\(out) 人出门"
     }
 
     private var nextLabel: String {
@@ -467,11 +541,18 @@ struct WorldAvatarCluster: View {
 
 // MARK: - 头像列表
 
+private struct HeadChatTarget: Identifiable {
+    let id: String
+}
+
 private struct WorldHeadSheet: View {
     let region: WorldRegion
     let ids: [String]
     let state: PetState
     var onEnter: () -> Void
+    var onChat: (String) -> Void = { _ in }
+    var onVisit: (String) -> Void = { _ in }
+    var onDossier: (String) -> Void = { _ in }
 
     @Environment(\.dismiss) private var dismiss
 
@@ -484,9 +565,7 @@ private struct WorldHeadSheet: View {
                             Text("\(region.name)的居民")
                                 .font(.system(size: 20, weight: .bold, design: .rounded))
                                 .foregroundStyle(PetTheme.deep)
-                            Text(region.level == .city || region.level == .district
-                                 ? "她在这里，点头像看是谁"
-                                 : "九位 AI 娘住在这一带")
+                            Text("她们现在在\(region.name)。点名字聊两句，长按看档案")
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(PetTheme.deep.opacity(0.52))
                         }
@@ -522,8 +601,51 @@ private struct WorldHeadSheet: View {
                                         .font(.system(size: 9, weight: .medium))
                                         .foregroundStyle(PetTheme.deep.opacity(0.42))
                                 }
+
+                                HStack(spacing: 6) {
+                                    Button {
+                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                        onChat(id)
+                                    } label: {
+                                        Image(systemName: "bubble.left.fill")
+                                            .font(.system(size: 10, weight: .semibold))
+                                            .foregroundStyle(PetTheme.mid)
+                                            .frame(width: 27, height: 27)
+                                            .background(Circle().fill(PetTheme.mid.opacity(0.10)))
+                                    }
+                                    .buttonStyle(.plain)
+
+                                    Button {
+                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                        onVisit(id)
+                                    } label: {
+                                        Image(systemName: "mappin.and.ellipse")
+                                            .font(.system(size: 10, weight: .semibold))
+                                            .foregroundStyle(PetTheme.mid)
+                                            .frame(width: 27, height: 27)
+                                            .background(Circle().fill(PetTheme.mid.opacity(0.10)))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
                             }
                             .padding(.vertical, 9)
+                            .contentShape(Rectangle())
+                            .onLongPressGesture {
+                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                onDossier(id)
+                            }
+                            .contextMenu {
+                                Button {
+                                    onChat(id)
+                                } label: {
+                                    Label("聊两句", systemImage: "bubble.left.and.bubble.right.fill")
+                                }
+                                Button {
+                                    onDossier(id)
+                                } label: {
+                                    Label("看档案", systemImage: "person.text.rectangle")
+                                }
+                            }
                             if id != (ids.last ?? "") {
                                 Divider().opacity(0.25)
                             }
@@ -535,14 +657,14 @@ private struct WorldHeadSheet: View {
                             .fill(Color(red: 0.98, green: 0.98, blue: 1.0))
                     )
 
-                    if region.id == WorldCatalog.bayTownID || region.id == WorldCatalog.bayDistrictID {
+                    if region.available {
                         Button {
                             onEnter()
                             dismiss()
                         } label: {
                             HStack(spacing: 7) {
                                 Image(systemName: "figure.walk")
-                                Text(region.id == WorldCatalog.bayTownID ? "进小镇看看" : "进入\(region.name)")
+                                Text(region.level == .town ? "进镇街看看" : "进入\(region.name)")
                             }
                             .font(.system(size: 14, weight: .bold))
                             .foregroundStyle(.white)

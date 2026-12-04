@@ -64,7 +64,17 @@ final class ChatLifeEngine: ObservableObject {
             }
         }
 
-        guard let id = candidates.randomElement() else { return }
+        guard !candidates.isEmpty else { return }
+        // 最近刚和谁出去玩过的人更可能来找你分享；但不是每次都被她抢到。
+        let sociallyFresh = candidates.filter {
+            SocialFeedStore.shared.latest(for: $0, within: 8 * 3_600, at: now) != nil
+        }
+        let id: String
+        if !sociallyFresh.isEmpty, Double.random(in: 0...1) < 0.62 {
+            id = sociallyFresh.randomElement() ?? candidates[0]
+        } else {
+            id = candidates.randomElement() ?? candidates[0]
+        }
         let moment = CharacterDay.moment(for: id, at: now)
         let history = store.messages(for: id)
         let text = ChatLifeScript.line(
@@ -201,6 +211,14 @@ enum ChatLifeScript {
             if let line = lateReplies[id]?.randomElement() { return line }
         }
         let recentTexts = Set(recent.map(\.text))
+        if let event = SocialFeedStore.shared.latest(for: id, within: 8 * 3_600, at: date),
+           let base = event.shareText(for: id),
+           !recentTexts.contains(base),
+           !recentTexts.contains(where: { $0.contains(base) }),
+           Double.random(in: 0...1) < 0.72,
+           let share = SocialShareScript.line(for: id, event: event) {
+            return share
+        }
         if !recentTexts.contains(moment.line) { return moment.line }
         if let alternate = lines[id]?.filter({ !recentTexts.contains($0) }).randomElement() {
             return alternate
