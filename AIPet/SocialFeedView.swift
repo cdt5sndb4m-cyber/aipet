@@ -359,11 +359,12 @@ struct SocialFeedView: View {
                     ForEach(event.comments) { comment in
                         HStack(alignment: .top, spacing: 5) {
                             avatar(comment.authorID, size: 17)
-                            Text("\(name(comment.authorID))：\(comment.text)")
+                            Text(commentLabel(comment, in: event))
                                 .font(.system(size: 9))
                                 .lineSpacing(1.5)
                                 .foregroundStyle(PetTheme.deep.opacity(0.72))
                         }
+                        .padding(.leading, comment.replyToID == nil ? 0 : 12)
                     }
                 }
                 .padding(.horizontal, 8)
@@ -487,6 +488,15 @@ struct SocialFeedView: View {
     private func name(_ id: String) -> String {
         if id == "me" { return "我" }
         return petState.name(of: id)
+    }
+
+    private func commentLabel(_ comment: SocialComment, in event: SocialEvent) -> String {
+        let author = name(comment.authorID)
+        if let replyID = comment.replyToID,
+           let parent = event.comments.first(where: { $0.id == replyID }) {
+            return "\(author) 回复 \(name(parent.authorID))：\(comment.text)"
+        }
+        return "\(author)：\(comment.text)"
     }
 
     private func likeNames(_ ids: [String]) -> String {

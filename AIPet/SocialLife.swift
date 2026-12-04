@@ -149,6 +149,22 @@ struct SocialComment: Identifiable, Codable, Hashable {
     let authorID: String
     let text: String
     let date: Date
+    /// 这条评论是在回谁；旧存档没有这个字段，读出来是 nil。
+    var replyToID: UUID? = nil
+
+    init(
+        id: UUID = UUID(),
+        authorID: String,
+        text: String,
+        date: Date = .now,
+        replyToID: UUID? = nil
+    ) {
+        self.id = id
+        self.authorID = authorID
+        self.text = text
+        self.date = date
+        self.replyToID = replyToID
+    }
 }
 
 struct SocialEvent: Identifiable, Codable, Hashable {
@@ -404,6 +420,33 @@ final class SocialFeedStore: ObservableObject {
         )
         events[index] = updated
         save()
+    }
+
+    /// 她们自己在动态下面接话。不是用户留言触发的，而是刷着刷着就多出来一条。
+    @discardableResult
+    func appendOrganicComment(
+        eventID: UUID,
+        authorID: String,
+        text: String,
+        replyToID: UUID? = nil
+    ) -> Bool {
+        guard let index = events.firstIndex(where: { $0.id == eventID }) else { return false }
+        var event = events[index]
+        guard event.comments.count < 8 else { return false }
+        guard !event.comments.contains(where: { $0.authorID == authorID }) else { return false }
+        event.comments.append(
+            SocialComment(
+                authorID: authorID,
+                text: text,
+                date: .now,
+                replyToID: replyToID
+            )
+        )
+        events[index] = event
+        save()
+        bonds.bump(authorID, event.posterID, by: 0.2)
+        bonds.bump(authorID, event.partnerID, by: 0.15)
+        return true
     }
 
     /// 小镇上的所有人都过日子，不要求她刚好在“出场阵容”里。
@@ -689,6 +732,18 @@ enum SocialCommentScript {
         default:
             return "下次带我。"
         }
+    }
+
+    /// 她们之间互相接评论：把对方的名字放在前面，读起来就是一条回复。
+    static func organicReply(to comment: SocialComment, speaker: String, event: SocialEvent) -> String {
+        let who = PetStore.load().name(of: comment.authorID)
+        let base = line(
+            for: speaker,
+            kind: event.kind,
+            poster: event.posterID,
+            partner: event.partnerID
+        )
+        return "\(who)，\(base)"
     }
 
     /// 用户留言后，她们接的一句。不是客服式回复，更像随手回一句。
@@ -1134,5 +1189,85 @@ final class SocialLifeEngine {
     func stop() {
         task?.cancel()
         task = nil
+    }
+}
+
+/// 动态评论区自己长出来的话：她们互相接，不用等用户留言。
+final class SocialCommentLife {
+    static let shared = SocialCommentLife()
+
+    private var task: Task<Void, Never>?
+
+    private init() {}
+
+    func start() {
+        guard task == nil else { return }
+        task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            try? await Task.sleep(nanoseconds: 18_000_000_000)
+            while !Task.isCancelled {
+                self.appendOne()
+                let delay = UInt64(Double.random(in: 70...140) * 1_000_000_000)
+                do {
+                    try await Task.sleep(nanoseconds: delay)
+                } catch {
+                    return
+                }
+            }
+        }
+    }
+
+    private func appendOne() {
+        let store = SocialFeedStore.shared
+        let now = Date()
+        let events = store.events.filter { event in
+            let age = now.timeIntervalSince(event.date)
+            return age >= 0 && age < 18 * 3_600 && event.comments.count < 8
+        }
+        guard !events.isEmpty else { return }
+
+        let withTalk = events.filter { event in
+            event.comments.contains { $0.authorID != "me" }
+        }
+        let event: SocialEvent
+        if !withTalk.isEmpty, Double.random(in: 0...1) < 0.65 {
+            event = withTalk.randomElement() ?? withTalk[0]
+        } else {
+            event = events.randomElement() ?? events[0]
+        }
+
+        let existing = Set(event.comments.map(\.authorID))
+        let cast = CharacterCatalog.all.filter { !$0.locked }.map(\.id)
+        let bonds = CharacterBondStore.shared
+        let candidates = cast.filter { id in
+            !event.contains(id)
+                && !existing.contains(id)
+                && CharacterDay.isAwake(id, at: now)
+        }
+        guard !candidates.isEmpty else { return }
+
+        let ranked = candidates
+            .map { (id: $0, score: max(bonds.score($0, event.posterID), bonds.score($0, event.partnerID))) }
+            .sorted { $0.score > $1.score }
+        guard let speaker = Array(ranked.prefix(4)).randomElement()?.id else { return }
+
+        let replies = event.comments.filter { $0.authorID != "me" && $0.authorID != speaker }
+        if let target = replies.randomElement(), Double.random(in: 0...1) < 0.65 {
+            let text = SocialCommentScript.organicReply(to: target, speaker: speaker, event: event)
+            store.appendOrganicComment(
+                eventID: event.id,
+                authorID: speaker,
+                text: text,
+                replyToID: target.id
+            )
+        } else {
+            let text = SocialCommentScript.line(
+                for: speaker,
+                kind: event.kind,
+                poster: event.posterID,
+                partner: event.partnerID
+            )
+            store.appendOrganicComment(eventID: event.id, authorID: speaker, text: text)
+        }
     }
 }
