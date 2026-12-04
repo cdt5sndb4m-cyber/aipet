@@ -1034,6 +1034,13 @@ private struct RoomWindow: View {
 
             skyline
 
+            if isRainy {
+                rainGlass
+            }
+            if isSnowy {
+                snowGlass
+            }
+
             // 玻璃反光
             Path { path in
                 path.move(to: CGPoint(x: glassW * 0.06, y: 0))
@@ -1056,6 +1063,61 @@ private struct RoomWindow: View {
                     .position(x: width * 0.30, y: height - 26)
             }
         }
+    }
+
+    private var weatherKey: String { weatherEmoji ?? "" }
+
+    private var isRainy: Bool {
+        let key = weatherKey.lowercased()
+        return key.contains("雨") || key.contains("🌧") || key.contains("🌦") || key.contains("⛈") || key.contains("rain")
+    }
+
+    private var isSnowy: Bool {
+        let key = weatherKey.lowercased()
+        return key.contains("雪") || key.contains("❄") || key.contains("🌨") || key.contains("snow")
+    }
+
+    /// 下雨时玻璃上会往下滑水痕
+    private var rainGlass: some View {
+        TimelineView(.animation(minimumInterval: 0.08)) { timeline in
+            Canvas { context, size in
+                let t = timeline.date.timeIntervalSinceReferenceDate
+                for i in 0..<16 {
+                    let x = size.width * CGFloat(0.04 + 0.92 * ((Double(i) * 0.173).truncatingRemainder(dividingBy: 1)))
+                    let speed = 0.45 + Double(i % 5) * 0.09
+                    let phase = (t * speed + Double(i) * 0.31).truncatingRemainder(dividingBy: 1)
+                    let y = size.height * CGFloat(phase)
+                    var drop = Path()
+                    drop.move(to: CGPoint(x: x, y: y))
+                    drop.addLine(to: CGPoint(x: x - 1.1, y: y + 8))
+                    context.stroke(drop, with: .color(.white.opacity(night ? 0.26 : 0.42)), lineWidth: 0.7)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// 下雪时玻璃前会有慢慢飘的雪点
+    private var snowGlass: some View {
+        TimelineView(.animation(minimumInterval: 0.12)) { timeline in
+            Canvas { context, size in
+                let t = timeline.date.timeIntervalSinceReferenceDate
+                for i in 0..<14 {
+                    let baseX = Double(i) * 0.213
+                    let sway = 0.03 * sin(t * 0.6 + Double(i))
+                    let x = size.width * CGFloat((baseX + sway).truncatingRemainder(dividingBy: 1))
+                    let speed = 0.10 + Double(i % 4) * 0.025
+                    let phase = (t * speed + Double(i) * 0.19).truncatingRemainder(dividingBy: 1)
+                    let y = size.height * CGFloat(phase)
+                    let radius = CGFloat(0.7 + Double(i % 3) * 0.35)
+                    context.fill(
+                        Path(ellipseIn: CGRect(x: x, y: y, width: radius * 2, height: radius * 2)),
+                        with: .color(.white.opacity(night ? 0.50 : 0.72))
+                    )
+                }
+            }
+        }
+        .allowsHitTesting(false)
     }
 
     private var skyline: some View {
