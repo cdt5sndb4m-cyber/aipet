@@ -235,7 +235,7 @@ enum AddressBook {
                 RoadSpot(number: 88, name: "", kind: .home,
                          detail: "二十一楼，落地窗对着整个海湾。", characterID: "gpt",
                          building: "A 栋", floor: 21, door: "2101"),
-                RoadSpot(number: 90, name: "我家", kind: .home,
+                RoadSpot(number: 88, name: "我家", kind: .home,
                          detail: "二十一楼，跟小G家门对门，阳台也朝海。", characterID: nil,
                          building: "A 栋", floor: 21, door: "2102"),
                 RoadSpot(number: 92, name: "云端咖啡", kind: .shop,

@@ -1911,7 +1911,7 @@ struct TownMapView: View {
                             .font(.system(size: 8, weight: .bold))
                     }
                     .foregroundStyle(.white)
-                    Text("玻璃塔路 90 号 · 2102")
+                    Text("玻璃塔路 88 号 · 2102")
                         .font(.system(size: 6.5, weight: .medium))
                         .foregroundStyle(.white.opacity(0.88))
                 }
@@ -1932,7 +1932,7 @@ struct TownMapView: View {
         .buttonStyle(.plain)
         .position(x: TownHomes.myHome.x * width, y: TownHomes.myHome.y * height)
         .zIndex(6)
-        .accessibilityLabel(Text("回我家，玻璃塔路 90 号，A 栋 2102"))
+        .accessibilityLabel(Text("回我家，玻璃塔路 88 号，A 栋 2102"))
     }
 
     private func facilityLayer(width: CGFloat, height: CGFloat) -> some View {
