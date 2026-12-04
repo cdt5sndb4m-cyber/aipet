@@ -235,6 +235,8 @@ struct CareCenterView: View {
                 )
             }
 
+            chatQuestCard
+
             dailyClearCard
 
             sectionHeader("本周的三件事", subtitle: "每周一 0 点刷新，不用赶")
@@ -257,6 +259,61 @@ struct CareCenterView: View {
 
             diaryCard
         }
+    }
+
+    private var chatQuestCard: some View {
+        let count = ChatBondStore.count()
+        let done = count >= ChatQuestStore.target
+        let claimed = ChatQuestStore.isClaimed()
+
+        return HStack(spacing: 12) {
+            Text("💬")
+                .font(.system(size: 23))
+                .frame(width: 42, height: 42)
+                .background(Circle().fill(.white.opacity(0.9)))
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 5) {
+                    Text("和她说说话")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(PetTheme.deep)
+                    chip("额外", PetTheme.mid)
+                    Spacer()
+                    Text("\(min(count, ChatQuestStore.target))/\(ChatQuestStore.target)")
+                        .font(.system(size: 10))
+                        .monospacedDigit()
+                        .foregroundStyle(PetTheme.deep.opacity(0.45))
+                }
+                Text("累计 \(ChatBondStore.total()) 句 · 聊满 \(ChatQuestStore.target) 句领 \(ChatQuestStore.reward) 金币，不占全勤")
+                    .font(.system(size: 10))
+                    .foregroundStyle(PetTheme.deep.opacity(0.45))
+                    .lineLimit(2)
+                ProgressView(value: Double(min(count, ChatQuestStore.target)),
+                             total: Double(ChatQuestStore.target))
+                    .tint(claimed ? .gray : PetTheme.mid)
+                    .scaleEffect(x: 1, y: 0.7, anchor: .center)
+            }
+
+            Button {
+                claimChatQuest()
+            } label: {
+                Text(claimed ? "已领" : (done ? "领 \(ChatQuestStore.reward)" : "🔒"))
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(claimed ? Color.gray : (done ? .white : PetTheme.deep.opacity(0.35)))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(
+                        Capsule().fill(done && !claimed ? PetTheme.mid : Color.white.opacity(0.8))
+                    )
+            }
+            .buttonStyle(.plain)
+            .disabled(!done || claimed)
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(.white.opacity(0.6))
+        )
     }
 
     private var dailyClearCard: some View {
@@ -1139,6 +1196,14 @@ struct CareCenterView: View {
         WeeklyQuestStore.bump(.task)
         progress.addDiary("完成任务「\(quest.title)」，领 \(quest.reward) 金币")
         show("领到 \(quest.reward) 金币")
+        finish()
+    }
+
+    private func claimChatQuest() {
+        guard ChatQuestStore.claim() else { return }
+        progress.coins += ChatQuestStore.reward
+        progress.addDiary("完成聊天小目标，领 \(ChatQuestStore.reward) 金币")
+        show("聊天小目标 +\(ChatQuestStore.reward) 金币")
         finish()
     }
 

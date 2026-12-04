@@ -79,9 +79,12 @@ final class ChatViewModel: ObservableObject {
             messages = store.messages(for: characterID)
 
             let bondCount = ChatBondStore.record()
-            if bondCount <= ChatBondStore.dailyLimit {
-                _ = PetStore.update { current in
+            _ = PetStore.update { current in
+                if bondCount <= ChatBondStore.dailyLimit {
                     current.apply(affection: 1, exp: 2, id: characterID)
+                } else {
+                    // 聊满今日心意后不再加数值，但每一句都算“理她”，刷新衰减计时。
+                    current.touch(characterID)
                 }
             }
         }

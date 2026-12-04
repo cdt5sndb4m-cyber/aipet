@@ -239,10 +239,15 @@ enum ChatBondStore {
     static let dailyLimit = 3
     private static let dayKey = "pet.chat.day"
     private static let countKey = "pet.chat.count"
+    private static let totalKey = "pet.chat.total"
 
     static func count(now: Date = .now) -> Int {
         guard UserDefaults.standard.string(forKey: dayKey) == CareProgress.dayKey(now) else { return 0 }
         return min(dailyLimit, UserDefaults.standard.integer(forKey: countKey))
+    }
+
+    static func total() -> Int {
+        max(0, UserDefaults.standard.integer(forKey: totalKey))
     }
 
     static func remaining(now: Date = .now) -> Int {
@@ -259,7 +264,30 @@ enum ChatBondStore {
         count += 1
         UserDefaults.standard.set(day, forKey: dayKey)
         UserDefaults.standard.set(count, forKey: countKey)
+        UserDefaults.standard.set(total() + 1, forKey: totalKey)
         return count
+    }
+}
+
+/// 聊天小目标：聊满三句可以额外领一次金币，不挤占每日五项任务和全勤宝箱。
+enum ChatQuestStore {
+    static let target = ChatBondStore.dailyLimit
+    static let reward = 25
+    private static let claimedDayKey = "pet.chatquest.day"
+
+    static func isClaimed(now: Date = .now) -> Bool {
+        UserDefaults.standard.string(forKey: claimedDayKey) == CareProgress.dayKey(now)
+    }
+
+    static func canClaim(now: Date = .now) -> Bool {
+        !isClaimed(now: now) && ChatBondStore.count(now: now) >= target
+    }
+
+    @discardableResult
+    static func claim(now: Date = .now) -> Bool {
+        guard canClaim(now: now) else { return false }
+        UserDefaults.standard.set(CareProgress.dayKey(now), forKey: claimedDayKey)
+        return true
     }
 }
 
