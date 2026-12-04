@@ -997,6 +997,7 @@ struct TownMapView: View {
                 townName: blueprint.name,
                 blurb: areaBlurb(area),
                 facilities: facilities(in: area),
+                plots: plots(in: area),
                 residents: residents(in: area),
                 state: state,
                 onFacility: { id in
@@ -1009,6 +1010,12 @@ struct TownMapView: View {
                     areaTarget = nil
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
                         sheet = .resident(id)
+                    }
+                },
+                onPlot: { id in
+                    areaTarget = nil
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+                        sheet = .plot(id)
                     }
                 },
                 onHideLabels: {
@@ -1304,6 +1311,12 @@ struct TownMapView: View {
         }
     }
 
+    private func plots(in area: TownAreaLabel) -> [TownPlot] {
+        town.plots.filter {
+            nearestArea(x: $0.x, y: $0.y)?.id == area.id
+        }
+    }
+
     private func areaBlurb(_ area: TownAreaLabel) -> String {
         if blueprint.isBay {
             switch area.id {
@@ -1589,10 +1602,12 @@ private struct TownAreaPanel: View {
     let townName: String
     let blurb: String
     let facilities: [TownFacility]
+    let plots: [TownPlot]
     let residents: [MapResident]
     let state: PetState
     var onFacility: (String) -> Void
     var onResident: (String) -> Void
+    var onPlot: (String) -> Void
     var onHideLabels: () -> Void
     var onClose: () -> Void
 
@@ -1664,6 +1679,39 @@ private struct TownAreaPanel: View {
                         }
                     }
 
+                    if !plots.isEmpty {
+                        section("这片的地块") {
+                            ForEach(plots) { plot in
+                                Button {
+                                    onPlot(plot.id)
+                                } label: {
+                                    HStack(spacing: 9) {
+                                        Text(plot.shop?.emoji ?? "🪧")
+                                            .font(.system(size: 15))
+                                            .frame(width: 24)
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(plot.title)
+                                                .font(.system(size: 12, weight: .semibold))
+                                                .foregroundStyle(PetTheme.deep)
+                                            Text(plotStatus(plot))
+                                                .font(.system(size: 8.5))
+                                                .foregroundStyle(plot.owned ? PetTheme.mid : PetTheme.deep.opacity(0.45))
+                                        }
+                                        Spacer()
+                                        Image(systemName: "chevron.right")
+                                            .font(.system(size: 8, weight: .bold))
+                                            .foregroundStyle(PetTheme.deep.opacity(0.25))
+                                    }
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 9)
+                                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(.white.opacity(0.82)))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+
                     if !residents.isEmpty {
                         section("此刻在这里") {
                             ForEach(residents) { resident in
@@ -1717,6 +1765,12 @@ private struct TownAreaPanel: View {
             }
         }
         .background(Color(red: 0.975, green: 0.98, blue: 1.0))
+    }
+
+    private func plotStatus(_ plot: TownPlot) -> String {
+        if let shop = plot.shop { return "已开店 · \(shop.name)" }
+        if plot.owned { return "已买下 · 待开店" }
+        return "可买 · \(plot.price) 金币"
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
