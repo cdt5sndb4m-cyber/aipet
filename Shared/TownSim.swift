@@ -345,6 +345,8 @@ struct TownSimState: Codable {
     var residents: [String: TownResidentState] = [:]
     /// "a|b" → 0…100
     var bonds: [String: Int] = [:]
+    /// 最近一次见面/结算时间；久不见会慢慢变淡（旧存档没有这一项也能读）
+    var bondSeen: [String: Date]? = nil
     var events: [TownEvent] = []
     var pendingRevenue: Int = 0
     var shopDays: [String: TownShopDay] = [:]
@@ -665,7 +667,7 @@ enum TownSimEngine {
                 for j in (i + 1)..<people.count {
                     var random = TownRandom(seed: "\(dayKey(date))-\(zone.rawValue)-\(people[i])-\(people[j])-\(hourBucket(date))")
                     guard random.chance(0.12) else { continue }
-                    bumpBond(&state, people[i], people[j], by: 1)
+                    bumpBond(&state, people[i], people[j], by: 1, at: date)
                     if dayMeetCount < 2, dayEventCount < 6, random.chance(0.5) {
                         let a = names[people[i]] ?? "有人"
                         let b = names[people[j]] ?? "有人"
@@ -735,6 +737,7 @@ enum TownSimEngine {
     // MARK: 结算
 
     private static func settle(day: String, at date: Date, state: inout TownSimState, shops: [TownShopSpec]) {
+        decayBonds(&state, at: date)
         var totalVisitors = 0
         var totalRevenue = 0
         for shop in shops {
@@ -778,10 +781,37 @@ enum TownSimEngine {
         calendar.component(.hour, from: date) * 3 + calendar.component(.minute, from: date) / stepMinutes
     }
 
-    private static func bumpBond(_ state: inout TownSimState, _ a: String, _ b: String, by amount: Int) {
+    private static func bumpBond(_ state: inout TownSimState, _ a: String, _ b: String, by amount: Int, at date: Date) {
         let key = [a, b].sorted().joined(separator: "|")
         let current = state.bonds[key] ?? 0
         state.bonds[key] = min(100, current + amount)
+        var seen = state.bondSeen ?? [:]
+        seen[key] = date
+        state.bondSeen = seen
+    }
+
+    /// 三天以上没见面就慢慢变淡；一次最多掉 3 点
+    private static func decayBonds(_ state: inout TownSimState, at date: Date) {
+        guard !state.bonds.isEmpty else { return }
+        var seen = state.bondSeen ?? [:]
+        for (key, score) in Array(state.bonds) {
+            guard score > 0 else { continue }
+            guard let last = seen[key] else {
+                seen[key] = date
+                continue
+            }
+            let days = Int(date.timeIntervalSince(last) / 86_400)
+            guard days >= 3 else { continue }
+            let next = max(0, score - min(3, days - 2))
+            if next == 0 {
+                state.bonds.removeValue(forKey: key)
+                seen.removeValue(forKey: key)
+            } else {
+                state.bonds[key] = next
+                seen[key] = date
+            }
+        }
+        state.bondSeen = seen
     }
 
     static func bond(_ state: TownSimState, _ a: String, _ b: String) -> Int {
