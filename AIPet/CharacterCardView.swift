@@ -284,7 +284,9 @@ struct CharacterCardView: View {
     private var statusBars: some View {
         HStack(spacing: 12) {
             statBar("饱食度", value: data.fullness, tint: Color(red: 0.92, green: 0.60, blue: 0.26))
-            statBar("亲密度", value: data.affectionBarValue, tint: Color(red: 0.87, green: 0.42, blue: 0.55),
+            statBar("亲密 Lv.\(data.affectionProgress.stage.id + 1)",
+                    value: data.affectionBarValue,
+                    tint: Color(red: 0.87, green: 0.42, blue: 0.55),
                     total: data.affectionBarTotal)
         }
     }

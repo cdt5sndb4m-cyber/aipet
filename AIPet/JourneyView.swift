@@ -134,9 +134,9 @@ struct JourneyCard: View {
                     Text("Lv.\(state.hero.level) · 经验 \(state.hero.exp)/\(state.hero.expToNext)")
                     Spacer()
                     if let next {
-                        Text("再 +\(affection.remaining) 亲密 →「\(next.title)」")
+                        Text("再 +\(affection.remaining) 亲密 → \(nextLabel(next))")
                     } else {
-                        Text("已经是最高阶段")
+                        Text("继续陪她，亲密度没有上限")
                     }
                 }
                 .font(.system(size: 9, weight: .medium))
@@ -224,8 +224,11 @@ struct JourneyCard: View {
         )
     }
 
-    private func need(_ icon: String, _ value: Int, _ tint: Color, total: Int = 100) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+    private func nextLabel(_ next: PetStage) -> String {
+        next.id < PetStage.named.count ? "「\(next.title)」" : "亲密 Lv.\(next.id + 1)"
+    }
+
+    private func need(_ icon: String, _ value: Int, _ tint: Color, total: Int = 100) -> some View {        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 3) {
                 Text(icon).font(.system(size: 10))
                 Text(total == 100 ? "\(value)" : "\(value)/\(total)")

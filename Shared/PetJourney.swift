@@ -11,8 +11,8 @@ struct PetStage: Identifiable, Equatable {
     /// 进入这一阶段所需的亲密度
     let affection: Int
 
-    /// 一级 200 起步，之后每级需求再多 100；灵魂伴侣放在最后。
-    static let all: [PetStage] = [
+    /// 一级 200 起步，之后每级需求再多 100；3500 之后不封顶，继续按 900、1000、1100……升级。
+    static let named: [PetStage] = [
         PetStage(id: 0, title: "初见", caption: "刚认识，还有点拘谨", symbol: "🌱", affection: 0),
         PetStage(id: 1, title: "眼熟", caption: "开始记住你的作息", symbol: "🍀", affection: 200),
         PetStage(id: 2, title: "亲近", caption: "会主动凑到你手边", symbol: "🌸", affection: 500),
@@ -23,25 +23,56 @@ struct PetStage: Identifiable, Equatable {
         PetStage(id: 7, title: "灵魂伴侣", caption: "不用说也懂", symbol: "💫", affection: 3500)
     ]
 
-    static var maxAffection: Int { all.last?.affection ?? 3500 }
+    /// 3500 之后的第 n 级门槛：3500 + 900 + 1000 + … + (n 对应的递增段)。
+    static func threshold(forLevel level: Int) -> Int {
+        guard level > 7 else { return named[max(0, min(level, named.count - 1))].affection }
+        let n = level
+        return 3500 + 200 * (n - 7) + 50 * (n * (n - 1) - 42)
+    }
+
+    static func stage(atLevel level: Int) -> PetStage {
+        if level >= 0, level < named.count { return named[level] }
+        return PetStage(
+            id: level,
+            title: "灵魂伴侣",
+            caption: "没有上限，继续一起生活",
+            symbol: "💫",
+            affection: threshold(forLevel: level)
+        )
+    }
 
     static func stage(for affection: Int) -> PetStage {
-        all.last { affection >= $0.affection } ?? all[0]
+        guard let top = named.last, affection >= top.affection else {
+            return named.last { affection >= $0.affection } ?? named[0]
+        }
+        if affection == top.affection { return top }
+
+        // 3500 以后用二分找当前等级，避免亲密度很大时逐级循环。
+        var low = top.id
+        var high = top.id + 1
+        while threshold(forLevel: high) <= affection {
+            high *= 2
+        }
+        while low + 1 < high {
+            let mid = (low + high) / 2
+            if threshold(forLevel: mid) <= affection {
+                low = mid
+            } else {
+                high = mid
+            }
+        }
+        return stage(atLevel: low)
     }
 
     /// 下一个还没到的阶段
     static func next(after affection: Int) -> PetStage? {
-        all.first { $0.affection > affection }
+        stage(atLevel: stage(for: affection).id + 1)
     }
 
-    /// 当前等级内的进度；满级时用 1/1 表示整条填满。
+    /// 当前等级内的进度
     static func progress(for affection: Int) -> PetStageProgress {
         let stage = stage(for: affection)
-        guard let index = all.firstIndex(where: { $0.id == stage.id }),
-              index + 1 < all.count else {
-            return PetStageProgress(stage: stage, next: nil, current: 1, span: 1)
-        }
-        let next = all[index + 1]
+        let next = stage(atLevel: stage.id + 1)
         return PetStageProgress(
             stage: stage,
             next: next,
@@ -57,11 +88,10 @@ struct PetStageProgress {
     let current: Int
     let span: Int
 
-    var isMax: Bool { next == nil }
-    var barValue: Int { isMax ? 1 : current }
-    var barTotal: Int { isMax ? 1 : max(1, span) }
+    var barValue: Int { current }
+    var barTotal: Int { max(1, span) }
     /// 距离下一级还差多少
-    var remaining: Int { isMax ? 0 : max(0, span - current) }
+    var remaining: Int { max(0, span - current) }
 }
 
 // MARK: - 每日小事
@@ -260,7 +290,7 @@ extension PetState {
     mutating func apply(affection: Int = 0, exp: Int = 0, fullness: Int = 0, id: String? = nil) {
         let key = id ?? selectedID
         var value = characters[key] ?? CharacterState()
-        value.affection = max(0, min(CharacterState.maxAffection, value.affection + affection))
+        value.affection = max(0, value.affection + affection)
         value.fullness = max(0, min(100, value.fullness + fullness))
         value.lastInteraction = .now
         value.gainExp(max(0, exp))

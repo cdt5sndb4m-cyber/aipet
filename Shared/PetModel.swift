@@ -59,8 +59,6 @@ enum PetMood: String, Codable, CaseIterable, Sendable {
 
 /// 单个角色的养成数据
 struct CharacterState: Codable, Equatable, Sendable {
-    static var maxAffection: Int { PetStage.maxAffection }
-
     var level: Int = 1
     var exp: Int = 0
     /// 饱食度 0-100
@@ -105,11 +103,10 @@ struct CharacterState: Codable, Equatable, Sendable {
     mutating func addAffection(_ amount: Int) {
         guard amount != 0 else { return }
         if amount < 0 {
-            affection = max(0, min(Self.maxAffection, affection + amount))
+            affection = max(0, affection + amount)
             return
         }
-        let granted = AffectionBudget.grant(amount, for: affection)
-        affection = min(Self.maxAffection, affection + granted)
+        affection += AffectionBudget.grant(amount, for: affection)
     }
 
     mutating func feed() {
