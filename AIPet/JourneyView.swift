@@ -149,6 +149,7 @@ struct JourneyCard: View {
 struct StageUpView: View {
     let stage: PetStage
     let name: String
+    var reward: String? = nil
     let onClose: () -> Void
 
     var body: some View {
@@ -175,6 +176,16 @@ struct StageUpView: View {
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(PetTheme.deep.opacity(0.6))
                     .multilineTextAlignment(.center)
+
+                if let reward {
+                    Label(reward, systemImage: "gift.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(PetTheme.mid)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(PetTheme.mid.opacity(0.12)))
+                        .padding(.top, 1)
+                }
 
                 Text("你们之间多了一种新的相处方式。")
                     .font(.system(size: 10))

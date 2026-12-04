@@ -87,7 +87,8 @@ struct ContentView: View {
         .sheet(isPresented: $showEditor) {
             PetProfileEditor(name: draftName, owner: draftOwner,
                              characterID: state.selectedID,
-                             skin: draftSkin) { newName, newOwner, newSkin in
+                             skin: draftSkin,
+                             affection: state.hero.affection) { newName, newOwner, newSkin in
                 applyProfile(newName, newOwner, newSkin)
             }
         }
@@ -145,7 +146,8 @@ struct ContentView: View {
         }
         .overlay {
             if let stage = newStage {
-                StageUpView(stage: stage, name: state.heroName) {
+                StageUpView(stage: stage, name: state.heroName,
+                            reward: stage.id == 2 && hasMaidSkin ? "解锁「旧版女仆」造型" : nil) {
                     withAnimation(.easeOut(duration: 0.2)) { newStage = nil }
                 }
             }
@@ -584,6 +586,10 @@ struct ContentView: View {
         syncStage()
     }
 
+    private var hasMaidSkin: Bool {
+        PetSkinCatalog.options(for: state.selectedID).contains { $0.id == PetSkinCatalog.maid }
+    }
+
     /// 亲密度跨过阶段线时，给她一个正式的进阶
     private func syncStage(celebrate: Bool = true) {
         let id = state.selectedID
@@ -944,15 +950,18 @@ private struct PetProfileEditor: View {
     @State private var name: String
     @State private var owner: String
     @State private var skin: String
+    @State private var showLockHint = false
     let characterID: String
+    let affection: Int
     let onSave: (String, String, String) -> Void
 
     init(name: String, owner: String, characterID: String, skin: String,
-         onSave: @escaping (String, String, String) -> Void) {
+         affection: Int, onSave: @escaping (String, String, String) -> Void) {
         _name = State(initialValue: name)
         _owner = State(initialValue: owner)
         _skin = State(initialValue: skin)
         self.characterID = characterID
+        self.affection = affection
         self.onSave = onSave
     }
 
@@ -971,16 +980,21 @@ private struct PetProfileEditor: View {
                 }
                 if !skinOptions.isEmpty {
                     Section("她的造型") {
-                        Picker("造型", selection: $skin) {
+                        HStack(spacing: 10) {
                             ForEach(skinOptions) { option in
-                                Text(option.name).tag(option.id)
+                                skinCard(option)
                             }
                         }
-                        .pickerStyle(.segmented)
+                        .padding(.vertical, 2)
+                        if showLockHint {
+                            Text("再陪陪她，亲密度到「亲近」就能换上旧版女仆。")
+                                .font(.footnote)
+                                .foregroundStyle(PetTheme.mid)
+                        }
                     }
                 }
                 Section {
-                    Text("名字和造型只改当前站 C 位的这位，每个角色可以单独设置。改完 App 里立刻生效。")
+                    Text(footnote)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -1000,6 +1014,62 @@ private struct PetProfileEditor: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private var footnote: String {
+        let base = "名字和造型只改当前站 C 位的这位，每个角色可以单独设置。改完 App 里立刻生效。"
+        guard !skinOptions.isEmpty else { return base }
+        if affection >= PetSkinCatalog.maidUnlock {
+            return base + "旧版女仆已解锁。"
+        }
+        let gap = PetSkinCatalog.maidUnlock - affection
+        return base + "旧版女仆还要 \(gap) 点亲密度，到「亲近」解锁。"
+    }
+
+    private func skinCard(_ option: PetSkinCatalog.Option) -> some View {
+        let unlocked = PetSkinCatalog.isUnlocked(option.id, for: characterID, affection: affection)
+        let selected = skin == option.id
+        let owned = unlocked || selected
+
+        return Button {
+            if owned {
+                withAnimation(.easeOut(duration: 0.15)) {
+                    skin = option.id
+                    showLockHint = false
+                }
+            } else {
+                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+                withAnimation(.easeOut(duration: 0.15)) { showLockHint = true }
+            }
+        } label: {
+            VStack(spacing: 4) {
+                Text(option.name)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(PetTheme.deep.opacity(owned ? 0.9 : 0.45))
+                Text(selected ? "正在用" : (unlocked ? "可切换" : "亲密度 \(option.unlock) 解锁"))
+                    .font(.system(size: 9))
+                    .foregroundStyle(PetTheme.deep.opacity(0.45))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(selected ? PetTheme.mid.opacity(0.14) : Color(uiColor: .secondarySystemBackground))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(selected ? PetTheme.mid : .clear, lineWidth: 1.5)
+            )
+            .overlay(alignment: .topTrailing) {
+                if !unlocked {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 9))
+                        .foregroundStyle(PetTheme.deep.opacity(0.4))
+                        .padding(7)
+                }
+            }
+        }
+        .buttonStyle(.plain)
     }
 }
 
