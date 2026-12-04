@@ -95,6 +95,8 @@ struct TownRoad: Identifiable, Hashable {
     let x: Double            // 在地图上的位置（归一化）
     let y: Double
     let spots: [RoadSpot]
+    /// 非海湾小镇的生成道路直接把走向存在这里
+    var linePoints: [RoadPathPoint] = []
 
     var sortedSpots: [RoadSpot] { spots.sorted { $0.number < $1.number } }
 
@@ -103,7 +105,7 @@ struct TownRoad: Identifiable, Hashable {
     var shopCount: Int { spots.filter { $0.kind == .shop }.count }
 
     /// 这条路在地图上的走向（归一化坐标），用来把路画到底图上
-    var line: [RoadPathPoint] { AddressBook.lines[id] ?? [] }
+    var line: [RoadPathPoint] { linePoints.isEmpty ? (AddressBook.lines[id] ?? []) : linePoints }
 }
 
 /// 道路走向上的一个点

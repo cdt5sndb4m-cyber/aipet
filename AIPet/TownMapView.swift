@@ -655,6 +655,8 @@ struct TownMapView: View {
             RoadDetailView(
                 state: state,
                 road: road,
+                townName: blueprint.name,
+                districtName: trail.count >= 2 ? trail[trail.count - 2] : AddressBook.districtName,
                 onEnter: { id in
                     roadTarget = nil
                     onSelect(id)
@@ -917,7 +919,7 @@ struct TownMapView: View {
 
     /// 九条路：底图上铺一层淡描边的虚线街道，路头挂可点的路牌。
     private func roadLayer(width: CGFloat, height: CGFloat) -> some View {
-        ForEach(AddressBook.roads) { road in
+        ForEach(TownRoadCatalog.roads(for: blueprint.regionID)) { road in
             let pts = road.line.map { CGPoint(x: $0.x * width, y: $0.y * height) }
             if pts.count > 1 {
                 ZStack {

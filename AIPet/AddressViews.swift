@@ -337,7 +337,7 @@ struct AddressBookView: View {
     @ViewBuilder
     private func townPage(_ id: String) -> some View {
         let region = WorldCatalog.region(id)
-        let roads = id == WorldCatalog.bayTownID ? AddressBook.roads : []
+        let roads = TownRoadCatalog.roads(for: id)
         List {
             if let region {
                 Section {
@@ -370,7 +370,7 @@ struct AddressBookView: View {
 
     @ViewBuilder
     private func roadPage(_ id: String) -> some View {
-        let road = AddressBook.road(id)
+        let road = TownRoadCatalog.road(id)
         List {
             if let road {
                 Section {
@@ -408,7 +408,7 @@ struct AddressBookView: View {
 
     @ViewBuilder
     private func spotPage(_ roadID: String, _ number: Int) -> some View {
-        let road = AddressBook.road(roadID)
+        let road = TownRoadCatalog.road(roadID)
         let spot = road?.spots.first { $0.number == number }
         List {
             if let spot {
@@ -477,6 +477,8 @@ struct AddressBookView: View {
 struct RoadDetailView: View {
     let state: PetState
     let road: TownRoad
+    var townName: String = AddressBook.townName
+    var districtName: String = AddressBook.districtName
     var onEnter: (String) -> Void = { _ in }
     var onChat: (String) -> Void = { _ in }
     var onClose: () -> Void = {}
@@ -537,7 +539,7 @@ struct RoadDetailView: View {
                 Text(road.name)
                     .font(.system(size: 18, weight: .bold, design: .rounded))
                     .foregroundStyle(PetTheme.deep)
-                Text("\(AddressBook.cityName) · \(AddressBook.districtName) · \(AddressBook.townName) · \(road.block)")
+                Text("\(AddressBook.cityName) · \(districtName) · \(townName) · \(road.block)")
                     .font(.system(size: 9.5, weight: .medium))
                     .foregroundStyle(PetTheme.deep.opacity(0.5))
             }
