@@ -136,7 +136,7 @@ enum TownBlueprintCatalog {
         CGRect(x: 0.38, y: 0.22, width: 0.14, height: 0.10),
         CGRect(x: 0.42, y: 0.44, width: 0.08, height: 0.18),
         CGRect(x: 0.12, y: 0.40, width: 0.12, height: 0.07),
-        CGRect(x: 0.20, y: 0.50, width: 0.12, height: 0.08),
+        CGRect(x: 0.080, y: 0.455, width: 0.120, height: 0.057),
         CGRect(x: 0.62, y: 0.45, width: 0.10, height: 0.13),
         CGRect(x: 0.40, y: 0.78, width: 0.15, height: 0.10)
     ]
@@ -145,7 +145,7 @@ enum TownBlueprintCatalog {
         TownAreaLabel(id: "stage", text: "老戏台", color: Color(red: 0.67, green: 0.42, blue: 0.25), x: 0.45, y: 0.145),
         TownAreaLabel(id: "street", text: "石板街", color: Color(red: 0.55, green: 0.46, blue: 0.38), x: 0.535, y: 0.535),
         TownAreaLabel(id: "canal", text: "运河码头", color: Color(red: 0.20, green: 0.58, blue: 0.65), x: 0.115, y: 0.315),
-        TownAreaLabel(id: "market", text: "集市", color: Color(red: 0.78, green: 0.52, blue: 0.26), x: 0.235, y: 0.545),
+        TownAreaLabel(id: "market", text: "集市", color: Color(red: 0.78, green: 0.52, blue: 0.26), x: 0.155, y: 0.505),
         TownAreaLabel(id: "port", text: "港口", color: Color(red: 0.34, green: 0.48, blue: 0.55), x: 0.285, y: 0.055),
         TownAreaLabel(id: "south", text: "南街口", color: Color(red: 0.45, green: 0.55, blue: 0.40), x: 0.50, y: 0.860)
     ]
@@ -199,7 +199,7 @@ enum TownBlueprintCatalog {
 
     private static let mountainZones = [
         CGRect(x: 0.30, y: 0.48, width: 0.16, height: 0.10),
-        CGRect(x: 0.38, y: 0.38, width: 0.12, height: 0.07),
+        CGRect(x: 0.400, y: 0.470, width: 0.110, height: 0.050),
         CGRect(x: 0.55, y: 0.48, width: 0.10, height: 0.09),
         CGRect(x: 0.72, y: 0.45, width: 0.12, height: 0.08),
         CGRect(x: 0.22, y: 0.66, width: 0.12, height: 0.10),
@@ -232,7 +232,7 @@ enum TownBlueprintCatalog {
     private static let forestZones = [
         CGRect(x: 0.26, y: 0.46, width: 0.12, height: 0.10),
         CGRect(x: 0.40, y: 0.40, width: 0.16, height: 0.10),
-        CGRect(x: 0.44, y: 0.64, width: 0.16, height: 0.09),
+        CGRect(x: 0.735, y: 0.482, width: 0.110, height: 0.045),
         CGRect(x: 0.28, y: 0.68, width: 0.14, height: 0.09),
         CGRect(x: 0.06, y: 0.62, width: 0.12, height: 0.10),
         CGRect(x: 0.56, y: 0.54, width: 0.12, height: 0.10)
@@ -248,7 +248,7 @@ enum TownBlueprintCatalog {
     ]
     private static let forestPins = [
         TownPinLabel(id: "spring", emoji: "♨️", text: "汤池", x: 0.280, y: 0.500),
-        TownPinLabel(id: "bridge", emoji: "🌉", text: "木桥", x: 0.520, y: 0.670),
+        TownPinLabel(id: "bridge", emoji: "🌉", text: "木桥", x: 0.783, y: 0.503),
         TownPinLabel(id: "dock", emoji: "🛶", text: "码头", x: 0.380, y: 0.740),
         TownPinLabel(id: "teahouse", emoji: "🍵", text: "茶屋", x: 0.820, y: 0.380),
         TownPinLabel(id: "falls", emoji: "💧", text: "瀑布", x: 0.550, y: 0.180)
