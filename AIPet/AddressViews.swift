@@ -724,6 +724,7 @@ struct BuildingView: View {
     let building: Building
     var townName: String = AddressBook.townName
     var districtName: String = AddressBook.districtName
+    var unitWord: String = "户"
     var focusDoor: String? = nil
     var onEnter: (String) -> Void = { _ in }
     var onChat: (String) -> Void = { _ in }
@@ -759,7 +760,7 @@ struct BuildingView: View {
                 Text("\(building.roadName) · \(building.name)")
                     .font(.system(size: 17, weight: .bold, design: .rounded))
                     .foregroundStyle(PetTheme.deep)
-                Text("\(AddressBook.cityName) · \(districtName) · \(townName) · \(building.floorCount) 层 · \(building.occupiedCount) 户有人")
+                Text("\(AddressBook.cityName) · \(districtName) · \(townName) · \(building.floorCount) 层 · \(building.occupiedCount) \(unitWord)在用")
                     .font(.system(size: 9.5, weight: .medium))
                     .foregroundStyle(PetTheme.deep.opacity(0.5))
             }
@@ -787,7 +788,7 @@ struct BuildingView: View {
             HStack {
                 Text("\(floor) 楼")
                 Spacer(minLength: 0)
-                Text("整层空置")
+                Text("整层空着")
             }
             .font(.system(size: 9, weight: .medium))
             .foregroundStyle(PetTheme.deep.opacity(0.3))
@@ -837,6 +838,10 @@ struct BuildingView: View {
                     Image(systemName: "door.left.hand.open")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(PetTheme.mid)
+                } else if spot.kind == .neighbor {
+                    Image(systemName: "person.2.fill")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(PetTheme.deep.opacity(0.25))
                 }
             }
             .padding(9)
@@ -860,7 +865,7 @@ struct BuildingView: View {
                     .font(.system(size: 9.5, weight: .medium, design: .rounded))
                     .foregroundStyle(PetTheme.deep.opacity(0.28))
                     .frame(width: 44, alignment: .leading)
-                Text("空置")
+                Text("空着")
                     .font(.system(size: 9))
                     .foregroundStyle(PetTheme.deep.opacity(0.25))
                 Spacer(minLength: 0)

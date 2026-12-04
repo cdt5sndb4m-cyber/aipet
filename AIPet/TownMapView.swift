@@ -1991,6 +1991,7 @@ private struct TownAreaPanel: View {
     @State private var mapMode = true
     @State private var selectedBuildingID: String?
     @State private var buildingTarget: Building?
+    @State private var buildingUnitWord = "户"
 
     var body: some View {
         VStack(spacing: 0) {
@@ -2111,8 +2112,8 @@ private struct TownAreaPanel: View {
                                             .foregroundStyle(PetTheme.deep.opacity(0.65))
                                             .fixedSize(horizontal: false, vertical: true)
 
-                                        if let facility = facility(for: building) {
-                                            HStack(spacing: 10) {
+                                        HStack(spacing: 10) {
+                                            if let facility = facility(for: building) {
                                                 Button {
                                                     onFacility(facility.id)
                                                 } label: {
@@ -2125,36 +2126,36 @@ private struct TownAreaPanel: View {
                                                     .foregroundStyle(PetTheme.mid)
                                                 }
                                                 .buttonStyle(.plain)
+                                            }
 
-                                                if let door = door(for: building) {
-                                                    Button {
-                                                        onRoad(door.road)
-                                                    } label: {
-                                                        HStack(spacing: 3) {
-                                                            Text("看这条街")
-                                                            Image(systemName: "road.lanes")
-                                                                .font(.system(size: 7, weight: .bold))
-                                                        }
-                                                        .font(.system(size: 9, weight: .semibold))
-                                                        .foregroundStyle(PetTheme.deep.opacity(0.5))
+                                            if let door = door(for: building) {
+                                                Button {
+                                                    onRoad(door.road)
+                                                } label: {
+                                                    HStack(spacing: 3) {
+                                                        Text("看这条街")
+                                                        Image(systemName: "road.lanes")
+                                                            .font(.system(size: 7, weight: .bold))
                                                     }
-                                                    .buttonStyle(.plain)
+                                                    .font(.system(size: 9, weight: .semibold))
+                                                    .foregroundStyle(PetTheme.deep.opacity(0.5))
                                                 }
+                                                .buttonStyle(.plain)
+                                            }
 
-                                                if let house = house(for: building) {
-                                                    Button {
-                                                        buildingTarget = house
-                                                    } label: {
-                                                        HStack(spacing: 3) {
-                                                            Text("进楼")
-                                                            Image(systemName: "building.2")
-                                                                .font(.system(size: 7, weight: .bold))
-                                                        }
-                                                        .font(.system(size: 9, weight: .semibold))
-                                                        .foregroundStyle(PetTheme.deep.opacity(0.5))
+                                            if let house = house(for: building) {
+                                                Button {
+                                                    openBuilding(house, from: building)
+                                                } label: {
+                                                    HStack(spacing: 3) {
+                                                        Text("进楼")
+                                                        Image(systemName: "building.2")
+                                                            .font(.system(size: 7, weight: .bold))
                                                     }
-                                                    .buttonStyle(.plain)
+                                                    .font(.system(size: 9, weight: .semibold))
+                                                    .foregroundStyle(PetTheme.deep.opacity(0.5))
                                                 }
+                                                .buttonStyle(.plain)
                                             }
                                         }
                                     }
@@ -2270,6 +2271,7 @@ private struct TownAreaPanel: View {
                 building: house,
                 townName: townName,
                 districtName: districtName,
+                unitWord: buildingUnitWord,
                 onEnter: { id in
                     buildingTarget = nil
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
@@ -2329,14 +2331,21 @@ private struct TownAreaPanel: View {
                 .foregroundStyle(PetTheme.deep.opacity(0.65))
                 .fixedSize(horizontal: false, vertical: true)
 
-            if let facility = facility(for: building) {
-                HStack(spacing: 8) {
+            HStack(spacing: 8) {
+                if let facility = facility(for: building) {
                     Text(door(for: building).map { "\($0.road.name) \($0.numberText)" } ?? facility.address)
                         .font(.system(size: 8.5))
                         .foregroundStyle(PetTheme.deep.opacity(0.45))
                         .lineLimit(1)
-                    Spacer(minLength: 0)
+                } else {
+                    Text("\(blueprint.name) · \(building.kind)")
+                        .font(.system(size: 8.5))
+                        .foregroundStyle(PetTheme.deep.opacity(0.45))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
 
+                if let facility = facility(for: building) {
                     Button {
                         onFacility(facility.id)
                     } label: {
@@ -2352,42 +2361,42 @@ private struct TownAreaPanel: View {
                         .background(Capsule().fill(PetTheme.mid.opacity(0.10)))
                     }
                     .buttonStyle(.plain)
+                }
 
-                    if let door = door(for: building) {
-                        Button {
-                            onRoad(door.road)
-                        } label: {
-                            HStack(spacing: 3) {
-                                Text("看街")
-                                Image(systemName: "road.lanes")
-                                    .font(.system(size: 7, weight: .bold))
-                            }
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(PetTheme.deep.opacity(0.55))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(Capsule().fill(PetTheme.deep.opacity(0.06)))
+                if let door = door(for: building) {
+                    Button {
+                        onRoad(door.road)
+                    } label: {
+                        HStack(spacing: 3) {
+                            Text("看街")
+                            Image(systemName: "road.lanes")
+                                .font(.system(size: 7, weight: .bold))
                         }
-                        .buttonStyle(.plain)
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(PetTheme.deep.opacity(0.55))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(PetTheme.deep.opacity(0.06)))
                     }
+                    .buttonStyle(.plain)
+                }
 
-                    if let house = house(for: building) {
-                        Button {
-                            buildingTarget = house
-                        } label: {
-                            HStack(spacing: 3) {
-                                Text("进楼")
-                                Image(systemName: "building.2")
-                                    .font(.system(size: 7, weight: .bold))
-                            }
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(PetTheme.deep.opacity(0.55))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(Capsule().fill(PetTheme.deep.opacity(0.06)))
+                if let house = house(for: building) {
+                    Button {
+                        openBuilding(house, from: building)
+                    } label: {
+                        HStack(spacing: 3) {
+                            Text("进楼")
+                            Image(systemName: "building.2")
+                                .font(.system(size: 7, weight: .bold))
                         }
-                        .buttonStyle(.plain)
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(PetTheme.deep.opacity(0.55))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(PetTheme.deep.opacity(0.06)))
                     }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -2406,9 +2415,17 @@ private struct TownAreaPanel: View {
         return TownRoadCatalog.door(for: facility)
     }
 
+    private func openBuilding(_ building: Building, from item: AreaBuilding) {
+        buildingUnitWord = BuildingRoster.unitWord(for: item)
+        buildingTarget = building
+    }
+
     private func house(for areaBuilding: AreaBuilding) -> Building? {
-        guard let facility = facility(for: areaBuilding) else { return nil }
-        return TownRoadCatalog.building(for: facility)
+        if let facility = facility(for: areaBuilding),
+           let building = TownRoadCatalog.building(for: facility) {
+            return building
+        }
+        return BuildingRoster.building(for: areaBuilding, blueprint: blueprint, area: area)
     }
 
     private func plotStatus(_ plot: TownPlot) -> String {
