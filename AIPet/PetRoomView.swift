@@ -504,6 +504,7 @@ struct PetRoomView: View {
 
                 partners(layout)
                 hero(layout)
+                prop(layout)
                 reaction(layout)
             }
             .overlay(alignment: .topLeading) { statusChip.allowsHitTesting(false) }
@@ -764,6 +765,21 @@ struct PetRoomView: View {
                         }
                 )
                 .position(x: l.centerX(model.x), y: centerY)
+        }
+    }
+
+    private func prop(_ l: RoomLayout) -> some View {
+        Group {
+            if model.prop != .none {
+                PetPropView(kind: model.prop, frame: 0, scale: 1.5)
+                    .shadow(color: .black.opacity(0.22), radius: 2, y: 1)
+                    .position(
+                        x: l.centerX(model.x) + l.petW * 0.34,
+                        y: l.floorY - l.petH * 0.56 - model.lift
+                    )
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
         }
     }
 
