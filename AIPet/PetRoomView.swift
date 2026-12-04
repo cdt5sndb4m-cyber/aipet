@@ -407,7 +407,7 @@ final class PetRoomModel: ObservableObject {
             var phase = 0
             var frame = 0
             while !Task.isCancelled {
-                self?.stepPhase = phase
+                withAnimation(.easeInOut(duration: 0.18)) { self?.stepPhase = phase }
                 self?.walkFrame = frame
                 phase = (phase + 1) % 2
                 frame = (frame + 1) % 6
@@ -704,22 +704,14 @@ struct PetRoomView: View {
         let height = l.petH * 0.52
 
         return ForEach(Array(others.prefix(2).enumerated()), id: \.element) { index, id in
-            VStack(spacing: 0) {
-                Image(assetName(id: id, mood: state.mood(id)))
-                    .resizable()
-                    .interpolation(pixel ? .none : .medium)
-                    .scaledToFit()
-                    .frame(height: height)
-
-                Text(state.name(of: id))
-                    .font(.system(size: 8, weight: .medium))
-                    .foregroundStyle(model.isNight ? Color.white.opacity(0.7) : PetTheme.deep.opacity(0.55))
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 1)
-                    .background(
-                        Capsule().fill(model.isNight ? Color.black.opacity(0.3) : Color.white.opacity(0.65))
-                    )
-            }
+            PartnerFigure(
+                asset: assetName(id: id, mood: state.mood(id)),
+                name: state.name(of: id),
+                height: height,
+                pixel: pixel,
+                isNight: model.isNight,
+                delay: Double(index) * 1.1
+            )
             .contentShape(Rectangle())
             .onTapGesture { onTapPartner(id) }
             .position(
@@ -734,6 +726,13 @@ struct PetRoomView: View {
         let lean: Double = model.walking ? (model.stepPhase == 0 ? -0.6 : 0.6) : 0
         let bob: CGFloat = model.walking ? (model.stepPhase == 0 ? 0 : -2.5) : 0
         let centerY = l.floorY - l.petH / 2 + 12
+        let heroImage: UIImage? = {
+            if model.walking, !pixel {
+                let frames = WalkSpriteCache.shared.frames("\(state.selectedID)_walk")
+                if !frames.isEmpty { return frames[model.walkFrame % frames.count] }
+            }
+            return UIImage(named: asset)
+        }()
 
         return ZStack {
             Ellipse()
@@ -742,22 +741,19 @@ struct PetRoomView: View {
                 .position(x: l.centerX(model.x), y: l.floorY + 9)
 
             Group {
-                if model.walking, !pixel, UIImage(named: "\(state.selectedID)_walk") != nil {
-                    WalkStripView(name: "\(state.selectedID)_walk", frame: model.walkFrame, height: l.petH)
-                        .frame(width: l.petW, height: l.petH)
-                } else {
-                    Image(asset)
+                if let heroImage {
+                    Image(uiImage: heroImage)
                         .resizable()
-                        .interpolation(pixel ? .none : .medium)
+                        .interpolation(pixel ? .none : .high)
                         .scaledToFit()
                         .frame(width: l.petW, height: l.petH)
+                } else {
+                    Color.clear.frame(width: l.petW, height: l.petH)
                 }
             }
                 .scaleEffect(x: model.facing >= 0 ? 1 : -1, y: 1)
                 .rotationEffect(.degrees(lean))
                 .offset(y: -(model.lift + bob))
-                .animation(.easeInOut(duration: 0.20), value: model.stepPhase)
-                .animation(.easeInOut(duration: 0.16), value: model.facing)
                 .contentShape(Rectangle())
                 .onTapGesture { onTapHero() }
                 .highPriorityGesture(
@@ -977,6 +973,44 @@ struct WalkStripView: View {
                 .scaledToFit()
                 .frame(height: height)
                 .clipped()
+        }
+    }
+}
+
+/// 伴舞角色：站着也有呼吸和轻微摇摆，不会像贴纸一样钉死
+private struct PartnerFigure: View {
+    let asset: String
+    let name: String
+    let height: CGFloat
+    let pixel: Bool
+    let isNight: Bool
+    let delay: Double
+
+    @State private var sway = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Image(asset)
+                .resizable()
+                .interpolation(pixel ? .none : .medium)
+                .scaledToFit()
+                .frame(height: height)
+                .offset(y: sway ? -3 : 0.5)
+                .rotationEffect(.degrees(sway ? 1.3 : -1.3))
+
+            Text(name)
+                .font(.system(size: 8, weight: .medium))
+                .foregroundStyle(isNight ? Color.white.opacity(0.7) : PetTheme.deep.opacity(0.55))
+                .padding(.horizontal, 5)
+                .padding(.vertical, 1)
+                .background(
+                    Capsule().fill(isNight ? Color.black.opacity(0.3) : Color.white.opacity(0.65))
+                )
+        }
+        .onAppear {
+            withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true).delay(delay)) {
+                sway = true
+            }
         }
     }
 }
