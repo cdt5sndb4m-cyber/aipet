@@ -13,7 +13,8 @@ struct GroupMessage: Codable, Identifiable, Equatable {
 /// 群聊记录和群成员，单独存一份，不和私聊混。
 final class GroupChatStore: ObservableObject {
     static let shared = GroupChatStore()
-    static let maxMembers = 6
+    // 九位角色都能进同一个群；以前卡在 6 个，想凑齐一桌都不行。
+    static let maxMembers = 9
     static let minMembers = 2
 
     @Published private(set) var messages: [GroupMessage] = []
