@@ -949,6 +949,7 @@ struct PetRoomView: View {
     @State private var dragging = false
     @State private var breathing = false
     @State private var swaying = false
+    @State private var rigPatAt: TimeInterval = 0
 
     var body: some View {
         GeometryReader { geo in
@@ -1167,7 +1168,12 @@ struct PetRoomView: View {
     }
 
     private func hero(_ l: RoomLayout) -> some View {
-        let asset = assetName(id: state.selectedID, mood: model.moodOverride ?? heroMood)
+        let mood = model.moodOverride ?? heroMood
+        let skin = state.skins[state.selectedID]
+        let base = PetSkinCatalog.base(state.selectedID, skin: skin)
+        // 小鲸的 idle/happy 用分层骨骼接管；像素模式和其他姿势继续用整张立绘
+        let rigActive = !pixel && (mood == .idle || mood == .happy) && PetRigAssets.hasRig(base)
+        let asset = assetName(id: state.selectedID, mood: mood)
         // 不同姿势的立绘画布宽度不一样（挥手、困倦会宽很多）。统一按高度缩放，
         // 再给宽度留 1.35 倍余量，换姿势时人才不会突然缩一圈。
         let imageMaxW = l.petW * 1.35
@@ -1175,18 +1181,18 @@ struct PetRoomView: View {
         let centerY = l.standY - imageMaxH / 2
         let heroImage = UIImage(named: asset)
 
-        // 步伐幅度压小、节奏放慢，靠位移和起伏表达走路，不再切换走路贴图
-        let stepBob: CGFloat = model.walking ? (model.stepPhase == 0 ? 0 : -3.0) : 0
-        let stepSquash: CGFloat = model.walking ? (model.stepPhase == 0 ? 1.012 : 0.990) : 1
-        let stepSway: CGFloat = model.walking ? (model.stepPhase == 0 ? -1.6 : 1.6) : 0
+        // 骨骼自己会呼吸、迈步；整图那套补间只在非骨骼模式生效
+        let stepBob: CGFloat = rigActive ? 0 : (model.walking ? (model.stepPhase == 0 ? 0 : -3.0) : 0)
+        let stepSquash: CGFloat = rigActive ? 1 : (model.walking ? (model.stepPhase == 0 ? 1.012 : 0.990) : 1)
+        let stepSway: CGFloat = rigActive ? 0 : (model.walking ? (model.stepPhase == 0 ? -1.6 : 1.6) : 0)
         let squash = model.stretch * stepSquash
-        let breath: CGFloat = breathing ? 1.02 : 1.0
+        let breath: CGFloat = rigActive ? 1.0 : (breathing ? 1.02 : 1.0)
         let scaleY = squash * breath
         let scaleX = 1 / max(0.82, squash)
-        let walkLean = model.walking
+        let walkLean = (model.walking && !rigActive)
             ? Double(model.facing) * 0.8 + (model.stepPhase == 0 ? -0.7 : 0.7)
             : 0
-        let idleSway = model.walking ? 0 : (swaying ? 1.1 : -1.1)
+        let idleSway: CGFloat = (model.walking || rigActive) ? 0 : (swaying ? 1.1 : -1.1)
         let lean = walkLean + idleSway
 
         // 离地越高，贴地影越小越淡；另一层软影负责“阳光/灯光把影子拉出去”的方向感
@@ -1234,7 +1240,18 @@ struct PetRoomView: View {
             }
 
             Group {
-                if let heroImage {
+                if rigActive {
+                    PetRigView(
+                        base: base,
+                        mood: mood,
+                        walking: model.walking,
+                        facing: model.facing,
+                        lift: model.lift,
+                        patAt: rigPatAt,
+                        height: imageMaxH
+                    )
+                    .frame(width: imageMaxW, height: imageMaxH, alignment: .bottom)
+                } else if let heroImage {
                     GroundedSprite(
                         image: heroImage,
                         maxWidth: imageMaxW,
@@ -1255,7 +1272,10 @@ struct PetRoomView: View {
             .animation(.easeInOut(duration: 0.26), value: model.stepPhase)
             .animation(.easeInOut(duration: 0.2), value: model.sleeping)
             .contentShape(Rectangle())
-            .onTapGesture { onTapHero() }
+            .onTapGesture {
+                rigPatAt = Date().timeIntervalSinceReferenceDate
+                onTapHero()
+            }
             .simultaneousGesture(
                 LongPressGesture(minimumDuration: 0.45)
                     .onEnded { _ in onLongPressHero() }
