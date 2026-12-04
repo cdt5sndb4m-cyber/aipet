@@ -247,7 +247,7 @@ final class PetRoomModel: ObservableObject {
     func celebrate() {
         burst("🎉")
         Task { @MainActor [weak self] in
-            _ = await self.hop(times: 3)
+            _ = await self?.hop(times: 3)
         }
     }
 
