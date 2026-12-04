@@ -21,6 +21,8 @@ struct ContentView: View {
     @State private var showTalkMenu = false
     @State private var dossierID: String?
     @State private var showTown = false
+    /// nil = 在我家；有值 = 正在这个角色自己家串门
+    @State private var visitingID: String?
     @State private var activeEvent: PetEvent?
     @State private var eventDoneToday = JourneyStore.hasEventToday()
     @State private var newStage: PetStage?
@@ -40,21 +42,37 @@ struct ContentView: View {
         return state.mood(state.selectedID)
     }
 
+    /// 房间只画当前串门的这一个；群聊等别处仍然可以有自己的名单
+    private var roomState: PetState {
+        guard let visitingID else { return state }
+        var solo = state
+        solo.selectedID = visitingID
+        solo.lineup = [visitingID]
+        return solo
+    }
+
     var body: some View {
         ZStack {
             PetTheme.background.ignoresSafeArea()
 
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 16) {
-                    header
-                    petRoom
-                    townBanner
-                    journeyCard
-                    interactionBar
-                    bubble
-                    briefingCard
-                    crewPicker
-                    actions
+                    if visitingID == nil {
+                        myHomeHeader
+                        myHomeStage
+                        townBanner
+                        myHomeHouses
+                        myHomeActions
+                    } else {
+                        header
+                        petRoom
+                        townBanner
+                        journeyCard
+                        interactionBar
+                        bubble
+                        briefingCard
+                        actions
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
@@ -94,18 +112,16 @@ struct ContentView: View {
         }
         .task {
             await bootstrap()
-            checkAnniversary()
             eventDoneToday = JourneyStore.hasEventToday()
             if !state.briefing.isFresh {
                 // 打开 App 先安静取一条，不打扰
                 await refreshBriefing()
             }
-            if !eventDoneToday {
-                // 等她安顿下来，再让今天的小事发生
+            if !eventDoneToday, visitingID != nil {
+                // 在她家安顿下来，再让今天的小事发生；我家里不弹她的事
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
-                if !didOfferEvent, activeEvent == nil, !showCare, !showEditor {
-                    didOfferEvent = true
-                    activeEvent = JourneyStore.todaysEvent()
+                if visitingID != nil {
+                    maybeOfferDailyEvent()
                 }
             }
         }
@@ -143,7 +159,7 @@ struct ContentView: View {
         .fullScreenCover(isPresented: $showTown) {
             TownMapView(state: state, care: $care, pixel: state.pixelMode,
                         onSelect: { id in
-                            switchHero(id)
+                            enterHome(id)
                             showTown = false
                         },
                         onClose: { showTown = false })
@@ -157,7 +173,7 @@ struct ContentView: View {
         }
         .onAppear {
             shaker.start()
-            room.start()
+            if visitingID != nil { room.start() }
         }
         .onDisappear {
             shaker.stop()
@@ -204,10 +220,253 @@ struct ContentView: View {
         }
     }
 
+    // MARK: - 我家
+
+    private var homeIsNight: Bool {
+        let hour = Calendar.current.component(.hour, from: .now)
+        return hour >= 22 || hour < 6
+    }
+
+    private var homeTemperature: String? {
+        guard let low = state.briefing.tempLow, let high = state.briefing.tempHigh else { return nil }
+        return "\(low)° ~ \(high)°"
+    }
+
+    private var myHomeHeader: some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("我家")
+                    .font(.title2.bold())
+                    .foregroundStyle(PetTheme.deep)
+                Text("海湾小镇 · 她们都回自己家了")
+                    .font(.caption)
+                    .foregroundStyle(PetTheme.deep.opacity(0.55))
+            }
+
+            Spacer()
+
+            Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                showCare = true
+            } label: {
+                HStack(spacing: 3) {
+                    Text("🪙").font(.system(size: 11))
+                    Text("\(care.coins)")
+                        .font(.system(size: 12, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(PetTheme.deep.opacity(0.75))
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(.white.opacity(0.78)))
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.8)) {
+                    state = PetStore.update { $0.pixelMode.toggle() }
+                }
+            } label: {
+                Image(systemName: "square.grid.3x3.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(state.pixelMode ? PetTheme.mid : PetTheme.mid.opacity(0.35))
+                    .padding(7)
+                    .background(Circle().fill(.white.opacity(state.pixelMode ? 0.95 : 0.6)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(state.pixelMode ? "换回精细立绘" : "切换像素小人"))
+
+            Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                showPhone = true
+            } label: {
+                Image(systemName: "iphone")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(PetTheme.mid.opacity(0.8))
+                    .padding(7)
+                    .background(Circle().fill(.white.opacity(0.78)))
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                soundOn.toggle()
+                SoundPlayer.shared.isEnabled = soundOn
+                if soundOn { SoundPlayer.shared.play("pop") }
+            } label: {
+                Image(systemName: soundOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(PetTheme.mid.opacity(0.75))
+                    .padding(7)
+                    .background(Circle().fill(.white.opacity(0.7)))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    /// 我家：没有角色，只有一间安静的屋子和去小镇的门
+    private var myHomeStage: some View {
+        GeometryReader { geo in
+            let l = RoomLayout(size: geo.size)
+            ZStack {
+                RoomBackdrop(
+                    layout: l,
+                    isNight: homeIsNight,
+                    bedX: 0.12,
+                    weatherEmoji: state.briefing.weatherEmoji,
+                    temperature: homeTemperature,
+                    plantWater: 0
+                )
+                .allowsHitTesting(false)
+
+                VStack(spacing: 5) {
+                    Text("家里很安静")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(PetTheme.deep.opacity(0.78))
+                    Text("她们都在自己家，想见谁就去谁家")
+                        .font(.system(size: 10))
+                        .foregroundStyle(PetTheme.deep.opacity(0.50))
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(.white.opacity(homeIsNight ? 0.64 : 0.78))
+                )
+                .position(x: l.w / 2, y: l.floorY * 0.42)
+
+                Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    showTown = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "map.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text("去小镇串门")
+                            .font(.system(size: 12, weight: .semibold))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 9)
+                    .background(Capsule().fill(PetTheme.mid))
+                    .shadow(color: PetTheme.mid.opacity(0.24), radius: 8, y: 3)
+                }
+                .buttonStyle(.plain)
+                .position(x: l.w / 2, y: l.standY + 42)
+            }
+        }
+        .frame(height: 352)
+        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .strokeBorder(.white.opacity(homeIsNight ? 0.10 : 0.55), lineWidth: 1.5)
+        )
+        .shadow(color: PetTheme.mid.opacity(homeIsNight ? 0.28 : 0.16), radius: 26, y: 14)
+    }
+
+    /// 每个角色自己住一栋；这里只列门牌，不把她拉到我家来
+    private var myHomeHouses: some View {
+        let residents = CharacterCatalog.all.filter { !$0.locked }
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("她们的家")
+                    .font(.headline)
+                    .foregroundStyle(PetTheme.deep)
+                Text("一个人住")
+                    .font(.system(size: 10))
+                    .foregroundStyle(PetTheme.deep.opacity(0.42))
+                Spacer()
+                Button("小镇地图") {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    showTown = true
+                }
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(PetTheme.mid)
+            }
+
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible(), spacing: 10),
+                    GridItem(.flexible(), spacing: 10)
+                ],
+                spacing: 10
+            ) {
+                ForEach(residents) { profile in
+                    Button {
+                        enterHome(profile.id)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(state.pixelMode
+                                  ? profile.pixelBodyName(skin: state.skins[profile.id])
+                                  : profile.asset(for: .idle, skin: state.skins[profile.id]))
+                                .resizable()
+                                .interpolation(state.pixelMode ? .none : .high)
+                                .scaledToFit()
+                                .frame(width: 38, height: 46)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(state.name(of: profile.id))
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(PetTheme.deep)
+                                Text("去她家")
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(PetTheme.deep.opacity(0.42))
+                            }
+                            .lineLimit(1)
+
+                            Spacer(minLength: 2)
+
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(PetTheme.deep.opacity(0.22))
+                        }
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 7)
+                        .background(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .fill(.white.opacity(0.68))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .stroke(profile.tint.opacity(0.16), lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var myHomeActions: some View {
+        HStack(spacing: 8) {
+            ActionButton(title: "小镇", icon: "map.fill") {
+                showTown = true
+            }
+            ActionButton(title: "手机", icon: "iphone") {
+                showPhone = true
+            }
+            ActionButton(title: "小屋", icon: "storefront.fill") {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                showCare = true
+            }
+        }
+    }
+
     // MARK: - 顶部
 
     private var header: some View {
         HStack(alignment: .center) {
+            Button {
+                goHome()
+            } label: {
+                Image(systemName: "house.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(PetTheme.mid.opacity(0.8))
+                    .padding(7)
+                    .background(Circle().fill(.white.opacity(0.78)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("回我家"))
+
             Button {
                 openEditor()
             } label: {
@@ -288,12 +547,6 @@ struct ContentView: View {
             }
             .buttonStyle(.plain)
 
-            Text(heroMood.label)
-                .font(.caption.bold())
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Capsule().fill(.white.opacity(0.7)))
-                .foregroundStyle(PetTheme.mid)
         }
     }
 
@@ -301,13 +554,13 @@ struct ContentView: View {
 
     private var petRoom: some View {
         PetRoomView(
-            state: state,
+            state: roomState,
             heroMood: heroMood,
             pixel: state.pixelMode,
-            heroName: state.heroName,
+            heroName: roomState.heroName,
             model: room,
             onTapHero: { patHero() },
-            onTapPartner: { id in switchHero(id) },
+            onTapPartner: { id in enterHome(id) },
             onTapFloor: { unit in
                 room.walkTo(unit)
             },
@@ -488,114 +741,6 @@ struct ContentView: View {
         )
     }
 
-    // MARK: - 角色选择
-
-    private var crewPicker: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("出场角色")
-                    .font(.caption.bold())
-                    .foregroundStyle(PetTheme.deep.opacity(0.6))
-                Spacer()
-                Text("阵容 \(state.lineup.count)/\(PetState.maxLineup) · 点立绘换主位")
-                    .font(.system(size: 10))
-                    .foregroundStyle(PetTheme.deep.opacity(0.4))
-            }
-
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 80), spacing: 10)], spacing: 12) {
-                ForEach(CharacterCatalog.all) { profile in
-                    characterThumb(profile)
-                }
-            }
-        }
-        .padding(.vertical, 4)
-    }
-
-    private func characterThumb(_ profile: CharacterProfile) -> some View {
-        let isHero = state.selectedID == profile.id
-        let inLineup = state.lineup.contains(profile.id)
-        let locked = profile.locked
-
-        return VStack(spacing: 5) {
-            Button {
-                guard !locked else {
-                    showToast("小豆还在做动作，先锁着")
-                    return
-                }
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                switchHero(profile.id)
-            } label: {
-                ZStack(alignment: .topTrailing) {
-                    Image(state.pixelMode
-                          ? profile.pixelBodyName(skin: state.skins[profile.id])
-                          : profile.asset(for: .idle, skin: state.skins[profile.id]))
-                        .resizable()
-                        .interpolation(state.pixelMode ? .none : .medium)
-                        .scaledToFit()
-                        .frame(height: 56)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 7)
-                        .opacity(locked ? 0.4 : 1)
-                        .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(.white.opacity(isHero ? 0.95 : 0.5))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .stroke(isHero ? profile.tint : Color.clear, lineWidth: isHero ? 2 : 0)
-                        )
-
-                    if locked {
-                        Image(systemName: "lock.fill")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(4)
-                            .background(Circle().fill(Color.gray.opacity(0.7)))
-                            .padding(4)
-                    } else if isHero {
-                        Text("主位")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(profile.tint))
-                            .padding(4)
-                    }
-                }
-            }
-            .buttonStyle(.plain)
-
-            Text(state.name(of: profile.id))
-                .font(.system(size: 11, weight: isHero ? .bold : .regular))
-                .foregroundStyle(PetTheme.deep.opacity(isHero ? 0.92 : 0.55))
-                .lineLimit(1)
-
-            Button {
-                guard !locked else { return }
-                UIImpactFeedbackGenerator(style: .soft).impactOccurred()
-                if !inLineup && state.lineup.count >= PetState.maxLineup {
-                    showToast("阵容满了，先移出一位")
-                    return
-                }
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
-                    state = PetStore.update { $0.toggleLineup(profile.id) }
-                }
-                if activity != nil { Task { await restartCompanion() } }
-            } label: {
-                Text(locked ? "未解锁" : (inLineup ? "已加入" : "＋加入"))
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(locked ? Color.gray : (inLineup ? profile.tint : PetTheme.deep.opacity(0.5)))
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(.white.opacity(inLineup ? 0.95 : 0.55)))
-                    .overlay(Capsule().stroke(inLineup ? profile.tint.opacity(0.5) : Color.clear, lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-            .disabled(locked)
-        }
-        .frame(width: 80)
-    }
-
     // MARK: - 小镇入口
 
     private var townBanner: some View {
@@ -739,6 +884,12 @@ struct ContentView: View {
         } else {
             activeEvent = JourneyStore.todaysEvent()
         }
+    }
+
+    private func maybeOfferDailyEvent() {
+        guard !eventDoneToday, !didOfferEvent, activeEvent == nil, !showCare, !showEditor else { return }
+        didOfferEvent = true
+        activeEvent = JourneyStore.todaysEvent()
     }
 
     private func resolveEvent(_ event: PetEvent, _ choice: PetEventChoice) {
@@ -1012,6 +1163,9 @@ struct ContentView: View {
     /// 组件的深链接统一在这里分发
     @MainActor
     private func handle(_ action: PetDeepLink.Action) {
+        if visitingID == nil {
+            enterHome(state.selectedID)
+        }
         switch action {
         case .feed:
             feedHero()
@@ -1027,19 +1181,36 @@ struct ContentView: View {
         showEditor = true
     }
 
-    /// 换主位：阵容置顶 + 导演跟着换 + 房间重新巡游 + 灵动岛重启
-    private func switchHero(_ id: String) {
-        guard id != state.selectedID else { return }
+    /// 去她自己的家：只带她一个人，不把别人也搬进来
+    private func enterHome(_ id: String) {
+        guard CharacterCatalog.profile(id) != nil else { return }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-            state = PetStore.update { $0.focus(id) }
+        state = PetStore.update { current in
+            current.focus(id)
         }
+        withAnimation(.easeOut(duration: 0.2)) { visitingID = id }
         room.reset()
+        checkAnniversary()
+        if !eventDoneToday {
+            Task {
+                try? await Task.sleep(nanoseconds: 1_400_000_000)
+                guard visitingID == id else { return }
+                maybeOfferDailyEvent()
+            }
+        }
         PetDirector.shared.sync(state)
         if activity != nil {
             Task { await restartCompanion() }
         }
-        showToast("换到 \(state.name(of: id)) 了")
+    }
+
+    /// 从她家回我家；房间里不留下任何角色
+    private func goHome() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        showTalkMenu = false
+        dossierID = nil
+        room.stop()
+        withAnimation(.easeInOut(duration: 0.2)) { visitingID = nil }
     }
 
     private func showToast(_ text: String) {
