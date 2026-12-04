@@ -395,14 +395,18 @@ final class PetRoomModel: ObservableObject {
                 await dozeOff()
             } else if roll < 74 {
                 await greet()
-            } else if roll < 80 {
+            } else if roll < 79 {
                 await readAlone()
-            } else if roll < 86 {
+            } else if roll < 84 {
                 await watchView()
-            } else if roll < 92 {
+            } else if roll < 88 {
                 await balconyMoment()
-            } else if roll < 96 {
+            } else if roll < 92 {
                 await sofaMoment()
+            } else if roll < 95 {
+                await cookMoment()
+            } else if roll < 98 {
+                await washMoment()
             } else {
                 await wander(fast: true)
             }
@@ -506,6 +510,32 @@ final class PetRoomModel: ObservableObject {
         burst("🛋")
         withAnimation(.easeInOut(duration: 0.2)) { prop = .heart }
         guard await pause(3.4) else { return }
+        withAnimation(.easeInOut(duration: 0.2)) { prop = .none }
+        status = "在发呆"
+    }
+
+    /// 自己去厨房弄点吃的
+    private func cookMoment() async {
+        status = "去厨房"
+        guard await walk(to: 0.84, fast: false) else { return }
+        facing = 1
+        status = "在厨房弄吃的"
+        burst("🍳")
+        withAnimation(.easeInOut(duration: 0.2)) { prop = .steam }
+        guard await pause(3.8) else { return }
+        withAnimation(.easeInOut(duration: 0.2)) { prop = .none }
+        status = "在发呆"
+    }
+
+    /// 自己去洗漱台洗把脸
+    private func washMoment() async {
+        status = "去洗漱台"
+        guard await walk(to: 0.09, fast: false) else { return }
+        facing = 1
+        status = "在洗漱"
+        burst("💧")
+        withAnimation(.easeInOut(duration: 0.2)) { prop = .steam }
+        guard await pause(3.2) else { return }
         withAnimation(.easeInOut(duration: 0.2)) { prop = .none }
         status = "在发呆"
     }
@@ -675,6 +705,54 @@ final class PetRoomModel: ObservableObject {
                 self.moodOverride = nil
             }
             self.status = "在发呆"
+        }
+    }
+
+    /// 点洗漱台：洗把脸
+    func washUp() {
+        begin { [weak self] in
+            guard let self else { return }
+            self.status = "去洗漱台"
+            self.say(["洗把脸清醒一下。", "水有点凉。"].randomElement() ?? "洗漱一下。")
+            guard await self.walk(to: 0.09, fast: false) else { return }
+            self.facing = 1
+            self.status = "在洗漱"
+            withAnimation(.easeInOut(duration: 0.2)) {
+                self.moodOverride = .happy
+                self.prop = .steam
+            }
+            self.burst("💧")
+            guard await self.pause(3.4) else { return }
+            withAnimation(.easeInOut(duration: 0.2)) {
+                self.prop = .none
+                self.moodOverride = nil
+            }
+            self.status = "在发呆"
+        }
+    }
+
+    /// 点厨房：做点热的
+    func cook() {
+        begin { [weak self] in
+            guard let self else { return }
+            self.status = "去厨房"
+            self.say(["煮点热的。", "今天做个简单的。"].randomElement() ?? "做饭啦。")
+            guard await self.walk(to: 0.84, fast: false) else { return }
+            self.facing = 1
+            self.status = "在做饭"
+            withAnimation(.easeInOut(duration: 0.2)) {
+                self.moodOverride = .happy
+                self.prop = .steam
+            }
+            self.burst("🍳")
+            guard await self.pause(4.2) else { return }
+            withAnimation(.easeInOut(duration: 0.2)) {
+                self.prop = .none
+                self.moodOverride = nil
+            }
+            self.status = "做好啦"
+            self.say("闻起来还不错。")
+            _ = await self.pause(1.1)
         }
     }
 
@@ -1172,12 +1250,14 @@ struct PetRoomView: View {
 
             bedTap(layout)
             plantTap(layout)
+            bathroomTap(layout)
             windowTap(layout)
             balconyTap(layout)
             shelfTap(layout)
             clockTap(layout)
             sofaTap(layout)
             tvTap(layout)
+            kitchenTap(layout)
             diningTap(layout)
             deskTap(layout)
             entryTap(layout)
@@ -1255,6 +1335,30 @@ struct PetRoomView: View {
                 if !model.sleeping { onRoomMoment("绿植") }
             }
             .position(x: l.w * 0.04, y: l.standY + 2)
+    }
+
+    /// 点洗漱台：走过去洗把脸
+    private func bathroomTap(_ l: RoomLayout) -> some View {
+        Color.clear
+            .frame(width: 74, height: 94)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                model.washUp()
+                onRoomMoment("洗漱台")
+            }
+            .position(x: l.w * 0.105, y: l.floorY - 80)
+    }
+
+    /// 点厨房：去灶台边弄点吃的
+    private func kitchenTap(_ l: RoomLayout) -> some View {
+        Color.clear
+            .frame(width: 80, height: 78)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                model.cook()
+                onRoomMoment("厨房")
+            }
+            .position(x: l.w * 0.845, y: l.floorY - 42)
     }
 
     /// 点窗户：走到窗边看今天的天气
