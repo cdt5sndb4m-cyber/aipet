@@ -38,6 +38,6 @@ struct PetAvatar: View {
                 guard animated else { return }
                 floating = true
             }
-            .accessibilityLabel(Text("桌宠"))
+            .accessibilityLabel(Text("AI娘"))
     }
 }

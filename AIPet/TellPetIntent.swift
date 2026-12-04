@@ -5,7 +5,7 @@ import Foundation
 /// 快捷指令入口：把任何 App 里的一句话、一条标题、一个数字丢给她念出来。
 /// 会写进播报卡，并顺手更新正在跑的实时活动。
 struct TellPetIntent: AppIntent {
-    static var title: LocalizedStringResource = "告诉桌宠一句话"
+    static var title: LocalizedStringResource = "跟AI娘说句话"
     static var description = IntentDescription("把一句话写进她的播报里，顺便刷新灵动岛。")
 
     @Parameter(title: "要说的话")

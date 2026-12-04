@@ -48,7 +48,7 @@ struct PetHomeWidget: Widget {
                     PetTheme.cardGradient
                 }
         }
-        .configurationDisplayName("AI 桌宠")
+        .configurationDisplayName("AI娘")
         .description("把 AI 娘放到桌面，随时投喂和摸摸。")
         .supportedFamilies([.systemSmall, .systemMedium])
     }

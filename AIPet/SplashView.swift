@@ -23,14 +23,14 @@ struct SplashView: View {
                     Text(profile?.name ?? "小鲸")
                         .font(.title.bold())
                         .foregroundStyle(PetTheme.deep)
-                    Text(profile?.subtitle ?? "AI 桌宠")
+                    Text(profile?.subtitle ?? "AI娘")
                         .font(.caption)
                         .foregroundStyle(PetTheme.deep.opacity(0.5))
                 }
 
                 Spacer()
 
-                Text("AI 桌宠")
+                Text("AI娘")
                     .font(.system(size: 11, weight: .medium))
                     .tracking(3)
                     .foregroundStyle(PetTheme.deep.opacity(0.35))

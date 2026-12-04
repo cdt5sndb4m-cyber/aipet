@@ -153,7 +153,7 @@ struct PetGreetingBanner: View {
     }
 
     private var roleTag: String {
-        profile?.roleTag ?? "AI 桌宠"
+        profile?.roleTag ?? "AI娘"
     }
 
     private static let dayFormatter: DateFormatter = {

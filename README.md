@@ -29,7 +29,8 @@ AIPet/
 ├── project.yml                 XcodeGen 工程描述
 ├── Assets.xcassets/            九位角色的立绘、姿态、表情与像素小人 + AppIcon
 ├── Shared/                     两个 target 都编译这一份
-│   ├── Characters.swift        角色名册：id / 名字 / 人设 / 主题色
+│   ├── Characters.swift        角色名册：id / 名字 / 副标题 / 主题色
+│   ├── Personas.swift          九位角色的性格设定（聊天用的 system prompt）
 │   ├── PetSkin.swift           皮肤：默认造型 / 旧版女仆，资源前缀
 │   ├── PetModel.swift          角色养成数据 + 全局状态 + 存档兼容
 │   ├── PetCare.swift           养成：商店 / 每日任务 / 每日心愿 / 签到 / 成就 / 清洁度
@@ -41,6 +42,11 @@ AIPet/
 ├── AIPet/                      主 App
 │   ├── AIPetApp.swift
 │   ├── ContentView.swift       房间 / 播报 / 阵容 / 成长卡 / 互动
+│   ├── ChatView.swift          聊天页：气泡、流式回复、输入栏
+│   ├── ModelSettingsView.swift 模型设置：服务商、Key、温度、测试连接
+│   ├── LLMConfig.swift         服务商预设 + Keychain + 配置存取
+│   ├── LLMClient.swift         OpenAI 兼容客户端（SSE 流式）
+│   ├── ChatStore.swift         按角色存会话（Application Support/AIChats）
 │   ├── JourneyView.swift       首页成长卡、阶段进阶页、今日小事
 │   ├── CareCenterView.swift    养成小屋：商店 / 任务 / 猜拳 / 成就 / 日记
 │   ├── PetRoomView.swift       房间舞台 + 自主行为编排（走、跑、吃、睡、被拎起）
@@ -242,17 +248,37 @@ static let fallbackCoordinate = CLLocationCoordinate2D(latitude: 31.2304, longit
 static let watchlist = ["sh000001", "sz399001"]                                              // sh/sz + 代码
 ```
 
+## 接大模型聊天
+
+右上角气泡图标进聊天页，每个角色一套独立会话。走 OpenAI 兼容的 `/chat/completions`，流式输出。
+
+**第一次用**：聊天页右上角 ⋯ →「模型设置」→ 选服务商 → 填 Key →「测试连接」通过后保存。
+
+| 服务商 | Base URL | 默认模型 |
+|---|---|---|
+| DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` |
+| Kimi | `https://api.moonshot.cn/v1` | `kimi-latest` |
+| 豆包 | `https://ark.cn-beijing.volces.com/api/v3` | 填方舟接入点 ID（`ep-` 开头） |
+| 智谱 | `https://open.bigmodel.cn/api/paas/v4` | `glm-4-flash` |
+| 自定义 | 自己填 | 自己填 |
+
+- API Key 存在系统钥匙串（service `com.example.aipet.llm`），不进 UserDefaults，不上传。
+- 会话落盘在 `Application Support/AIChats/{角色 id}.json`，每个角色留最近 80 条，菜单里可清空。
+- 人设写在 `Shared/Personas.swift`：身份、脾气、说话方式、怎么称呼你；拼 system prompt 时再加六条约束（口语、1～3 句、不出戏、不自称 AI、不编技术细节、不涉及色情与真人攻击）。
+- 流式回复可中途停止；报错会在输入框上方显示接口返回的原文（截断到 160 字）。
+- 温度默认 0.8，设置页可调 0～1.5。
+
 ## 快捷指令：把任何文字写进播报
 
-工程里有一个 App Intent「告诉桌宠一句话」（`AIPet/TellPetIntent.swift`），参数是「要说的话」和可选的「谁来说」（小鲸 / 小格 / 小千 / 小双 / 小克 / 小G / 小月 / 小谱 / 小豆，留空就用当前 C 位）。
+工程里有一个 App Intent「跟AI娘说句话」（`AIPet/TellPetIntent.swift`），参数是「要说的话」和可选的「谁来说」（小鲸 / 小格 / 小千 / 小双 / 小克 / 小G / 小月 / 小谱 / 小豆，留空就用当前 C 位）。
 
-在「快捷指令」App 里新建一条，搜「告诉桌宠」，把上游 App 的输出接到「要说的话」上就行。运行后：
+在「快捷指令」App 里新建一条，搜「跟AI娘」，把上游 App 的输出接到「要说的话」上就行。运行后：
 
 - 这句话会写进播报卡片，说话人换成你指定的角色；
 - 如果正在陪伴，会同时更新灵动岛上的那行字；
 - 执行完会回一句「小鲸：……」确认。
 
-于是任何能进快捷指令的东西都能联动：别的 App 的分享动作、剪贴板、RSS、日历下个日程、健康步数、电费账单截图 OCR……iOS 读不到别的 App 内部数据，但只要能变成文字，就能写进她的播报卡。定时播报也可以这么搭：个人自动化 → 每个整点 → 运行一条抓天气/股价的快捷指令 → 最后一环接「告诉桌宠一句话」。
+于是任何能进快捷指令的东西都能联动：别的 App 的分享动作、剪贴板、RSS、日历下个日程、健康步数、电费账单截图 OCR……iOS 读不到别的 App 内部数据，但只要能变成文字，就能写进她的播报卡。定时播报也可以这么搭：个人自动化 → 每个整点 → 运行一条抓天气/股价的快捷指令 → 最后一环接「跟AI娘说句话」。
 
 ## 自用要知道的四件事
 
