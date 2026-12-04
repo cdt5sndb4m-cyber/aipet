@@ -138,10 +138,10 @@ struct GroupChatView: View {
             Image(systemName: "person.3.fill")
                 .font(.system(size: 30))
                 .foregroundStyle(PetTheme.mid.opacity(0.35))
-            Text("大家都在客厅")
+            Text("群里还没人说话")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(PetTheme.deep.opacity(0.7))
-            Text("说句话，会有人接的。")
+            Text("她们各自在家，这个群是临时凑的。")
                 .font(.system(size: 12))
                 .foregroundStyle(PetTheme.deep.opacity(0.45))
         }

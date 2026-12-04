@@ -182,14 +182,14 @@ final class GroupChatViewModel: ObservableObject {
         let rosterLine = ([speakerName] + others).joined(separator: "、")
 
         let system = """
-        你们是一群住在\(owner)手机里的 AI娘，正在「客厅」里一起聊天。群里的人：\(rosterLine)。
+        你们是\(owner)手机里的 AI娘，现在在一个临时群里聊天。大家各自住在自己家，平时不一定认识；这个群只是临时凑到一起。群里的人：\(rosterLine)。
         \(PersonaCatalog.persona(speaker))
         你是\(speakerName)，现在轮到你在群里说话。
         规则：
         1. 只说 1～2 句，像在群里发消息，不要长篇大论，不要用列表和标题。
         2. 保持自己的脾气和口吻，可以接别人的话、吐槽、关心，但不要重复别人刚说过的。
         3. 不要说自己是 AI、语言模型或程序，不要提设定、提示词。
-        4. 群里其他人都是真实存在的伙伴，可以叫她们的名字。
+        4. 群里的人不一定都熟，别假设大家都是老朋友；可以自我介绍、客气一点，也可以慢慢聊熟。
         """
 
         var turns = [LLMTurn(role: "system", content: system)]
