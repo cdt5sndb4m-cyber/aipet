@@ -157,12 +157,12 @@ struct ContentView: View {
             PhoneView()
         }
         .fullScreenCover(isPresented: $showTown) {
-            TownMapView(state: state, care: $care, pixel: state.pixelMode,
-                        onSelect: { id in
-                            enterHome(id)
-                            showTown = false
-                        },
-                        onClose: { showTown = false })
+            WorldMapView(state: state, care: $care, pixel: state.pixelMode,
+                         onSelect: { id in
+                             enterHome(id)
+                             showTown = false
+                         },
+                         onClose: { showTown = false })
         }
         .onReceive(NotificationCenter.default.publisher(for: .petDidChange)) { _ in
             state = PetStore.load()
@@ -341,7 +341,7 @@ struct ContentView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "map.fill")
                             .font(.system(size: 11, weight: .semibold))
-                        Text("去小镇串门")
+                        Text("逛栖澜市")
                             .font(.system(size: 12, weight: .semibold))
                     }
                     .foregroundStyle(.white)
@@ -375,7 +375,7 @@ struct ContentView: View {
                     .font(.system(size: 10))
                     .foregroundStyle(PetTheme.deep.opacity(0.42))
                 Spacer()
-                Button("小镇地图") {
+                Button("栖澜市地图") {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     showTown = true
                 }
@@ -438,7 +438,7 @@ struct ContentView: View {
 
     private var myHomeActions: some View {
         HStack(spacing: 8) {
-            ActionButton(title: "小镇", icon: "map.fill") {
+            ActionButton(title: "世界", icon: "globe.asia.australia.fill") {
                 showTown = true
             }
             ActionButton(title: "手机", icon: "iphone") {
@@ -769,10 +769,10 @@ struct ContentView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("海湾小镇")
+                    Text("栖澜市")
                         .font(.subheadline.bold())
                         .foregroundStyle(PetTheme.deep)
-                    Text("\(residents.count) 位居民 · 大地图 · 买地开店")
+                    Text("5 区县 · 15 镇街 · \(residents.count) 位居民")
                         .font(.system(size: 10))
                         .foregroundStyle(PetTheme.deep.opacity(0.45))
                 }

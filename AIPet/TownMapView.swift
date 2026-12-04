@@ -471,6 +471,8 @@ struct TownMapView: View {
     let state: PetState
     @Binding var care: CareProgress
     let pixel: Bool
+    /// 从市/区县地图进来时的面包屑，如 ["栖澜市", "海湾区", "海湾小镇"]
+    var trail: [String] = []
     var onSelect: (String) -> Void
     var onClose: () -> Void
 
@@ -486,6 +488,14 @@ struct TownMapView: View {
 
     private var residentIDs: [String] {
         CharacterCatalog.all.filter { !$0.locked }.map(\.id)
+    }
+
+    private var subtitleLine: String {
+        let whereText = trail.dropLast().joined(separator: " / ")
+        if whereText.isEmpty {
+            return "\(residentIDs.count) 位居民 · 每人一个家 · \(weatherLine)"
+        }
+        return "\(whereText) · \(residentIDs.count) 位居民 · \(weatherLine)"
     }
 
     private var weatherLine: String {
@@ -615,7 +625,7 @@ struct TownMapView: View {
                 Text("海湾小镇")
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(PetTheme.deep)
-                Text("\(residentIDs.count) 位居民 · 每人一个家 · \(weatherLine)")
+                Text(subtitleLine)
                     .font(.system(size: 9.5, weight: .medium))
                     .foregroundStyle(PetTheme.deep.opacity(0.55))
             }
