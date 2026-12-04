@@ -449,9 +449,15 @@ final class PetRoomModel: ObservableObject {
     /// 点绿植：浇点水，绿植会一点点长大
     func waterPlant() {
         guard !sleeping else { return }
+        let before = plantWater
         plantWater = min(6, plantWater + 1)
-        burst("💧")
-        status = "给绿植浇了点水"
+        if before < 6, plantWater >= 6 {
+            burst("🌸")
+            status = "绿植开花啦"
+        } else {
+            burst("💧")
+            status = "给绿植浇了点水"
+        }
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 1_600_000_000)
             guard let self, !self.sleeping else { return }
@@ -883,11 +889,13 @@ struct PetRoomView: View {
                     isNight: model.isNight,
                     bedX: model.cushionX,
                     weatherEmoji: state.briefing.weatherEmoji,
-                    temperature: temperature
+                    temperature: temperature,
+                    plantWater: model.plantWater
                 )
                 .allowsHitTesting(false)
 
                 bedTap(layout)
+                plantTap(layout)
                 windowTap(layout)
                 shelfTap(layout)
                 clockTap(layout)
@@ -964,6 +972,18 @@ struct PetRoomView: View {
             .contentShape(Rectangle())
             .onTapGesture { model.sleep(); onRoomMoment("小窝") }
             .position(x: l.centerX(model.cushionX), y: l.standY - 26)
+    }
+
+    /// 点绿植：浇水，浇满六次会开花
+    private func plantTap(_ l: RoomLayout) -> some View {
+        Color.clear
+            .frame(width: 48, height: 62)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                model.waterPlant()
+                if !model.sleeping { onRoomMoment("绿植") }
+            }
+            .position(x: 26, y: l.standY - 31)
     }
 
     /// 点窗户：走到窗边看今天的天气
@@ -1232,7 +1252,7 @@ struct PetRoomView: View {
     }
 
     private var hint: some View {
-        Text("点地板走过来 · 点小窝/窗户/书架/挂钟 · 把她拖到家具上也会触发")
+        Text("点地板走过来 · 点小窝/窗户/书架/绿植 · 挂钟报时 · 拖到家具上也触发")
             .font(.system(size: 8))
             .foregroundStyle(model.isNight ? Color.white.opacity(0.45) : PetTheme.deep.opacity(0.35))
             .padding(10)

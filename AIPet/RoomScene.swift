@@ -135,6 +135,8 @@ struct RoomBackdrop: View {
     let bedX: CGFloat
     let weatherEmoji: String?
     let temperature: String?
+    /// 绿植浇水次数（0…6），浇满会开花
+    var plantWater: Int = 0
 
     private var p: RoomPalette { .of(isNight) }
 
@@ -149,6 +151,7 @@ struct RoomBackdrop: View {
             clock
             rug
             bed
+            plant
             lighting
         }
         .frame(width: layout.w, height: layout.h, alignment: .topLeading)
@@ -291,6 +294,12 @@ struct RoomBackdrop: View {
         .frame(width: width, height: height)
         .position(x: layout.w * 0.52, y: layout.floorY + 2 + height / 2)
         .shadow(color: .black.opacity(isNight ? 0.22 : 0.08), radius: 5, y: 2)
+    }
+
+    private var plant: some View {
+        RoomPlant(water: plantWater, night: isNight)
+            .frame(width: 34, height: 44)
+            .position(x: 26, y: layout.standY - 22)
     }
 
     private var bed: some View {
@@ -1033,5 +1042,94 @@ struct GroundedSprite: View {
             .interpolation(pixel ? .none : .high)
             .frame(width: width, height: height)
             .frame(width: maxWidth, height: maxHeight, alignment: .bottom)
+    }
+}
+
+
+// MARK: - 小盆栽
+
+/// 角落里的绿植：浇一次水长大一点，浇满六次会开一朵小花
+private struct RoomPlant: View {
+    let water: Int
+    let night: Bool
+
+    private var grow: CGFloat { 1 + CGFloat(min(water, 6)) * 0.055 }
+    private var leafTop: Color { night ? Color(red: 0.32, green: 0.50, blue: 0.40) : Color(red: 0.38, green: 0.64, blue: 0.44) }
+    private var leafBottom: Color { night ? Color(red: 0.20, green: 0.36, blue: 0.30) : Color(red: 0.22, green: 0.45, blue: 0.32) }
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Ellipse()
+                .fill(Color.black.opacity(night ? 0.26 : 0.13))
+                .frame(width: 22, height: 5)
+                .offset(y: 2)
+                .blur(radius: 1.4)
+
+            // 叶子：四片，围着盆口散开
+            ForEach(0..<4, id: \.self) { index in
+                let angles: [Double] = [-40, -13, 14, 42]
+                let offsets: [CGFloat] = [-8, -3, 3, 8]
+                Capsule()
+                    .fill(
+                        LinearGradient(
+                            colors: [leafTop, leafBottom],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .frame(width: 7.5, height: 21)
+                    .rotationEffect(.degrees(angles[index]), anchor: .bottom)
+                    .offset(x: offsets[index], y: -15)
+            }
+
+            if water >= 6 {
+                ZStack {
+                    ForEach(0..<5, id: \.self) { petal in
+                        Circle()
+                            .fill(Color(red: 0.96, green: 0.72, blue: 0.78))
+                            .frame(width: 5.5, height: 5.5)
+                            .offset(y: -3.6)
+                            .rotationEffect(.degrees(Double(petal) * 72))
+                    }
+                    Circle()
+                        .fill(Color(red: 0.98, green: 0.84, blue: 0.46))
+                        .frame(width: 4, height: 4)
+                }
+                .offset(y: -38)
+            }
+
+            RoundedRectangle(cornerRadius: 1.2, style: .continuous)
+                .fill(Color(red: 0.72, green: 0.46, blue: 0.36))
+                .frame(width: 25, height: 4)
+                .offset(y: -13)
+
+            RoomPotShape()
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color(red: 0.80, green: 0.52, blue: 0.40),
+                            Color(red: 0.66, green: 0.40, blue: 0.31)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(width: 24, height: 14)
+        }
+        .scaleEffect(grow, anchor: .bottom)
+    }
+}
+
+private struct RoomPotShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let topInset = rect.width * 0.05
+        let bottomInset = rect.width * 0.17
+        path.move(to: CGPoint(x: rect.minX + topInset, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX - topInset, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX - bottomInset, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX + bottomInset, y: rect.maxY))
+        path.closeSubpath()
+        return path
     }
 }
