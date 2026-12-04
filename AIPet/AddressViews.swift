@@ -141,7 +141,6 @@ struct AddressView: View {
     }
 
     @ViewBuilder
-    @ViewBuilder
     private var bondLine: some View {
         if let note = TownBond.note(characterID) {
             HStack(spacing: 5) {
@@ -156,6 +155,7 @@ struct AddressView: View {
         }
     }
 
+    @ViewBuilder
     private var nowPill: some View {
         let plan = DayPlanner.plan(for: characterID)
         let hour = Calendar.current.component(.hour, from: .now)
