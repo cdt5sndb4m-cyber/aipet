@@ -137,6 +137,7 @@ struct MapResident: Identifiable {
     var duration: Double = 2.4
     var bubble: String? = nil
     var activity: String = "发呆"
+    var atHome: Bool = false
     let seed: Double
 }
 
@@ -149,11 +150,15 @@ final class TownMapModel: ObservableObject {
     @Published var news = "海湾小镇的一天开始了"
     @Published var aiEnabled = false
     @Published var isThinking = false
+    @Published var reportDay: TownReportDay? = nil
+    @Published var showReport = false
 
     private(set) var blueprint: TownBlueprint = TownBlueprintCatalog.bayTown
     private var names: [String: String] = [:]
     private var weatherText = "晴"
     private var isVisiting = false
+    private var weather: TownWeather = .cloudy
+    private var sim: TownSimState = TownSimStore.load()
     private var loop: Task<Void, Never>?
     private var aiLoop: Task<Void, Never>?
     private var aiFailures = 0
@@ -161,6 +166,19 @@ final class TownMapModel: ObservableObject {
     /// 当前镇街的活动圈（相对地图坐标）
     private var zones: [CGRect] { blueprint.zones }
     private var zoneNames: [String] { blueprint.zoneNames }
+
+    /// 日程按区域序号落到当前镇街的活动圈；十五个镇街都是六块，编号对得上
+    private func zoneRect(_ zone: TownZone) -> CGRect {
+        zones.indices.contains(zone.rawValue) ? zones[zone.rawValue] : zone.rect
+    }
+
+    /// 居民家的位置：海湾小镇用镇上的门牌，其他镇街暂时没有家
+    private func homePoint(of id: String) -> CGPoint? {
+        if let pin = blueprint.homePins.first(where: { $0.id == id }) {
+            return CGPoint(x: pin.x, y: pin.y)
+        }
+        return blueprint.isBay ? TownHomes.home(of: id) : nil
+    }
 
     /// 切到另一个镇街时，换底图、换地块存档、清空旧居民。
     func configure(_ next: TownBlueprint) {
@@ -191,6 +209,7 @@ final class TownMapModel: ObservableObject {
 
     func statusText(_ id: String) -> String {
         guard let resident = residents.first(where: { $0.id == id }) else { return "在\(blueprint.name)" }
+        if resident.atHome { return "在家" }
         return "\(placeName(x: resident.x, y: resident.y)) · \(resident.activity)"
     }
 
@@ -204,20 +223,21 @@ final class TownMapModel: ObservableObject {
         self.names = names
         weatherText = weather
         isVisiting = visitors
+        self.weather = TownWeather.from(emoji: weather)
 
-        if residents.isEmpty {
-            residents = ids.enumerated().map { index, id in
-                let zone = zones[index % zones.count]
-                let spot = pickPoint(in: zone, avoiding: nil, seed: Double(index))
-                return MapResident(
-                    id: id,
-                    x: spot.x,
-                    y: spot.y,
-                    facing: spot.x > 0.5 ? -1 : 1,
-                    seed: Double.random(in: 0...100) + Double(index) * 13
-                )
-            }
+        sim = TownSimStore.load()
+        let firstOpen = sim.lastTick == nil
+        TownSimEngine.catchUp(&sim, weather: self.weather, names: names)
+        if firstOpen {
+            sim.lastReportDay = TownSimEngine.dayKey(.now)
+            TownSimStore.save(sim)
         }
+        syncResidents(ids: ids)
+        news = sim.events.last?.text ?? "\(blueprint.name)的一天开始了"
+        if !residents.isEmpty, residents.allSatisfy({ $0.atHome }) {
+            news = "夜深了，大家都回家了，镇上只剩路灯亮着"
+        }
+        prepareReport()
 
         loop?.cancel()
         loop = Task { @MainActor [weak self] in
@@ -234,6 +254,70 @@ final class TownMapModel: ObservableObject {
             startAI()
         }
     }
+
+    /// 按现在的日程把居民摆到该在的地方；在家的人先显示在家里
+    private func syncResidents(ids: [String]) {
+        if residents.isEmpty {
+            residents = ids.enumerated().map { index, id in
+                let block = TownSchedule.block(for: id, at: .now, weather: weather)
+                let seed = Double.random(in: 0...100) + Double(index) * 13
+                if let zone = block.zone {
+                    let spot = pickPoint(in: zoneRect(zone), avoiding: nil, seed: Double(index))
+                    return MapResident(id: id, x: Double(spot.x), y: Double(spot.y),
+                                       facing: spot.x > 0.5 ? -1 : 1,
+                                       activity: block.activity, atHome: false, seed: seed)
+                }
+                if let home = homePoint(of: id) {
+                    return MapResident(id: id, x: Double(home.x), y: Double(home.y),
+                                       facing: 1, activity: "在家", atHome: true, seed: seed)
+                }
+                let base = zones.first ?? TownZone.plaza.rect
+                let spot = pickPoint(in: base, avoiding: nil, seed: Double(index))
+                return MapResident(id: id, x: Double(spot.x), y: Double(spot.y),
+                                   facing: 1, activity: "在住处", atHome: false, seed: seed)
+            }
+        } else {
+            for index in residents.indices {
+                let id = residents[index].id
+                let block = TownSchedule.block(for: id, at: .now, weather: weather)
+                let home = homePoint(of: id)
+                residents[index].atHome = block.zone == nil && home != nil
+                residents[index].activity = block.zone == nil ? (home == nil ? "在住处" : "在家") : block.activity
+                if block.zone == nil {
+                    let base = zones.first ?? TownZone.plaza.rect
+                    let spot = home ?? CGPoint(x: base.midX, y: base.midY)
+                    residents[index].x = Double(spot.x)
+                    residents[index].y = Double(spot.y)
+                }
+            }
+        }
+    }
+
+    private func prepareReport() {
+        let today = TownSimEngine.dayKey(.now)
+        let day = TownSimEngine.recentDays(sim, count: 1).first
+        reportDay = day
+        showReport = sim.lastReportDay != today && !(day?.events.isEmpty ?? true)
+    }
+
+    func markReportSeen() {
+        sim.lastReportDay = TownSimEngine.dayKey(.now)
+        TownSimStore.save(sim)
+        showReport = false
+    }
+
+    /// 手动打开日报前，把最新的一份取出来
+    func refreshReportDay() {
+        reportDay = TownSimEngine.recentDays(sim, count: 1).first
+    }
+
+    /// 昨天及更早的日报，手机壳里回看用
+    func recentReports(count: Int = 7) -> [TownReportDay] {
+        TownSimEngine.recentDays(sim, count: count)
+    }
+
+    /// 你搬来第几天
+    var dayIndex: Int { sim.dayIndex }
 
     func stop() {
         loop?.cancel()
@@ -300,10 +384,44 @@ final class TownMapModel: ObservableObject {
     private func step() async {
         let idle = residents.indices.filter { !residents[$0].moving }
         guard let index = idle.randomElement() else { return }
-        guard Double.random(in: 0...1) < 0.7 else { return }
-        let zone = zones.randomElement() ?? zones[0]
-        let spot = pickPoint(in: zone, avoiding: index, seed: Double(index))
-        move(index, to: spot)
+
+        let id = residents[index].id
+        let block = TownSchedule.block(for: id, at: .now, weather: weather)
+        let home = homePoint(of: id)
+        residents[index].activity = block.zone == nil ? (home == nil ? "在住处" : "在家") : block.activity
+
+        guard let zone = block.zone else {
+            if !residents[index].atHome { goHome(index) }
+            return
+        }
+        residents[index].atHome = false
+
+        guard Double.random(in: 0...1) < 0.6 else { return }
+        let rect = zoneRect(zone)
+        // 在自己的区域里就就近晃，换时段了就跨区走过去
+        move(index, to: pickPoint(in: rect, avoiding: index, seed: Double(index)))
+    }
+
+    private func goHome(_ index: Int) {
+        guard residents.indices.contains(index) else { return }
+        let id = residents[index].id
+        let home = homePoint(of: id)
+        let base = zones.first ?? TownZone.plaza.rect
+        let target = home ?? CGPoint(x: base.midX, y: base.midY)
+        let close = hypot(residents[index].x - Double(target.x), residents[index].y - Double(target.y)) < 0.02
+        if close {
+            residents[index].activity = home == nil ? "在住处" : "在家"
+            if home != nil { residents[index].atHome = true }
+            return
+        }
+        move(index, to: target)
+        guard home != nil else { return }
+        let duration = residents[index].duration
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
+            guard let self, self.residents.indices.contains(index) else { return }
+            self.residents[index].atHome = true
+        }
     }
 
     private func move(_ index: Int, to target: CGPoint) {
@@ -543,10 +661,11 @@ struct TownMapView: View {
         let whereText = trail.dropLast().joined(separator: " / ")
         let tail = blueprint.isBay ? "每人一个家" : "从海湾小镇来串门"
         let facilityText = "\(TownFacilityCatalog.facilities(for: blueprint.regionID).count) 处设施"
+        let day = "第 \(town.dayIndex) 天"
         if whereText.isEmpty {
-            return "\(residentCountText) · \(facilityText) · \(tail) · \(weatherLine)"
+            return "\(day) · \(residentCountText) · \(facilityText) · \(tail) · \(weatherLine)"
         }
-        return "\(whereText) · \(residentCountText) · \(facilityText) · \(weatherLine)"
+        return "\(whereText) · \(day) · \(residentCountText) · \(facilityText) · \(tail) · \(weatherLine)"
     }
 
     private var weatherLine: String {
@@ -613,6 +732,13 @@ struct TownMapView: View {
                     lastZoom = zoom
                 }
                 startTown()
+                if town.showReport {
+                    town.markReportSeen()
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 600_000_000)
+                        sheet = .report
+                    }
+                }
             }
             .onDisappear { town.stop() }
         }
@@ -794,21 +920,34 @@ struct TownMapView: View {
         VStack(spacing: 6) {
             residentStrip
 
-            HStack(spacing: 6) {
-                if town.isThinking {
-                    ProgressView().controlSize(.mini)
-                    Text("居民正在想事情…")
-                } else {
-                    Image(systemName: "sparkles")
-                    Text(town.news)
-                        .lineLimit(1)
+            Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                town.refreshReportDay()
+                sheet = .report
+            } label: {
+                HStack(spacing: 6) {
+                    if town.isThinking {
+                        ProgressView().controlSize(.mini)
+                        Text("居民正在想事情…")
+                    } else {
+                        Image(systemName: "sparkles")
+                        Text(town.news)
+                            .lineLimit(1)
+                        Text("日报")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(PetTheme.mid)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(PetTheme.mid.opacity(0.12)))
+                    }
                 }
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(PetTheme.deep.opacity(0.72))
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(.white.opacity(0.78)))
             }
-            .font(.system(size: 10, weight: .medium))
-            .foregroundStyle(PetTheme.deep.opacity(0.72))
-            .padding(.horizontal, 11)
-            .padding(.vertical, 5)
-            .background(Capsule().fill(.white.opacity(0.78)))
+            .buttonStyle(.plain)
 
             HStack(spacing: 5) {
                 Image(systemName: "hand.draw")
@@ -1033,45 +1172,47 @@ struct TownMapView: View {
 
     private func residentLayer(width: CGFloat, height: CGFloat) -> some View {
         ForEach(town.residents) { resident in
-            Group {
-                if (region?.level ?? .town) == .town {
-                    // 镇/街道这一级只放小头像，在街区里走动；
-                    // 再往下到路、门牌、房间才看全身立绘。
-                    MapHeadFigure(
-                        asset: headAssetName(resident.id),
-                        name: state.name(of: resident.id),
-                        resident: resident,
-                        scale: zoom,
-                        onTap: {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            sheet = .resident(resident.id)
-                        },
-                        onLongPress: {
-                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                            withAnimation(.easeOut(duration: 0.18)) { dossierID = resident.id }
-                        }
-                    )
-                    .position(x: resident.x * width, y: resident.y * height - 18 * min(zoom, 1.8))
-                } else {
-                    MapFigure(
-                        asset: assetName(resident.id),
-                        name: state.name(of: resident.id),
-                        resident: resident,
-                        scale: zoom,
-                        pixel: pixel,
-                        onTap: {
-                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            sheet = .resident(resident.id)
-                        },
-                        onLongPress: {
-                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                            withAnimation(.easeOut(duration: 0.18)) { dossierID = resident.id }
-                        }
-                    )
-                    .position(x: resident.x * width, y: resident.y * height - 24 * zoom)
+            if !resident.atHome {
+                Group {
+                    if (region?.level ?? .town) == .town {
+                        // 镇/街道这一级只放小头像，在街区里走动；
+                        // 再往下到路、门牌、房间才看全身立绘。
+                        MapHeadFigure(
+                            asset: headAssetName(resident.id),
+                            name: state.name(of: resident.id),
+                            resident: resident,
+                            scale: zoom,
+                            onTap: {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                sheet = .resident(resident.id)
+                            },
+                            onLongPress: {
+                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                withAnimation(.easeOut(duration: 0.18)) { dossierID = resident.id }
+                            }
+                        )
+                        .position(x: resident.x * width, y: resident.y * height - 18 * min(zoom, 1.8))
+                    } else {
+                        MapFigure(
+                            asset: assetName(resident.id),
+                            name: state.name(of: resident.id),
+                            resident: resident,
+                            scale: zoom,
+                            pixel: pixel,
+                            onTap: {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                sheet = .resident(resident.id)
+                            },
+                            onLongPress: {
+                                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                                withAnimation(.easeOut(duration: 0.18)) { dossierID = resident.id }
+                            }
+                        )
+                        .position(x: resident.x * width, y: resident.y * height - 24 * zoom)
+                    }
                 }
+                .zIndex(10 + resident.y)
             }
-            .zIndex(10 + resident.y)
         }
     }
 
@@ -1110,6 +1251,10 @@ struct TownMapView: View {
             TownFacilityListView(townID: blueprint.regionID, townName: blueprint.name)
         case .settings:
             ModelSettingsView()
+        case .report:
+            TownReportCard(day: town.reportDay) {
+                sheet = nil
+            }
         }
     }
 
@@ -1123,6 +1268,7 @@ private enum TownSheet: Identifiable {
     case facility(String)
     case facilities
     case settings
+    case report
 
     var id: String {
         switch self {
@@ -1131,6 +1277,7 @@ private enum TownSheet: Identifiable {
         case .facility(let id): return "facility-\(id)"
         case .facilities: return "facilities"
         case .settings: return "settings"
+        case .report: return "report"
         }
     }
 }
