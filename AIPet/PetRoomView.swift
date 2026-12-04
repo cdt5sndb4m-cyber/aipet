@@ -47,6 +47,10 @@ final class PetRoomModel: ObservableObject {
     private var crowdTask: Task<Void, Never>?
     private var partnerIDs: [String] = []
 
+    /// 当前小时，用于房间挂钟和整点报时
+    @Published var hour = Calendar.current.component(.hour, from: Date())
+    private var clockTask: Task<Void, Never>?
+
     /// 小窝固定在地板左侧
     let cushionX: CGFloat = 0.12
 
@@ -61,6 +65,7 @@ final class PetRoomModel: ObservableObject {
 
     func start() {
         guard loop == nil else { return }
+        startClock()
         updateNight()
         status = "在发呆"
         loop = Task { @MainActor [weak self] in
@@ -386,6 +391,46 @@ final class PetRoomModel: ObservableObject {
         status = "在发呆"
     }
 
+    // MARK: 报时
+
+    private func startClock() {
+        guard clockTask == nil else { return }
+        clockTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 20_000_000_000)
+                self?.tickClock()
+            }
+        }
+    }
+
+    private func tickClock() {
+        let now = Calendar.current.component(.hour, from: Date())
+        guard now != hour else { return }
+        hour = now
+        announceHour(now)
+    }
+
+    /// 整点：抬头报个时，同伴也会跟着应一声
+    private func announceHour(_ hour: Int) {
+        guard !sleeping else { return }
+        let period: String
+        switch hour {
+        case 0..<5: period = "凌晨"
+        case 5..<8: period = "早上"
+        case 8..<11: period = "上午"
+        case 11..<13: period = "中午"
+        case 13..<18: period = "下午"
+        default: period = "晚上"
+        }
+        status = "\(period) \(hour) 点啦"
+        burst("🕒")
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 2_600_000_000)
+            guard let self, !self.sleeping else { return }
+            self.status = "在发呆"
+        }
+    }
+
     // MARK: 同伴（碰撞 + 自主小动作）
 
     /// 同步出场阵容，给新角色安排站位
@@ -689,6 +734,7 @@ struct PetRoomView: View {
                 backdrop(layout)
                 window(layout)
                 wallArt(layout)
+                clock(layout)
                 rug(layout)
                 plant(layout)
                 cushion(layout)
@@ -827,6 +873,37 @@ struct PetRoomView: View {
                     .strokeBorder(.white.opacity(model.isNight ? 0.25 : 0.7), lineWidth: 2)
             )
             .offset(x: l.w * 0.72, y: l.floorY * 0.16)
+    }
+
+    private func clock(_ l: RoomLayout) -> some View {
+        TimelineView(.periodic(from: .now, by: 20)) { context in
+            let comps = Calendar.current.dateComponents([.hour, .minute], from: context.date)
+            let hourAngle = Double((comps.hour ?? 0) % 12) * 30 + Double(comps.minute ?? 0) * 0.5
+            let minuteAngle = Double(comps.minute ?? 0) * 6
+
+            ZStack {
+                Circle().fill(.white.opacity(model.isNight ? 0.24 : 0.92))
+                Circle().strokeBorder(PetTheme.mid.opacity(0.30), lineWidth: 1.2)
+
+                Capsule()
+                    .fill(PetTheme.deep.opacity(0.72))
+                    .frame(width: 1.8, height: 10)
+                    .offset(y: -5)
+                    .rotationEffect(.degrees(hourAngle))
+
+                Capsule()
+                    .fill(PetTheme.deep.opacity(0.42))
+                    .frame(width: 1.3, height: 14)
+                    .offset(y: -7)
+                    .rotationEffect(.degrees(minuteAngle))
+
+                Circle()
+                    .fill(PetTheme.deep.opacity(0.80))
+                    .frame(width: 3)
+            }
+            .frame(width: 40, height: 40)
+        }
+        .position(x: l.w * 0.45, y: l.floorY * 0.30)
     }
 
     private func rug(_ l: RoomLayout) -> some View {
