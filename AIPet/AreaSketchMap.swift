@@ -6,13 +6,19 @@ struct AreaSketchMap: View {
     let blueprint: TownBlueprint
     let area: TownAreaLabel
     let buildings: [AreaBuilding]
+    let plots: [TownPlot]
     let residents: [MapResident]
     let state: PetState
     @Binding var selectedBuildingID: String?
     var onResident: (String) -> Void
+    var onPlot: (String) -> Void
 
     private var visibleBuildings: [AreaBuilding] {
         Array(buildings.prefix(9))
+    }
+
+    private var visiblePlots: [TownPlot] {
+        Array(plots.prefix(3))
     }
 
     private var visibleResidents: [MapResident] {
@@ -31,6 +37,10 @@ struct AreaSketchMap: View {
 
                 if !visibleResidents.isEmpty {
                     residentStreet(width: w, height: h)
+                }
+
+                if !visiblePlots.isEmpty {
+                    plotRow(width: w, height: h)
                 }
 
                 ForEach(visibleBuildings.indices, id: \.self) { index in
@@ -76,7 +86,7 @@ struct AreaSketchMap: View {
             )
             .shadow(color: PetTheme.deep.opacity(0.10), radius: 12, y: 5)
         }
-        .frame(height: 238)
+        .frame(height: 260)
     }
 
     private var paper: some View {
@@ -110,21 +120,21 @@ struct AreaSketchMap: View {
     @ViewBuilder
     private func residentStreet(width w: CGFloat, height h: CGFloat) -> some View {
         Path { p in
-            p.move(to: CGPoint(x: w * 0.06, y: h * 0.845))
+            p.move(to: CGPoint(x: w * 0.06, y: h * 0.775))
             p.addCurve(
-                to: CGPoint(x: w * 0.94, y: h * 0.845),
-                control1: CGPoint(x: w * 0.32, y: h * 0.815),
-                control2: CGPoint(x: w * 0.68, y: h * 0.875)
+                to: CGPoint(x: w * 0.94, y: h * 0.775),
+                control1: CGPoint(x: w * 0.32, y: h * 0.748),
+                control2: CGPoint(x: w * 0.68, y: h * 0.802)
             )
         }
         .stroke(.white.opacity(0.72), style: StrokeStyle(lineWidth: 15, lineCap: .round))
         .overlay(
             Path { p in
-                p.move(to: CGPoint(x: w * 0.06, y: h * 0.845))
+                p.move(to: CGPoint(x: w * 0.06, y: h * 0.775))
                 p.addCurve(
-                    to: CGPoint(x: w * 0.94, y: h * 0.845),
-                    control1: CGPoint(x: w * 0.32, y: h * 0.815),
-                    control2: CGPoint(x: w * 0.68, y: h * 0.875)
+                    to: CGPoint(x: w * 0.94, y: h * 0.775),
+                    control1: CGPoint(x: w * 0.32, y: h * 0.748),
+                    control2: CGPoint(x: w * 0.68, y: h * 0.802)
                 )
             }
             .stroke(Color(red: 0.66, green: 0.56, blue: 0.40).opacity(0.28),
@@ -148,9 +158,53 @@ struct AreaSketchMap: View {
                     .shadow(color: PetTheme.deep.opacity(0.18), radius: 2, y: 1)
             }
             .contentShape(Rectangle())
-            .position(x: residentX(index: index, count: visibleResidents.count) * w, y: h * 0.865)
+            .position(x: residentX(index: index, count: visibleResidents.count) * w, y: h * 0.795)
             .onTapGesture { onResident(resident.id) }
         }
+    }
+
+    @ViewBuilder
+    private func plotRow(width w: CGFloat, height h: CGFloat) -> some View {
+        ForEach(visiblePlots.indices, id: \.self) { index in
+            let plot = visiblePlots[index]
+            Button {
+                onPlot(plot.id)
+            } label: {
+                HStack(spacing: 4) {
+                    Text(plot.shop?.emoji ?? "🪧")
+                        .font(.system(size: 12))
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(plot.title)
+                            .font(.system(size: 7.5, weight: .bold))
+                            .foregroundStyle(PetTheme.deep.opacity(0.78))
+                            .lineLimit(1)
+                        Text(plot.shop?.name ?? (plot.owned ? "已买下 · 待开店" : "\(plot.price) 金币"))
+                            .font(.system(size: 6.8, weight: .medium))
+                            .foregroundStyle(plot.owned ? PetTheme.mid : PetTheme.deep.opacity(0.45))
+                            .lineLimit(1)
+                    }
+                }
+                .padding(.horizontal, 5)
+                .padding(.vertical, 3)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(.white.opacity(0.84))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .stroke(style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                        .foregroundStyle(PetTheme.mid.opacity(plot.owned ? 0.55 : 0.30))
+                )
+            }
+            .buttonStyle(.plain)
+            .position(x: plotX(index: index, count: visiblePlots.count) * w, y: h * 0.915)
+        }
+    }
+
+    private func plotX(index: Int, count: Int) -> CGFloat {
+        if count <= 1 { return 0.5 }
+        if count == 2 { return index == 0 ? 0.30 : 0.70 }
+        return [0.21, 0.50, 0.79][min(index, 2)]
     }
 
     private func residentX(index: Int, count: Int) -> CGFloat {
@@ -409,9 +463,9 @@ struct AreaSketchMap: View {
         let x = 0.18 + (col + 0.5) / columnCount * 0.64
         let y: CGFloat
         if rows == 1 {
-            y = 0.48
+            y = 0.40
         } else {
-            y = 0.24 + row / CGFloat(rows - 1) * 0.52
+            y = 0.18 + row / CGFloat(rows - 1) * 0.44
         }
 
         // 用 id 做一个稳定的小抖动，避免每一排像表格一样死板。

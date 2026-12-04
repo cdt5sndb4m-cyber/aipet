@@ -1892,10 +1892,12 @@ private struct TownAreaPanel: View {
                             blueprint: blueprint,
                             area: area,
                             buildings: buildings,
+                            plots: plots,
                             residents: residents,
                             state: state,
                             selectedBuildingID: $selectedBuildingID,
-                            onResident: onResident
+                            onResident: onResident,
+                            onPlot: onPlot
                         )
 
                         if let building = selectedBuilding {
