@@ -818,6 +818,8 @@ struct TownMapView: View {
     @State private var chatTarget: AddressTarget?
     @State private var showAddressBook = false
     @State private var roadTarget: TownRoad?
+    @State private var areaTarget: TownAreaLabel?
+    @AppStorage("town.areaLabels") private var showAreaLabels = true
     @State private var residentSignature = ""
 
     struct AddressTarget: Identifiable {
@@ -989,6 +991,35 @@ struct TownMapView: View {
                 onClose: { roadTarget = nil }
             )
         }
+        .sheet(item: $areaTarget) { area in
+            TownAreaPanel(
+                area: area,
+                townName: blueprint.name,
+                blurb: areaBlurb(area),
+                facilities: facilities(in: area),
+                residents: residents(in: area),
+                state: state,
+                onFacility: { id in
+                    areaTarget = nil
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+                        sheet = .facility(id)
+                    }
+                },
+                onResident: { id in
+                    areaTarget = nil
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+                        sheet = .resident(id)
+                    }
+                },
+                onHideLabels: {
+                    showAreaLabels = false
+                    areaTarget = nil
+                },
+                onClose: { areaTarget = nil }
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
         .overlay {
             if let dossierID {
                 CharacterCardView(
@@ -1151,9 +1182,22 @@ struct TownMapView: View {
             }
             .buttonStyle(.plain)
 
-            HStack(spacing: 5) {
+            HStack(spacing: 6) {
                 Image(systemName: "hand.draw")
-                Text("点空地买地 · 点设施看介绍 · 长按头像看档案")
+                Text("点空地买地 · 点标签看片区 · 长按头像看档案")
+                    .lineLimit(1)
+
+                Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    showAreaLabels.toggle()
+                    showToast(showAreaLabels ? "区域标签已打开，点标签看片区" : "区域标签已隐藏")
+                } label: {
+                    Image(systemName: showAreaLabels ? "eye.slash" : "eye")
+                        .font(.system(size: 9, weight: .semibold))
+                        .frame(width: 18, height: 16)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(showAreaLabels ? "隐藏区域标签" : "显示区域标签")
             }
             .font(.system(size: 9.5, weight: .medium))
             .foregroundStyle(PetTheme.deep.opacity(0.55))
@@ -1232,11 +1276,49 @@ struct TownMapView: View {
     }
 
     private func areaLabels(width: CGFloat, height: CGFloat) -> some View {
-        ForEach(blueprint.areas) { area in
-            AreaTag(text: area.text, color: area.color, scale: zoom)
-                .position(x: area.x * width, y: area.y * height)
-                .allowsHitTesting(false)
+        ForEach(showAreaLabels ? blueprint.areas : []) { area in
+            AreaTag(text: area.text, color: area.color, scale: zoom) {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                areaTarget = area
+            }
+            .position(x: area.x * width, y: area.y * height)
+            .zIndex(4)
         }
+    }
+
+    private func nearestArea(x: Double, y: Double) -> TownAreaLabel? {
+        blueprint.areas.min {
+            hypot($0.x - x, $0.y - y) < hypot($1.x - x, $1.y - y)
+        }
+    }
+
+    private func facilities(in area: TownAreaLabel) -> [TownFacility] {
+        TownFacilityCatalog.facilities(for: blueprint.regionID).filter {
+            nearestArea(x: $0.x, y: $0.y)?.id == area.id
+        }
+    }
+
+    private func residents(in area: TownAreaLabel) -> [MapResident] {
+        town.residents.filter {
+            nearestArea(x: $0.x, y: $0.y)?.id == area.id
+        }
+    }
+
+    private func areaBlurb(_ area: TownAreaLabel) -> String {
+        if blueprint.isBay {
+            switch area.id {
+            case "north": return "北边这道山脊把海风挡了一半，山上只有步道和几户老住户。"
+            case "west": return "西边的田和山脚，傍晚有人遛狗，白天基本是菜地。"
+            case "old": return "老城区，石板路、旧书店、电影院和夜市都挤在这一片。"
+            case "res": return "住宅区，松园小区、海湾花园和菜市场都在这一带。"
+            case "bay": return "滨海区，灯塔、码头、海鲜排档和沙滩都朝海开着。"
+            case "south": return "南山脊，翻过去就是大学城，晚上路灯很暗。"
+            case "uni": return "大学城，图书馆、操场和附中，学生多，店也便宜。"
+            case "new": return "海滨新城，还在装修，塔吊比住户多。"
+            default: break
+            }
+        }
+        return "\(area.text)是\(blueprint.name)的一片街区，附近有设施和住户。"
     }
 
     private func pinLabels(width: CGFloat, height: CGFloat) -> some View {
@@ -1500,22 +1582,180 @@ private enum TownSheet: Identifiable {
     }
 }
 
+// MARK: - 片区面板
+
+private struct TownAreaPanel: View {
+    let area: TownAreaLabel
+    let townName: String
+    let blurb: String
+    let facilities: [TownFacility]
+    let residents: [MapResident]
+    let state: PetState
+    var onFacility: (String) -> Void
+    var onResident: (String) -> Void
+    var onHideLabels: () -> Void
+    var onClose: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Circle()
+                    .fill(area.color)
+                    .frame(width: 10, height: 10)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(area.text)
+                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .foregroundStyle(PetTheme.deep)
+                    Text("\(townName) · 片区")
+                        .font(.system(size: 9.5, weight: .medium))
+                        .foregroundStyle(PetTheme.deep.opacity(0.45))
+                }
+                Spacer()
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(PetTheme.deep.opacity(0.55))
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(.white.opacity(0.9)))
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 14)
+            .padding(.bottom, 8)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(blurb)
+                        .font(.system(size: 12))
+                        .lineSpacing(3)
+                        .foregroundStyle(PetTheme.deep.opacity(0.72))
+
+                    if !facilities.isEmpty {
+                        section("这片有什么") {
+                            ForEach(facilities) { facility in
+                                Button {
+                                    onFacility(facility.id)
+                                } label: {
+                                    HStack(spacing: 9) {
+                                        Text(facility.kind.emoji)
+                                            .font(.system(size: 15))
+                                            .frame(width: 24)
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(facility.name)
+                                                .font(.system(size: 12, weight: .semibold))
+                                                .foregroundStyle(PetTheme.deep)
+                                            Text("\(facility.kind.shortTitle) · \(facility.hoursText)")
+                                                .font(.system(size: 8.5))
+                                                .foregroundStyle(PetTheme.deep.opacity(0.45))
+                                        }
+                                        Spacer()
+                                        Image(systemName: "chevron.right")
+                                            .font(.system(size: 8, weight: .bold))
+                                            .foregroundStyle(PetTheme.deep.opacity(0.25))
+                                    }
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 9)
+                                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(.white.opacity(0.82)))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+
+                    if !residents.isEmpty {
+                        section("此刻在这里") {
+                            ForEach(residents) { resident in
+                                Button {
+                                    onResident(resident.id)
+                                } label: {
+                                    HStack(spacing: 9) {
+                                        PixelPet(characterID: resident.id, head: true, skin: state.skins[resident.id])
+                                            .frame(width: 28, height: 28)
+                                            .background(Circle().fill(.white.opacity(0.9)))
+                                            .clipShape(Circle())
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(state.name(of: resident.id))
+                                                .font(.system(size: 12, weight: .semibold))
+                                                .foregroundStyle(PetTheme.deep)
+                                            Text(resident.atHome ? "在家" : resident.activity)
+                                                .font(.system(size: 8.5))
+                                                .foregroundStyle(PetTheme.deep.opacity(0.45))
+                                                .lineLimit(1)
+                                        }
+                                        Spacer()
+                                        Image(systemName: "chevron.right")
+                                            .font(.system(size: 8, weight: .bold))
+                                            .foregroundStyle(PetTheme.deep.opacity(0.25))
+                                    }
+                                    .padding(.horizontal, 11)
+                                    .padding(.vertical, 8)
+                                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .fill(.white.opacity(0.82)))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+
+                    Button(action: onHideLabels) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "eye.slash")
+                            Text("先隐藏这些区域标签")
+                        }
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(PetTheme.mid)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(Capsule().fill(PetTheme.mid.opacity(0.10)))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 24)
+            }
+        }
+        .background(Color(red: 0.975, green: 0.98, blue: 1.0))
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(title)
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(PetTheme.deep.opacity(0.55))
+            content()
+        }
+    }
+}
+
 // MARK: - 地图标签
 
 private struct AreaTag: View {
     let text: String
     let color: Color
     let scale: CGFloat
+    var action: () -> Void
 
     var body: some View {
-        Text(text)
-            .font(.system(size: 9.5 * scale, weight: .bold))
+        let s = min(scale, 1.7)
+        Button(action: action) {
+            HStack(spacing: 2.5 * s) {
+                Text(text)
+                    .font(.system(size: 9.5 * s, weight: .bold))
+                Image(systemName: "info.circle.fill")
+                    .font(.system(size: 6.5 * s, weight: .bold))
+                    .opacity(0.72)
+            }
             .foregroundStyle(.white)
-            .padding(.horizontal, 7 * scale)
-            .padding(.vertical, 3 * scale)
-            .background(Capsule().fill(color.opacity(0.90)))
-            .overlay(Capsule().stroke(.white.opacity(0.75), lineWidth: 0.8 * scale))
-            .shadow(color: .black.opacity(0.14), radius: 2.5 * scale, y: 1 * scale)
+            .padding(.horizontal, 6.5 * s)
+            .padding(.vertical, 2.5 * s)
+            .background(Capsule().fill(color.opacity(0.84)))
+            .overlay(Capsule().stroke(.white.opacity(0.75), lineWidth: 0.8 * s))
+            .shadow(color: .black.opacity(0.14), radius: 2.5 * s, y: 1 * s)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("\(text)，点开看片区"))
     }
 }
 
