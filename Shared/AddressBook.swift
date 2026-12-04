@@ -360,6 +360,61 @@ enum AddressBook {
         ]
     ]
 
+    // MARK: - 地点坐标
+
+    /// 门牌沿这条路均匀铺开时的位置
+    static func point(of road: TownRoad, index: Int, count: Int) -> RoadPathPoint {
+        let pts = road.line
+        guard pts.count > 1 else { return RoadPathPoint(x: road.x, y: road.y) }
+        let safeCount = max(count, 1)
+        let t = (Double(index) + 0.5) / Double(safeCount)
+        return pointAlong(pts, t: t)
+    }
+
+    /// 离某个坐标最近的门牌，用于「她此刻在哪」
+    static func nearestSpot(x: Double, y: Double, maxDistance: Double = 0.075) -> (road: TownRoad, spot: RoadSpot)? {
+        var bestDistance = Double.greatestFiniteMagnitude
+        var best: (TownRoad, RoadSpot)?
+        for road in roads {
+            let spots = road.sortedSpots
+            for (index, spot) in spots.enumerated() {
+                let p = point(of: road, index: index, count: spots.count)
+                let d = hypot(p.x - x, p.y - y)
+                if d < bestDistance {
+                    bestDistance = d
+                    best = (road, spot)
+                }
+            }
+        }
+        guard let best, bestDistance <= maxDistance else { return nil }
+        return (best.0, best.1)
+    }
+
+    private static func pointAlong(_ pts: [RoadPathPoint], t: Double) -> RoadPathPoint {
+        guard pts.count > 1 else { return pts.first ?? RoadPathPoint(x: 0.5, y: 0.5) }
+        var lengths: [Double] = []
+        var total = 0.0
+        for i in 1..<pts.count {
+            let d = hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y)
+            lengths.append(d)
+            total += d
+        }
+        guard total > 0 else { return pts[0] }
+        var target = min(max(t, 0), 1) * total
+        for i in 0..<lengths.count {
+            let segment = lengths[i]
+            if target <= segment || i == lengths.count - 1 {
+                let f = segment > 0 ? min(target / segment, 1) : 0
+                return RoadPathPoint(
+                    x: pts[i].x + (pts[i + 1].x - pts[i].x) * f,
+                    y: pts[i].y + (pts[i + 1].y - pts[i].y) * f
+                )
+            }
+            target -= segment
+        }
+        return pts[pts.count - 1]
+    }
+
     static func road(_ id: String) -> TownRoad? { roads.first { $0.id == id } }
     /// 某个角色住在哪条路
     static func road(of characterID: String) -> TownRoad? {

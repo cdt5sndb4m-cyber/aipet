@@ -196,6 +196,9 @@ final class TownMapModel: ObservableObject {
     var builtCount: Int { plots.filter { $0.shop != nil }.count }
 
     func placeName(x: Double, y: Double) -> String {
+        if blueprint.isBay, let hit = AddressBook.nearestSpot(x: x, y: y) {
+            return "\(hit.road.name) \(hit.spot.number) 号"
+        }
         var best = 0
         var bestDistance = Double.greatestFiniteMagnitude
         for (index, zone) in zones.enumerated() {
@@ -1953,6 +1956,22 @@ private struct TownResidentPanel: View {
             Text("Lv.\(data.level) · \(CareCatalog.title(for: data.affection)) · 亲密度 \(data.affection)")
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
+
+            if let address = AddressBook.address(of: id) {
+                VStack(spacing: 2) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "location.fill")
+                            .font(.system(size: 8, weight: .semibold))
+                        Text("此刻在 \(town.statusText(id))")
+                    }
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(PetTheme.mid.opacity(0.9))
+
+                    Text("家 \(address.short) \(address.building) \(address.floor) 楼 \(address.door) 室")
+                        .font(.system(size: 9))
+                        .foregroundStyle(PetTheme.deep.opacity(0.45))
+                }
+            }
 
             if let profile {
                 Text(profile.line(for: state.mood(id), owner: state.ownerName))
