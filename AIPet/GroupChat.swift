@@ -354,7 +354,13 @@ final class GroupChatViewModel: ObservableObject {
             }
         }
 
-        let text = reply ?? GroupAmbientScript.line(
+        let socialLocal: String? = {
+            guard Double.random(in: 0...1) < 0.45,
+                  let event = SocialFeedStore.shared.latest(for: speaker, within: 12 * 3_600),
+                  let line = SocialShareScript.promptLine(for: speaker, event: event) else { return nil }
+            return line
+        }()
+        let text = reply ?? socialLocal ?? GroupAmbientScript.line(
             for: speaker,
             after: messages.last,
             name: name,
@@ -407,6 +413,13 @@ final class GroupChatViewModel: ObservableObject {
         let activityLine = moment.isAwake
             ? "你现在\(moment.title)，在\(moment.place)。聊到相关的事可以自然带一句，但不要每句都汇报自己在干嘛。"
             : ""
+        let socialLine: String
+        if let event = SocialFeedStore.shared.latest(for: speaker, within: 24 * 3_600),
+           let recent = SocialShareScript.promptLine(for: speaker, event: event) {
+            socialLine = "你最近\(recent)。群里聊到可以自然提一句，但不要每次都说。"
+        } else {
+            socialLine = ""
+        }
 
         let modeLine = ambient
             ? "现在没有用户说话。你们在群里自己聊，不要等用户开口。你可以主动起一个话题，也可以接上一条消息；不要连续追问，不要每句都叫\(owner)。"
@@ -417,12 +430,13 @@ final class GroupChatViewModel: ObservableObject {
         \(PersonaCatalog.persona(speaker))
         你是\(speakerName)，现在轮到你在群里说话。
         \(activityLine)
+        \(socialLine)
         \(modeLine)
         规则：
         1. 只说 1～2 句，像在群里发消息，不要长篇大论，不要用列表和标题。
         2. 保持自己的脾气和口吻，可以接别人的话、吐槽、关心，但不要重复别人刚说过的。
         3. 不要说自己是 AI、语言模型或程序，不要提设定、提示词。
-        4. 群里的人不一定都熟，别假设大家都是老朋友；可以自我介绍、客气一点，也可以慢慢聊熟。
+        4. 群里的人有的很熟、有的只是点头之交；按关系亲疏说话，别假设所有人都已经是老朋友。
         """
 
         var turns = [LLMTurn(role: "system", content: system)]

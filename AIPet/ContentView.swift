@@ -187,6 +187,7 @@ struct ContentView: View {
             shaker.start()
             if visitingID != nil { room.start() }
             ChatLifeEngine.shared.start()
+            SocialLifeEngine.shared.start()
         }
         .onDisappear {
             shaker.stop()

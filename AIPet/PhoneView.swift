@@ -170,6 +170,7 @@ struct PhoneView: View {
         case chats
         case friends
         case me
+        case moments
         case app(PhoneApp)
     }
 
@@ -296,6 +297,12 @@ struct PhoneView: View {
                     friendScreen
                 case .me:
                     meScreen
+                case .moments:
+                    SocialFeedView {
+                        withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+                            screen = .chats
+                        }
+                    }
                 case .app(let app):
                     appScreen(app)
                 }
@@ -615,6 +622,19 @@ struct PhoneView: View {
             }
 
             Spacer()
+
+            Button {
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+                    screen = .moments
+                }
+            } label: {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(PetTheme.mid)
+                    .frame(width: 32, height: 32)
+                    .background(Circle().fill(.white.opacity(0.9)))
+            }
+            .buttonStyle(.plain)
 
             Button {
                 withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {

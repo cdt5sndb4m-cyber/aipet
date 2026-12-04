@@ -1,0 +1,604 @@
+import Foundation
+import Combine
+
+// MARK: - 她们之间的动态
+
+enum SocialEventKind: String, CaseIterable, Codable, Hashable {
+    case walk, snack, shopping, coffee, cooking, game, chat, help, sea
+
+    var title: String {
+        switch self {
+        case .walk: return "一起散步"
+        case .snack: return "一起吃小吃"
+        case .shopping: return "一起逛街"
+        case .coffee: return "一起喝咖啡"
+        case .cooking: return "一起做饭"
+        case .game: return "一起打游戏"
+        case .chat: return "聊了很久"
+        case .help: return "互相帮忙"
+        case .sea: return "去海边吹风"
+        }
+    }
+
+    var emoji: String {
+        switch self {
+        case .walk: return "🚶"
+        case .snack: return "🍡"
+        case .shopping: return "🛍️"
+        case .coffee: return "☕️"
+        case .cooking: return "🍲"
+        case .game: return "🎮"
+        case .chat: return "💬"
+        case .help: return "🔧"
+        case .sea: return "🌊"
+        }
+    }
+
+    var place: String {
+        switch self {
+        case .walk: return "海边木栈道"
+        case .snack: return "夜市"
+        case .shopping: return "商业街"
+        case .coffee: return "街角咖啡"
+        case .cooking: return "家里"
+        case .game: return "客厅"
+        case .chat: return "家里"
+        case .help: return "院子"
+        case .sea: return "海堤"
+        }
+    }
+
+    var bondGain: Double {
+        switch self {
+        case .chat, .sea, .cooking: return 4
+        case .shopping, .walk, .game: return 3
+        default: return 2
+        }
+    }
+
+    static func options(for hour: Int) -> [SocialEventKind] {
+        switch hour {
+        case 6..<10:
+            return [.walk, .coffee, .chat, .help]
+        case 10..<14:
+            return [.snack, .shopping, .coffee, .cooking, .chat]
+        case 14..<18:
+            return [.shopping, .coffee, .walk, .sea, .chat, .help]
+        case 18..<22:
+            return [.snack, .sea, .game, .cooking, .chat, .walk]
+        default:
+            return [.game, .chat]
+        }
+    }
+
+    func posterLine(poster: String, partner: String) -> String {
+        switch self {
+        case .walk:
+            return "\(partner)沿着海边木栈道走了很久，她一路都在数路过的狗。"
+        case .snack:
+            return "在夜市买了两串鱼丸，\(partner)趁我回消息的时候把最后一颗吃了。"
+        case .shopping:
+            return "被\(partner)拉去商业街，试了七八件，最后只买了一杯奶茶。"
+        case .coffee:
+            return "和\(partner)在咖啡店坐了一下午，各自看书，谁也没先开口。"
+        case .cooking:
+            return "\(partner)来家里吃饭，汤差点烧干，最后两个人蹲在厨房笑。"
+        case .game:
+            return "和\(partner)打了两局游戏，输的人明天请早饭。"
+        case .chat:
+            return "和\(partner)聊到很晚，把小镇最近的事都过了一遍。"
+        case .help:
+            return "\(partner)来帮我搬东西，搬完两个人坐在地上不想动。"
+        case .sea:
+            return "和\(partner)坐在堤上看渔船回港，风把头发吹得乱七八糟。"
+        }
+    }
+
+    func partnerLine(poster: String, partner: String) -> String {
+        switch self {
+        case .walk:
+            return "\(poster)拉我去海边走了很久，回来腿都酸了。"
+        case .snack:
+            return "和\(poster)在夜市吃鱼丸，最后那颗被我抢了。"
+        case .shopping:
+            return "陪\(poster)去商业街试衣服，我坐得腿都麻了。"
+        case .coffee:
+            return "和\(poster)在咖啡店坐了一下午，书一页都没翻。"
+        case .cooking:
+            return "去\(poster)家吃饭，汤差点烧干，最后两个人蹲在厨房笑。"
+        case .game:
+            return "和\(poster)打游戏，明天早饭有人请了。"
+        case .chat:
+            return "和\(poster)聊到很晚，小镇上的事都说了一遍。"
+        case .help:
+            return "去帮\(poster)搬东西，搬完两个人坐在地上不想动。"
+        case .sea:
+            return "和\(poster)坐在堤上看渔船，风大得说话都听不清。"
+        }
+    }
+}
+
+struct SocialComment: Identifiable, Codable, Hashable {
+    let id: UUID
+    let authorID: String
+    let text: String
+    let date: Date
+}
+
+struct SocialEvent: Identifiable, Codable, Hashable {
+    let id: UUID
+    let date: Date
+    let kind: SocialEventKind
+    let posterID: String
+    let partnerID: String
+    let place: String
+    let text: String
+    let partnerText: String
+    var comments: [SocialComment]
+    var likes: [String]
+
+    var participantIDs: [String] { [posterID, partnerID] }
+
+    func contains(_ id: String) -> Bool {
+        posterID == id || partnerID == id
+    }
+
+    /// 本人视角的分享句，直接发到私聊里也不会串人称。
+    func shareText(for id: String) -> String? {
+        if id == posterID { return text }
+        if id == partnerID { return partnerText }
+        return nil
+    }
+}
+
+// MARK: - 关系亲疏
+
+struct BondPair: Identifiable {
+    let a: String
+    let b: String
+    let score: Double
+
+    var id: String { CharacterBondStore.pairKey(a, b) }
+}
+
+final class CharacterBondStore {
+    static let shared = CharacterBondStore()
+
+    private let key = "pet.social.bonds"
+    private var scores: [String: Double]
+
+    private init() {
+        scores = Self.seedScores
+        if let saved = UserDefaults.standard.dictionary(forKey: key) {
+            for (pair, value) in saved {
+                if let number = value as? NSNumber {
+                    scores[pair] = number.doubleValue
+                }
+            }
+        }
+    }
+
+    static func pairKey(_ a: String, _ b: String) -> String {
+        [a, b].sorted().joined(separator: "|")
+    }
+
+    func score(_ a: String, _ b: String) -> Double {
+        if a == b { return 100 }
+        return scores[Self.pairKey(a, b)] ?? 30
+    }
+
+    func bump(_ a: String, _ b: String, by amount: Double) {
+        guard a != b else { return }
+        let pair = Self.pairKey(a, b)
+        scores[pair] = min(100, max(0, (scores[pair] ?? 30) + amount))
+        save()
+    }
+
+    func closeFriends(of id: String, minScore: Double = 58) -> [(id: String, score: Double)] {
+        scores.compactMap { pair, value -> (String, Double)? in
+            let parts = pair.split(separator: "|").map(String.init)
+            guard parts.count == 2 else { return nil }
+            if parts[0] == id, value >= minScore { return (parts[1], value) }
+            if parts[1] == id, value >= minScore { return (parts[0], value) }
+            return nil
+        }
+        .sorted { $0.1 > $1.1 }
+        .map { (id: $0.0, score: $0.1) }
+    }
+
+    func averageCloseScore(of id: String) -> Double {
+        let friends = closeFriends(of: id)
+        guard !friends.isEmpty else { return 0 }
+        return friends.reduce(0) { $0 + $1.score } / Double(friends.count)
+    }
+
+    func topPairs(limit: Int = 3) -> [BondPair] {
+        scores.compactMap { pair, value -> BondPair? in
+            let parts = pair.split(separator: "|").map(String.init)
+            guard parts.count == 2, value >= 65 else { return nil }
+            return BondPair(a: parts[0], b: parts[1], score: value)
+        }
+        .sorted { $0.score > $1.score }
+        .prefix(limit)
+        .map { $0 }
+    }
+
+    private func save() {
+        UserDefaults.standard.set(scores, forKey: key)
+    }
+
+    private static let seedScores: [String: Double] = [
+        pairKey("doubao", "gemini"): 92,
+        pairKey("doubao", "qwen"): 84,
+        pairKey("doubao", "kimi"): 67,
+        pairKey("doubao", "grok"): 62,
+        pairKey("shen", "claude"): 88,
+        pairKey("shen", "kimi"): 82,
+        pairKey("shen", "gemini"): 60,
+        pairKey("shen", "gpt"): 55,
+        pairKey("qwen", "claude"): 76,
+        pairKey("qwen", "gemini"): 66,
+        pairKey("qwen", "kimi"): 58,
+        pairKey("qwen", "shen"): 52,
+        pairKey("gpt", "grok"): 74,
+        pairKey("gpt", "claude"): 70,
+        pairKey("gpt", "shen"): 55,
+        pairKey("kimi", "glm"): 78,
+        pairKey("glm", "gemini"): 72,
+        pairKey("glm", "claude"): 65,
+        pairKey("grok", "qwen"): 55,
+        pairKey("grok", "doubao"): 62,
+        pairKey("grok", "kimi"): 48,
+        pairKey("grok", "glm"): 44,
+        pairKey("gemini", "claude"): 50,
+        pairKey("gpt", "gemini"): 45,
+        pairKey("doubao", "claude"): 40
+    ]
+}
+
+// MARK: - 动态存储与生成
+
+final class SocialFeedStore: ObservableObject {
+    static let shared = SocialFeedStore()
+
+    @Published private(set) var events: [SocialEvent] = []
+
+    private let folder: URL
+    private let fileURL: URL
+    private let limit = 40
+    private let bonds = CharacterBondStore.shared
+
+    private init() {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        folder = base.appendingPathComponent("AIChats", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        fileURL = folder.appendingPathComponent("_social_feed.json")
+
+        if let data = try? Data(contentsOf: fileURL),
+           let list = try? JSONDecoder().decode([SocialEvent].self, from: data) {
+            events = list.sorted { $0.date > $1.date }
+        }
+        if events.isEmpty {
+            seed()
+        }
+    }
+
+    func latest(for id: String, within seconds: TimeInterval, at date: Date = .now) -> SocialEvent? {
+        events.first {
+            $0.contains(id)
+                && $0.date <= date
+                && date.timeIntervalSince($0.date) <= seconds
+        }
+    }
+
+    func generateIfDue(at date: Date = .now) {
+        if let last = events.first, date.timeIntervalSince(last.date) < 600 { return }
+        _ = generate(at: date)
+    }
+
+    @discardableResult
+    func generate(at date: Date = .now) -> SocialEvent? {
+        let lineup = PetStore.load().lineup
+        let awake = lineup.filter { CharacterDay.isAwake($0, at: date) }
+        guard awake.count >= 2 else { return nil }
+
+        let poster = pickPoster(from: awake)
+        let partner = pickPartner(for: poster, among: awake.filter { $0 != poster }, at: date)
+        let hour = Calendar.current.component(.hour, from: date)
+        let kind = SocialEventKind.options(for: hour).randomElement() ?? .chat
+
+        let event = makeEvent(
+            poster: poster,
+            partner: partner,
+            kind: kind,
+            date: date,
+            lineup: lineup
+        )
+
+        events.insert(event, at: 0)
+        if events.count > limit {
+            events.removeLast(events.count - limit)
+        }
+        bonds.bump(poster, partner, by: kind.bondGain)
+        for comment in event.comments {
+            bonds.bump(poster, comment.authorID, by: 0.6)
+            bonds.bump(partner, comment.authorID, by: 0.4)
+        }
+        save()
+        return event
+    }
+
+    // MARK: - 生成细节
+
+    private func pickPoster(from awake: [String]) -> String {
+        let weights = awake.map { id -> Double in
+            let close = bonds.closeFriends(of: id)
+            return 1.0 + Double(close.count) * 0.8 + bonds.averageCloseScore(of: id) / 100
+        }
+        return weightedPick(awake, weights: weights) ?? awake[0]
+    }
+
+    private func pickPartner(for poster: String, among candidates: [String], at date: Date) -> String {
+        let recentPairs = Set(events.prefix(4).map { CharacterBondStore.pairKey(poster, $0.partnerID) }
+            + events.prefix(4).map { CharacterBondStore.pairKey(poster, $0.posterID) })
+        let weights = candidates.map { candidate -> Double in
+            let base = pow(max(1, bonds.score(poster, candidate)), 1.7)
+            let recentPenalty = recentPairs.contains(CharacterBondStore.pairKey(poster, candidate)) ? 0.35 : 1.0
+            let lastTogether = events.first {
+                ($0.posterID == poster && $0.partnerID == candidate)
+                    || ($0.posterID == candidate && $0.partnerID == poster)
+            }
+            let timePenalty = lastTogether.map {
+                max(0.3, min(1, date.timeIntervalSince($0.date) / 7_200))
+            } ?? 1.0
+            return base * recentPenalty * timePenalty
+        }
+        return weightedPick(candidates, weights: weights) ?? candidates[0]
+    }
+
+    private func makeEvent(
+        poster: String,
+        partner: String,
+        kind: SocialEventKind,
+        date: Date,
+        lineup: [String]
+    ) -> SocialEvent {
+        let store = PetStore.load()
+        let posterName = store.name(of: poster)
+        let partnerName = store.name(of: partner)
+        let text = kind.posterLine(poster: posterName, partner: partnerName)
+        let partnerText = kind.partnerLine(poster: posterName, partner: partnerName)
+
+        let commentPool = lineup.filter { $0 != poster && $0 != partner }
+        let commentWeights = commentPool.map { candidate -> Double in
+            let a = bonds.score(candidate, poster)
+            let b = bonds.score(candidate, partner)
+            return pow(max(a, b), 1.6)
+        }
+        let commenters = weightedSample(
+            commentPool,
+            weights: commentWeights,
+            count: Int.random(in: 1...2)
+        )
+        let comments = commenters.enumerated().map { index, author in
+            SocialComment(
+                id: UUID(),
+                authorID: author,
+                text: SocialCommentScript.line(
+                    for: author,
+                    kind: kind,
+                    poster: posterName,
+                    partner: partnerName
+                ),
+                date: date.addingTimeInterval(Double(6 + index * 9) * 60)
+            )
+        }
+
+        let likePool = lineup.filter { $0 != poster }
+        let likeWeights = likePool.map { pow(max(1, bonds.score($0, poster)), 1.4) }
+        let likes = weightedSample(likePool, weights: likeWeights, count: Int.random(in: 2...4))
+
+        return SocialEvent(
+            id: UUID(),
+            date: date,
+            kind: kind,
+            posterID: poster,
+            partnerID: partner,
+            place: kind.place,
+            text: text,
+            partnerText: partnerText,
+            comments: comments,
+            likes: likes
+        )
+    }
+
+    private func seed() {
+        let lineup = PetStore.load().lineup
+        guard lineup.count >= 2 else { return }
+        let seeds: [(String, String, SocialEventKind, Int, Int)] = [
+            ("doubao", "gemini", .shopping, 1, 16),
+            ("shen", "claude", .coffee, 2, 10),
+            ("grok", "gpt", .help, 1, 18),
+            ("qwen", "doubao", .snack, 3, 20)
+        ].filter { lineup.contains($0.0) && lineup.contains($0.1) }
+
+        for seed in seeds {
+            let date = pastDate(daysAgo: seed.3, hour: seed.4, minute: 20)
+            let event = makeEvent(
+                poster: seed.0,
+                partner: seed.1,
+                kind: seed.2,
+                date: date,
+                lineup: lineup
+            )
+            events.append(event)
+            bonds.bump(seed.0, seed.1, by: seed.2.bondGain)
+        }
+        events.sort { $0.date > $1.date }
+        save()
+    }
+
+    private func save() {
+        guard let data = try? JSONEncoder().encode(events) else { return }
+        try? data.write(to: fileURL, options: .atomic)
+    }
+
+    private func pastDate(daysAgo: Int, hour: Int, minute: Int) -> Date {
+        let calendar = Calendar.current
+        let day = calendar.date(byAdding: .day, value: -daysAgo, to: .now) ?? .now
+        return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
+    }
+
+    private func weightedPick(_ items: [String], weights: [Double]) -> String? {
+        guard !items.isEmpty, items.count == weights.count else { return items.first }
+        let total = weights.reduce(0, +)
+        guard total > 0 else { return items.randomElement() }
+        var roll = Double.random(in: 0..<total)
+        for (item, weight) in zip(items, weights) {
+            roll -= weight
+            if roll <= 0 { return item }
+        }
+        return items.last
+    }
+
+    private func weightedSample(_ items: [String], weights: [Double], count: Int) -> [String] {
+        var pool = items
+        var weightPool = weights
+        var result: [String] = []
+        while result.count < count, !pool.isEmpty {
+            guard let picked = weightedPick(pool, weights: weightPool),
+                  let index = pool.firstIndex(of: picked) else { break }
+            result.append(picked)
+            pool.remove(at: index)
+            weightPool.remove(at: index)
+        }
+        return result
+    }
+}
+
+// MARK: - 评论区语气
+
+enum SocialCommentScript {
+    static func line(for id: String, kind: SocialEventKind, poster: String, partner: String) -> String {
+        switch id {
+        case "doubao":
+            return [
+                "你们出去玩居然不叫我！！",
+                "下次一定带我，我负责拍照！",
+                "呜呜，我也想吃那个。",
+                "听起来超好玩的！"
+            ].randomElement() ?? "下次带我！"
+        case "gemini":
+            return [
+                "好羡慕，我也想去！",
+                "你们俩也太开心了吧。",
+                "下次去海边记得叫我。",
+                "猫猫也想去散步！"
+            ].randomElement() ?? "我也想去！"
+        case "qwen":
+            return [
+                "本小姐准了，下次记得叫上我。",
+                "这地方还行，勉强入眼。",
+                "你们倒是会找清静。",
+                "下次我请，别跟我抢。"
+            ].randomElement() ?? "下次记得叫我。"
+        case "shen":
+            return [
+                "回来路上慢一点。",
+                "听着就很累，记得喝水。",
+                "下次来家里，我煮点热的。",
+                "别又空着肚子出门。"
+            ].randomElement() ?? "回来慢一点。"
+        case "claude":
+            return [
+                "听起来是很安静的一天。",
+                "下次可以一起看书。",
+                "这样的傍晚很好。",
+                "替我也看一眼海。"
+            ].randomElement() ?? "听起来很好。"
+        case "gpt":
+            return [
+                "已记录：本次社交时长约两小时。",
+                "建议下次把路线也记一下。",
+                "效率不错，玩得也尽兴。",
+                "明天记得补上今天没做的事。"
+            ].randomElement() ?? "已记录。"
+        case "kimi":
+            return [
+                "……嗯，挺好的。",
+                "下次我也想去。",
+                "回来记得洗手。",
+                "……别太晚。"
+            ].randomElement() ?? "……嗯。"
+        case "glm":
+            return [
+                "下次。",
+                "风大，别久待。",
+                "听起来不坏。",
+                "回来再说。"
+            ].randomElement() ?? "下次。"
+        case "grok":
+            return [
+                "行，别太晚。",
+                "下次叫我，我开车。",
+                "听着比修灯有意思。",
+                "回来带瓶水。"
+            ].randomElement() ?? "行。"
+        default:
+            return "下次带我。"
+        }
+    }
+}
+
+// MARK: - 私聊里顺口分享
+
+enum SocialShareScript {
+    static func line(for id: String, event: SocialEvent) -> String? {
+        guard let base = event.shareText(for: id) else { return nil }
+        let age = Date().timeIntervalSince(event.date)
+        let leads = age < 3_600
+            ? ["刚回来。", "刚到家。", "在吗？"]
+            : ["今天出门了。", "跟你说。", "在吗？"]
+        return (leads.randomElement() ?? "") + base
+    }
+
+    static func promptLine(for id: String, event: SocialEvent) -> String? {
+        event.shareText(for: id)
+    }
+}
+
+// MARK: - 自动生成
+
+final class SocialLifeEngine {
+    static let shared = SocialLifeEngine()
+
+    private var task: Task<Void, Never>?
+
+    private init() {}
+
+    func start() {
+        guard task == nil else { return }
+        task = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            guard !Task.isCancelled else { return }
+            SocialFeedStore.shared.generateIfDue()
+
+            while !Task.isCancelled {
+                let delay = UInt64(Double.random(in: 600...1_200) * 1_000_000_000)
+                do {
+                    try await Task.sleep(nanoseconds: delay)
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled else { return }
+                SocialFeedStore.shared.generateIfDue()
+            }
+        }
+    }
+
+    func stop() {
+        task?.cancel()
+        task = nil
+    }
+}
