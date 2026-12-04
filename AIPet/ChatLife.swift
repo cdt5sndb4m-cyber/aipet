@@ -219,6 +219,12 @@ enum ChatLifeScript {
            let share = SocialShareScript.line(for: id, event: event) {
             return share
         }
+        if Double.random(in: 0...1) < 0.24,
+           let groupLine = GroupGossipScript.line(for: id, recent: recent, at: date),
+           !recentTexts.contains(groupLine),
+           !recentTexts.contains(where: { $0.contains(groupLine) }) {
+            return groupLine
+        }
         if Double.random(in: 0...1) < 0.34,
            let reaction = SocialGossipScript.feedReaction(for: id, at: date),
            !recentTexts.contains(reaction),
@@ -236,5 +242,58 @@ enum ChatLifeScript {
             return alternate
         }
         return moment.line
+    }
+}
+
+/// 私聊里提一句群里刚发生的事：把群聊原话带出来，而不是各聊各的。
+enum GroupGossipScript {
+    private struct Mention {
+        let message: GroupMessage
+        let bond: Double
+        let text: String
+    }
+
+    static func line(for id: String, recent: [ChatMessage], at date: Date = .now) -> String? {
+        let recentText = recent.map(\.text).joined(separator: "\n")
+        let bonds = CharacterBondStore.shared
+        let candidates: [Mention] = GroupChatStore.shared.messages.suffix(36).compactMap { message in
+            guard let speaker = message.speakerID, speaker != id else { return nil }
+            let age = date.timeIntervalSince(message.date)
+            guard age >= 0, age < 12 * 3_600 else { return nil }
+            let bond = bonds.score(id, speaker)
+            guard bond >= 55 else { return nil }
+            let text = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard text.count >= 8 else { return nil }
+            return Mention(message: message, bond: bond, text: text)
+        }
+
+        guard let picked = candidates.last(where: { !recentText.contains(short($0.text)) }) ?? candidates.last else {
+            return nil
+        }
+
+        let speakerID = picked.message.speakerID ?? ""
+        let speakerName = PetStore.load().name(of: speakerID)
+        let quote = short(picked.text)
+        let pool: [String]
+        if picked.bond >= 78 {
+            pool = [
+                "刚群里\(speakerName)说「\(quote)」，你怎么看？",
+                "你看群了吗？\(speakerName)又在说「\(quote)」。",
+                "\(speakerName)在群里提「\(quote)」，我一下想到你。"
+            ]
+        } else {
+            pool = [
+                "刚看到\(speakerName)在群里说「\(quote)」。",
+                "群里\(speakerName)提到「\(quote)」，你知道吗？",
+                "\(speakerName)刚才在群里说「\(quote)」。"
+            ]
+        }
+        return pool.randomElement()
+    }
+
+    private static func short(_ text: String) -> String {
+        let clean = text.replacingOccurrences(of: "\n", with: " ")
+        if clean.count <= 24 { return clean }
+        return String(clean.prefix(23)) + "…"
     }
 }
