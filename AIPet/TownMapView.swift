@@ -122,6 +122,7 @@ struct MapResident: Identifiable {
     var moving: Bool = false
     var duration: Double = 2.4
     var bubble: String? = nil
+    var activity: String = "发呆"
     let seed: Double
 }
 
@@ -151,7 +152,27 @@ final class TownMapModel: ObservableObject {
         CGRect(x: 0.56, y: 0.75, width: 0.14, height: 0.09)  // 海滨新城
     ]
 
+    private let zoneNames = ["老城广场", "海边栈道", "码头", "住宅区", "大学城", "海滨新城"]
+
     var builtCount: Int { plots.filter { $0.shop != nil }.count }
+
+    func placeName(x: Double, y: Double) -> String {
+        var best = 0
+        var bestDistance = Double.greatestFiniteMagnitude
+        for (index, zone) in zones.enumerated() {
+            let distance = hypot(Double(zone.midX) - x, Double(zone.midY) - y)
+            if distance < bestDistance {
+                bestDistance = distance
+                best = index
+            }
+        }
+        return zoneNames[min(best, zoneNames.count - 1)]
+    }
+
+    func statusText(_ id: String) -> String {
+        guard let resident = residents.first(where: { $0.id == id }) else { return "在海湾小镇" }
+        return "\(placeName(x: resident.x, y: resident.y)) · \(resident.activity)"
+    }
 
     func plot(_ id: String) -> TownPlot? {
         plots.first(where: { $0.id == id })
@@ -273,6 +294,7 @@ final class TownMapModel: ObservableObject {
         // 转身必须在动画事务外，避免镜像时宽度扫过 0 的闪现
         residents[index].facing = dx >= 0 ? 1 : -1
         residents[index].moving = true
+        residents[index].activity = "散步"
         residents[index].duration = min(3.6, max(1.3, distance * 9))
         let duration = residents[index].duration
 
@@ -406,6 +428,7 @@ final class TownMapModel: ObservableObject {
         case "sea":
             let zone = zones[1]
             move(index, to: pickPoint(in: zone, avoiding: index, seed: Double(index)))
+            residents[index].activity = "看海"
             try? await Task.sleep(nanoseconds: 2_800_000_000)
         case "chat":
             if let buddy = residents.enumerated().first(where: {
@@ -413,6 +436,7 @@ final class TownMapModel: ObservableObject {
             }) {
                 let side: Double = buddy.element.x >= residents[index].x ? -0.032 : 0.032
                 move(index, to: CGPoint(x: buddy.element.x + side, y: buddy.element.y + 0.006))
+                residents[index].activity = "聊天"
                 try? await Task.sleep(nanoseconds: 2_600_000_000)
                 guard residents.indices.contains(index), residents.indices.contains(buddy.offset) else { return }
                 residents[buddy.offset].facing = residents[index].x >= residents[buddy.offset].x ? 1 : -1
@@ -429,6 +453,7 @@ final class TownMapModel: ObservableObject {
             move(index, to: pickPoint(in: zone, avoiding: index, seed: Double(index)))
             try? await Task.sleep(nanoseconds: 2_800_000_000)
         default:
+            residents[index].activity = "发呆"
             try? await Task.sleep(nanoseconds: 4_000_000_000)
         }
 
@@ -453,6 +478,7 @@ struct TownMapView: View {
     @State private var zoom: CGFloat = 1.4
     @State private var lastZoom: CGFloat = 1.4
     @State private var sheet: TownSheet?
+    @State private var dossierID: String?
     @State private var toast: String?
     @State private var didFit = false
 
@@ -531,6 +557,24 @@ struct TownMapView: View {
         }
         .sheet(item: $sheet) { item in
             sheetContent(item)
+        }
+        .overlay {
+            if let dossierID {
+                CharacterCardView(
+                    state: state,
+                    care: care,
+                    plots: town.plots,
+                    id: dossierID,
+                    status: town.statusText(dossierID),
+                    onClose: {
+                        withAnimation(.easeOut(duration: 0.18)) { self.dossierID = nil }
+                    },
+                    onSelect: { onSelect(dossierID) },
+                    onHi: { town.sayHi(dossierID) }
+                )
+                .transition(.opacity)
+                .zIndex(100)
+            }
         }
     }
 
@@ -628,7 +672,7 @@ struct TownMapView: View {
 
             HStack(spacing: 5) {
                 Image(systemName: "hand.draw")
-                Text("点空地买地开店 · 双指缩放 · 拖动逛小镇")
+                Text("点空地买地开店 · 长按角色看档案 · 双指缩放")
             }
             .font(.system(size: 9.5, weight: .medium))
             .foregroundStyle(PetTheme.deep.opacity(0.55))
@@ -703,14 +747,18 @@ struct TownMapView: View {
                 name: state.name(of: resident.id),
                 resident: resident,
                 scale: zoom,
-                pixel: pixel
+                pixel: pixel,
+                onTap: {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    sheet = .resident(resident.id)
+                },
+                onLongPress: {
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    withAnimation(.easeOut(duration: 0.18)) { dossierID = resident.id }
+                }
             )
             .position(x: resident.x * width, y: resident.y * height - 24 * zoom)
             .zIndex(10 + resident.y)
-            .onTapGesture {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                sheet = .resident(resident.id)
-            }
         }
     }
 
@@ -893,6 +941,10 @@ private struct MapFigure: View {
     let resident: MapResident
     let scale: CGFloat
     let pixel: Bool
+    let onTap: () -> Void
+    let onLongPress: () -> Void
+
+    @State private var didLongPress = false
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
@@ -959,6 +1011,25 @@ private struct MapFigure: View {
             }
             .animation(.spring(response: 0.28, dampingFraction: 0.7), value: resident.bubble)
         }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if didLongPress {
+                didLongPress = false
+                return
+            }
+            onTap()
+        }
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.45)
+                .onEnded { _ in
+                    didLongPress = true
+                    onLongPress()
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 900_000_000)
+                        didLongPress = false
+                    }
+                }
+        )
         .animation(.easeInOut(duration: resident.duration), value: resident.x)
         .animation(.easeInOut(duration: resident.duration), value: resident.y)
     }

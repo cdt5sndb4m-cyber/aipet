@@ -18,6 +18,7 @@ struct ContentView: View {
     @State private var showChat = false
     @State private var showGroup = false
     @State private var showTalkMenu = false
+    @State private var dossierID: String?
     @State private var showTown = false
     @State private var activeEvent: PetEvent?
     @State private var eventDoneToday = JourneyStore.hasEventToday()
@@ -71,6 +72,23 @@ struct ContentView: View {
                         .padding(.bottom, 40)
                         .transition(.opacity)
                 }
+            }
+
+            if let dossierID {
+                CharacterCardView(
+                    state: state,
+                    care: care,
+                    plots: TownPlotStore.load(),
+                    id: dossierID,
+                    status: "房间里 · \(room.status)",
+                    onClose: {
+                        withAnimation(.easeOut(duration: 0.18)) { self.dossierID = nil }
+                    },
+                    onSelect: nil,
+                    onHi: { room.say("唔……被你发现了。") }
+                )
+                .transition(.opacity)
+                .zIndex(50)
             }
         }
         .task {
@@ -292,7 +310,9 @@ struct ContentView: View {
             onRoomMoment: { place in
                 roomMoment(place)
             },
-            onLongPressHero: { openTalkMenu() }
+            onLongPressHero: {
+                withAnimation(.easeOut(duration: 0.18)) { dossierID = state.selectedID }
+            }
         )
         .overlay(alignment: .top) {
             if showTalkMenu {
