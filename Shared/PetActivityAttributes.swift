@@ -88,6 +88,10 @@ struct PetActivityAttributes: ActivityAttributes {
 
         var mood: PetMood { PetMood(rawValue: moodRaw) ?? .happy }
 
+        var affectionProgress: PetStageProgress { PetStage.progress(for: affection) }
+        var affectionBarValue: Int { affectionProgress.barValue }
+        var affectionBarTotal: Int { affectionProgress.barTotal }
+
         /// 给视图用的舞台状态
         var stage: StageState {
             StageState(poseRaw: poseRaw, frame: frame, x: x, facing: facing, propRaw: propRaw)

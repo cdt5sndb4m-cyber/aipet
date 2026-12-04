@@ -56,7 +56,10 @@ enum CareCatalog {
         Achievement(id: "game10", title: "玩伴", detail: "玩 10 局猜拳", icon: "✊", goal: 10) { p, _ in p.games },
         Achievement(id: "bath10", title: "香喷喷", detail: "洗澡 10 次", icon: "🛁", goal: 10) { p, _ in p.baths },
         Achievement(id: "streak7", title: "形影不离", detail: "连续签到 7 天", icon: "📅", goal: 7) { p, _ in p.streak },
-        Achievement(id: "aff80", title: "离不开你", detail: "亲密度到 80", icon: "💗", goal: 80) { _, s in s.hero.affection },
+        Achievement(id: "aff200", title: "开始在意", detail: "亲密度到 200", icon: "💗", goal: 200) { _, s in s.hero.affection },
+        Achievement(id: "aff500", title: "亲近的人", detail: "亲密度到 500", icon: "🌸", goal: 500) { _, s in s.hero.affection },
+        Achievement(id: "aff1400", title: "离不开你", detail: "亲密度到 1400", icon: "🧸", goal: 1400) { _, s in s.hero.affection },
+        Achievement(id: "aff3500", title: "灵魂伴侣", detail: "亲密度到 3500", icon: "💫", goal: 3500) { _, s in s.hero.affection },
         Achievement(id: "lv10", title: "养成有成", detail: "等级到 10 级", icon: "⭐", goal: 10) { _, s in s.hero.level },
         Achievement(id: "rich", title: "小富婆", detail: "一次攒到 500 金币", icon: "🪙", goal: 500) { p, _ in p.coins }
     ]
@@ -216,29 +219,36 @@ enum DailyClearStore {
 
 // MARK: - 每日心意额度
 
-/// 正常互动每天最多涨这么多亲密度，防止一直戳就刷满；心愿、纪念日等奖励不走这里。
+/// 正常互动每天能涨的心意，随关系等级递增；心愿、纪念日等奖励不走这里。
 enum AffectionBudget {
-    static let dailyLimit = 6
+    static let baseDailyLimit = 6
     private static let dayKey = "pet.affection.day"
     private static let usedKey = "pet.affection.used"
 
-    static func usedToday(now: Date = .now) -> Int {
-        guard UserDefaults.standard.string(forKey: dayKey) == CareProgress.dayKey(now) else { return 0 }
-        return min(dailyLimit, UserDefaults.standard.integer(forKey: usedKey))
+    /// 初见每天 6 点，之后每升一阶 +6 点；不然 3500 点要按 6 点攒两年。
+    static func dailyLimit(for affection: Int) -> Int {
+        let stage = PetStage.stage(for: affection)
+        return baseDailyLimit * max(1, stage.id + 1)
     }
 
-    static func remaining(now: Date = .now) -> Int {
-        max(0, dailyLimit - usedToday(now: now))
+    static func usedToday(for affection: Int, now: Date = .now) -> Int {
+        guard UserDefaults.standard.string(forKey: dayKey) == CareProgress.dayKey(now) else { return 0 }
+        return min(dailyLimit(for: affection), UserDefaults.standard.integer(forKey: usedKey))
+    }
+
+    static func remaining(for affection: Int, now: Date = .now) -> Int {
+        max(0, dailyLimit(for: affection) - usedToday(for: affection, now: now))
     }
 
     /// 返回真正发出去的心意值
-    static func grant(_ amount: Int, now: Date = .now) -> Int {
+    static func grant(_ amount: Int, for affection: Int, now: Date = .now) -> Int {
         guard amount > 0 else { return 0 }
         let day = CareProgress.dayKey(now)
         var used = UserDefaults.standard.string(forKey: dayKey) == day
             ? UserDefaults.standard.integer(forKey: usedKey)
             : 0
-        let granted = min(amount, max(0, dailyLimit - used))
+        let limit = dailyLimit(for: affection)
+        let granted = min(amount, max(0, limit - used))
         guard granted > 0 else { return 0 }
         used += granted
         UserDefaults.standard.set(day, forKey: dayKey)

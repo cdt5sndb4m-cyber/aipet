@@ -59,13 +59,13 @@ enum PetMood: String, Codable, CaseIterable, Sendable {
 
 /// 单个角色的养成数据
 struct CharacterState: Codable, Equatable, Sendable {
-    static let maxAffection = 200
+    static var maxAffection: Int { PetStage.maxAffection }
 
     var level: Int = 1
     var exp: Int = 0
     /// 饱食度 0-100
     var fullness: Int = 72
-    /// 亲密度 0-200
+    /// 亲密度 0-3500
     var affection: Int = 30
     /// 上次结算时间，用来做离线衰减
     var lastTick: Date = .now
@@ -73,13 +73,33 @@ struct CharacterState: Codable, Equatable, Sendable {
 
     var expToNext: Int { 100 + (level - 1) * 40 }
 
-    mutating func tick(to date: Date = .now) {
-        let hours = date.timeIntervalSince(lastTick) / 3600
-        guard hours > 0 else { return }
+    /// 当前关系等级内的进度
+    var affectionProgress: PetStageProgress { PetStage.progress(for: affection) }
+    var affectionInStage: Int { affectionProgress.current }
+    var affectionSpan: Int { affectionProgress.span }
+    var affectionBarValue: Int { affectionProgress.barValue }
+    var affectionBarTotal: Int { affectionProgress.barTotal }
+
+    @discardableResult
+    mutating func tick(to date: Date = .now) -> Int {
+        let previousTick = lastTick
+        let hours = date.timeIntervalSince(previousTick) / 3600
+        guard hours > 0 else { return 0 }
         lastTick = date
 
         let hunger = Int(hours * 7)
         if hunger > 0 { fullness = max(0, fullness - hunger) }
+
+        // 超过两天没理她，之后每半天掉 1 点；一次最多掉 30 点，最低到 0。
+        let grace: TimeInterval = 48 * 3600
+        let decayStart = max(previousTick, lastInteraction.addingTimeInterval(grace))
+        let neglected = date.timeIntervalSince(decayStart)
+        guard neglected >= 12 * 3600 else { return 0 }
+
+        let loss = min(30, Int(neglected / (12 * 3600)))
+        let actual = min(loss, affection)
+        affection -= actual
+        return actual
     }
 
     mutating func addAffection(_ amount: Int) {
@@ -88,7 +108,7 @@ struct CharacterState: Codable, Equatable, Sendable {
             affection = max(0, min(Self.maxAffection, affection + amount))
             return
         }
-        let granted = AffectionBudget.grant(amount)
+        let granted = AffectionBudget.grant(amount, for: affection)
         affection = min(Self.maxAffection, affection + granted)
     }
 
@@ -192,15 +212,25 @@ struct PetState: Codable, Equatable, Sendable {
 
     // MARK: 修改
 
-    mutating func tick(to date: Date = .now) {
+    /// 结算所有角色的离线状态，返回 C 位因为太久没互动掉掉的亲密度。
+    @discardableResult
+    mutating func tick(to date: Date = .now) -> Int {
         let keys = Array(characters.keys)
+        var focusLoss = 0
         for key in keys {
-            characters[key]?.tick(to: date)
+            let loss = characters[key]?.tick(to: date) ?? 0
+            if key == selectedID { focusLoss = loss }
         }
+        return focusLoss
     }
 
     mutating func feed(_ id: String) {
         characters[id, default: CharacterState()].feed()
+    }
+
+    /// 只刷新「最近理过她」的时间，不加亲密度；家具互动、哄睡、逗她也算陪伴。
+    mutating func touch(_ id: String) {
+        characters[id, default: CharacterState()].lastInteraction = .now
     }
 
     mutating func pat(_ id: String) {

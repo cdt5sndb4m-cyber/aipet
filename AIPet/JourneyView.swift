@@ -66,8 +66,12 @@ struct JourneyCard: View {
     let onOpenCare: () -> Void
     let onOpenEvent: () -> Void
 
-    private var stage: PetStage { PetStage.stage(for: state.hero.affection) }
-    private var next: PetStage? { PetStage.next(after: state.hero.affection) }
+    private var stage: PetStage { state.hero.affectionProgress.stage }
+    private var affection: PetStageProgress { state.hero.affectionProgress }
+    private var next: PetStage? { affection.next }
+    private var affectionLimit: Int { AffectionBudget.dailyLimit(for: state.hero.affection) }
+    private var affectionUsed: Int { AffectionBudget.usedToday(for: state.hero.affection) }
+    private var affectionRemaining: Int { AffectionBudget.remaining(for: state.hero.affection) }
     private var questDone: Int {
         QuestCatalog.daily.filter { care.progress($0) >= $0.target }.count
     }
@@ -88,7 +92,7 @@ struct JourneyCard: View {
                         Text(stage.title)
                             .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(PetTheme.deep)
-                        Text("Lv.\(state.hero.level)")
+                        Text("亲密 Lv.\(stage.id + 1)")
                             .font(.system(size: 10, weight: .bold))
                             .monospacedDigit()
                             .foregroundStyle(PetTheme.mid)
@@ -127,12 +131,12 @@ struct JourneyCard: View {
                     .scaleEffect(x: 1, y: 0.8, anchor: .center)
 
                 HStack(spacing: 4) {
-                    Text("经验 \(state.hero.exp)/\(state.hero.expToNext)")
+                    Text("Lv.\(state.hero.level) · 经验 \(state.hero.exp)/\(state.hero.expToNext)")
                     Spacer()
                     if let next {
-                        Text("再 +\(max(0, next.affection - state.hero.affection)) 亲密 →「\(next.title)」")
+                        Text("再 +\(affection.remaining) 亲密 →「\(next.title)」")
                     } else {
-                        Text("已经是最高的阶段")
+                        Text("已经是最高阶段")
                     }
                 }
                 .font(.system(size: 9, weight: .medium))
@@ -141,17 +145,17 @@ struct JourneyCard: View {
 
             HStack(spacing: 12) {
                 need("🍚", state.hero.fullness, .orange)
-                need("💗", state.hero.affection, .pink, total: CharacterState.maxAffection)
+                need("💗", affection.barValue, .pink, total: affection.barTotal)
                 need("🫧", care.clean(state.selectedID), .teal)
             }
 
             HStack(spacing: 4) {
                 Text("今日心意")
-                Text("\(AffectionBudget.usedToday())/\(AffectionBudget.dailyLimit)")
+                Text("\(affectionUsed)/\(affectionLimit)")
                     .foregroundStyle(PetTheme.mid)
                     .monospacedDigit()
                 Spacer(minLength: 4)
-                if AffectionBudget.remaining() == 0 {
+                if affectionRemaining == 0 {
                     Text("已满，明天继续")
                 }
             }

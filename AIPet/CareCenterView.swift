@@ -118,7 +118,7 @@ struct CareCenterView: View {
         let wishItem = CareWishStore.isDone(for: pet.selectedID)
             ? nil
             : CareWishStore.wish(for: pet.selectedID)
-        let affectionFull = AffectionBudget.remaining() == 0
+        let affectionFull = AffectionBudget.remaining(for: pet.hero.affection) == 0
 
         return VStack(spacing: 12) {
             sectionHeader("给她买点什么",

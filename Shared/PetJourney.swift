@@ -11,16 +11,19 @@ struct PetStage: Identifiable, Equatable {
     /// 进入这一阶段所需的亲密度
     let affection: Int
 
+    /// 一级 200 起步，之后每级需求再多 100；灵魂伴侣放在最后。
     static let all: [PetStage] = [
         PetStage(id: 0, title: "初见", caption: "刚认识，还有点拘谨", symbol: "🌱", affection: 0),
-        PetStage(id: 1, title: "眼熟", caption: "开始记住你的作息", symbol: "🍀", affection: 20),
-        PetStage(id: 2, title: "亲近", caption: "会主动凑到你手边", symbol: "🌸", affection: 40),
-        PetStage(id: 3, title: "依赖", caption: "一天不见就会想你", symbol: "💞", affection: 60),
-        PetStage(id: 4, title: "黏人", caption: "走哪跟哪，甩都甩不掉", symbol: "🧸", affection: 80),
-        PetStage(id: 5, title: "灵魂伴侣", caption: "不用说也懂", symbol: "💫", affection: 95),
-        PetStage(id: 6, title: "习惯", caption: "你不在的时候，她会去门口等", symbol: "🏡", affection: 140),
-        PetStage(id: 7, title: "家人", caption: "不用说什么，已经是一家人了", symbol: "🫶", affection: 180)
+        PetStage(id: 1, title: "眼熟", caption: "开始记住你的作息", symbol: "🍀", affection: 200),
+        PetStage(id: 2, title: "亲近", caption: "会主动凑到你手边", symbol: "🌸", affection: 500),
+        PetStage(id: 3, title: "依赖", caption: "一天不见就会想你", symbol: "💞", affection: 900),
+        PetStage(id: 4, title: "黏人", caption: "走哪跟哪，甩都甩不掉", symbol: "🧸", affection: 1400),
+        PetStage(id: 5, title: "习惯", caption: "你不在的时候，她会去门口等", symbol: "🏡", affection: 2000),
+        PetStage(id: 6, title: "家人", caption: "不用说什么，已经是一家人了", symbol: "🫶", affection: 2700),
+        PetStage(id: 7, title: "灵魂伴侣", caption: "不用说也懂", symbol: "💫", affection: 3500)
     ]
+
+    static var maxAffection: Int { all.last?.affection ?? 3500 }
 
     static func stage(for affection: Int) -> PetStage {
         all.last { affection >= $0.affection } ?? all[0]
@@ -30,6 +33,35 @@ struct PetStage: Identifiable, Equatable {
     static func next(after affection: Int) -> PetStage? {
         all.first { $0.affection > affection }
     }
+
+    /// 当前等级内的进度；满级时用 1/1 表示整条填满。
+    static func progress(for affection: Int) -> PetStageProgress {
+        let stage = stage(for: affection)
+        guard let index = all.firstIndex(where: { $0.id == stage.id }),
+              index + 1 < all.count else {
+            return PetStageProgress(stage: stage, next: nil, current: 1, span: 1)
+        }
+        let next = all[index + 1]
+        return PetStageProgress(
+            stage: stage,
+            next: next,
+            current: max(0, affection - stage.affection),
+            span: max(1, next.affection - stage.affection)
+        )
+    }
+}
+
+struct PetStageProgress {
+    let stage: PetStage
+    let next: PetStage?
+    let current: Int
+    let span: Int
+
+    var isMax: Bool { next == nil }
+    var barValue: Int { isMax ? 1 : current }
+    var barTotal: Int { isMax ? 1 : max(1, span) }
+    /// 距离下一级还差多少
+    var remaining: Int { isMax ? 0 : max(0, span - current) }
 }
 
 // MARK: - 每日小事
@@ -206,6 +238,18 @@ enum JourneyStore {
 
     static func markStage(_ id: String, _ index: Int) {
         UserDefaults.standard.set(index, forKey: stagePrefix + id)
+    }
+
+    private static let scaleKey = "pet.stage.scale"
+
+    /// 旧阶段线 0/20/40/60/80/95/140/180 换成新的 200 起步曲线时，
+    /// 把「已看过」重置到当前阶段，免得旧存档永远收不到进阶页。
+    static func migrateStageScaleIfNeeded(_ state: PetState) {
+        guard UserDefaults.standard.string(forKey: scaleKey) != "v2" else { return }
+        for (id, value) in state.characters {
+            markStage(id, PetStage.stage(for: value.affection).id)
+        }
+        UserDefaults.standard.set("v2", forKey: scaleKey)
     }
 }
 

@@ -379,9 +379,9 @@ private struct LockScreenPetView: View {
                 )
                 PetStatusBar(
                     title: "亲密",
-                    value: context.state.affection,
+                    value: context.state.affectionBarValue,
                     tint: Color(red: 1.0, green: 0.38, blue: 0.56),
-                    total: CharacterState.maxAffection
+                    total: context.state.affectionBarTotal
                 )
             }
 

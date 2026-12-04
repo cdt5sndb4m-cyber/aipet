@@ -201,8 +201,7 @@ struct ContentView: View {
         }
         .overlay {
             if let stage = newStage {
-                StageUpView(stage: stage, name: state.heroName,
-                            reward: stage.id == 2 && hasMaidSkin ? "解锁「旧版女仆」造型" : nil) {
+                StageUpView(stage: stage, name: state.heroName) {
                     withAnimation(.easeOut(duration: 0.2)) { newStage = nil }
                 }
             }
@@ -217,6 +216,21 @@ struct ContentView: View {
         .task {
             try? await Task.sleep(nanoseconds: 1_400_000_000)
             withAnimation(.easeOut(duration: 0.45)) { showSplash = false }
+        }
+        .task {
+            // 一直开着 App 但完全不理她，也要按半天一格慢慢掉
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 30 * 60 * 1_000_000_000)
+                guard !Task.isCancelled else { break }
+                var latest = PetStore.load()
+                let loss = latest.tick()
+                guard loss > 0 else { continue }
+                PetStore.save(latest)
+                state = latest
+                PetDirector.shared.sync(latest)
+                syncStage(celebrate: false)
+                showToast("好久没陪她了，亲密度 -\(loss)")
+            }
         }
     }
 
@@ -862,19 +876,23 @@ struct ContentView: View {
 
     private func bootstrap() async {
         var latest = PetStore.load()
-        latest.tick()
+        let neglectLoss = latest.tick()
         PetStore.save(latest)
         latest.lineup.removeAll { CharacterCatalog.profile($0)?.locked ?? false }
         if latest.lineup.isEmpty { latest.lineup = [CharacterCatalog.defaultID] }
         if CharacterCatalog.profile(latest.selectedID)?.locked ?? false {
             latest.focus(CharacterCatalog.defaultID)
         }
+        JourneyStore.migrateStageScaleIfNeeded(latest)
         PetStore.save(latest)
         state = latest
         activity = Activity<PetActivityAttributes>.activities.first
         PetDirector.shared.attach(activity)
         PetDirector.shared.sync(latest)
         syncStage(celebrate: false)
+        if neglectLoss > 0 {
+            showToast("好久没陪她了，亲密度 -\(neglectLoss)")
+        }
     }
 
     /// 今日小事：没做过就打开，做过就把结果再给她看一遍
@@ -940,10 +958,6 @@ struct ContentView: View {
         }
     }
 
-    private var hasMaidSkin: Bool {
-        PetSkinCatalog.options(for: state.selectedID).contains { $0.id == PetSkinCatalog.maid }
-    }
-
     /// 亲密度跨过阶段线时，给她一个正式的进阶
     private func syncStage(celebrate: Bool = true) {
         let id = state.selectedID
@@ -993,9 +1007,11 @@ struct ContentView: View {
         let target = quest?.target ?? 3
         let rewarded = before < target
 
-        if rewarded {
-            state = PetStore.update { current in
-                current.gainExp(2, id: current.selectedID)
+        state = PetStore.update { current in
+            let id = current.selectedID
+            current.touch(id)
+            if rewarded {
+                current.gainExp(2, id: id)
             }
         }
 
@@ -1093,6 +1109,10 @@ struct ContentView: View {
     private func sootheHero() {
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
         SoundPlayer.shared.play("whoosh")
+        state = PetStore.update { current in
+            let id = current.selectedID
+            current.touch(id)
+        }
         setTempMood(.sleeping, for: 4.0)
         room.sleep()
         PetDirector.shared.react(.sleep, prop: .zzz, ticks: 10)
@@ -1104,6 +1124,10 @@ struct ContentView: View {
     private func teaseHero() {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         SoundPlayer.shared.play("pop")
+        state = PetStore.update { current in
+            let id = current.selectedID
+            current.touch(id)
+        }
         setTempMood(.angry, for: 1.6)
         room.tease()
         PetDirector.shared.react(.dizzy, prop: .sweat, ticks: 3)

@@ -135,8 +135,8 @@ struct PetWidgetView: View {
                 }
 
                 WidgetStatBar(title: "饱食", value: entry.hero.fullness, tint: .orange)
-                WidgetStatBar(title: "亲密", value: entry.hero.affection, tint: .pink,
-                              total: CharacterState.maxAffection)
+                WidgetStatBar(title: "亲密", value: entry.hero.affectionBarValue, tint: .pink,
+                              total: entry.hero.affectionBarTotal)
 
                 HStack(spacing: 6) {
                     Link(destination: PetDeepLink.feed) {
