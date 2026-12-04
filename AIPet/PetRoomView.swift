@@ -1148,6 +1148,12 @@ struct PetRoomView: View {
             withAnimation(.easeInOut(duration: 3.9).repeatForever(autoreverses: true)) {
                 swaying = true
             }
+            if let event = todayTownEvent {
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 1_600_000_000)
+                    model.say(townLine(for: event), duration: 4.2)
+                }
+            }
         }
         .onChange(of: state.lineup) { _, lineup in
             model.syncPartners(lineup.filter { $0 != state.selectedID })
@@ -1158,6 +1164,27 @@ struct PetRoomView: View {
     }
 
     /// 1180 宽的房间内容。屏幕只截取中间一屏，左右滑动看浴室、卧室、阳台、餐厨和玄关。
+    /// 今天小镇里与她有关的一条事；没有就不说话
+    private var todayTownEvent: TownEvent? {
+        let today = TownSimEngine.dayKey(.now)
+        return TownSimStore.load().events.last {
+            $0.participants.contains(state.selectedID) && TownSimEngine.dayKey($0.date) == today
+        }
+    }
+
+    private func townLine(for event: TownEvent) -> String {
+        if event.text.contains("生日") {
+            return "今天是我生日，晚上大家要来家里。"
+        }
+        switch event.kind {
+        case .meet: return "今天在镇上碰见熟人，站着聊了一会儿。"
+        case .life: return "今天出门走了走，镇上还是老样子。"
+        case .shop: return "今天店里来了客人，我忙着招呼。"
+        case .weather: return "今天镇上天气还不错。"
+        case .milestone: return "今天镇上有点热闹。"
+        }
+    }
+
     private func roomScene(_ layout: RoomLayout, temperature: String?) -> some View {
         ZStack(alignment: .topLeading) {
             RoomBackdrop(
