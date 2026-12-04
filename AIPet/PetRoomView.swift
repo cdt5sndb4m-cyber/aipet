@@ -328,21 +328,17 @@ final class PetRoomModel: ObservableObject {
             updateNight()
 
             let roll = Int.random(in: 0..<100)
-            if roll < 32 {
+            if roll < 38 {
                 await wander(fast: false)
-            } else if roll < 44 {
+            } else if roll < 52 {
                 let ok = await hop(times: 1)
                 if ok { status = "在发呆" }
-            } else if roll < 54 {
-                await lookAround()
             } else if roll < 64 {
+                await lookAround()
+            } else if roll < 76 {
                 await dozeOff()
-            } else if roll < 74 {
+            } else if roll < 90 {
                 await greet()
-            } else if roll < 84 {
-                await readAlone()
-            } else if roll < 92 {
-                await watchView()
             } else {
                 await wander(fast: true)
             }
@@ -395,28 +391,6 @@ final class PetRoomModel: ObservableObject {
             moodOverride = nil
             prop = .none
         }
-        status = "在发呆"
-    }
-
-    /// 自己去书架翻书：走到书架边站定，冒一本书
-    private func readAlone() async {
-        status = "去书架翻翻书"
-        guard await walk(to: 0.88, fast: false) else { return }
-        facing = 1
-        status = "在看书"
-        burst("📖")
-        guard await pause(5.0) else { return }
-        status = "在发呆"
-    }
-
-    /// 自己溜达到窗边看外面
-    private func watchView() async {
-        status = "溜达到窗边"
-        guard await walk(to: 0.20, fast: false) else { return }
-        facing = -1
-        status = "在看窗外"
-        burst("🌤")
-        guard await pause(4.0) else { return }
         status = "在发呆"
     }
 
@@ -586,10 +560,6 @@ final class PetRoomModel: ObservableObject {
             try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
             partnerMoving.remove(id)
         } else {
-            // 闲下来会转头看一眼主位，不是永远盯着一个方向
-            if Bool.random() {
-                partnerFacing[id] = x > from ? 1 : -1
-            }
             withAnimation(.easeInOut(duration: 0.2)) {
                 partnerMood[id] = Bool.random() ? .happy : .dizzy
             }
@@ -817,8 +787,6 @@ struct PetRoomView: View {
     var onTapHero: () -> Void = {}
     var onTapPartner: (String) -> Void = { _ in }
     var onTapFloor: (CGFloat) -> Void = { _ in }
-    /// 房间家具互动（小窝/窗户/书架/挂钟），用于每日陪伴任务
-    var onRoomMoment: (String) -> Void = { _ in }
 
     @State private var dragging = false
     @State private var breathing = false
@@ -903,7 +871,7 @@ struct PetRoomView: View {
         return Color.clear
             .frame(width: width * 0.86, height: 52)
             .contentShape(Rectangle())
-            .onTapGesture { model.sleep(); onRoomMoment("小窝") }
+            .onTapGesture { model.sleep() }
             .position(x: l.centerX(model.cushionX), y: l.standY - 26)
     }
 
@@ -921,7 +889,6 @@ struct PetRoomView: View {
                     return "\(low)° ~ \(high)°"
                 }()
                 model.lookOutside(weather: state.briefing.weatherEmoji, temperature: temp)
-                onRoomMoment("窗户")
             }
             .position(x: -2 + winW / 2, y: top + winH / 2)
     }
@@ -931,7 +898,7 @@ struct PetRoomView: View {
         Color.clear
             .frame(width: 76, height: 136)
             .contentShape(Rectangle())
-            .onTapGesture { model.readBook(); onRoomMoment("书架") }
+            .onTapGesture { model.readBook() }
             .position(x: l.w - 47, y: l.floorY - 63)
     }
 
@@ -940,7 +907,7 @@ struct PetRoomView: View {
         Color.clear
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
-            .onTapGesture { model.chime(); onRoomMoment("挂钟") }
+            .onTapGesture { model.chime() }
             .position(x: l.w - 45.5, y: l.floorY - 158.5)
     }
 
@@ -1033,10 +1000,11 @@ struct PetRoomView: View {
 
         // 离地越高，贴地影越小越淡；另一层软影负责“阳光/灯光把影子拉出去”的方向感
         let liftRatio = min(1, model.lift / 110)
-        let contactW = l.petW * (model.sleeping ? 0.94 : (model.walking ? 0.50 : 0.62)) * (1 - 0.28 * liftRatio)
+        let stepAir: CGFloat = model.walking && model.stepPhase == 1 ? 1 : 0
+        let contactW = l.petW * (model.sleeping ? 0.94 : (model.walking ? 0.50 : 0.62)) * (1 - 0.28 * liftRatio) * (1 - 0.10 * stepAir)
         let contactH = 7 * (1 - 0.34 * liftRatio)
-        let contactOpacity = Double(model.isNight ? 0.30 : 0.18) * Double(1 - 0.55 * liftRatio)
-        let castW = l.petW * (model.sleeping ? 1.06 : 0.84) * (1 - 0.18 * liftRatio)
+        let contactOpacity = Double(model.isNight ? 0.30 : 0.18) * Double(1 - 0.55 * liftRatio) * Double(1 - 0.18 * stepAir)
+        let castW = l.petW * (model.sleeping ? 1.06 : 0.84) * (1 - 0.18 * liftRatio) * (1 - 0.05 * stepAir)
         let castH = 12 * (1 - 0.22 * liftRatio)
         let castOpacity = Double(model.isNight ? 0.20 : 0.085) * Double(1 - 0.4 * liftRatio)
         let castX = l.centerX(model.x) + (model.isNight ? -7 : 8)
@@ -1055,6 +1023,24 @@ struct PetRoomView: View {
                 .blur(radius: 1.4)
                 .position(x: l.centerX(model.x), y: l.standY + 2)
                 .allowsHitTesting(false)
+
+            if model.walking {
+                ForEach(0..<2, id: \.self) { side in
+                    let active = model.stepPhase == side
+                    Ellipse()
+                        .fill(Color.white.opacity(model.isNight ? 0.18 : 0.42))
+                        .frame(width: 7, height: 3.4)
+                        .blur(radius: 2)
+                        .scaleEffect(active ? 1.15 : 0.45, anchor: .center)
+                        .opacity(active ? 0.7 : 0)
+                        .position(
+                            x: l.centerX(model.x) + CGFloat(model.facing) * CGFloat(side == 0 ? -1 : 1) * l.petW * 0.14,
+                            y: l.standY - 1
+                        )
+                        .animation(.easeOut(duration: 0.3), value: model.stepPhase)
+                        .allowsHitTesting(false)
+                }
+            }
 
             Group {
                 if let heroImage {

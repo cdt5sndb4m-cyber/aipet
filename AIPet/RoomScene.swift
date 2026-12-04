@@ -558,6 +558,8 @@ private struct RoomWindow: View {
                 .fill(Color(red: 0.53, green: 0.73, blue: 0.66).opacity(0.45))
             }
 
+            skyline
+
             // 玻璃反光
             Path { path in
                 path.move(to: CGPoint(x: glassW * 0.06, y: 0))
@@ -578,6 +580,45 @@ private struct RoomWindow: View {
                         Capsule().fill(Color.white.opacity(night ? 0.16 : 0.72))
                     )
                     .position(x: width * 0.30, y: height - 26)
+            }
+        }
+    }
+
+    private var skyline: some View {
+        Canvas { context, size in
+            let base = size.height * 0.90
+            let heights: [CGFloat] = [0.10, 0.18, 0.13, 0.24, 0.16, 0.22, 0.12, 0.20]
+            let widths: [CGFloat] = [0.12, 0.09, 0.15, 0.11, 0.13, 0.10, 0.16, 0.14]
+            var x: CGFloat = 0
+
+            for index in heights.indices {
+                let w = size.width * widths[index]
+                let h = size.height * heights[index]
+                let rect = CGRect(x: x, y: base - h, width: w + 0.5, height: h + size.height - base)
+                context.fill(
+                    Path(rect),
+                    with: .color(
+                        night
+                            ? Color(red: 0.05, green: 0.07, blue: 0.15).opacity(0.92)
+                            : Color(red: 0.42, green: 0.55, blue: 0.66).opacity(0.30)
+                    )
+                )
+
+                if night {
+                    var wy = base - h + 3
+                    while wy < base - 3 {
+                        var wx = x + 2
+                        while wx < x + w - 2 {
+                            context.fill(
+                                Path(CGRect(x: wx, y: wy, width: 1, height: 1.4)),
+                                with: .color(palette.warm.opacity(0.45))
+                            )
+                            wx += 4
+                        }
+                        wy += 4
+                    }
+                }
+                x += w
             }
         }
     }
