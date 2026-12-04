@@ -531,6 +531,11 @@ enum AddressBook {
 
     static func building(roadID: String, name: String) -> Building? {
         guard let road = road(roadID) else { return nil }
+        return building(road: road, name: name)
+    }
+
+    /// 给非海湾小镇的生成道路也能按路 + 楼名取楼栋。
+    static func building(road: TownRoad, name: String) -> Building? {
         let spots = road.spots.filter { $0.building == name }
         guard !spots.isEmpty else { return nil }
         return makeBuilding(road: road, name: name, spots: spots)

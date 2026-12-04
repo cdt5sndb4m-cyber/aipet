@@ -1081,6 +1081,7 @@ struct TownMapView: View {
                 area: area,
                 blueprint: blueprint,
                 townName: blueprint.name,
+                districtName: trail.count >= 2 ? trail[trail.count - 2] : AddressBook.districtName,
                 blurb: areaBlurb(area),
                 facilities: facilities(in: area),
                 buildings: AreaBuildingCatalog.buildings(for: blueprint, area: area),
@@ -1816,6 +1817,7 @@ private struct TownAreaPanel: View {
     let area: TownAreaLabel
     let blueprint: TownBlueprint
     let townName: String
+    let districtName: String
     let blurb: String
     let facilities: [TownFacility]
     let buildings: [AreaBuilding]
@@ -1832,6 +1834,7 @@ private struct TownAreaPanel: View {
     @State private var expandedBuildingID: String?
     @State private var mapMode = true
     @State private var selectedBuildingID: String?
+    @State private var buildingTarget: Building?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -1981,6 +1984,21 @@ private struct TownAreaPanel: View {
                                                     }
                                                     .buttonStyle(.plain)
                                                 }
+
+                                                if let house = house(for: building) {
+                                                    Button {
+                                                        buildingTarget = house
+                                                    } label: {
+                                                        HStack(spacing: 3) {
+                                                            Text("进楼")
+                                                            Image(systemName: "building.2")
+                                                                .font(.system(size: 7, weight: .bold))
+                                                        }
+                                                        .font(.system(size: 9, weight: .semibold))
+                                                        .foregroundStyle(PetTheme.deep.opacity(0.5))
+                                                    }
+                                                    .buttonStyle(.plain)
+                                                }
                                             }
                                         }
                                     }
@@ -2090,6 +2108,21 @@ private struct TownAreaPanel: View {
                 selectedBuildingID = buildings.first?.id
             }
         }
+        .sheet(item: $buildingTarget) { house in
+            BuildingView(
+                state: state,
+                building: house,
+                townName: townName,
+                districtName: districtName,
+                onEnter: { id in
+                    buildingTarget = nil
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                        onResident(id)
+                    }
+                },
+                onClose: { buildingTarget = nil }
+            )
+        }
     }
 
     private var selectedBuilding: AreaBuilding? {
@@ -2181,6 +2214,24 @@ private struct TownAreaPanel: View {
                         }
                         .buttonStyle(.plain)
                     }
+
+                    if let house = house(for: building) {
+                        Button {
+                            buildingTarget = house
+                        } label: {
+                            HStack(spacing: 3) {
+                                Text("进楼")
+                                Image(systemName: "building.2")
+                                    .font(.system(size: 7, weight: .bold))
+                            }
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(PetTheme.deep.opacity(0.55))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(PetTheme.deep.opacity(0.06)))
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
         }
@@ -2197,6 +2248,11 @@ private struct TownAreaPanel: View {
     private func door(for building: AreaBuilding) -> TownDoor? {
         guard let facility = facility(for: building) else { return nil }
         return TownRoadCatalog.door(for: facility)
+    }
+
+    private func house(for areaBuilding: AreaBuilding) -> Building? {
+        guard let facility = facility(for: areaBuilding) else { return nil }
+        return TownRoadCatalog.building(for: facility)
     }
 
     private func plotStatus(_ plot: TownPlot) -> String {

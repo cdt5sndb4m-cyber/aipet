@@ -722,6 +722,8 @@ struct AddressBookView: View {
 struct BuildingView: View {
     let state: PetState
     let building: Building
+    var townName: String = AddressBook.townName
+    var districtName: String = AddressBook.districtName
     var focusDoor: String? = nil
     var onEnter: (String) -> Void = { _ in }
     var onChat: (String) -> Void = { _ in }
@@ -757,7 +759,7 @@ struct BuildingView: View {
                 Text("\(building.roadName) · \(building.name)")
                     .font(.system(size: 17, weight: .bold, design: .rounded))
                     .foregroundStyle(PetTheme.deep)
-                Text("\(AddressBook.cityName) · \(AddressBook.districtName) · \(AddressBook.townName) · \(building.floorCount) 层 · \(building.occupiedCount) 户有人")
+                Text("\(AddressBook.cityName) · \(districtName) · \(townName) · \(building.floorCount) 层 · \(building.occupiedCount) 户有人")
                     .font(.system(size: 9.5, weight: .medium))
                     .foregroundStyle(PetTheme.deep.opacity(0.5))
             }

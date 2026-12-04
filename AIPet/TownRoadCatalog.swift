@@ -25,6 +25,11 @@ enum TownRoadCatalog {
         return nil
     }
 
+    static func building(for facility: TownFacility) -> Building? {
+        guard let door = door(for: facility) else { return nil }
+        return AddressBook.building(road: door.road, name: door.spot.building)
+    }
+
     static func road(_ id: String) -> TownRoad? {
         if let road = AddressBook.road(id) { return road }
         for roads in byTown.values {
