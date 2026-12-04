@@ -414,12 +414,12 @@ final class PetRoomModel: ObservableObject {
     /// 同伴自己找点事做：挪个位置，或者原地蹦一下 / 换个表情
     private func partnerAct(_ id: String) async {
         guard let from = partnerX[id] else { return }
-        if Int.random(in: 0..<10) < 6 {
+        if Int.random(in: 0..<10) < 5 {
             let target = freeSpot(near: CGFloat.random(in: 0.05...0.95), for: id)
             guard abs(target - from) > 0.04 else { return }
             partnerMoving.insert(id)
             partnerFacing[id] = target > from ? 1 : -1
-            let duration = max(0.9, Double(abs(target - from) / 0.11))
+            let duration = max(1.4, Double(abs(target - from) / 0.09))
             withAnimation(.linear(duration: duration)) { partnerX[id] = target }
             try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
             partnerMoving.remove(id)
@@ -490,6 +490,7 @@ final class PetRoomModel: ObservableObject {
         let finished = await pause(duration)
         if finished {
             stopStepping()
+            walkFrame = 0
             withAnimation(.spring(response: 0.18, dampingFraction: 0.6)) { stretch = 0.96 }
             _ = await pause(0.08)
             withAnimation(.spring(response: 0.24, dampingFraction: 0.68)) { stretch = 1 }
@@ -879,25 +880,18 @@ struct PetRoomView: View {
 
     private func hero(_ l: RoomLayout) -> some View {
         let asset = assetName(id: state.selectedID, mood: model.moodOverride ?? heroMood)
-        let walkBase = PetSkinCatalog.base(state.selectedID, skin: state.skins[state.selectedID])
-        let walkName = pixel ? "\(walkBase)_px_walk" : "\(walkBase)_walk"
         let centerY = l.floorY - l.petH / 2 + 12
-        let heroImage: UIImage? = {
-            if model.walking {
-                let frames = WalkSpriteCache.shared.frames(walkName)
-                if !frames.isEmpty { return frames[model.walkFrame % frames.count] }
-            }
-            return UIImage(named: asset)
-        }()
+        let heroImage = UIImage(named: asset)
 
-        let stepBob: CGFloat = model.walking ? (model.stepPhase == 0 ? 0 : -3.2) : 0
-        let stepSquash: CGFloat = model.walking ? (model.stepPhase == 0 ? 1.014 : 0.988) : 1
+        // 步伐幅度压小、节奏放慢，靠位移和起伏表达走路，不再切换走路贴图
+        let stepBob: CGFloat = model.walking ? (model.stepPhase == 0 ? 0 : -2.2) : 0
+        let stepSquash: CGFloat = model.walking ? (model.stepPhase == 0 ? 1.008 : 0.994) : 1
         let squash = model.stretch * stepSquash
         let breath: CGFloat = breathing ? 1.012 : 1.0
         let scaleY = squash * breath
         let scaleX = 1 / max(0.82, squash)
         let walkLean = model.walking
-            ? Double(model.facing) * 2.4 + (model.stepPhase == 0 ? -1.1 : 1.1)
+            ? Double(model.facing) * 0.8 + (model.stepPhase == 0 ? -0.7 : 0.7)
             : 0
         let idleSway = model.walking ? 0 : (swaying ? 0.7 : -0.7)
         let lean = walkLean + idleSway
@@ -932,9 +926,7 @@ struct PetRoomView: View {
             )
             .rotationEffect(.degrees(lean), anchor: .bottom)
             .offset(y: -(model.lift + stepBob))
-            .animation(.easeInOut(duration: 0.12), value: model.stepPhase)
-            .animation(.easeInOut(duration: 0.16), value: model.facing)
-            .animation(.easeInOut(duration: 0.2), value: model.walking)
+            .animation(.easeInOut(duration: 0.18), value: model.stepPhase)
             .contentShape(Rectangle())
             .onTapGesture { onTapHero() }
             .highPriorityGesture(
@@ -1172,31 +1164,32 @@ private struct PartnerFigure: View {
     var facing: Int = 1
     var moving: Bool = false
 
-    @State private var sway = false
-
     var body: some View {
-        VStack(spacing: 0) {
-            Image(asset)
-                .resizable()
-                .interpolation(pixel ? .none : .medium)
-                .scaledToFit()
-                .scaleEffect(x: facing >= 0 ? 1 : -1, y: 1)
-                .frame(height: height)
-                .offset(y: moving ? (sway ? -4 : -1) : (sway ? -3 : 0.5))
-                .rotationEffect(.degrees(sway ? (moving ? 2.0 : 1.3) : (moving ? -2.0 : -1.3)))
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate + delay
+            // 走动时迈步起伏，站着时只是轻轻呼吸，不会像滑冰一样飘
+            let wave = sin(t * 7.2)
+            let bob: CGFloat = moving ? CGFloat(-abs(wave)) * 2.4 : CGFloat(sin(t * 1.9)) * 1.6
+            let tilt: Double = moving ? wave * 1.8 : sin(t * 0.9) * 1.0
 
-            Text(name)
-                .font(.system(size: 8, weight: .medium))
-                .foregroundStyle(isNight ? Color.white.opacity(0.7) : PetTheme.deep.opacity(0.55))
-                .padding(.horizontal, 5)
-                .padding(.vertical, 1)
-                .background(
-                    Capsule().fill(isNight ? Color.black.opacity(0.3) : Color.white.opacity(0.65))
-                )
-        }
-        .onAppear {
-            withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true).delay(delay)) {
-                sway = true
+            VStack(spacing: 0) {
+                Image(asset)
+                    .resizable()
+                    .interpolation(pixel ? .none : .medium)
+                    .scaledToFit()
+                    .scaleEffect(x: facing >= 0 ? 1 : -1, y: 1)
+                    .frame(height: height)
+                    .offset(y: bob)
+                    .rotationEffect(.degrees(tilt))
+
+                Text(name)
+                    .font(.system(size: 8, weight: .medium))
+                    .foregroundStyle(isNight ? Color.white.opacity(0.7) : PetTheme.deep.opacity(0.55))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .background(
+                        Capsule().fill(isNight ? Color.black.opacity(0.3) : Color.white.opacity(0.65))
+                    )
             }
         }
     }
