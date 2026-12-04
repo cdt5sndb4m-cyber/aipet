@@ -63,7 +63,7 @@ struct CharacterState: Codable, Equatable, Sendable {
     var exp: Int = 0
     /// 饱食度 0-100
     var fullness: Int = 72
-    /// 亲密度 0-3500
+    /// 亲密度，不设上限
     var affection: Int = 30
     /// 上次结算时间，用来做离线衰减
     var lastTick: Date = .now
