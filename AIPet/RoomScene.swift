@@ -398,7 +398,7 @@ struct RoomBackdrop: View {
     }
 
     private var plant: some View {
-        RoomPlant(water: plantWater, night: isNight)
+        RoomFloorPlant(water: plantWater, night: isNight)
             .frame(width: 34, height: 44)
             .position(x: 26, y: layout.standY - 22)
     }
@@ -1164,7 +1164,7 @@ struct GroundedSprite: View {
 // MARK: - 小盆栽
 
 /// 角落里的绿植：浇一次水长大一点，浇满六次会开一朵小花
-private struct RoomPlant: View {
+private struct RoomFloorPlant: View {
     let water: Int
     let night: Bool
 
@@ -1218,7 +1218,7 @@ private struct RoomPlant: View {
                 .frame(width: 25, height: 4)
                 .offset(y: -13)
 
-            RoomPotShape()
+            RoomFloorPotShape()
                 .fill(
                     LinearGradient(
                         colors: [
@@ -1235,7 +1235,7 @@ private struct RoomPlant: View {
     }
 }
 
-private struct RoomPotShape: Shape {
+private struct RoomFloorPotShape: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
         let topInset = rect.width * 0.05
