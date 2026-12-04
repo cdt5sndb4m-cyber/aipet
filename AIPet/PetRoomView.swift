@@ -486,6 +486,13 @@ final class PetRoomModel: ObservableObject {
             return
         }
 
+        if isNight, Int.random(in: 0..<10) < 5 {
+            withAnimation(.easeInOut(duration: 0.3)) { partnerMood[id] = .sleepy }
+            try? await Task.sleep(nanoseconds: 2_600_000_000)
+            withAnimation(.easeInOut(duration: 0.3)) { partnerMood[id] = nil }
+            return
+        }
+
         if Int.random(in: 0..<10) < 5 {
             let target = freeSpot(near: CGFloat.random(in: 0.05...0.95), for: id)
             guard abs(target - from) > 0.04 else { return }
@@ -733,6 +740,7 @@ struct PetRoomView: View {
             ZStack(alignment: .topLeading) {
                 backdrop(layout)
                 window(layout)
+                weatherTag(layout)
                 wallArt(layout)
                 clock(layout)
                 rug(layout)
@@ -831,6 +839,15 @@ struct PetRoomView: View {
                 Circle().fill(.white.opacity(0.4))
                     .frame(width: 2)
                     .offset(x: winW * 0.04, y: -winH * 0.28)
+            } else if let emoji = state.briefing.weatherEmoji, !emoji.isEmpty {
+                // 窗外按当天真实天气来：晴、云、雨、雪直接用天气符号
+                Text(emoji)
+                    .font(.system(size: winH * 0.30))
+                    .offset(x: winW * 0.20, y: -winH * 0.16)
+                Capsule()
+                    .fill(.white.opacity(0.8))
+                    .frame(width: winW * 0.34, height: 6)
+                    .offset(x: -winW * 0.12, y: winH * 0.16)
             } else {
                 Circle()
                     .fill(Color(red: 1.0, green: 0.90, blue: 0.62))
@@ -855,6 +872,26 @@ struct PetRoomView: View {
         .frame(width: winW, height: winH)
         .offset(x: l.w * 0.07, y: l.floorY * 0.12)
         .shadow(color: .black.opacity(0.08), radius: 6, y: 3)
+    }
+
+    private func weatherTag(_ l: RoomLayout) -> some View {
+        Group {
+            if let low = state.briefing.tempLow, let high = state.briefing.tempHigh {
+                Text("\(low)° ~ \(high)°")
+                    .font(.system(size: 8, weight: .semibold))
+                    .foregroundStyle(model.isNight ? Color.white.opacity(0.75) : PetTheme.deep.opacity(0.55))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(
+                        Capsule().fill(.white.opacity(model.isNight ? 0.16 : 0.72))
+                    )
+                    .position(
+                        x: l.w * 0.07 + l.w * 0.15,
+                        y: l.floorY * 0.12 + l.floorY * 0.34 + 14
+                    )
+            }
+        }
+        .allowsHitTesting(false)
     }
 
     private func wallArt(_ l: RoomLayout) -> some View {
