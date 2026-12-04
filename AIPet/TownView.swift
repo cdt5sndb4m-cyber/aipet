@@ -18,9 +18,16 @@ final class TownModel: ObservableObject {
 
     @Published var residents: [Resident] = []
     @Published var news = "海湾小镇的一天开始了"
+    /// 是否让模型参与居民的“想法”（需要在设置里配好 OpenAI 兼容接口）
+    @Published var aiEnabled = false
+    @Published var isThinking = false
 
     private var names: [String: String] = [:]
     private var loop: Task<Void, Never>?
+    private var aiLoop: Task<Void, Never>?
+    private var aiFailures = 0
+    private var weatherText = "晴"
+    private(set) var modelNote = ""
 
     func start(ids: [String], names: [String: String]) {
         guard loop == nil else { return }
@@ -39,11 +46,32 @@ final class TownModel: ObservableObject {
                 await self?.step()
             }
         }
+        if LLMConfigStore.shared.isReady {
+            aiEnabled = true
+            startAI()
+        }
     }
 
     func stop() {
         loop?.cancel()
         loop = nil
+        aiLoop?.cancel()
+        aiLoop = nil
+    }
+
+    func updateWeather(_ text: String) {
+        weatherText = text
+    }
+
+    func setAI(_ on: Bool) {
+        aiEnabled = on && LLMConfigStore.shared.isReady
+        aiFailures = 0
+        if aiEnabled {
+            startAI()
+        } else {
+            aiLoop?.cancel()
+            aiLoop = nil
+        }
     }
 
     func sayHi(_ id: String) {
@@ -55,6 +83,155 @@ final class TownModel: ObservableObject {
             try? await Task.sleep(nanoseconds: 1_600_000_000)
             guard let self, let idx = self.residents.firstIndex(where: { $0.id == id }) else { return }
             withAnimation(.easeOut(duration: 0.22)) { self.residents[idx].bubble = nil }
+        }
+    }
+
+    // MARK: AI 想法
+
+    private func startAI() {
+        aiLoop?.cancel()
+        aiLoop = Task { @MainActor [weak self] in
+            // 进小镇先让本地行为跑一会儿，再开始想事情
+            try? await Task.sleep(nanoseconds: 12_000_000_000)
+            while !Task.isCancelled {
+                guard let self, self.aiEnabled else { return }
+                await self.thinkOnce()
+                guard !Task.isCancelled else { return }
+                let wait = UInt64(Double.random(in: 22...36) * 1_000_000_000)
+                try? await Task.sleep(nanoseconds: wait)
+            }
+        }
+    }
+
+    private func thinkOnce() async {
+        guard !isThinking, !residents.isEmpty else { return }
+        guard let store = Optional(LLMConfigStore.shared), store.isReady else {
+            aiEnabled = false
+            return
+        }
+
+        let index = Int.random(in: 0..<residents.count)
+        let resident = residents[index]
+        let name = names[resident.id] ?? "居民"
+        let profile = CharacterCatalog.profile(resident.id)
+        let nearby = residents
+            .filter { $0.id != resident.id && abs($0.unit - resident.unit) < 0.24 }
+            .compactMap { names[$0.id] }
+
+        let hour = Calendar.current.component(.hour, from: .now)
+        let scene = nearby.isEmpty
+            ? "你一个人站在木栈道上"
+            : "你旁边有\(nearby.joined(separator: "、"))"
+
+        let prompt = """
+        你是《海湾小镇》的居民\(name)，\(profile?.subtitle ?? "住在海边的少女")。
+        \(PersonaCatalog.persona(resident.id))
+
+        现在是\(hour)点，天气\(weatherText)。\(scene)。
+        按你的性格，想一句不超过 18 个字的自言自语或对旁边人的话，并选接下来要做的一件事：
+        - walk：随便走走
+        - sea：走到栏杆边看海
+        - chat：找旁边的人说话
+        - idle：原地发呆
+        只输出一行 JSON，不要解释、不要代码块：{"line":"...","act":"walk"}
+        """
+
+        isThinking = true
+        defer { isThinking = false }
+
+        do {
+            let text = try await LLMClient.shared.complete(
+                turns: [
+                    LLMTurn(role: "system", content: prompt),
+                    LLMTurn(role: "user", content: "现在")
+                ],
+                settings: store.settings,
+                apiKey: store.apiKey
+            )
+            aiFailures = 0
+            let thought = parseThought(text)
+            await apply(thought, at: index, name: name)
+        } catch {
+            aiFailures += 1
+            if aiFailures >= 3 {
+                aiEnabled = false
+                news = "AI 思考暂时连不上，先切回本地行为"
+            }
+        }
+    }
+
+    private struct Thought {
+        let line: String
+        let act: String
+    }
+
+    private func parseThought(_ text: String) -> Thought {
+        if let start = text.firstIndex(of: "{"), let end = text.lastIndex(of: "}") {
+            let json = String(text[start...end])
+            if let data = json.data(using: .utf8),
+               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let line = object["line"] as? String, !line.isEmpty {
+                let act = (object["act"] as? String) ?? "idle"
+                return Thought(line: String(line.prefix(30)), act: act)
+            }
+        }
+        let cleaned = text
+            .replacingOccurrences(of: "```json", with: "")
+            .replacingOccurrences(of: "```", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return Thought(line: String(cleaned.prefix(30)), act: "idle")
+    }
+
+    private func apply(_ thought: Thought, at index: Int, name: String) async {
+        guard residents.indices.contains(index) else { return }
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.72)) {
+            residents[index].bubble = thought.line
+        }
+        news = "\(name)：\(thought.line)"
+
+        switch thought.act {
+        case "sea":
+            move(index, to: 0.5)
+            try? await Task.sleep(nanoseconds: 2_600_000_000)
+        case "chat":
+            if let buddy = residents.enumerated().first(where: {
+                $0.offset != index && abs($0.element.unit - residents[index].unit) < 0.24
+            }) {
+                move(index, to: buddy.element.unit)
+                try? await Task.sleep(nanoseconds: 2_600_000_000)
+                guard residents.indices.contains(index), residents.indices.contains(buddy.offset) else { return }
+                residents[buddy.offset].facing = residents[index].unit >= residents[buddy.offset].unit ? 1 : -1
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.72)) {
+                    residents[buddy.offset].bubble = "💬"
+                }
+                try? await Task.sleep(nanoseconds: 3_200_000_000)
+                if residents.indices.contains(buddy.offset) {
+                    withAnimation(.easeOut(duration: 0.25)) { residents[buddy.offset].bubble = nil }
+                }
+            }
+        case "walk":
+            move(index, to: CGFloat.random(in: 0.08...0.92))
+            try? await Task.sleep(nanoseconds: 2_600_000_000)
+        default:
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+        }
+
+        guard residents.indices.contains(index) else { return }
+        try? await Task.sleep(nanoseconds: 1_800_000_000)
+        if residents.indices.contains(index), residents[index].bubble == thought.line {
+            withAnimation(.easeOut(duration: 0.3)) { residents[index].bubble = nil }
+        }
+    }
+
+    private func move(_ index: Int, to target: CGFloat) {
+        guard residents.indices.contains(index) else { return }
+        residents[index].moving = true
+        residents[index].facing = target >= residents[index].unit ? 1 : -1
+        residents[index].unit = min(0.95, max(0.05, target))
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 2_600_000_000)
+            guard let self, self.residents.indices.contains(index) else { return }
+            self.residents[index].moving = false
         }
     }
 
@@ -150,6 +327,7 @@ struct TownView: View {
     @StateObject private var town = TownModel()
     @State private var selected: String?
     @State private var toast: String?
+    @State private var showModelSettings = false
 
     private let sceneWidth: CGFloat = 1180
 
@@ -205,11 +383,14 @@ struct TownView: View {
             }
         }
         .onAppear {
+            let weather = [state.briefing.weatherEmoji, temperature].compactMap { $0 }.joined(separator: " ")
+            town.updateWeather(weather.isEmpty ? "晴" : weather)
             var names: [String: String] = [:]
             for id in residentIDs { names[id] = state.name(of: id) }
             town.start(ids: residentIDs, names: names)
         }
         .onDisappear { town.stop() }
+        .sheet(isPresented: $showModelSettings) { ModelSettingsView() }
     }
 
     // MARK: 顶栏
@@ -229,12 +410,33 @@ struct TownView: View {
                 Text("海湾小镇")
                     .font(.headline.bold())
                     .foregroundStyle(PetTheme.deep)
-                Text("\(residentIDs.count) 位居民 · 单机小镇 · 左右滑动逛逛")
+                Text("\(residentIDs.count) 位居民 · 单机小镇 · \(town.aiEnabled ? "AI 在场" : "本地行为")")
                     .font(.system(size: 10))
                     .foregroundStyle(PetTheme.deep.opacity(0.45))
             }
 
             Spacer()
+
+            Button {
+                if LLMConfigStore.shared.isReady {
+                    town.setAI(!town.aiEnabled)
+                    flash(town.aiEnabled ? "居民开始自己动脑子了" : "切回本地行为")
+                } else {
+                    showModelSettings = true
+                }
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "brain.head.profile")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text(town.aiEnabled ? "AI 居民" : "本地")
+                        .font(.system(size: 10, weight: .medium))
+                }
+                .foregroundStyle(town.aiEnabled ? PetTheme.mid : PetTheme.deep.opacity(0.4))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(.white.opacity(town.aiEnabled ? 0.9 : 0.6)))
+            }
+            .buttonStyle(.plain)
 
             HStack(spacing: 4) {
                 Text(state.briefing.weatherEmoji ?? (isNight ? "🌙" : "🌤"))
@@ -256,11 +458,18 @@ struct TownView: View {
 
     private var ticker: some View {
         HStack(spacing: 7) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 10, weight: .semibold))
-            Text(town.news)
-                .font(.system(size: 11, weight: .medium))
-                .lineLimit(1)
+            if town.isThinking {
+                ProgressView().controlSize(.mini)
+                Text("居民正在想事情…")
+                    .font(.system(size: 11, weight: .medium))
+                    .lineLimit(1)
+            } else {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 10, weight: .semibold))
+                Text(town.news)
+                    .font(.system(size: 11, weight: .medium))
+                    .lineLimit(1)
+            }
         }
         .foregroundStyle(PetTheme.deep.opacity(0.7))
         .padding(.horizontal, 12)
@@ -615,17 +824,23 @@ private struct TownFigure: View {
                     .blur(radius: 2)
                     .offset(y: 2)
 
-                if let image = UIImage(named: asset) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .interpolation(pixel ? .none : .high)
-                        .scaledToFit()
-                        .frame(height: height)
-                } else {
-                    Circle()
-                        .fill(PetTheme.mid.opacity(0.25))
-                        .frame(width: height * 0.4)
+                // 只翻转立绘，名字和气泡保持正向
+                Group {
+                    if let image = UIImage(named: asset) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .interpolation(pixel ? .none : .high)
+                            .scaledToFit()
+                            .frame(height: height)
+                    } else {
+                        Circle()
+                            .fill(PetTheme.mid.opacity(0.25))
+                            .frame(width: height * 0.4)
+                    }
                 }
+                .scaleEffect(x: resident.facing >= 0 ? 1 : -1, y: 1, anchor: .bottom)
+                .rotationEffect(.degrees(tilt), anchor: .bottom)
+                .offset(y: bob)
 
                 Text(name)
                     .font(.system(size: 9, weight: .medium))
@@ -636,19 +851,26 @@ private struct TownFigure: View {
                     .offset(y: 14)
                     .allowsHitTesting(false)
             }
-            .scaleEffect(x: resident.facing >= 0 ? 1 : -1, y: 1, anchor: .bottom)
-            .rotationEffect(.degrees(tilt), anchor: .bottom)
-            .offset(y: bob)
             .frame(width: height * 1.3, height: height, alignment: .bottom)
             .overlay(alignment: .top) {
                 if let bubble = resident.bubble {
                     Text(bubble)
-                        .font(.system(size: 14))
-                        .padding(6)
-                        .background(Circle().fill(.white.opacity(0.95)))
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(PetTheme.deep.opacity(0.85))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .frame(maxWidth: 132)
+                        .background(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(.white.opacity(0.95))
+                        )
                         .shadow(color: .black.opacity(0.10), radius: 3, y: 1)
                         .offset(y: -8)
                         .transition(.scale.combined(with: .opacity))
+                        .allowsHitTesting(false)
                 }
             }
             .animation(.spring(response: 0.28, dampingFraction: 0.7), value: resident.bubble)

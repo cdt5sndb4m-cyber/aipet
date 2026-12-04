@@ -204,8 +204,8 @@ enum CharacterCatalog {
                          extraPoses: [.eating, .angry, .dizzy]),
         CharacterProfile(id: "glm", name: "小谱", subtitle: "智谱 · 黑白狐娘", accent: "#2A2A33",
                          extraPoses: [.eating, .angry, .dizzy]),
-        CharacterProfile(id: "doubao", name: "小豆", subtitle: "豆包 · 动作制作中", accent: "#7B5CFA",
-                         extraPoses: [.eating, .angry, .dizzy], locked: true)
+        CharacterProfile(id: "doubao", name: "小豆", subtitle: "豆包 · 元气机能少女", accent: "#7B5CFA",
+                         extraPoses: [.eating, .angry, .dizzy])
     ]
 
     static func profile(_ id: String) -> CharacterProfile? {
