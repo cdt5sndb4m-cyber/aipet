@@ -16,6 +16,7 @@ struct WorldMapView: View {
     @State private var headRegion: WorldRegion?
     @State private var previewRegion: WorldRegion?
     @State private var toast: String?
+    @State private var showSocial = false
 
     private var current: WorldRegion { stack.last ?? WorldCatalog.city }
 
@@ -137,6 +138,9 @@ struct WorldMapView: View {
             )
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showSocial) {
+            SocialFeedView(onClose: { showSocial = false })
         }
     }
 
@@ -319,6 +323,22 @@ struct WorldMapView: View {
                 Text("镇街都能进")
                     .font(.system(size: 8.5, weight: .medium))
                     .foregroundStyle(PetTheme.deep.opacity(0.42))
+            } else {
+                Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    showSocial = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "bubble.left.and.bubble.right.fill")
+                        Text("城市动态")
+                    }
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(PetTheme.mid)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(PetTheme.mid.opacity(0.10)))
+                }
+                .buttonStyle(.plain)
             }
         }
         .padding(.horizontal, 12)

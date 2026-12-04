@@ -79,7 +79,7 @@ struct SocialFeedView: View {
                         .tracking(1.2)
                         .foregroundStyle(Color(red: 0.22, green: 0.62, blue: 0.62))
                 }
-                Text("海湾小镇 · 她们自己也在过日子")
+                Text("栖澜市 · 她们在不同镇街过日子")
                     .font(.system(size: 8))
                     .foregroundStyle(PetTheme.deep.opacity(0.45))
             }
@@ -158,7 +158,7 @@ struct SocialFeedView: View {
                     Text(name(event.posterID))
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(PetTheme.deep)
-                    Text("\(timeLabel(event.date)) · \(event.place)")
+                    Text("\(timeLabel(event.date)) · \(event.townName ?? "海湾小镇") · \(event.place)")
                         .font(.system(size: 7.5))
                         .foregroundStyle(PetTheme.deep.opacity(0.4))
                 }

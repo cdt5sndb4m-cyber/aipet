@@ -48,6 +48,32 @@ enum SocialEventKind: String, CaseIterable, Codable, Hashable {
         }
     }
 
+    /// 这条动态大致发生在哪类设施里，用来把地点落到具体镇街。
+    var facilityKind: FacilityKind {
+        switch self {
+        case .walk, .sea: return .park
+        case .snack: return .restaurant
+        case .shopping: return .market
+        case .coffee: return .cafe
+        case .cooking, .game, .help: return .residence
+        case .chat: return .cafe
+        }
+    }
+
+    func place(in town: TownBlueprint) -> String {
+        switch self {
+        case .cooking, .game, .chat, .help:
+            return place
+        default:
+            break
+        }
+        if let match = TownFacilityCatalog.facilities(for: town.regionID)
+            .first(where: { $0.kind == facilityKind }) {
+            return match.name
+        }
+        return place
+    }
+
     var bondGain: Double {
         switch self {
         case .chat, .sea, .cooking: return 4
@@ -74,11 +100,11 @@ enum SocialEventKind: String, CaseIterable, Codable, Hashable {
     func posterLine(poster: String, partner: String) -> String {
         switch self {
         case .walk:
-            return "\(partner)沿着海边木栈道走了很久，她一路都在数路过的狗。"
+            return "\(partner)沿着镇上的路走了很久，她一路都在数路过的狗。"
         case .snack:
-            return "在夜市买了两串鱼丸，\(partner)趁我回消息的时候把最后一颗吃了。"
+            return "在街边买了两串鱼丸，\(partner)趁我回消息的时候把最后一颗吃了。"
         case .shopping:
-            return "被\(partner)拉去商业街，试了七八件，最后只买了一杯奶茶。"
+            return "被\(partner)拉去镇上逛，试了七八件，最后只买了一杯奶茶。"
         case .coffee:
             return "和\(partner)在咖啡店坐了一下午，各自看书，谁也没先开口。"
         case .cooking:
@@ -97,11 +123,11 @@ enum SocialEventKind: String, CaseIterable, Codable, Hashable {
     func partnerLine(poster: String, partner: String) -> String {
         switch self {
         case .walk:
-            return "\(poster)拉我去海边走了很久，回来腿都酸了。"
+            return "\(poster)拉我去镇上走了很久，回来腿都酸了。"
         case .snack:
-            return "和\(poster)在夜市吃鱼丸，最后那颗被我抢了。"
+            return "和\(poster)在街边吃鱼丸，最后那颗被我抢了。"
         case .shopping:
-            return "陪\(poster)去商业街试衣服，我坐得腿都麻了。"
+            return "陪\(poster)去镇上试衣服，我坐得腿都麻了。"
         case .coffee:
             return "和\(poster)在咖啡店坐了一下午，书一页都没翻。"
         case .cooking:
@@ -136,6 +162,9 @@ struct SocialEvent: Identifiable, Codable, Hashable {
     let partnerText: String
     var comments: [SocialComment]
     var likes: [String]
+    /// 这条动态发生在哪个镇街；旧存档没有这两个字段，读出来是 nil。
+    var townID: String? = nil
+    var townName: String? = nil
 
     var participantIDs: [String] { [posterID, partnerID] }
 
@@ -297,6 +326,22 @@ final class SocialFeedStore: ObservableObject {
         CharacterCatalog.all.filter { !$0.locked }.map(\.id)
     }
 
+    /// 室内的动态留在海湾小镇；出门的动态偶尔去别的镇街。
+    private func pickTown(for kind: SocialEventKind) -> TownBlueprint {
+        let all = TownBlueprintCatalog.all
+        let bay = all.first { $0.regionID == WorldCatalog.bayTownID } ?? all[0]
+        switch kind {
+        case .cooking, .game, .chat, .help:
+            return bay
+        case .sea:
+            let coast = all.filter { $0.regionID == WorldCatalog.bayTownID || $0.template == .coast }
+            return coast.randomElement() ?? bay
+        default:
+            if Int.random(in: 0..<100) < 50 { return bay }
+            return all.filter { $0.regionID != WorldCatalog.bayTownID }.randomElement() ?? bay
+        }
+    }
+
     func generateIfDue(at date: Date = .now) {
         if let last = events.first, date.timeIntervalSince(last.date) < 600 { return }
         _ = generate(at: date)
@@ -367,9 +412,11 @@ final class SocialFeedStore: ObservableObject {
         partner: String,
         kind: SocialEventKind,
         date: Date,
-        lineup: [String]
+        lineup: [String],
+        town: TownBlueprint? = nil
     ) -> SocialEvent {
         let store = PetStore.load()
+        let town = town ?? pickTown(for: kind)
         let posterName = store.name(of: poster)
         let partnerName = store.name(of: partner)
         let text = kind.posterLine(poster: posterName, partner: partnerName)
@@ -410,11 +457,13 @@ final class SocialFeedStore: ObservableObject {
             kind: kind,
             posterID: poster,
             partnerID: partner,
-            place: kind.place,
+            place: kind.place(in: town),
             text: text,
             partnerText: partnerText,
             comments: comments,
-            likes: likes
+            likes: likes,
+            townID: town.regionID,
+            townName: town.name
         )
     }
 
@@ -428,6 +477,7 @@ final class SocialFeedStore: ObservableObject {
             ("qwen", "doubao", .snack, 3, 20)
         ].filter { lineup.contains($0.0) && lineup.contains($0.1) }
 
+        let bay = TownBlueprintCatalog.all.first { $0.regionID == WorldCatalog.bayTownID }
         for seed in seeds {
             let date = pastDate(daysAgo: seed.3, hour: seed.4, minute: 20)
             let event = makeEvent(
@@ -435,7 +485,8 @@ final class SocialFeedStore: ObservableObject {
                 partner: seed.1,
                 kind: seed.2,
                 date: date,
-                lineup: lineup
+                lineup: lineup,
+                town: bay
             )
             events.append(event)
             bonds.bump(seed.0, seed.1, by: seed.2.bondGain)
