@@ -224,6 +224,7 @@ struct PhoneView: View {
         .onAppear {
             SoundPlayer.shared.isEnabled = soundOn
         }
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .fullScreenCover(isPresented: Binding(
             get: { chatWith != nil },
             set: { if !$0 { chatWith = nil; petState = PetStore.load() } }
