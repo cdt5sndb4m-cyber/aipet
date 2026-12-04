@@ -63,7 +63,7 @@ final class PetRoomModel: ObservableObject {
     private var clockTask: Task<Void, Never>?
 
     /// 小窝固定在地板左侧
-    let cushionX: CGFloat = 0.06
+    let cushionX: CGFloat = 0.02
 
     private var loop: Task<Void, Never>?
     private var stepTask: Task<Void, Never>?
@@ -962,7 +962,6 @@ struct PetRoomView: View {
                 RoomBackdrop(
                     layout: layout,
                     isNight: model.isNight,
-                    bedX: model.cushionX,
                     weatherEmoji: state.briefing.weatherEmoji,
                     temperature: temperature,
                     plantWater: model.plantWater,
@@ -1021,7 +1020,7 @@ struct PetRoomView: View {
                     }
             )
         }
-        .frame(height: 452)
+        .frame(height: 600)
         .shadow(color: PetTheme.mid.opacity(model.isNight ? 0.28 : 0.16), radius: 26, y: 14)
         .onAppear {
             model.syncPartners(state.lineup.filter { $0 != state.selectedID })
@@ -1044,12 +1043,12 @@ struct PetRoomView: View {
 
     /// 点小窝：回窝睡一觉（新房间的小窝是床）
     private func bedTap(_ l: RoomLayout) -> some View {
-        let width = min(l.w * 0.38, l.petW * 0.98)
+        let width = min(l.w * 0.37, 130)
         return Color.clear
-            .frame(width: width * 0.86, height: 52)
+            .frame(width: width * 0.86, height: 58)
             .contentShape(Rectangle())
             .onTapGesture { model.sleep(); onRoomMoment("小窝") }
-            .position(x: l.centerX(model.cushionX), y: l.standY - 26)
+            .position(x: l.w * 0.23, y: l.standY - 20)
     }
 
     /// 点绿植：浇水，浇满六次会开花
@@ -1061,12 +1060,12 @@ struct PetRoomView: View {
                 model.waterPlant()
                 if !model.sleeping { onRoomMoment("绿植") }
             }
-            .position(x: l.w * 0.07, y: l.standY - 31)
+            .position(x: l.w * 0.06, y: l.standY + 2)
     }
 
     /// 点窗户：走到窗边看今天的天气
     private func windowTap(_ l: RoomLayout) -> some View {
-        let winW = min(l.w * 0.36, 140)
+        let winW = min(l.w * 0.34, 130)
         let winH = min(l.floorY * 0.78, 172)
         let top = max(28, l.floorY - winH - 14)
         return Color.clear
@@ -1086,10 +1085,10 @@ struct PetRoomView: View {
     /// 点书架：她会走过去翻书
     private func shelfTap(_ l: RoomLayout) -> some View {
         Color.clear
-            .frame(width: min(l.w * 0.16, 56) + 10, height: 102)
+            .frame(width: min(l.w * 0.15, 54) + 10, height: 94)
             .contentShape(Rectangle())
             .onTapGesture { model.readBook(); onRoomMoment("书架") }
-            .position(x: l.w * 0.61, y: l.floorY - 126)
+            .position(x: l.w * 0.53, y: l.floorY - 130)
     }
 
     /// 点挂钟：报时
@@ -1098,7 +1097,7 @@ struct PetRoomView: View {
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
             .onTapGesture { model.chime(); onRoomMoment("挂钟") }
-            .position(x: l.w * 0.77, y: l.floorY - 150)
+            .position(x: l.w * 0.08, y: l.floorY - 250)
     }
 
     private func bowl(_ l: RoomLayout, at unit: CGFloat) -> some View {

@@ -59,22 +59,34 @@ struct ContentView: View {
                 VStack(spacing: 16) {
                     if visitingID == nil {
                         myHomeHeader
+                            .padding(.horizontal, 20)
                         myHomeStage
+                            .padding(.horizontal, 8)
                         townBanner
+                            .padding(.horizontal, 20)
                         myHomeHouses
+                            .padding(.horizontal, 20)
                         myHomeActions
+                            .padding(.horizontal, 20)
                     } else {
                         header
+                            .padding(.horizontal, 20)
                         petRoom
+                            .padding(.horizontal, 8)
                         townBanner
+                            .padding(.horizontal, 20)
                         journeyCard
+                            .padding(.horizontal, 20)
                         interactionBar
+                            .padding(.horizontal, 20)
                         bubble
+                            .padding(.horizontal, 20)
                         briefingCard
+                            .padding(.horizontal, 20)
                         actions
+                            .padding(.horizontal, 20)
                     }
                 }
-                .padding(.horizontal, 20)
                 .padding(.top, 8)
                 .padding(.bottom, 28)
             }
@@ -326,7 +338,6 @@ struct ContentView: View {
                 RoomBackdrop(
                     layout: l,
                     isNight: homeIsNight,
-                    bedX: 0.06,
                     weatherEmoji: state.briefing.weatherEmoji,
                     temperature: homeTemperature,
                     plantWater: 0
@@ -347,7 +358,7 @@ struct ContentView: View {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .fill(.white.opacity(homeIsNight ? 0.64 : 0.78))
                 )
-                .position(x: l.w / 2, y: l.floorY * 0.42)
+                .position(x: l.w / 2, y: max(72, l.floorY * 0.30))
 
                 Button {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -369,7 +380,7 @@ struct ContentView: View {
                 .position(x: l.w / 2, y: l.standY + 42)
             }
         }
-        .frame(height: 452)
+        .frame(height: 600)
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 28, style: .continuous)
