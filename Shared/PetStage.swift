@@ -101,36 +101,12 @@ struct PetStageView: View {
         return stage.frame == 1 ? -stage.pose.bounce : 0
     }
 
-    /// 有动作素材就用真实动作帧（6 格横条），否则退回像素立绘
-    private var hasStrip: Bool {
-        UIImage(named: "\(characterID)_\(PetAnimAction.name(for: stage.pose))_strip") != nil
-    }
-
-    private var stripIndex: Int {
-        switch stage.pose {
-        case .walk, .run: return stage.frame == 1 ? 4 : 1
-        case .eat: return stage.frame == 1 ? 4 : 1
-        case .sleep: return stage.frame == 1 ? 5 : 0
-        case .wave: return stage.frame == 1 ? 4 : 1
-        default: return stage.frame == 1 ? 3 : 0
-        }
-    }
-
     @ViewBuilder
     private var petImage: some View {
-        if hasStrip {
-            StripPetView(
-                characterID: characterID,
-                action: PetAnimAction.name(for: stage.pose),
-                index: stripIndex,
-                height: petHeight
-            )
-        } else {
-            Image(assetName)
-                .resizable()
-                .interpolation(.none)
-                .scaledToFit()
-        }
+        Image(assetName)
+            .resizable()
+            .interpolation(.none)
+            .scaledToFit()
     }
 
     var body: some View {
@@ -260,5 +236,17 @@ struct Trapezoid: Shape {
         p.addLine(to: CGPoint(x: rect.minX + rect.width * 0.18, y: rect.maxY))
         p.closeSubpath()
         return p
+    }
+}
+
+enum PetAnimAction {
+    static func name(for pose: PetPose) -> String {
+        switch pose {
+        case .idle, .angry, .dizzy: return "idle"
+        case .walk, .run: return "walk"
+        case .eat: return "eat"
+        case .sleep: return "sleep"
+        case .wave: return "wave"
+        }
     }
 }

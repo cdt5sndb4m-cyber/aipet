@@ -204,8 +204,8 @@ struct ContentView: View {
             }
 
             Group {
-                if !state.pixelMode, PetAnimLibrary.shared.hasAnimation(state.selectedID, heroAction) {
-                    SpritePetView(characterID: state.selectedID, action: heroAction, height: 238)
+                if !state.pixelMode {
+                    PetAvatar(characterID: state.selectedID, mood: heroMood)
                 } else {
                     PetAvatar(characterID: state.selectedID, mood: heroMood, pixel: state.pixelMode)
                 }
