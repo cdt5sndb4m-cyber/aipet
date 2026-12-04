@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 /// 栖澜市大世界：市 → 区县 → 镇街。市/区县只显示 AI 娘的小头像，
 /// 只有进入海湾小镇才切到 TownMapView 的全身立绘。
@@ -17,6 +18,7 @@ struct WorldMapView: View {
     @State private var previewRegion: WorldRegion?
     @State private var toast: String?
     @State private var showSocial = false
+    @State private var now = Date()
 
     private var current: WorldRegion { stack.last ?? WorldCatalog.city }
 
@@ -42,6 +44,9 @@ struct WorldMapView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: CharacterPresenceStore.changed)) { _ in
             // 位置变化后重绘头像
+        }
+        .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { date in
+            now = date
         }
     }
 
@@ -238,6 +243,15 @@ struct WorldMapView: View {
 
             Spacer(minLength: 0)
 
+            if current.level == .city {
+                Text(outingText)
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(PetTheme.mid)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(PetTheme.mid.opacity(0.09)))
+            }
+
             if stack.count > 1 {
                 Button {
                     withAnimation(.easeOut(duration: 0.18)) {
@@ -348,6 +362,11 @@ struct WorldMapView: View {
                 .fill(Color(red: 0.99, green: 0.98, blue: 0.95).opacity(0.9))
                 .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
         )
+    }
+
+    private var outingText: String {
+        let out = CharacterOuting.outings(at: now).count
+        return out == 0 ? "都在家" : "\(out) 人出门"
     }
 
     private var nextLabel: String {

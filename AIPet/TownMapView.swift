@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Combine
 
 // MARK: - 店铺
 
@@ -205,18 +206,18 @@ final class TownMapModel: ObservableObject {
         weatherText = weather
         isVisiting = visitors
 
-        if residents.isEmpty {
-            residents = ids.enumerated().map { index, id in
-                let zone = zones[index % zones.count]
-                let spot = pickPoint(in: zone, avoiding: nil, seed: Double(index))
-                return MapResident(
-                    id: id,
-                    x: spot.x,
-                    y: spot.y,
-                    facing: spot.x > 0.5 ? -1 : 1,
-                    seed: Double.random(in: 0...100) + Double(index) * 13
-                )
-            }
+        let existing = Dictionary(uniqueKeysWithValues: residents.map { ($0.id, $0) })
+        residents = ids.enumerated().map { index, id in
+            if let old = existing[id] { return old }
+            let zone = zones[index % zones.count]
+            let spot = pickPoint(in: zone, avoiding: nil, seed: Double(index))
+            return MapResident(
+                id: id,
+                x: spot.x,
+                y: spot.y,
+                facing: spot.x > 0.5 ? -1 : 1,
+                seed: Double.random(in: 0...100) + Double(index) * 13
+            )
         }
 
         loop?.cancel()
@@ -519,6 +520,7 @@ struct TownMapView: View {
     @State private var chatTarget: AddressTarget?
     @State private var showAddressBook = false
     @State private var roadTarget: TownRoad?
+    @State private var residentSignature = ""
 
     struct AddressTarget: Identifiable {
         let id: String
@@ -529,19 +531,24 @@ struct TownMapView: View {
     private var blueprint: TownBlueprint { TownBlueprintCatalog.forRegion(region) }
 
     private var residentIDs: [String] {
-        if blueprint.isBay {
-            return CharacterCatalog.all.filter { !$0.locked }.map(\.id)
-        }
-        return blueprint.visitorIDs.filter { CharacterCatalog.profile($0) != nil }
+        let locals = CharacterPresenceStore.characters(in: blueprint.regionID)
+        if blueprint.isBay { return locals }
+        let visitors = blueprint.visitorIDs.filter { CharacterCatalog.profile($0) != nil }
+        var seen = Set<String>()
+        return (locals + visitors).filter { seen.insert($0).inserted }
     }
 
     private var residentCountText: String {
-        blueprint.isBay ? "\(residentIDs.count) 位居民" : "\(residentIDs.count) 位来串门"
+        if blueprint.isBay { return "\(residentIDs.count) 位居民" }
+        let locals = CharacterPresenceStore.characters(in: blueprint.regionID).count
+        let visitors = residentIDs.count - locals
+        if locals == 0 { return "\(visitors) 位来串门" }
+        return "\(locals) 位居民 · \(visitors) 位来串门"
     }
 
     private var subtitleLine: String {
         let whereText = trail.dropLast().joined(separator: " / ")
-        let tail = blueprint.isBay ? "每人一个家" : "从海湾小镇来串门"
+        let tail = blueprint.isBay ? "每人一个家" : "有人住这儿，也有人来串门"
         let facilityText = "\(TownFacilityCatalog.facilities(for: blueprint.regionID).count) 处设施"
         if whereText.isEmpty {
             return "\(residentCountText) · \(facilityText) · \(tail) · \(weatherLine)"
@@ -651,6 +658,9 @@ struct TownMapView: View {
         .fullScreenCover(item: $chatTarget) { target in
             ChatView(characterID: target.id)
         }
+        .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in
+            refreshResidentsIfNeeded()
+        }
         .sheet(item: $roadTarget) { road in
             RoadDetailView(
                 state: state,
@@ -702,7 +712,14 @@ struct TownMapView: View {
         town.configure(blueprint)
         var map: [String: String] = [:]
         for id in residentIDs { map[id] = state.name(of: id) }
+        residentSignature = residentIDs.joined(separator: "|")
         town.start(ids: residentIDs, names: map, weather: weatherLine, visitors: !blueprint.isBay)
+    }
+
+    private func refreshResidentsIfNeeded() {
+        let signature = residentIDs.joined(separator: "|")
+        guard signature != residentSignature else { return }
+        startTown()
     }
 
     // MARK: 顶栏 / 底栏
