@@ -10,6 +10,8 @@ struct CharacterProfile: Identifiable, Hashable {
     let accent: String
     /// 这个角色有专属立绘的临时表情（没有的会自动回退到日常四态）
     var extraPoses: Set<PetMood> = []
+    /// 还没做动作素材的角色先锁着
+    var locked: Bool = false
 
     func asset(for mood: PetMood) -> String {
         let resolved: PetMood
@@ -84,8 +86,8 @@ enum CharacterCatalog {
                          extraPoses: [.eating, .angry, .dizzy]),
         CharacterProfile(id: "glm", name: "小谱", subtitle: "智谱 · 黑白狐娘", accent: "#2A2A33",
                          extraPoses: [.eating, .angry, .dizzy]),
-        CharacterProfile(id: "doubao", name: "小豆", subtitle: "豆包 · SEED 工牌", accent: "#7B5CFA",
-                         extraPoses: [.eating, .angry, .dizzy])
+        CharacterProfile(id: "doubao", name: "小豆", subtitle: "豆包 · 动作制作中", accent: "#7B5CFA",
+                         extraPoses: [.eating, .angry, .dizzy], locked: true)
     ]
 
     static func profile(_ id: String) -> CharacterProfile? {

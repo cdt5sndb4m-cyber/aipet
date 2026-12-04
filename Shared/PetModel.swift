@@ -196,17 +196,19 @@ struct PetState: Codable, Equatable, Sendable {
 
     /// 设为主位；不在阵容里就顺手加进去
     mutating func focus(_ id: String) {
+        guard !(CharacterCatalog.profile(id)?.locked ?? false) else { return }
         selectedID = id
-        if !lineup.contains(id) {
-            if lineup.count >= PetState.maxLineup {
-                lineup.removeLast()
-            }
-            lineup.append(id)
+        // 主位必须排在阵容最前面：灵动岛显示的永远是第一个
+        lineup.removeAll { $0 == id }
+        lineup.insert(id, at: 0)
+        if lineup.count > PetState.maxLineup {
+            lineup.removeLast(lineup.count - PetState.maxLineup)
         }
     }
 
     /// 加入 / 移出阵容。主位不能被移出，移出时自动换人
     mutating func toggleLineup(_ id: String) {
+        guard !(CharacterCatalog.profile(id)?.locked ?? false) else { return }
         if let idx = lineup.firstIndex(of: id) {
             guard lineup.count > 1 else { return }
             lineup.remove(at: idx)

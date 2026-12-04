@@ -412,6 +412,7 @@ struct ContentView: View {
     private func characterThumb(_ profile: CharacterProfile) -> some View {
         let isHero = state.selectedID == profile.id
         let inLineup = state.lineup.contains(profile.id)
+        let locked = profile.locked
 
         return ZStack(alignment: .topTrailing) {
             VStack(spacing: 3) {
@@ -422,6 +423,7 @@ struct ContentView: View {
                     .frame(height: 54)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
+                    .opacity(locked ? 0.42 : 1)
                     .background(
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .fill(.white.opacity(isHero ? 0.92 : 0.5))
@@ -438,12 +440,35 @@ struct ContentView: View {
             }
             .contentShape(Rectangle())
             .onTapGesture {
+                guard !locked else {
+                    showToast("小豆的动作还在做，先锁着")
+                    return
+                }
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
                     state = PetStore.update { $0.focus(profile.id) }
                 }
+                PetDirector.shared.sync(state)
+                if activity != nil {
+                    Task { await restartCompanion() }
+                }
+                showToast("换到 \(state.name(of: profile.id)) 了")
+            }
+
+            if locked {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(4)
+                    .background(Circle().fill(Color.gray.opacity(0.65)))
+                    .offset(x: 3, y: -3)
             }
 
             Button {
+                guard !locked else {
+                    showToast("小豆的动作还在做，先锁着")
+                    return
+                }
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
                     state = PetStore.update { $0.toggleLineup(profile.id) }
                 }
@@ -510,6 +535,12 @@ struct ContentView: View {
     private func bootstrap() async {
         var latest = PetStore.load()
         latest.tick()
+        PetStore.save(latest)
+        latest.lineup.removeAll { CharacterCatalog.profile($0)?.locked ?? false }
+        if latest.lineup.isEmpty { latest.lineup = [CharacterCatalog.defaultID] }
+        if CharacterCatalog.profile(latest.selectedID)?.locked ?? false {
+            latest.focus(CharacterCatalog.defaultID)
+        }
         PetStore.save(latest)
         state = latest
         activity = Activity<PetActivityAttributes>.activities.first
