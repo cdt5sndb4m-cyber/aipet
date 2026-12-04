@@ -394,4 +394,73 @@ enum AddressBook {
     static func WorldCatalogUnlockedIDs() -> [String] {
         ["shen", "grok", "qwen", "gemini", "claude", "gpt", "kimi", "glm", "doubao"]
     }
+
+    // MARK: - 楼栋
+
+    static func buildings(of road: TownRoad) -> [Building] {
+        let groups = Dictionary(grouping: road.spots) { $0.building }
+        return groups.map { makeBuilding(road: road, name: $0.key, spots: $0.value) }
+            .sorted { $0.name < $1.name }
+    }
+
+    static func building(roadID: String, name: String) -> Building? {
+        guard let road = road(roadID) else { return nil }
+        let spots = road.spots.filter { $0.building == name }
+        guard !spots.isEmpty else { return nil }
+        return makeBuilding(road: road, name: name, spots: spots)
+    }
+
+    private static func makeBuilding(road: TownRoad, name: String, spots: [RoadSpot]) -> Building {
+        let residential = name.hasSuffix("栋")
+        let top = spots.map(\.floor).max() ?? 1
+        guard residential else {
+            let units = spots.map { BuildingUnit(door: $0.door, floor: $0.floor, spot: $0) }
+            return Building(roadID: road.id, roadName: road.name, name: name,
+                            floorCount: max(top, 1), units: units)
+        }
+        let floorCount = max(top, 4) + 1
+        var units: [BuildingUnit] = []
+        for floor in 1...floorCount {
+            for suffix in ["01", "02"] {
+                let door = "\(floor)\(suffix)"
+                if let hit = spots.first(where: { $0.door == door }) {
+                    units.append(BuildingUnit(door: door, floor: floor, spot: hit))
+                } else {
+                    units.append(BuildingUnit(door: door, floor: floor, spot: nil))
+                }
+            }
+        }
+        for spot in spots where !units.contains(where: { $0.door == spot.door }) {
+            units.append(BuildingUnit(door: spot.door, floor: spot.floor, spot: spot))
+        }
+        return Building(roadID: road.id, roadName: road.name, name: name,
+                        floorCount: floorCount, units: units)
+    }
+}
+
+// MARK: - 楼栋与户型
+
+struct BuildingUnit: Identifiable, Hashable {
+    let door: String
+    let floor: Int
+    let spot: RoadSpot?
+
+    var id: String { door }
+    var isEmpty: Bool { spot == nil }
+    var doorText: String { "\(door) 室" }
+}
+
+struct Building: Identifiable, Hashable {
+    let roadID: String
+    let roadName: String
+    let name: String
+    let floorCount: Int
+    let units: [BuildingUnit]
+
+    var id: String { "\(roadID)#\(name)" }
+    var occupiedCount: Int { units.filter { !$0.isEmpty }.count }
+
+    func units(on floor: Int) -> [BuildingUnit] {
+        units.filter { $0.floor == floor }.sorted { $0.door < $1.door }
+    }
 }

@@ -9,6 +9,8 @@ struct AddressView: View {
     var onChat: () -> Void = {}
     var onClose: () -> Void = {}
 
+    @State private var showBuilding = false
+
     private var address: TownAddress? { AddressBook.address(of: characterID) }
     private var road: TownRoad? { AddressBook.road(of: characterID) }
     private var neighbors: [RoadSpot] { AddressBook.neighbors(of: characterID) }
@@ -26,6 +28,7 @@ struct AddressView: View {
                 if let address { addressCard(address) }
                 if let road { roadCard(road) }
                 if !neighbors.isEmpty { neighborCard }
+                buildingCard
                 actions
             }
             .padding(16)
@@ -42,6 +45,65 @@ struct AddressView: View {
             }
             .buttonStyle(.plain)
             .padding(14)
+        }
+        .sheet(isPresented: $showBuilding) { buildingSheet }
+    }
+
+    @ViewBuilder
+    private var buildingSheet: some View {
+        if let road, let spot = AddressBook.spot(of: characterID),
+           let building = AddressBook.building(roadID: road.id, name: spot.building) {
+            BuildingView(
+                state: state,
+                building: building,
+                focusDoor: spot.door,
+                onEnter: { _ in
+                    showBuilding = false
+                    onEnter()
+                },
+                onChat: { _ in
+                    showBuilding = false
+                    onChat()
+                },
+                onClose: { showBuilding = false }
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var buildingCard: some View {
+        if let road, let spot = AddressBook.spot(of: characterID),
+           let building = AddressBook.building(roadID: road.id, name: spot.building) {
+            Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                showBuilding = true
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "building.2.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(PetTheme.mid)
+                        .frame(width: 26, height: 26)
+                        .background(Circle().fill(PetTheme.mid.opacity(0.1)))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("\(spot.building) · 共 \(building.floorCount) 层")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(PetTheme.deep.opacity(0.9))
+                        Text("\(road.name) \(spot.numberText)，\(building.occupiedCount) 户有人")
+                            .font(.system(size: 9))
+                            .foregroundStyle(PetTheme.deep.opacity(0.5))
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(PetTheme.deep.opacity(0.2))
+                }
+                .padding(12)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(.white.opacity(0.86))
+                )
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -239,6 +301,7 @@ enum AddressRoute: Hashable {
     case town(String)
     case road(String)
     case spot(String, Int)
+    case building(String, String)
 }
 
 struct AddressBookView: View {
@@ -278,6 +341,7 @@ struct AddressBookView: View {
                 case .town(let id): townPage(id)
                 case .road(let id): roadPage(id)
                 case .spot(let roadID, let number): spotPage(roadID, number)
+                case .building(let roadID, let name): buildingPage(roadID, name)
                 }
             }
         }
@@ -437,6 +501,10 @@ struct AddressBookView: View {
                             .textSelection(.enabled)
                     }
                     Section {
+                        NavigationLink(value: AddressRoute.building(roadID, spot.building)) {
+                            Label("看 \(spot.building) 的楼层", systemImage: "building.2.fill")
+                                .font(.system(size: 13, weight: .semibold))
+                        }
                         Button {
                             onEnter(cid)
                         } label: {
@@ -469,6 +537,216 @@ struct AddressBookView: View {
             return "\(state.name(of: cid))家"
         }
         return spot.name
+    }
+
+    @ViewBuilder
+    private func buildingPage(_ roadID: String, _ name: String) -> some View {
+        let building = AddressBook.building(roadID: roadID, name: name)
+        List {
+            if let building {
+                Section {
+                    Text("\(building.floorCount) 层 · \(building.occupiedCount) 户有人 · \(AddressBook.townName) \(building.roadName)")
+                        .font(.system(size: 11))
+                        .foregroundStyle(PetTheme.deep.opacity(0.55))
+                }
+                ForEach(Array((1...max(building.floorCount, 1)).reversed()), id: \.self) { floor in
+                    let units = building.units(on: floor)
+                    if units.contains(where: { !$0.isEmpty }) {
+                        Section("\(floor) 楼") {
+                            ForEach(units) { unit in
+                                if let spot = unit.spot {
+                                    NavigationLink(value: AddressRoute.spot(roadID, spot.number)) {
+                                        HStack(spacing: 8) {
+                                            Text(unit.doorText)
+                                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                                                .foregroundStyle(PetTheme.mid)
+                                                .frame(width: 46, alignment: .leading)
+                                            Text(title(of: spot))
+                                                .font(.system(size: 12.5, weight: .medium))
+                                                .foregroundStyle(PetTheme.deep.opacity(0.85))
+                                            Spacer(minLength: 0)
+                                            Text(spot.kind.label)
+                                                .font(.system(size: 9))
+                                                .foregroundStyle(PetTheme.deep.opacity(0.4))
+                                        }
+                                    }
+                                } else {
+                                    HStack(spacing: 8) {
+                                        Text(unit.doorText)
+                                            .font(.system(size: 10, weight: .medium, design: .rounded))
+                                            .foregroundStyle(PetTheme.deep.opacity(0.25))
+                                            .frame(width: 46, alignment: .leading)
+                                        Text("空置")
+                                            .font(.system(size: 11))
+                                            .foregroundStyle(PetTheme.deep.opacity(0.25))
+                                        Spacer(minLength: 0)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle(name)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: - 一栋楼：逐层逐户
+
+struct BuildingView: View {
+    let state: PetState
+    let building: Building
+    var focusDoor: String? = nil
+    var onEnter: (String) -> Void = { _ in }
+    var onChat: (String) -> Void = { _ in }
+    var onClose: () -> Void = {}
+
+    private var floors: [Int] {
+        Array((1...max(building.floorCount, 1)).reversed())
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                header
+                ForEach(floors, id: \.self) { floor in
+                    floorRow(floor)
+                }
+            }
+            .padding(16)
+            .padding(.bottom, 24)
+        }
+        .background(PetTheme.background.ignoresSafeArea())
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "building.2.fill")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(PetTheme.mid)
+                .frame(width: 30, height: 30)
+                .background(Circle().fill(PetTheme.mid.opacity(0.1)))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(building.roadName) · \(building.name)")
+                    .font(.system(size: 17, weight: .bold, design: .rounded))
+                    .foregroundStyle(PetTheme.deep)
+                Text("\(AddressBook.cityName) · \(AddressBook.districtName) · \(AddressBook.townName) · \(building.floorCount) 层 · \(building.occupiedCount) 户有人")
+                    .font(.system(size: 9.5, weight: .medium))
+                    .foregroundStyle(PetTheme.deep.opacity(0.5))
+            }
+
+            Spacer(minLength: 0)
+
+            Button { onClose() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(PetTheme.deep.opacity(0.6))
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(.white.opacity(0.9)))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.bottom, 4)
+    }
+
+    @ViewBuilder
+    private func floorRow(_ floor: Int) -> some View {
+        let units = building.units(on: floor)
+        if units.isEmpty {
+            EmptyView()
+        } else if units.allSatisfy({ $0.isEmpty }) {
+            HStack {
+                Text("\(floor) 楼")
+                Spacer(minLength: 0)
+                Text("整层空置")
+            }
+            .font(.system(size: 9, weight: .medium))
+            .foregroundStyle(PetTheme.deep.opacity(0.3))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 3)
+        } else {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("\(floor) 楼")
+                    .font(.system(size: 9.5, weight: .bold))
+                    .foregroundStyle(PetTheme.deep.opacity(0.45))
+                    .padding(.leading, 2)
+                ForEach(units) { unit in
+                    unitCard(unit)
+                }
+            }
+            .padding(.top, 3)
+        }
+    }
+
+    @ViewBuilder
+    private func unitCard(_ unit: BuildingUnit) -> some View {
+        let isFocus = unit.door == focusDoor
+        if let spot = unit.spot {
+            HStack(spacing: 8) {
+                Text(unit.doorText)
+                    .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(spot.kind == .home ? .white : PetTheme.mid)
+                    .frame(width: 44, height: 20)
+                    .background(
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .fill(spot.kind == .home ? AnyShapeStyle(PetTheme.mid) : AnyShapeStyle(PetTheme.mid.opacity(0.1)))
+                    )
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(spot.characterID.map { "\(state.name(of: $0))家" } ?? spot.name)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(PetTheme.deep.opacity(0.9))
+                    Text(spot.detail)
+                        .font(.system(size: 9))
+                        .foregroundStyle(PetTheme.deep.opacity(0.5))
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 0)
+
+                if spot.characterID != nil {
+                    Image(systemName: "door.left.hand.open")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(PetTheme.mid)
+                }
+            }
+            .padding(9)
+            .background(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(.white.opacity(0.9))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .strokeBorder(PetTheme.mid.opacity(isFocus ? 0.5 : 0), lineWidth: 1.2)
+            )
+            .contentShape(Rectangle())
+            .onTapGesture {
+                guard let cid = spot.characterID else { return }
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                onEnter(cid)
+            }
+        } else {
+            HStack {
+                Text(unit.doorText)
+                    .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                    .foregroundStyle(PetTheme.deep.opacity(0.28))
+                    .frame(width: 44, alignment: .leading)
+                Text("空置")
+                    .font(.system(size: 9))
+                    .foregroundStyle(PetTheme.deep.opacity(0.25))
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(.white.opacity(0.35))
+            )
+        }
     }
 }
 
