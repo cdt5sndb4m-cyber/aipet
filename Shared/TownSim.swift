@@ -480,7 +480,7 @@ enum TownSimEngine {
             state.firstDay = now
             state.lastTick = now
             state.dayIndex = 1
-            state.residents = snapshot(residents, at: now, weather: weather)
+            state.residents = snapshot(residents, at: now, weather: weather, birthdays: birthdays, names: names)
             TownSimStore.save(state)
             return false
         }
@@ -489,7 +489,7 @@ enum TownSimEngine {
         var cursor = state.lastTick ?? now
         if cursor >= now {
             state.lastTick = now
-            state.residents = snapshot(residents, at: now, weather: weather)
+            state.residents = snapshot(residents, at: now, weather: weather, birthdays: birthdays, names: names)
             TownSimStore.save(state)
             return false
         }
@@ -527,7 +527,7 @@ enum TownSimEngine {
             }
 
             simulateBucket(&state, at: cursor, weather: weather, residents: residents,
-                           names: names, shops: shops,
+                           names: names, shops: shops, birthdays: birthdays,
                            dayEventCount: &dayEventCount, dayMeetCount: &dayMeetCount)
         }
 
@@ -545,7 +545,7 @@ enum TownSimEngine {
 
         state.lastTick = now
         state.dayIndex = dayIndex(from: state.firstDay, to: now)
-        state.residents = snapshot(residents, at: now, weather: weather)
+        state.residents = snapshot(residents, at: now, weather: weather, birthdays: birthdays, names: names)
         state.events = Array(state.events.suffix(maxEvents))
         TownSimStore.save(state)
         return state.events.count > hadEventsBefore
@@ -587,16 +587,47 @@ enum TownSimEngine {
         return (month, day)
     }
 
+    /// 生日傍晚 18–21 点，寿星是谁；其它时间返回 nil
+    static func birthdayHost(at date: Date, birthdays: [String: String]) -> String? {
+        guard !birthdays.isEmpty else { return nil }
+        let hour = calendar.component(.hour, from: date)
+        guard hour >= 18, hour < 21 else { return nil }
+        let parts = calendar.dateComponents([.month, .day], from: date)
+        for (id, birthday) in birthdays {
+            guard let (month, day) = parseBirthday(birthday),
+                  month == parts.month, day == parts.day else { continue }
+            return id
+        }
+        return nil
+    }
+
+    /// 日程加一层生日覆盖：傍晚大家都去寿星家
+    static func scheduledBlock(for id: String, at date: Date, weather: TownWeather,
+                               birthdays: [String: String] = [:], names: [String: String] = [:]) -> TownBlock {
+        let base = TownSchedule.block(for: id, at: date, weather: weather, calendar: calendar)
+        guard let host = birthdayHost(at: date, birthdays: birthdays) else { return base }
+        // 已经睡着的人不硬拉起来
+        guard base.zone != nil else { return base }
+        if id == host {
+            return TownBlock(fromHour: base.fromHour, toHour: base.toHour,
+                             zone: .residential, activity: "在家等大家")
+        }
+        return TownBlock(fromHour: base.fromHour, toHour: base.toHour,
+                         zone: .residential, activity: "去给\(names[host] ?? "她")过生日")
+    }
+
     // MARK: 单格推进
 
     private static func simulateBucket(_ state: inout TownSimState, at date: Date, weather: TownWeather,
                                        residents: [String], names: [String: String], shops: [TownShopSpec],
+                                       birthdays: [String: String],
                                        dayEventCount: inout Int, dayMeetCount: inout Int) {
         var byZone: [TownZone: [String]] = [:]
         var entered: [TownZone: [String]] = [:]
 
         for id in residents {
-            let block = TownSchedule.block(for: id, at: date, weather: weather, calendar: calendar)
+            let block = scheduledBlock(for: id, at: date, weather: weather,
+                                       birthdays: birthdays, names: names)
             let previousZone = state.residents[id]?.zoneRaw ?? -1
             var resident = state.residents[id] ?? TownResidentState()
             resident.zoneRaw = block.zone?.rawValue ?? -1
@@ -608,6 +639,22 @@ enum TownSimEngine {
                 if previousZone != zone.rawValue {
                     entered[zone, default: []].append(id)
                 }
+            }
+        }
+
+        // 生日傍晚第一次进入 18 点：记一条“大家真的去了”
+        if let host = birthdayHost(at: date, birthdays: birthdays),
+           calendar.component(.hour, from: date) == 18 {
+            let name = names[host] ?? "有人"
+            let today = dayKey(date)
+            let alreadyLogged = state.events.contains {
+                dayKey($0.date) == today && $0.text.contains("去\(name)家")
+            }
+            if !alreadyLogged {
+                append(&state, kind: .milestone, at: date,
+                       text: "傍晚，大家陆续去了\(name)家，屋里的灯一直亮着",
+                       participants: [host] + residents.filter { $0 != host })
+                dayEventCount += 1
             }
         }
 
@@ -708,10 +755,12 @@ enum TownSimEngine {
 
     // MARK: 小工具
 
-    private static func snapshot(_ residents: [String], at date: Date, weather: TownWeather) -> [String: TownResidentState] {
+    private static func snapshot(_ residents: [String], at date: Date, weather: TownWeather,
+                                 birthdays: [String: String] = [:], names: [String: String] = [:]) -> [String: TownResidentState] {
         var result: [String: TownResidentState] = [:]
         for id in residents {
-            let block = TownSchedule.block(for: id, at: date, weather: weather, calendar: calendar)
+            let block = scheduledBlock(for: id, at: date, weather: weather,
+                                       birthdays: birthdays, names: names)
             result[id] = TownResidentState(zoneRaw: block.zone?.rawValue ?? -1,
                                            activity: block.zone == nil ? "在家" : block.activity)
         }

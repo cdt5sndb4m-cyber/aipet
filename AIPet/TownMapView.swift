@@ -177,6 +177,7 @@ final class TownMapModel: ObservableObject {
 
     private(set) var blueprint: TownBlueprint = TownBlueprintCatalog.bayTown
     private var names: [String: String] = [:]
+    private var birthdays: [String: String] = [:]
     private var weatherText = "晴"
     private var isVisiting = false
     private var weather: TownWeather = .cloudy
@@ -269,7 +270,7 @@ final class TownMapModel: ObservableObject {
             simNames[id] = CharacterCatalog.profile(id)?.name ?? id
         }
         let shops = shopSpecs()
-        let birthdays = Dictionary(uniqueKeysWithValues: CharacterCatalog.all.map {
+        birthdays = Dictionary(uniqueKeysWithValues: CharacterCatalog.all.map {
             ($0.id, DossierCatalog.dossier($0.id).birthday)
         })
         TownSimEngine.catchUp(&sim, weather: self.weather, names: simNames, shops: shops, birthdays: birthdays)
@@ -327,14 +328,48 @@ final class TownMapModel: ObservableObject {
         return CGPoint(x: facility.x + dx, y: facility.y + dy)
     }
 
+    /// 现在的日程；生日傍晚会覆盖成“去寿星家”
+    private func scheduledBlock(for id: String, at date: Date = .now) -> TownBlock {
+        TownSimEngine.scheduledBlock(for: id, at: date, weather: weather,
+                                     birthdays: birthdays, names: names)
+    }
+
+    private var currentBirthdayHost: String? {
+        TownSimEngine.birthdayHost(at: .now, birthdays: birthdays)
+    }
+
+    /// 生日傍晚把大家放到寿星家门口，稍微错开一点
+    private func birthdaySpot(for id: String) -> CGPoint? {
+        guard let host = currentBirthdayHost, let home = homePoint(of: host) else { return nil }
+        let hash = id.unicodeScalars.reduce(0) { $0 &+ Int($1.value) }
+        let dx = Double(hash % 5 - 2) * 0.014
+        let dy = Double((hash / 5) % 3 - 1) * 0.011
+        return CGPoint(x: home.x + dx, y: home.y + dy)
+    }
+
     /// 按现在的日程把居民摆到该在的地方；在家的人先显示在家里
     private func syncResidents(ids: [String]) {
         let existing = Dictionary(uniqueKeysWithValues: residents.map { ($0.id, $0) })
         residents = ids.enumerated().map { index, id in
-            let block = TownSchedule.block(for: id, at: .now, weather: weather)
+            let block = scheduledBlock(for: id)
             let seed = existing[id]?.seed ?? (Double.random(in: 0...100) + Double(index) * 13)
             let live = socialEvent(for: id)
             let liveActivity = live.map { "\($0.kind.title) · \($0.place)" }
+
+            if block.zone != nil, let gathering = birthdaySpot(for: id) {
+                if var resident = existing[id] {
+                    resident.x = Double(gathering.x)
+                    resident.y = Double(gathering.y)
+                    resident.atHome = false
+                    resident.activity = block.activity
+                    resident.bubble = id == currentBirthdayHost ? "🎂" : "🎁"
+                    return resident
+                }
+                return MapResident(id: id, x: Double(gathering.x), y: Double(gathering.y),
+                                   facing: gathering.x > 0.5 ? -1 : 1,
+                                   bubble: id == currentBirthdayHost ? "🎂" : "🎁",
+                                   activity: block.activity, atHome: false, seed: seed)
+            }
 
             if var resident = existing[id] {
                 if let liveActivity {
@@ -593,7 +628,7 @@ final class TownMapModel: ObservableObject {
             }
         }
 
-        let block = TownSchedule.block(for: id, at: .now, weather: weather)
+        let block = scheduledBlock(for: id)
         let home = homePoint(of: id)
         residents[index].activity = block.zone == nil && home == nil ? "在住处" : block.activity
 
@@ -617,7 +652,7 @@ final class TownMapModel: ObservableObject {
         let target = home ?? CGPoint(x: base.midX, y: base.midY)
         let close = hypot(residents[index].x - Double(target.x), residents[index].y - Double(target.y)) < 0.02
         if close {
-            let block = TownSchedule.block(for: id, at: .now, weather: weather)
+            let block = scheduledBlock(for: id)
             residents[index].activity = block.zone == nil && home == nil ? "在住处" : block.activity
             if home != nil { residents[index].atHome = true }
             return
@@ -697,7 +732,7 @@ final class TownMapModel: ObservableObject {
         let candidates = residents.indices.filter { index in
             let id = residents[index].id
             return !residents[index].atHome
-                && TownSchedule.block(for: id, at: .now, weather: weather).zone != nil
+                && scheduledBlock(for: id).zone != nil
         }
         guard let index = candidates.randomElement() else { return }
         let resident = residents[index]
@@ -784,7 +819,7 @@ final class TownMapModel: ObservableObject {
         // 想法生成到落地之间可能已经到点了，睡觉的人不许再上街
         let id = residents[index].id
         guard !residents[index].atHome,
-              TownSchedule.block(for: id, at: .now, weather: weather).zone != nil else { return }
+              scheduledBlock(for: id).zone != nil else { return }
         withAnimation(.spring(response: 0.3, dampingFraction: 0.72)) {
             residents[index].bubble = thought.line
         }
@@ -799,7 +834,7 @@ final class TownMapModel: ObservableObject {
         case "chat":
             if let buddy = residents.enumerated().first(where: {
                 $0.offset != index
-                    && TownSchedule.block(for: $0.element.id, at: .now, weather: weather).zone != nil
+                    && scheduledBlock(for: $0.element.id).zone != nil
                     && hypot($0.element.x - residents[index].x, $0.element.y - residents[index].y) < 0.14
             }) {
                 let side: Double = buddy.element.x >= residents[index].x ? -0.032 : 0.032
