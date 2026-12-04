@@ -19,6 +19,7 @@ struct CareCenterView: View {
     @State private var memoryReward: Int?
     @State private var selectedKeepsake: BondKeepsake?
     @State private var calendarMonth = Date()
+    @State private var garden = GardenStore.load()
 
     private let moods = ["✊", "✌️", "✋"]
 
@@ -514,6 +515,7 @@ struct CareCenterView: View {
             )
 
             memoryCard
+            gardenCard
             bathCard
             cleanSummary
         }
@@ -588,6 +590,194 @@ struct CareCenterView: View {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(.white.opacity(0.6))
         )
+    }
+
+    private var gardenCard: some View {
+        let seed = GardenCatalog.seed(garden.seedID)
+        let today = CareProgress.dayKey()
+        let ready = seed.map { garden.growthDays >= $0.days } ?? false
+        let wateredToday = garden.lastWateredDay == today
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("阳台小园")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(PetTheme.deep)
+                    Text("种下去，每天浇一次水；忘了也不会枯，只是长得慢")
+                        .font(.system(size: 10))
+                        .foregroundStyle(PetTheme.deep.opacity(0.45))
+                }
+                Spacer()
+                Text("收获 \(garden.harvests) 次")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(PetTheme.mid)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(PetTheme.mid.opacity(0.1)))
+            }
+
+            if let seed {
+                HStack(spacing: 12) {
+                    Text(gardenEmoji(seed))
+                        .font(.system(size: 34))
+                        .frame(width: 58, height: 58)
+                        .background(Circle().fill(.white.opacity(0.85)))
+
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(seed.name)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(PetTheme.deep)
+                        Text("第 \(min(garden.growthDays, seed.days))/\(seed.days) 天")
+                            .font(.system(size: 10, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundStyle(PetTheme.deep.opacity(0.5))
+
+                        HStack(spacing: 4) {
+                            ForEach(0..<seed.days, id: \.self) { index in
+                                Circle()
+                                    .fill(index < garden.growthDays ? PetTheme.mid : PetTheme.deep.opacity(0.1))
+                                    .frame(width: 6, height: 6)
+                            }
+                        }
+                    }
+
+                    Spacer(minLength: 4)
+
+                    if ready {
+                        Button {
+                            harvestGarden(seed)
+                        } label: {
+                            Text("收获")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 8)
+                                .background(Capsule().fill(PetTheme.mid))
+                        }
+                        .buttonStyle(.plain)
+                    } else if wateredToday {
+                        Text("今天浇过了")
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundStyle(PetTheme.deep.opacity(0.35))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(Capsule().fill(.white.opacity(0.65)))
+                    } else {
+                        Button {
+                            waterGarden(seed)
+                        } label: {
+                            Text("浇水")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(PetTheme.mid)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 8)
+                                .background(Capsule().fill(PetTheme.mid.opacity(0.12)))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            } else {
+                Text("花盆还空着，挑一颗种子吧。")
+                    .font(.system(size: 11))
+                    .foregroundStyle(PetTheme.deep.opacity(0.5))
+
+                HStack(spacing: 8) {
+                    ForEach(GardenCatalog.seeds) { item in
+                        let affordable = progress.coins >= item.cost
+                        Button {
+                            plantGarden(item)
+                        } label: {
+                            VStack(spacing: 4) {
+                                Text(item.emoji)
+                                    .font(.system(size: 24))
+                                Text(item.name)
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(PetTheme.deep.opacity(affordable ? 0.75 : 0.35))
+                                Text("🪙\(item.cost) · \(item.days) 天")
+                                    .font(.system(size: 8))
+                                    .monospacedDigit()
+                                    .foregroundStyle(PetTheme.deep.opacity(affordable ? 0.42 : 0.22))
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 9)
+                            .background(
+                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                    .fill(.white.opacity(0.8))
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!affordable)
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(.white.opacity(0.6))
+        )
+    }
+
+    private func gardenEmoji(_ seed: GardenSeed) -> String {
+        if garden.growthDays >= seed.days { return seed.emoji }
+        if garden.growthDays >= max(1, seed.days - 1) { return "🌿" }
+        return "🌱"
+    }
+
+    private func plantGarden(_ seed: GardenSeed) {
+        guard garden.seedID == nil else { return }
+        guard progress.coins >= seed.cost else {
+            toast = "金币不够，先去做点任务吧"
+            return
+        }
+
+        var next = CareStore.load()
+        next.coins -= seed.cost
+        CareStore.save(next)
+        progress = next
+
+        garden.seedID = seed.id
+        garden.plantedAt = .now
+        garden.growthDays = 1
+        garden.lastWateredDay = CareProgress.dayKey()
+        GardenStore.save(garden)
+        toast = "种下了\(seed.name)，明天记得来浇水"
+    }
+
+    private func waterGarden(_ seed: GardenSeed) {
+        let today = CareProgress.dayKey()
+        guard garden.seedID == seed.id,
+              garden.growthDays < seed.days,
+              garden.lastWateredDay != today else { return }
+
+        garden.growthDays += 1
+        garden.lastWateredDay = today
+        GardenStore.save(garden)
+        toast = garden.growthDays >= seed.days ? "\(seed.name)可以收获了" : "浇过水了，明天再来"
+    }
+
+    private func harvestGarden(_ seed: GardenSeed) {
+        guard garden.seedID == seed.id, garden.growthDays >= seed.days else { return }
+
+        var next = CareStore.load()
+        next.coins += seed.coins
+        next.addDiary("\(pet.heroName)：\(seed.line)")
+        CareStore.save(next)
+        progress = next
+
+        let heroID = pet.selectedID
+        pet = PetStore.update { state in
+            state.apply(affection: seed.affection, exp: seed.exp, id: heroID)
+        }
+
+        garden.seedID = nil
+        garden.plantedAt = nil
+        garden.growthDays = 0
+        garden.lastWateredDay = ""
+        garden.harvests += 1
+        GardenStore.save(garden)
+        toast = "收获\(seed.name)：🪙 +\(seed.coins) · 💗 +\(seed.affection)"
     }
 
     private var bathCard: some View {
