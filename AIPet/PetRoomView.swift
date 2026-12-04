@@ -1097,17 +1097,17 @@ struct PetRoomView: View {
         let heroImage = UIImage(named: asset)
 
         // 步伐幅度压小、节奏放慢，靠位移和起伏表达走路，不再切换走路贴图
-        let stepBob: CGFloat = model.walking ? (model.stepPhase == 0 ? 0 : -2.2) : 0
-        let stepSquash: CGFloat = model.walking ? (model.stepPhase == 0 ? 1.006 : 0.996) : 1
-        let stepSway: CGFloat = model.walking ? (model.stepPhase == 0 ? -1.2 : 1.2) : 0
+        let stepBob: CGFloat = model.walking ? (model.stepPhase == 0 ? 0 : -3.0) : 0
+        let stepSquash: CGFloat = model.walking ? (model.stepPhase == 0 ? 1.012 : 0.990) : 1
+        let stepSway: CGFloat = model.walking ? (model.stepPhase == 0 ? -1.6 : 1.6) : 0
         let squash = model.stretch * stepSquash
-        let breath: CGFloat = breathing ? 1.012 : 1.0
+        let breath: CGFloat = breathing ? 1.02 : 1.0
         let scaleY = squash * breath
         let scaleX = 1 / max(0.82, squash)
         let walkLean = model.walking
             ? Double(model.facing) * 0.8 + (model.stepPhase == 0 ? -0.7 : 0.7)
             : 0
-        let idleSway = model.walking ? 0 : (swaying ? 0.7 : -0.7)
+        let idleSway = model.walking ? 0 : (swaying ? 1.1 : -1.1)
         let lean = walkLean + idleSway
 
         // 离地越高，贴地影越小越淡；另一层软影负责“阳光/灯光把影子拉出去”的方向感

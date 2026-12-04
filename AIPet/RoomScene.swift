@@ -430,6 +430,32 @@ struct RoomBackdrop: View {
                 )
                 .frame(width: 180, height: 180)
                 .position(x: layout.w - 31, y: layout.floorY - 130)
+
+                // 吊灯的光锥和地面光斑：灯不是只亮一个灯泡，而是真的照到房间里
+                RadialGradient(
+                    colors: [p.warm.opacity(0.22), .clear],
+                    center: .center,
+                    startRadius: 0,
+                    endRadius: 70
+                )
+                .frame(width: 140, height: 140)
+                .position(x: layout.w - 96, y: 55)
+
+                Path { path in
+                    path.move(to: CGPoint(x: layout.w - 112, y: 48))
+                    path.addLine(to: CGPoint(x: layout.w - 80, y: 48))
+                    path.addLine(to: CGPoint(x: layout.w - 54, y: layout.floorY + 12))
+                    path.addLine(to: CGPoint(x: layout.w - 138, y: layout.floorY + 12))
+                    path.closeSubpath()
+                }
+                .fill(p.warm.opacity(0.10))
+                .blur(radius: 12)
+
+                Ellipse()
+                    .fill(p.warm.opacity(0.13))
+                    .frame(width: 118, height: 24)
+                    .position(x: layout.w - 96, y: layout.floorY + 24)
+                    .blur(radius: 9)
             } else {
                 RadialGradient(
                     colors: [Color.white.opacity(0.30), .clear],
