@@ -520,7 +520,7 @@ private struct WorldHeadSheet: View {
                                 }
                             }
                             .padding(.vertical, 9)
-                            if id != ids.last {
+                            if id != (ids.last ?? "") {
                                 Divider().opacity(0.25)
                             }
                         }
