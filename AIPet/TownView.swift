@@ -12,7 +12,7 @@ final class TownModel: ObservableObject {
         var unit: CGFloat
         var facing: Int
         var moving = false
-        var bubble: String?
+        var bubble: String? = nil
         var seed: Double
     }
 
@@ -66,7 +66,7 @@ final class TownModel: ObservableObject {
         if Int.random(in: 0..<10) < 3 {
             let near = residents.enumerated()
                 .filter { $0.offset != index && abs($0.element.unit - residents[index].unit) < 0.22 }
-                .map(\.offset)
+                .map { $0.offset }
             if let buddy = near.randomElement() {
                 await chat(index, buddy)
                 return
