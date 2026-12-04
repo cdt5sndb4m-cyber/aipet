@@ -28,6 +28,12 @@ final class PetRoomModel: ObservableObject {
     @Published var ballX: CGFloat?
     @Published var status = "在发呆"
     @Published var reaction: String?
+    /// 头顶气泡里的台词；nil 表示没在说话
+    @Published var speech: String?
+    /// 同伴头顶气泡里的台词
+    @Published var partnerSpeech: [String: String] = [:]
+    private var speechStamp = Date.distantPast
+    private var partnerSpeechStamp: [String: Date] = [:]
     @Published var plantWater = UserDefaults.standard.integer(forKey: "pet.plantWater") {
         didSet { UserDefaults.standard.set(plantWater, forKey: "pet.plantWater") }
     }
@@ -73,6 +79,7 @@ final class PetRoomModel: ObservableObject {
         startClock()
         updateNight()
         status = "在发呆"
+        say("我在这儿。")
         loop = Task { @MainActor [weak self] in
             await self?.ambient()
         }
@@ -87,6 +94,8 @@ final class PetRoomModel: ObservableObject {
         prop = .none
         sleeping = false
         stretch = 1
+        speech = nil
+        partnerSpeech = [:]
     }
 
     /// 换主位时用：清掉上一只留下的动作，重新开始巡游
@@ -100,6 +109,8 @@ final class PetRoomModel: ObservableObject {
         sleeping = false
         stretch = 1
         status = "在发呆"
+        speech = nil
+        partnerSpeech = [:]
         updateNight()
         loop = Task { @MainActor [weak self] in
             await self?.ambient()
@@ -127,6 +138,7 @@ final class PetRoomModel: ObservableObject {
                 self.bowlX = CGFloat.random(in: 0.16...0.84)
                 self.status = "饭团放好啦"
             }
+            self.say("饭团？是给我的吗？")
             guard await self.pause(0.7) else { return }
 
             self.status = "去吃饭"
@@ -138,6 +150,7 @@ final class PetRoomModel: ObservableObject {
                 self.prop = .bowl
             }
             self.status = "在吃饭"
+            self.say("开饭啦。")
             guard await self.pause(3.0) else { return }
 
             withAnimation(.easeInOut(duration: 0.2)) {
@@ -145,6 +158,7 @@ final class PetRoomModel: ObservableObject {
                 self.moodOverride = .happy
             }
             self.status = "吃饱啦"
+            self.say("好吃，吃饱啦。")
             self.burst("💗")
             _ = await self.pause(1.4)
         }
@@ -159,6 +173,7 @@ final class PetRoomModel: ObservableObject {
                 self.ballX = target
                 self.status = "球丢出去啦"
             }
+            self.say("球给我！")
             guard await self.pause(0.6) else { return }
 
             self.status = "去追球"
@@ -168,6 +183,7 @@ final class PetRoomModel: ObservableObject {
                 self.moodOverride = .happy
             }
             self.burst("✨")
+            self.say("接住啦！")
             guard await self.hop(times: 3) else { return }
             self.status = "玩得好开心"
             _ = await self.pause(1.2)
@@ -179,6 +195,7 @@ final class PetRoomModel: ObservableObject {
         begin { [weak self] in
             guard let self else { return }
             self.status = "困了，回小窝"
+            self.say("困了，去躺一会儿…")
             guard await self.walk(to: self.cushionX, fast: false) else { return }
             self.facing = 1
             withAnimation(.easeInOut(duration: 0.3)) {
@@ -194,6 +211,7 @@ final class PetRoomModel: ObservableObject {
                 self.moodOverride = nil
             }
             self.status = "睡醒啦"
+            self.say("睡醒啦。")
         }
     }
 
@@ -203,6 +221,7 @@ final class PetRoomModel: ObservableObject {
             guard let self else { return }
             self.status = "被摸摸头"
             self.burst("💗")
+            self.say("嘿嘿，再摸一下。")
             withAnimation(.easeInOut(duration: 0.18)) { self.moodOverride = .happy }
             guard await self.hop(times: 2) else { return }
             _ = await self.pause(0.9)
@@ -215,6 +234,7 @@ final class PetRoomModel: ObservableObject {
             guard let self else { return }
             self.status = "被举高高"
             self.burst("🎈")
+            self.say("哇——再高一点。")
             withAnimation(.easeInOut(duration: 0.2)) { self.moodOverride = .happy }
             withAnimation(.spring(response: 0.32, dampingFraction: 0.5)) { self.lift = 42 }
             guard await self.pause(0.9) else { return }
@@ -230,6 +250,7 @@ final class PetRoomModel: ObservableObject {
             guard let self else { return }
             self.status = "被抱抱"
             self.burst("🫂")
+            self.say("抱抱。")
             withAnimation(.easeInOut(duration: 0.2)) { self.moodOverride = .happy }
             guard await self.hop(times: 2) else { return }
             _ = await self.pause(1.0)
@@ -242,7 +263,8 @@ final class PetRoomModel: ObservableObject {
             guard let self else { return }
             let lines = ["诶嘿～", "别戳啦！", "你在干嘛呀", "再闹我要生气了", "哼，才不理你"]
             self.status = "被逗到了"
-            self.burst(lines.randomElement() ?? "哼")
+            self.say(lines.randomElement() ?? "哼")
+            self.burst("💢")
             withAnimation(.spring(response: 0.22, dampingFraction: 0.5)) {
                 self.moodOverride = .angry
                 self.prop = .sweat
@@ -262,6 +284,7 @@ final class PetRoomModel: ObservableObject {
             guard let self else { return }
             self.status = "被戳烦了！"
             self.burst("💢")
+            self.say("哼，不理你了。")
             withAnimation(.spring(response: 0.25, dampingFraction: 0.5)) {
                 self.moodOverride = .angry
                 self.prop = .sweat
@@ -295,6 +318,7 @@ final class PetRoomModel: ObservableObject {
             stretch = 1.05
         }
         status = "被拎起来了"
+        say("放我下来啦。")
     }
 
     func dragChanged(dx: CGFloat, dy: CGFloat) {
@@ -334,6 +358,7 @@ final class PetRoomModel: ObservableObject {
                 self.burst("💫")
                 withAnimation(.easeInOut(duration: 0.18)) { self.moodOverride = .happy }
                 self.status = "被放下来了"
+                self.say("站稳啦。")
                 guard await self.hop(times: 1) else { return }
                 _ = await self.pause(0.8)
             }
@@ -396,6 +421,7 @@ final class PetRoomModel: ObservableObject {
 
     private func dozeOff() async {
         status = "在打盹"
+        say("有点困…")
         facing = 1
         withAnimation(.easeInOut(duration: 0.25)) {
             moodOverride = .sleepy
@@ -412,6 +438,7 @@ final class PetRoomModel: ObservableObject {
     private func greet() async {
         status = "在跟你打招呼"
         facing = 1
+        say(["嗨，今天也一起。", "你回来啦。", "我正想找你。"].randomElement() ?? "嗨。")
         withAnimation(.easeInOut(duration: 0.2)) {
             moodOverride = .happy
             prop = .note
@@ -427,6 +454,7 @@ final class PetRoomModel: ObservableObject {
     /// 自己去书架翻书：走到书架边站定，冒一本书
     private func readAlone() async {
         status = "去书架翻翻书"
+        say("这本书好像不错。")
         guard await walk(to: 0.88, fast: false) else { return }
         facing = 1
         status = "在看书"
@@ -438,6 +466,7 @@ final class PetRoomModel: ObservableObject {
     /// 自己溜达到窗边看外面
     private func watchView() async {
         status = "溜达到窗边"
+        say("外面天气不错。")
         guard await walk(to: 0.20, fast: false) else { return }
         facing = -1
         status = "在看窗外"
@@ -454,9 +483,11 @@ final class PetRoomModel: ObservableObject {
         if before < 6, plantWater >= 6 {
             burst("🌸")
             status = "绿植开花啦"
+            say("开花啦，好看吗？")
         } else {
             burst("💧")
             status = "给绿植浇了点水"
+            say("喝点水，快快长。")
         }
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 1_600_000_000)
@@ -470,6 +501,7 @@ final class PetRoomModel: ObservableObject {
         begin { [weak self] in
             guard let self else { return }
             self.status = "去书架拿本书"
+            self.say("找本书看看。")
             guard await self.walk(to: 0.88, fast: false) else { return }
             self.status = "在看书"
             self.facing = 1
@@ -493,6 +525,11 @@ final class PetRoomModel: ObservableObject {
         begin { [weak self] in
             guard let self else { return }
             self.status = "去窗边看看天气"
+            if let temperature {
+                self.say("外面 \(temperature)。")
+            } else {
+                self.say("看看外面。")
+            }
             guard await self.walk(to: 0.20, fast: false) else { return }
             self.status = "在看窗外"
             self.burst(weather ?? "🌤")
@@ -538,6 +575,7 @@ final class PetRoomModel: ObservableObject {
         }
         status = "\(period) \(hour) 点啦"
         burst("🕒")
+        say("\(period) \(hour) 点啦。")
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 2_600_000_000)
             guard let self, !self.sleeping else { return }
@@ -559,6 +597,7 @@ final class PetRoomModel: ObservableObject {
         partnerFacing = partnerFacing.filter { trimmed.contains($0.key) }
         partnerMood = partnerMood.filter { trimmed.contains($0.key) }
         partnerReaction = partnerReaction.filter { trimmed.contains($0.key) }
+        partnerSpeech = partnerSpeech.filter { trimmed.contains($0.key) }
         startCrowdIfNeeded()
     }
 
@@ -584,16 +623,19 @@ final class PetRoomModel: ObservableObject {
            let buddyX = partnerX[buddy] {
             partnerFacing[id] = buddyX > from ? 1 : -1
             partnerFacing[buddy] = from > buddyX ? 1 : -1
+            let exchange = [
+                ("今天也一起玩吧。", "好呀，正好有空。"),
+                ("你刚才在看什么？", "窗外好像要下雨。"),
+                ("站一会儿，歇歇脚。", "嗯，地板挺暖。")
+            ].randomElement() ?? ("一起待会儿？", "好呀。")
+            partnerSay(id, exchange.0, duration: 2.8)
+            partnerSay(buddy, exchange.1, duration: 2.8)
             withAnimation(.easeInOut(duration: 0.2)) {
-                partnerReaction[id] = "💬"
-                partnerReaction[buddy] = "💬"
                 partnerMood[id] = .happy
                 partnerMood[buddy] = .happy
             }
             try? await Task.sleep(nanoseconds: 2_200_000_000)
             withAnimation(.easeInOut(duration: 0.2)) {
-                partnerReaction[id] = nil
-                partnerReaction[buddy] = nil
                 partnerMood[id] = nil
                 partnerMood[buddy] = nil
             }
@@ -601,6 +643,7 @@ final class PetRoomModel: ObservableObject {
         }
 
         if isNight, Int.random(in: 0..<10) < 5 {
+            partnerSay(id, "有点困…")
             withAnimation(.easeInOut(duration: 0.3)) { partnerMood[id] = .sleepy }
             try? await Task.sleep(nanoseconds: 2_600_000_000)
             withAnimation(.easeInOut(duration: 0.3)) { partnerMood[id] = nil }
@@ -627,6 +670,9 @@ final class PetRoomModel: ObservableObject {
             }
             withAnimation(.easeInOut(duration: 0.2)) {
                 partnerMood[id] = Bool.random() ? .happy : .dizzy
+            }
+            if Int.random(in: 0..<10) < 4 {
+                partnerSay(id, ["嗯…", "今天也一起。", "地板好暖。", "她好像很忙。"].randomElement() ?? "嗯…")
             }
             try? await Task.sleep(nanoseconds: 1_200_000_000)
             withAnimation(.easeInOut(duration: 0.2)) { partnerMood[id] = nil }
@@ -676,6 +722,8 @@ final class PetRoomModel: ObservableObject {
             partnerMood[id] = .happy
         }
         partnerReaction[id] = Bool.random() ? "❤️" : "💬"
+        partnerSay(id, Bool.random() ? "你过来啦。" : "一起站会儿？", duration: 2.4)
+        say("嗯，我在这儿。")
         burst("❤️")
 
         Task { @MainActor [weak self] in
@@ -821,6 +869,7 @@ final class PetRoomModel: ObservableObject {
         stopStepping()
         moodOverride = nil
         prop = .none
+        speech = nil
         sleeping = false
         withAnimation(.spring(response: 0.2, dampingFraction: 0.72)) { stretch = 1 }
 
@@ -837,6 +886,30 @@ final class PetRoomModel: ObservableObject {
     }
 
     // MARK: 小工具
+
+    /// 头顶气泡说一句短台词，到时间自己消失
+    func say(_ text: String, duration: Double = 3.2) {
+        let stamp = Date()
+        speechStamp = stamp
+        withAnimation(.spring(response: 0.26, dampingFraction: 0.78)) { speech = text }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(max(0.6, duration) * 1_000_000_000))
+            guard let self, self.speechStamp == stamp else { return }
+            withAnimation(.easeOut(duration: 0.2)) { self.speech = nil }
+        }
+    }
+
+    /// 同伴头顶气泡；两个同伴可以同时各说一句
+    func partnerSay(_ id: String, _ text: String, duration: Double = 2.8) {
+        let stamp = Date()
+        partnerSpeechStamp[id] = stamp
+        withAnimation(.spring(response: 0.26, dampingFraction: 0.78)) { partnerSpeech[id] = text }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(max(0.6, duration) * 1_000_000_000))
+            guard let self, self.partnerSpeechStamp[id] == stamp else { return }
+            withAnimation(.easeOut(duration: 0.2)) { self.partnerSpeech[id] = nil }
+        }
+    }
 
     func burst(_ symbol: String) {
         let stamp = Date()
@@ -911,6 +984,8 @@ struct PetRoomView: View {
 
                 partners(layout)
                 hero(layout)
+                heroSpeechBubble(layout)
+                partnerSpeechBubbles(layout)
                 prop(layout)
                 reaction(layout)
             }
@@ -1080,7 +1155,7 @@ struct PetRoomView: View {
                 delay: Double(index) * 1.1,
                 facing: model.partnerFacing[id] ?? (index == 0 ? 1 : -1),
                 moving: model.partnerMoving.contains(id),
-                reaction: model.partnerReaction[id]
+                reaction: model.partnerSpeech[id] == nil ? model.partnerReaction[id] : nil
             )
             .contentShape(Rectangle())
             .onTapGesture { onTapPartner(id) }
@@ -1206,6 +1281,38 @@ struct PetRoomView: View {
         }
     }
 
+    /// 主位头顶的说话气泡。气泡位置按头高算，但左右夹在房间里，别被裁掉
+    @ViewBuilder
+    private func heroSpeechBubble(_ l: RoomLayout) -> some View {
+        if let speech = model.speech {
+            RoomSpeechBubble(text: speech, isNight: model.isNight)
+                .position(
+                    x: min(l.w - 78, max(78, l.centerX(model.x))),
+                    y: l.standY - l.petH * 0.94 - 30 - model.lift
+                )
+                .transition(.scale(scale: 0.82, anchor: .bottom).combined(with: .opacity))
+                .allowsHitTesting(false)
+        }
+    }
+
+    /// 同伴头顶的气泡：分别夹在房间两侧，两个人同时说话也不会出画
+    private func partnerSpeechBubbles(_ l: RoomLayout) -> some View {
+        let others = Array(state.lineup.filter { $0 != state.selectedID }.prefix(2))
+        let partnerH = l.petH * 0.42
+        return ForEach(Array(others.enumerated()), id: \.element) { index, id in
+            if let speech = model.partnerSpeech[id] {
+                let px = model.partnerX[id] ?? (index == 0 ? 0.05 : 0.95)
+                RoomSpeechBubble(text: speech, isNight: model.isNight, compact: true)
+                    .position(
+                        x: min(l.w - 66, max(66, l.centerX(px))),
+                        y: l.standY - partnerH - 22
+                    )
+                    .transition(.scale(scale: 0.82, anchor: .bottom).combined(with: .opacity))
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
     private func prop(_ l: RoomLayout) -> some View {
         Group {
             if model.prop != .none {
@@ -1223,7 +1330,7 @@ struct PetRoomView: View {
 
     private func reaction(_ l: RoomLayout) -> some View {
         Group {
-            if let reaction = model.reaction {
+            if let reaction = model.reaction, model.speech == nil {
                 Text(reaction)
                     .font(.system(size: 15, weight: .semibold))
                     .padding(.horizontal, 11)
@@ -1413,5 +1520,82 @@ private struct PartnerFigure: View {
             }
             .animation(.spring(response: 0.28, dampingFraction: 0.7), value: reaction)
         }
+    }
+}
+
+/// 房间里的说话气泡：白纸卡片、下方一个小尖角，夜里换成深色纸
+private struct RoomSpeechBubble: View {
+    let text: String
+    let isNight: Bool
+    var compact: Bool = false
+
+    private var paper: Color {
+        isNight ? Color(red: 0.16, green: 0.17, blue: 0.24).opacity(0.97) : Color.white.opacity(0.97)
+    }
+
+    private var ink: Color {
+        isNight ? Color.white.opacity(0.92) : PetTheme.deep.opacity(0.86)
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: compact ? 10 : 10.5, weight: .medium))
+            .foregroundStyle(ink)
+            .multilineTextAlignment(.center)
+            .lineSpacing(1)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: compact ? 112 : 138)
+            .padding(.horizontal, 10)
+            .padding(.top, 7)
+            .padding(.bottom, 12)
+            .background(
+                SpeechBubbleShape()
+                    .fill(paper)
+                    .shadow(color: .black.opacity(isNight ? 0.28 : 0.13), radius: 5, y: 2)
+            )
+            .overlay(
+                SpeechBubbleShape()
+                    .stroke(Color.black.opacity(isNight ? 0.20 : 0.06), lineWidth: 0.8)
+            )
+            .animation(.spring(response: 0.26, dampingFraction: 0.78), value: text)
+    }
+}
+
+private struct SpeechBubbleShape: Shape {
+    var tailHeight: CGFloat = 6
+    var tailWidth: CGFloat = 11
+
+    func path(in rect: CGRect) -> Path {
+        let radius: CGFloat = 10
+        let bodyBottom = max(radius, rect.height - tailHeight)
+        let mid = rect.midX
+        var path = Path()
+
+        path.move(to: CGPoint(x: radius, y: 0))
+        path.addLine(to: CGPoint(x: rect.width - radius, y: 0))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.width, y: radius),
+            control: CGPoint(x: rect.width, y: 0)
+        )
+        path.addLine(to: CGPoint(x: rect.width, y: bodyBottom - radius))
+        path.addQuadCurve(
+            to: CGPoint(x: rect.width - radius, y: bodyBottom),
+            control: CGPoint(x: rect.width, y: bodyBottom)
+        )
+        path.addLine(to: CGPoint(x: mid + tailWidth / 2, y: bodyBottom))
+        path.addLine(to: CGPoint(x: mid, y: rect.height))
+        path.addLine(to: CGPoint(x: mid - tailWidth / 2, y: bodyBottom))
+        path.addLine(to: CGPoint(x: radius, y: bodyBottom))
+        path.addQuadCurve(
+            to: CGPoint(x: 0, y: bodyBottom - radius),
+            control: CGPoint(x: 0, y: bodyBottom)
+        )
+        path.addLine(to: CGPoint(x: 0, y: radius))
+        path.addQuadCurve(
+            to: CGPoint(x: radius, y: 0),
+            control: CGPoint(x: 0, y: 0)
+        )
+        path.closeSubpath()
+        return path
     }
 }
