@@ -624,6 +624,8 @@ struct PetRoomView: View {
     var onTapFloor: (CGFloat) -> Void = { _ in }
 
     @State private var dragging = false
+    @State private var breathing = false
+    @State private var swaying = false
 
     var body: some View {
         GeometryReader { geo in
@@ -670,6 +672,12 @@ struct PetRoomView: View {
         .shadow(color: PetTheme.mid.opacity(model.isNight ? 0.28 : 0.16), radius: 26, y: 14)
         .onAppear {
             model.syncPartners(state.lineup.filter { $0 != state.selectedID })
+            withAnimation(.easeInOut(duration: 2.6).repeatForever(autoreverses: true)) {
+                breathing = true
+            }
+            withAnimation(.easeInOut(duration: 3.9).repeatForever(autoreverses: true)) {
+                swaying = true
+            }
         }
         .onChange(of: state.lineup) { _, lineup in
             model.syncPartners(lineup.filter { $0 != state.selectedID })
@@ -881,75 +889,71 @@ struct PetRoomView: View {
             return UIImage(named: asset)
         }()
 
-        return TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            // 站着的时候也有呼吸和轻微重心摆动，不是一张完全静止的图
-            let idling: CGFloat = model.walking ? 0 : 1
-            let breath = CGFloat(sin(t * 2.0)) * 0.012 * idling
-            let sway = sin(t * 0.75) * 0.9 * Double(idling)
+        let stepBob: CGFloat = model.walking ? (model.stepPhase == 0 ? 0 : -3.2) : 0
+        let stepSquash: CGFloat = model.walking ? (model.stepPhase == 0 ? 1.014 : 0.988) : 1
+        let squash = model.stretch * stepSquash
+        let breath: CGFloat = breathing ? 1.012 : 1.0
+        let scaleY = squash * breath
+        let scaleX = 1 / max(0.82, squash)
+        let walkLean = model.walking
+            ? Double(model.facing) * 2.4 + (model.stepPhase == 0 ? -1.1 : 1.1)
+            : 0
+        let idleSway = model.walking ? 0 : (swaying ? 0.7 : -0.7)
+        let lean = walkLean + idleSway
 
-            let stepBob: CGFloat = model.walking ? (model.stepPhase == 0 ? 0 : -3.2) : 0
-            let stepSquash: CGFloat = model.walking ? (model.stepPhase == 0 ? 1.014 : 0.988) : 1
-            let squash = model.stretch * stepSquash
-            let scaleY = squash * (1 + breath)
-            let scaleX = 1 / max(0.82, squash)
-            let lean = model.walking
-                ? Double(model.facing) * 2.4 + (model.stepPhase == 0 ? -1.1 : 1.1)
-                : sway
+        // 离地越高，影子越小越淡
+        let liftRatio = min(1, model.lift / 120)
+        let shadowW = l.petW * 0.62 * (1 - 0.38 * liftRatio)
+        let shadowH = 10 * (1 - 0.28 * liftRatio)
+        let shadowOpacity = Double(model.isNight ? 0.22 : 0.13) * Double(1 - 0.55 * liftRatio)
 
-            // 离地越高，影子越小越淡
-            let liftRatio = min(1, model.lift / 120)
-            let shadowW = l.petW * 0.62 * (1 - 0.38 * liftRatio)
-            let shadowH = 10 * (1 - 0.28 * liftRatio)
-            let shadowOpacity = Double(model.isNight ? 0.22 : 0.13) * Double(1 - 0.55 * liftRatio)
+        return ZStack {
+            Ellipse()
+                .fill(Color.black.opacity(shadowOpacity))
+                .frame(width: shadowW, height: shadowH)
+                .position(x: l.centerX(model.x), y: l.floorY + 9)
 
-            ZStack {
-                Ellipse()
-                    .fill(Color.black.opacity(shadowOpacity))
-                    .frame(width: shadowW, height: shadowH)
-                    .position(x: l.centerX(model.x), y: l.floorY + 9)
-
-                Group {
-                    if let heroImage {
-                        Image(uiImage: heroImage)
-                            .resizable()
-                            .interpolation(pixel ? .none : .high)
-                            .scaledToFit()
-                            .frame(width: l.petW, height: l.petH)
-                    } else {
-                        Color.clear.frame(width: l.petW, height: l.petH)
-                    }
+            Group {
+                if let heroImage {
+                    Image(uiImage: heroImage)
+                        .resizable()
+                        .interpolation(pixel ? .none : .high)
+                        .scaledToFit()
+                        .frame(width: l.petW, height: l.petH)
+                } else {
+                    Color.clear.frame(width: l.petW, height: l.petH)
                 }
-                .scaleEffect(
-                    x: (model.facing >= 0 ? 1 : -1) * scaleX,
-                    y: scaleY,
-                    anchor: .bottom
-                )
-                .rotationEffect(.degrees(lean), anchor: .bottom)
-                .offset(y: -(model.lift + stepBob))
-                .animation(.easeInOut(duration: 0.12), value: model.stepPhase)
-                .animation(.easeInOut(duration: 0.16), value: model.facing)
-                .contentShape(Rectangle())
-                .onTapGesture { onTapHero() }
-                .highPriorityGesture(
-                    DragGesture(minimumDistance: 8)
-                        .onChanged { value in
-                            if !dragging {
-                                dragging = true
-                                model.beginDrag()
-                            }
-                            model.dragChanged(
-                                dx: value.translation.width / l.travel,
-                                dy: value.translation.height
-                            )
-                        }
-                        .onEnded { _ in
-                            dragging = false
-                            model.endDrag()
-                        }
-                )
-                .position(x: l.centerX(model.x), y: centerY)
             }
+            .scaleEffect(
+                x: (model.facing >= 0 ? 1 : -1) * scaleX,
+                y: scaleY,
+                anchor: .bottom
+            )
+            .rotationEffect(.degrees(lean), anchor: .bottom)
+            .offset(y: -(model.lift + stepBob))
+            .animation(.easeInOut(duration: 0.12), value: model.stepPhase)
+            .animation(.easeInOut(duration: 0.16), value: model.facing)
+            .animation(.easeInOut(duration: 0.2), value: model.walking)
+            .contentShape(Rectangle())
+            .onTapGesture { onTapHero() }
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 8)
+                    .onChanged { value in
+                        if !dragging {
+                            dragging = true
+                            model.beginDrag()
+                        }
+                        model.dragChanged(
+                            dx: value.translation.width / l.travel,
+                            dy: value.translation.height
+                        )
+                    }
+                    .onEnded { _ in
+                        dragging = false
+                        model.endDrag()
+                    }
+            )
+            .position(x: l.centerX(model.x), y: centerY)
         }
     }
 
