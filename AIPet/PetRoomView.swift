@@ -63,7 +63,7 @@ final class PetRoomModel: ObservableObject {
     private var clockTask: Task<Void, Never>?
 
     /// 小窝固定在地板左侧
-    let cushionX: CGFloat = 0.02
+    let cushionX: CGFloat = 0.245
 
     private var loop: Task<Void, Never>?
     private var stepTask: Task<Void, Never>?
@@ -347,8 +347,8 @@ final class PetRoomModel: ObservableObject {
                 return
             }
             if drop > 0.82 {
-                self.burst("📖")
-                self.readBook()
+                self.burst("🧺")
+                self.tidyEntry()
                 return
             }
 
@@ -455,7 +455,7 @@ final class PetRoomModel: ObservableObject {
     private func readAlone() async {
         status = "去书架翻翻书"
         say("这本书好像不错。")
-        guard await walk(to: 0.88, fast: false) else { return }
+        guard await walk(to: 0.53, fast: false) else { return }
         facing = 1
         status = "在看书"
         burst("📖")
@@ -467,7 +467,7 @@ final class PetRoomModel: ObservableObject {
     private func watchView() async {
         status = "溜达到窗边"
         say("外面天气不错。")
-        guard await walk(to: 0.20, fast: false) else { return }
+        guard await walk(to: 0.27, fast: false) else { return }
         facing = -1
         status = "在看窗外"
         burst("🌤")
@@ -502,7 +502,7 @@ final class PetRoomModel: ObservableObject {
             guard let self else { return }
             self.status = "去书架拿本书"
             self.say("找本书看看。")
-            guard await self.walk(to: 0.88, fast: false) else { return }
+            guard await self.walk(to: 0.53, fast: false) else { return }
             self.status = "在看书"
             self.facing = 1
             self.burst("📖")
@@ -512,9 +512,70 @@ final class PetRoomModel: ObservableObject {
         }
     }
 
+    /// 点餐桌：走到桌边坐下吃一点
+    func dine() {
+        begin { [weak self] in
+            guard let self else { return }
+            self.status = "去餐桌"
+            self.say(["今天想吃点什么…", "一个人也要好好吃饭。"].randomElement() ?? "吃饭啦。")
+            guard await self.walk(to: 0.675, fast: false) else { return }
+            self.facing = 1
+            self.status = "在吃饭"
+            withAnimation(.easeInOut(duration: 0.2)) {
+                self.moodOverride = .eating
+                self.prop = .bowl
+            }
+            self.burst("🍚")
+            guard await self.pause(3.2) else { return }
+            withAnimation(.easeInOut(duration: 0.2)) {
+                self.prop = .none
+                self.moodOverride = .happy
+            }
+            self.status = "吃饱啦"
+            self.say("吃饱啦。")
+            _ = await self.pause(1.2)
+        }
+    }
+
+    /// 点梳妆台：坐一会儿，写点东西
+    func sitAtDesk() {
+        begin { [weak self] in
+            guard let self else { return }
+            self.status = "去梳妆台"
+            self.say("坐一会儿，写点东西。")
+            guard await self.walk(to: 0.38, fast: false) else { return }
+            self.facing = 1
+            self.status = "在梳妆台前"
+            withAnimation(.easeInOut(duration: 0.2)) {
+                self.moodOverride = .happy
+                self.prop = .note
+            }
+            guard await self.pause(4.0) else { return }
+            withAnimation(.easeInOut(duration: 0.2)) {
+                self.prop = .none
+                self.moodOverride = nil
+            }
+            self.status = "在发呆"
+        }
+    }
+
+    /// 点玄关柜：整理包和鞋，准备出门或刚回来
+    func tidyEntry() {
+        begin { [weak self] in
+            guard let self else { return }
+            self.status = "去玄关"
+            self.say("把包放好，鞋也摆整齐。")
+            guard await self.walk(to: 0.877, fast: false) else { return }
+            self.facing = 1
+            self.status = "在玄关整理"
+            self.burst("🧺")
+            guard await self.pause(2.4) else { return }
+            self.status = "在发呆"
+        }
+    }
+
     /// 点挂钟：抬头报一下现在几点
-    func chime() {
-        guard !sleeping else { return }
+    func chime() {        guard !sleeping else { return }
         let now = Calendar.current.component(.hour, from: Date())
         hour = now
         announceHour(now)
@@ -530,7 +591,7 @@ final class PetRoomModel: ObservableObject {
             } else {
                 self.say("看看外面。")
             }
-            guard await self.walk(to: 0.20, fast: false) else { return }
+            guard await self.walk(to: 0.27, fast: false) else { return }
             self.status = "在看窗外"
             self.burst(weather ?? "🌤")
             if let temperature {
@@ -992,7 +1053,7 @@ struct PetRoomView: View {
         }
     }
 
-    /// 780 宽的房间内容。屏幕只截取中间一屏，左右滑动看卧室和厨房。
+    /// 1060 宽的房间内容。屏幕只截取中间一屏，左右滑动看浴室、卧室、餐厨和玄关。
     private func roomScene(_ layout: RoomLayout, temperature: String?) -> some View {
         ZStack(alignment: .topLeading) {
             RoomBackdrop(
@@ -1010,6 +1071,9 @@ struct PetRoomView: View {
             windowTap(layout)
             shelfTap(layout)
             clockTap(layout)
+            diningTap(layout)
+            deskTap(layout)
+            entryTap(layout)
 
             if let bowlX = model.bowlX {
                 bowl(layout, at: bowlX)
@@ -1071,7 +1135,7 @@ struct PetRoomView: View {
             .frame(width: width * 0.86, height: 58)
             .contentShape(Rectangle())
             .onTapGesture { model.sleep(); onRoomMoment("小窝") }
-            .position(x: l.w * 0.23, y: l.standY - 20)
+            .position(x: l.w * 0.27, y: l.standY - 20)
     }
 
     /// 点绿植：浇水，浇满六次会开花
@@ -1083,14 +1147,14 @@ struct PetRoomView: View {
                 model.waterPlant()
                 if !model.sleeping { onRoomMoment("绿植") }
             }
-            .position(x: l.w * 0.06, y: l.standY + 2)
+            .position(x: l.w * 0.05, y: l.standY + 2)
     }
 
     /// 点窗户：走到窗边看今天的天气
     private func windowTap(_ l: RoomLayout) -> some View {
-        let winW = min(l.w * 0.34, 130)
-        let winH = min(l.floorY * 0.78, 172)
-        let top = max(28, l.floorY - winH - 14)
+        let winW = min(l.w * 0.13, 108)
+        let winH = min(l.floorY * 0.64, 138)
+        let top = l.floorY - winH - 12
         return Color.clear
             .frame(width: winW * 0.94, height: winH * 0.94)
             .contentShape(Rectangle())
@@ -1102,7 +1166,7 @@ struct PetRoomView: View {
                 model.lookOutside(weather: state.briefing.weatherEmoji, temperature: temp)
                 onRoomMoment("窗户")
             }
-            .position(x: l.w * 0.015 + winW / 2, y: top + winH / 2)
+            .position(x: l.w * 0.27, y: top + winH / 2)
     }
 
     /// 点书架：她会走过去翻书
@@ -1120,7 +1184,43 @@ struct PetRoomView: View {
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
             .onTapGesture { model.chime(); onRoomMoment("挂钟") }
-            .position(x: l.w * 0.08, y: l.floorY - 250)
+            .position(x: l.w * 0.58, y: l.floorY - 250)
+    }
+
+    /// 点餐桌：坐下来吃一点
+    private func diningTap(_ l: RoomLayout) -> some View {
+        Color.clear
+            .frame(width: 118, height: 84)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                model.dine()
+                onRoomMoment("餐桌")
+            }
+            .position(x: l.w * 0.675, y: l.standY - 4)
+    }
+
+    /// 点梳妆台：坐一会儿，写点东西
+    private func deskTap(_ l: RoomLayout) -> some View {
+        Color.clear
+            .frame(width: 92, height: 76)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                model.sitAtDesk()
+                onRoomMoment("梳妆台")
+            }
+            .position(x: l.w * 0.38, y: l.standY - 22)
+    }
+
+    /// 点玄关柜：整理一下包和鞋
+    private func entryTap(_ l: RoomLayout) -> some View {
+        Color.clear
+            .frame(width: 56, height: 88)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                model.tidyEntry()
+                onRoomMoment("玄关")
+            }
+            .position(x: l.w * 0.877, y: l.standY - 28)
     }
 
     private func bowl(_ l: RoomLayout, at unit: CGFloat) -> some View {
