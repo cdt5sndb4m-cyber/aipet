@@ -1,0 +1,257 @@
+import Foundation
+
+// MARK: - 商店
+
+struct CareItem: Identifiable, Hashable {
+    enum Kind: String, Codable {
+        case food
+        case toy
+        case soap
+    }
+
+    let id: String
+    let name: String
+    let emoji: String
+    let desc: String
+    let price: Int
+    let fullness: Int
+    let affection: Int
+    let exp: Int
+    let kind: Kind
+}
+
+enum CareCatalog {
+    static let items: [CareItem] = [
+        CareItem(id: "fish", name: "小鱼干", emoji: "🐟", desc: "最常吃的一种，便宜管饱",
+                 price: 15, fullness: 18, affection: 3, exp: 10, kind: .food),
+        CareItem(id: "pudding", name: "焦糖布丁", emoji: "🍮", desc: "甜食，亲密度涨得快",
+                 price: 35, fullness: 14, affection: 12, exp: 16, kind: .food),
+        CareItem(id: "feast", name: "豪华鱼宴", emoji: "🍱", desc: "一顿顶三顿，经验也多",
+                 price: 80, fullness: 42, affection: 18, exp: 42, kind: .food),
+        CareItem(id: "yarn", name: "毛线球", emoji: "🧶", desc: "滚来滚去能玩半天",
+                 price: 45, fullness: 0, affection: 12, exp: 18, kind: .toy),
+        CareItem(id: "wand", name: "逗猫棒", emoji: "🎣", desc: "跳起来抓，超开心",
+                 price: 60, fullness: 0, affection: 18, exp: 26, kind: .toy),
+        CareItem(id: "soap", name: "香香皂", emoji: "🧼", desc: "洗个澡，清洁 +45",
+                 price: 25, fullness: 0, affection: 6, exp: 8, kind: .soap)
+    ]
+
+    /// 亲密度称号
+    static func title(for affection: Int) -> String {
+        switch affection {
+        case 0..<20: return "初见"
+        case 20..<40: return "眼熟"
+        case 40..<60: return "亲近"
+        case 60..<80: return "依赖"
+        case 80..<95: return "黏人"
+        default: return "灵魂伴侣"
+        }
+    }
+
+    static let achievements: [Achievement] = [
+        Achievement(id: "feed1", title: "第一口", detail: "喂她吃一次东西", icon: "🍙", goal: 1) { p, _ in p.feeds },
+        Achievement(id: "feed30", title: "投喂达人", detail: "累计投喂 30 次", icon: "🍱", goal: 30) { p, _ in p.feeds },
+        Achievement(id: "pat50", title: "摸头狂魔", detail: "累计摸头 50 次", icon: "🤚", goal: 50) { p, _ in p.pats },
+        Achievement(id: "game10", title: "玩伴", detail: "玩 10 局猜拳", icon: "✊", goal: 10) { p, _ in p.games },
+        Achievement(id: "bath10", title: "香喷喷", detail: "洗澡 10 次", icon: "🛁", goal: 10) { p, _ in p.baths },
+        Achievement(id: "streak7", title: "形影不离", detail: "连续签到 7 天", icon: "📅", goal: 7) { p, _ in p.streak },
+        Achievement(id: "aff80", title: "离不开你", detail: "亲密度到 80", icon: "💗", goal: 80) { _, s in s.hero.affection },
+        Achievement(id: "lv10", title: "养成有成", detail: "等级到 10 级", icon: "⭐", goal: 10) { _, s in s.hero.level },
+        Achievement(id: "rich", title: "小富婆", detail: "一次攒到 500 金币", icon: "🪙", goal: 500) { p, _ in p.coins }
+    ]
+}
+
+struct Achievement: Identifiable {
+    let id: String
+    let title: String
+    let detail: String
+    let icon: String
+    let goal: Int
+    let value: (CareProgress, PetState) -> Int
+}
+
+// MARK: - 每日任务
+
+enum QuestKind: String, Codable {
+    case feed
+    case pat
+    case game
+    case bath
+}
+
+struct CareQuest: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let icon: String
+    let target: Int
+    let reward: Int
+    let kind: QuestKind
+}
+
+enum QuestCatalog {
+    static let daily: [CareQuest] = [
+        CareQuest(id: "q_feed", title: "喂她吃点东西", icon: "🍙", target: 3, reward: 30, kind: .feed),
+        CareQuest(id: "q_pat", title: "摸摸头 5 次", icon: "🤚", target: 5, reward: 25, kind: .pat),
+        CareQuest(id: "q_game", title: "陪她玩一局猜拳", icon: "✊", target: 1, reward: 35, kind: .game),
+        CareQuest(id: "q_bath", title: "给她洗个澡", icon: "🛁", target: 1, reward: 20, kind: .bath)
+    ]
+}
+
+// MARK: - 存档
+
+struct CareDiary: Codable, Identifiable, Hashable {
+    var id: String { "\(date.timeIntervalSince1970)-\(text)" }
+    var date: Date
+    var text: String
+}
+
+struct CareProgress: Codable {
+    var coins: Int = 120
+    /// 每个角色的清洁度
+    var care: [String: Int] = [:]
+    /// 清洁度上次结算时间
+    var careTick: Date = .now
+    /// 上次签到日期（当天 0 点）
+    var lastCheckIn: Date? = nil
+    var streak: Int = 0
+    /// 任务所属日期，跨天自动重置
+    var questDay: String = ""
+    var questProgress: [String: Int] = [:]
+    var questClaimed: [String] = []
+    var feeds: Int = 0
+    var pats: Int = 0
+    var games: Int = 0
+    var baths: Int = 0
+    var achievements: [String] = []
+    var diary: [CareDiary] = []
+
+    // MARK: 清洁度
+
+    func clean(_ id: String) -> Int {
+        care[id] ?? 80
+    }
+
+    mutating func setClean(_ id: String, _ value: Int) {
+        care[id] = max(0, min(100, value))
+    }
+
+    /// 每小时掉 3 点清洁度
+    mutating func decayCleanliness() {
+        let hours = Date.now.timeIntervalSince(careTick) / 3600
+        guard hours > 0.2 else { return }
+        careTick = .now
+        let loss = Int(hours * 3)
+        guard loss > 0 else { return }
+        for (id, value) in care {
+            care[id] = max(0, value - loss)
+        }
+    }
+
+    // MARK: 每日任务
+
+    static func dayKey(_ date: Date = .now) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: date)
+    }
+
+    mutating func rollover() {
+        decayCleanliness()
+        let today = Self.dayKey()
+        if questDay != today {
+            questDay = today
+            questProgress = [:]
+            questClaimed = []
+        }
+    }
+
+    mutating func bump(_ kind: QuestKind, by amount: Int = 1) {
+        rollover()
+        switch kind {
+        case .feed: feeds += amount
+        case .pat: pats += amount
+        case .game: games += amount
+        case .bath: baths += amount
+        }
+        for quest in QuestCatalog.daily where quest.kind == kind {
+            let current = questProgress[quest.id] ?? 0
+            questProgress[quest.id] = min(quest.target, current + amount)
+        }
+    }
+
+    func progress(_ quest: CareQuest) -> Int {
+        questProgress[quest.id] ?? 0
+    }
+
+    func isClaimed(_ quest: CareQuest) -> Bool {
+        questClaimed.contains(quest.id)
+    }
+
+    // MARK: 签到
+
+    var canCheckIn: Bool {
+        guard let last = lastCheckIn else { return true }
+        return !Calendar.current.isDateInToday(last)
+    }
+
+    mutating func checkIn() -> Int {
+        let calendar = Calendar.current
+        if let last = lastCheckIn, calendar.isDateInYesterday(last) {
+            streak += 1
+        } else if let last = lastCheckIn, calendar.isDateInToday(last) {
+            return 0
+        } else {
+            streak = 1
+        }
+        lastCheckIn = .now
+        let reward = min(60, 20 + streak * 5)
+        coins += reward
+        addDiary("签到第 \(streak) 天，领了 \(reward) 金币")
+        return reward
+    }
+
+    mutating func addDiary(_ text: String) {
+        diary.insert(CareDiary(date: .now, text: text), at: 0)
+        if diary.count > 30 { diary.removeLast(diary.count - 30) }
+    }
+
+    /// 检查成就，返回新解锁的
+    mutating func checkAchievements(with state: PetState) -> [Achievement] {
+        var unlocked: [Achievement] = []
+        for item in CareCatalog.achievements where !achievements.contains(item.id) {
+            if item.value(self, state) >= item.goal {
+                achievements.append(item.id)
+                unlocked.append(item)
+            }
+        }
+        return unlocked
+    }
+}
+
+// MARK: - 存储
+
+enum CareStore {
+    static let key = "pet.care.v1"
+
+    static func load() -> CareProgress {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let value = try? JSONDecoder().decode(CareProgress.self, from: data) else {
+            return CareProgress()
+        }
+        return value
+    }
+
+    static func save(_ progress: CareProgress) {
+        guard let data = try? JSONEncoder().encode(progress) else { return }
+        UserDefaults.standard.set(data, forKey: key)
+    }
+
+    @discardableResult
+    static func update(_ body: (inout CareProgress) -> Void) -> CareProgress {
+        var value = load()
+        value.rollover()
+        body(&value)
+        save(value)
+        return value
+    }
+}
