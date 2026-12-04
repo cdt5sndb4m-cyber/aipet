@@ -270,6 +270,16 @@ enum JourneyStore {
         UserDefaults.standard.set(index, forKey: stagePrefix + id)
     }
 
+    private static let stageRewardPrefix = "pet.stage.reward."
+
+    static func hasStageReward(_ id: String, _ index: Int) -> Bool {
+        UserDefaults.standard.bool(forKey: stageRewardPrefix + "\(id).\(index)")
+    }
+
+    static func markStageReward(_ id: String, _ index: Int) {
+        UserDefaults.standard.set(true, forKey: stageRewardPrefix + "\(id).\(index)")
+    }
+
     private static let scaleKey = "pet.stage.scale"
 
     /// 旧阶段线 0/20/40/60/80/95/140/180 换成新的 200 起步曲线时，
