@@ -48,7 +48,7 @@ AIPet/
 │   ├── LLMClient.swift         OpenAI 兼容客户端（SSE 流式）
 │   ├── ChatStore.swift         按角色存会话（Application Support/AIChats）
 │   ├── JourneyView.swift       首页成长卡、阶段进阶页、相伴纪念、今日小事
-│   ├── CareCenterView.swift    养成小屋：商店 / 任务 / 猜拳 / 翻翻乐 / 档案（皮肤 / 纪念章 / 成就 / 日记）
+│   ├── CareCenterView.swift    养成小屋：商店 / 任务 / 猜拳 / 翻翻乐 / 档案（皮肤 / 收藏 / 纪念章 / 成就 / 日记）
 │   ├── PetRoomView.swift       房间舞台 + 自主行为编排（走、跑、吃、睡、被拎起）
 │   ├── RoomScene.swift         房间布景：透视地板、窗、书架、地毯、小窝、台灯/挂钟
 │   ├── PetDirector.swift       灵动岛上的行为导演（App 进程每秒推一帧）
