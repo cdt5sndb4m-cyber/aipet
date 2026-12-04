@@ -6,7 +6,9 @@ struct GroupChatView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var vm = GroupChatViewModel()
     @ObservedObject private var config = LLMConfigStore.shared
+    @ObservedObject private var groups = GroupChatStore.shared
     @State private var showSettings = false
+    @State private var showMembers = false
     @State private var showClearConfirm = false
 
     private var rosterNames: String {
@@ -27,6 +29,24 @@ struct GroupChatView: View {
             .toolbar { toolbarContent }
             .sheet(isPresented: $showSettings) {
                 ModelSettingsView()
+            }
+            .sheet(isPresented: $showMembers) {
+                GroupMembersView()
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
+            .onAppear {
+                groups.markRead()
+                vm.startAmbient()
+            }
+            .onDisappear {
+                vm.stopAmbient()
+            }
+            .onChange(of: vm.messages.count) { _, _ in
+                groups.markRead()
+            }
+            .onChange(of: groups.memberIDs) { _, _ in
+                vm.membersDidChange()
             }
             .confirmationDialog(
                 "清空群聊记录？",
@@ -52,10 +72,10 @@ struct GroupChatView: View {
 
         ToolbarItem(placement: .principal) {
             VStack(spacing: 0) {
-                Text("群聊")
+                Text("海湾小镇 · 临时群")
                     .font(.subheadline.bold())
                     .foregroundStyle(PetTheme.deep)
-                Text(rosterNames)
+                Text("\(vm.roster.count) 人 · \(rosterNames)")
                     .font(.system(size: 9))
                     .foregroundStyle(PetTheme.deep.opacity(0.5))
                     .lineLimit(1)
@@ -65,6 +85,12 @@ struct GroupChatView: View {
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 Section {
+                    Button { showMembers = true } label: {
+                        Label("群成员（\(vm.roster.count)/\(GroupChatStore.maxMembers)）", systemImage: "person.3")
+                    }
+                    Toggle(isOn: $vm.autoChatEnabled) {
+                        Label("让她们自己聊", systemImage: "bubble.left.and.bubble.right")
+                    }
                     Button { showSettings = true } label: {
                         Label("模型设置", systemImage: "gearshape")
                     }
@@ -72,7 +98,7 @@ struct GroupChatView: View {
                         Label("清空群聊", systemImage: "trash")
                     }
                 } header: {
-                    Text(config.isReady ? "当前 \(config.settings.model)" : "还没配置模型")
+                    Text(config.isReady ? "当前 \(config.settings.model)" : "还没配置模型，她们会先用本地台词聊")
                 }
             } label: {
                 Image(systemName: "ellipsis.circle")
@@ -144,6 +170,19 @@ struct GroupChatView: View {
             Text("她们各自在家，这个群是临时凑的。")
                 .font(.system(size: 12))
                 .foregroundStyle(PetTheme.deep.opacity(0.45))
+
+            Button {
+                showMembers = true
+            } label: {
+                Label("拉人进群", systemImage: "person.badge.plus")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(PetTheme.mid)
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 7)
+                    .background(Capsule().fill(PetTheme.mid.opacity(0.10)))
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 4)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 46)
@@ -298,5 +337,132 @@ struct GroupChatView: View {
 
     private var canSend: Bool {
         !vm.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+}
+
+/// 群成员：可以拉人、移人。她们各自住自己家，进群不代表都熟。
+struct GroupMembersView: View {
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var groups = GroupChatStore.shared
+    @State private var limitHit = false
+
+    private var state: PetState { PetStore.load() }
+
+    private var members: [CharacterProfile] {
+        groups.memberIDs.compactMap { CharacterCatalog.profile($0) }
+    }
+
+    private var candidates: [CharacterProfile] {
+        CharacterCatalog.all.filter {
+            !$0.locked && !groups.memberIDs.contains($0.id)
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(members) { profile in
+                        memberRow(profile)
+                    }
+                } header: {
+                    Text("群成员 \(members.count)/\(GroupChatStore.maxMembers)")
+                } footer: {
+                    Text("至少保留 2 个人。移出的人不在群里，但之前说过的话还留着。")
+                }
+
+                Section {
+                    if candidates.isEmpty {
+                        Text("能拉的人都已经在群里了")
+                            .font(.system(size: 13))
+                            .foregroundStyle(PetTheme.deep.opacity(0.45))
+                    } else {
+                        ForEach(candidates) { profile in
+                            addRow(profile)
+                        }
+                    }
+                } header: {
+                    Text("可邀请")
+                } footer: {
+                    Text("她们各自住自己家。群是临时凑的，不代表大家都熟。")
+                }
+            }
+            .navigationTitle("群成员")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("完成") { dismiss() }
+                        .font(.system(size: 14, weight: .semibold))
+                }
+            }
+            .alert("群最多 \(GroupChatStore.maxMembers) 个人", isPresented: $limitHit) {
+                Button("知道了", role: .cancel) {}
+            }
+        }
+    }
+
+    private func memberRow(_ profile: CharacterProfile) -> some View {
+        HStack(spacing: 11) {
+            avatar(profile)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(state.name(of: profile.id))
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(PetTheme.deep)
+                Text(profile.roleTag)
+                    .font(.system(size: 10))
+                    .foregroundStyle(PetTheme.deep.opacity(0.42))
+            }
+            Spacer(minLength: 0)
+            Button {
+                withAnimation(.easeOut(duration: 0.18)) {
+                    _ = groups.removeMember(profile.id)
+                }
+            } label: {
+                Image(systemName: "minus.circle.fill")
+                    .font(.system(size: 19))
+                    .foregroundStyle(members.count > GroupChatStore.minMembers
+                                     ? Color.red.opacity(0.7)
+                                     : PetTheme.deep.opacity(0.12))
+            }
+            .buttonStyle(.plain)
+            .disabled(members.count <= GroupChatStore.minMembers)
+        }
+        .padding(.vertical, 3)
+    }
+
+    private func addRow(_ profile: CharacterProfile) -> some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.18)) {
+                if !groups.addMember(profile.id) { limitHit = true }
+            }
+        } label: {
+            HStack(spacing: 11) {
+                avatar(profile)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(state.name(of: profile.id))
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(PetTheme.deep)
+                    Text(profile.roleTag)
+                        .font(.system(size: 10))
+                        .foregroundStyle(PetTheme.deep.opacity(0.42))
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "plus.circle.fill")
+                    .font(.system(size: 19))
+                    .foregroundStyle(PetTheme.mid)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, 3)
+    }
+
+    private func avatar(_ profile: CharacterProfile) -> some View {
+        Image(profile.asset(for: .happy))
+            .resizable()
+            .scaledToFit()
+            .frame(width: 34, height: 34)
+            .background(Circle().fill(.white))
+            .clipShape(Circle())
     }
 }

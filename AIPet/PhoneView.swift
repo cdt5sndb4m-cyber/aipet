@@ -495,7 +495,7 @@ struct PhoneView: View {
     }
 
     private var chatBadge: Int {
-        chats.totalUnread
+        chats.totalUnread + groups.unreadCount
     }
 
     private func badge(_ count: Int) -> some View {
@@ -689,6 +689,9 @@ struct PhoneView: View {
                             .padding(.horizontal, 5)
                             .padding(.vertical, 2)
                             .background(Capsule().fill(PetTheme.mid.opacity(0.10)))
+                        Text("\(groups.memberIDs.count)人")
+                            .font(.system(size: 8, weight: .medium))
+                            .foregroundStyle(PetTheme.deep.opacity(0.34))
                     }
                     Text(groupPreview)
                         .font(.system(size: 10))
@@ -702,9 +705,14 @@ struct PhoneView: View {
                     Text(timeLabel(groups.messages.last?.date))
                         .font(.system(size: 8))
                         .foregroundStyle(PetTheme.deep.opacity(0.34))
-                    Image(systemName: "pin.fill")
-                        .font(.system(size: 8))
-                        .foregroundStyle(PetTheme.deep.opacity(0.22))
+                    HStack(spacing: 4) {
+                        if groups.unreadCount > 0 {
+                            badge(groups.unreadCount)
+                        }
+                        Image(systemName: "pin.fill")
+                            .font(.system(size: 8))
+                            .foregroundStyle(PetTheme.deep.opacity(0.22))
+                    }
                 }
             }
             .padding(.horizontal, 10)
@@ -723,14 +731,15 @@ struct PhoneView: View {
     }
 
     private var groupAvatars: some View {
-        let people = Array(cast.prefix(3))
+        let people = groups.memberIDs.compactMap { CharacterCatalog.profile($0) }
+        let visible = Array((people.isEmpty ? cast : people).prefix(3))
         return ZStack {
             Circle()
                 .fill(Color(red: 0.36, green: 0.72, blue: 0.53))
                 .frame(width: 40, height: 40)
 
-            ForEach(people.indices, id: \.self) { index in
-                let profile = people[index]
+            ForEach(visible.indices, id: \.self) { index in
+                let profile = visible[index]
                 Image(profile.asset(for: .happy))
                     .resizable()
                     .scaledToFit()

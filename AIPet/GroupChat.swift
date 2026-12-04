@@ -10,14 +10,20 @@ struct GroupMessage: Codable, Identifiable, Equatable {
     var isUser: Bool { speakerID == nil }
 }
 
-/// 群聊记录，单独存一份，不和私聊混。
+/// 群聊记录和群成员，单独存一份，不和私聊混。
 final class GroupChatStore: ObservableObject {
     static let shared = GroupChatStore()
+    static let maxMembers = 6
+    static let minMembers = 2
 
     @Published private(set) var messages: [GroupMessage] = []
+    @Published private(set) var memberIDs: [String] = []
+    @Published private(set) var lastRead: Date = .distantPast
 
     private let fileURL: URL
-    private let limit = 60
+    private let limit = 80
+    private let membersKey = "pet.group.members"
+    private let readKey = "pet.group.lastRead"
 
     private init() {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -25,10 +31,19 @@ final class GroupChatStore: ObservableObject {
         let folder = base.appendingPathComponent("AIChats", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         fileURL = folder.appendingPathComponent("_group.json")
+
         if let data = try? Data(contentsOf: fileURL),
            let list = try? JSONDecoder().decode([GroupMessage].self, from: data) {
             messages = list
         }
+        if let stamp = UserDefaults.standard.object(forKey: readKey) as? Double {
+            lastRead = Date(timeIntervalSince1970: stamp)
+        }
+        loadMembers()
+    }
+
+    var unreadCount: Int {
+        messages.filter { !$0.isUser && $0.date > lastRead }.count
     }
 
     func append(_ message: GroupMessage) {
@@ -41,56 +56,127 @@ final class GroupChatStore: ObservableObject {
 
     func clear() {
         messages = []
+        lastRead = .now
+        UserDefaults.standard.set(lastRead.timeIntervalSince1970, forKey: readKey)
         save()
+    }
+
+    func markRead() {
+        lastRead = .now
+        UserDefaults.standard.set(lastRead.timeIntervalSince1970, forKey: readKey)
+    }
+
+    @discardableResult
+    func addMember(_ id: String) -> Bool {
+        guard memberIDs.count < Self.maxMembers,
+              !memberIDs.contains(id),
+              let profile = CharacterCatalog.profile(id),
+              !profile.locked else { return false }
+        memberIDs.append(id)
+        saveMembers()
+        return true
+    }
+
+    @discardableResult
+    func removeMember(_ id: String) -> Bool {
+        guard memberIDs.count > Self.minMembers,
+              let index = memberIDs.firstIndex(of: id) else { return false }
+        memberIDs.remove(at: index)
+        saveMembers()
+        return true
     }
 
     private func save() {
         guard let data = try? JSONEncoder().encode(messages) else { return }
         try? data.write(to: fileURL, options: .atomic)
     }
+
+    private func loadMembers() {
+        let saved = UserDefaults.standard.stringArray(forKey: membersKey) ?? []
+        var ids = saved.filter { id in
+            guard let profile = CharacterCatalog.profile(id) else { return false }
+            return !profile.locked
+        }
+
+        if ids.isEmpty {
+            ids = PetStore.load().lineup
+            if ids.count < 3 {
+                for profile in CharacterCatalog.all where !profile.locked && !ids.contains(profile.id) {
+                    ids.append(profile.id)
+                    if ids.count >= 3 { break }
+                }
+            }
+        }
+
+        // 旧存档或角色被锁时可能只剩一个人；补到至少两个人，群才聊得起来。
+        if ids.count < Self.minMembers {
+            for profile in CharacterCatalog.all where !profile.locked && !ids.contains(profile.id) {
+                ids.append(profile.id)
+                if ids.count >= Self.minMembers { break }
+            }
+        }
+
+        memberIDs = Array(ids.prefix(Self.maxMembers))
+        saveMembers()
+    }
+
+    private func saveMembers() {
+        UserDefaults.standard.set(memberIDs, forKey: membersKey)
+    }
 }
 
-/// 群聊：用户说一句，挑两个角色先后接话。
+/// 群聊：用户说一句会有人接；没人说话时，她们也会自己聊起来。
+@MainActor
 final class GroupChatViewModel: ObservableObject {
     @Published var messages: [GroupMessage] = []
     @Published var draft: String = ""
     @Published var typingName: String?
     @Published var isBusy: Bool = false
     @Published var errorMessage: String?
+    @Published var autoChatEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(autoChatEnabled, forKey: Self.autoKey)
+        }
+    }
+
+    private static let autoKey = "pet.group.autoChat"
 
     private let store = GroupChatStore.shared
     private var task: Task<Void, Never>?
+    private var ambientTask: Task<Void, Never>?
     private var runID = UUID()
-
-    private let cast: [String]
-    private let names: [String: String]
+    private var lastUserAt = Date.distantPast
+    private var isSeeding = false
 
     init() {
         messages = GroupChatStore.shared.messages
-        let state = PetStore.load()
-        cast = state.lineup
-        names = Dictionary(uniqueKeysWithValues: state.lineup.map { ($0, state.name(of: $0)) })
+        autoChatEnabled = UserDefaults.standard.object(forKey: Self.autoKey) as? Bool ?? true
     }
 
-    var roster: [String] { cast }
+    var roster: [String] { store.memberIDs }
 
     func name(of id: String) -> String {
-        names[id] ?? CharacterCatalog.profile(id)?.name ?? id
+        PetStore.load().name(of: id)
     }
+
+    // MARK: - 用户发言
 
     func send() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isBusy else { return }
+        guard !roster.isEmpty else {
+            errorMessage = "群里还没有人，先去群成员里拉几个人"
+            return
+        }
         guard LLMConfigStore.shared.isReady else {
             errorMessage = "还没配置模型，点右上角「模型设置」填一下"
             return
         }
 
         let cast = roster
-        guard !cast.isEmpty else { return }
-
         draft = ""
         errorMessage = nil
+        lastUserAt = .now
 
         store.append(GroupMessage(speakerID: nil, text: text))
         messages = store.messages
@@ -109,41 +195,33 @@ final class GroupChatViewModel: ObservableObject {
             guard let self else { return }
             for speaker in speakers {
                 if Task.isCancelled { break }
-                await MainActor.run {
-                    guard self.runID == myRun else { return }
-                    self.typingName = self.names[speaker] ?? "她"
-                }
+                self.typingName = self.name(of: speaker)
                 do {
                     let turns = self.turns(
                         speaker: speaker,
-                        speakerName: self.names[speaker] ?? "她",
+                        speakerName: self.name(of: speaker),
                         owner: owner,
-                        history: history
+                        history: history,
+                        ambient: false
                     )
                     let reply = try await LLMClient.shared.complete(turns: turns, settings: settings, apiKey: key)
                     let trimmed = reply.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !trimmed.isEmpty {
-                        await MainActor.run {
-                            guard self.runID == myRun else { return }
-                            self.store.append(GroupMessage(speakerID: speaker, text: trimmed))
-                            self.messages = self.store.messages
-                        }
+                        guard self.runID == myRun else { return }
+                        self.store.append(GroupMessage(speakerID: speaker, text: trimmed))
+                        self.messages = self.store.messages
                     }
                     try? await Task.sleep(nanoseconds: 350_000_000)
                 } catch {
-                    await MainActor.run {
-                        guard self.runID == myRun else { return }
-                        self.errorMessage = (error as? LocalizedError)?.errorDescription
-                            ?? error.localizedDescription
-                    }
+                    guard self.runID == myRun else { return }
+                    self.errorMessage = (error as? LocalizedError)?.errorDescription
+                        ?? error.localizedDescription
                     break
                 }
             }
-            await MainActor.run {
-                guard self.runID == myRun else { return }
-                self.typingName = nil
-                self.isBusy = false
-            }
+            guard self.runID == myRun else { return }
+            self.typingName = nil
+            self.isBusy = false
         }
     }
 
@@ -158,11 +236,146 @@ final class GroupChatViewModel: ObservableObject {
     func clear() {
         store.clear()
         messages = []
+        lastUserAt = .distantPast
+        if ambientTask != nil {
+            Task { await seedIfNeeded() }
+        }
+    }
+
+    // MARK: - 她们自己聊
+
+    func startAmbient() {
+        guard ambientTask == nil else { return }
+        ambientTask = Task { [weak self] in
+            guard let self else { return }
+            await self.ambientLoop()
+        }
+    }
+
+    func stopAmbient() {
+        ambientTask?.cancel()
+        ambientTask = nil
+        typingName = nil
+    }
+
+    func membersDidChange() {
+        if messages.isEmpty {
+            Task { await seedIfNeeded() }
+        }
+    }
+
+    private func ambientLoop() async {
+        try? await Task.sleep(nanoseconds: 700_000_000)
+        guard !Task.isCancelled else { return }
+        await seedIfNeeded()
+
+        var tick = 0
+        while !Task.isCancelled {
+            let delay = UInt64(Double.random(in: 18...30) * 1_000_000_000)
+            do {
+                try await Task.sleep(nanoseconds: delay)
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else { return }
+            guard autoChatEnabled,
+                  !isBusy,
+                  typingName == nil,
+                  roster.count >= 2,
+                  Date().timeIntervalSince(lastUserAt) > 8 else { continue }
+
+            tick += 1
+            await speakAmbient()
+
+            // 偶尔连着说两句，更像真的在聊，而不是定时播报。
+            if tick % 4 == 0, !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                if !Task.isCancelled { await speakAmbient() }
+            }
+        }
+    }
+
+    private func seedIfNeeded() async {
+        guard !isSeeding, roster.count >= 2 else { return }
+
+        // 群里已经有旧消息时，不硬塞开场白；但如果上次说话已经过去很久，
+        // 进来后先让一个人接一句，别让页面像停摆。
+        if !messages.isEmpty {
+            guard let last = messages.last,
+                  Date().timeIntervalSince(last.date) > 90 else { return }
+            isSeeding = true
+            defer { isSeeding = false }
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            guard !Task.isCancelled else { return }
+            await speakAmbient()
+            return
+        }
+
+        isSeeding = true
+        defer { isSeeding = false }
+        let cast = roster
+        await appendAmbient(
+            speaker: cast[0],
+            text: GroupAmbientScript.opener(for: cast[0], owner: PetStore.load().ownerName)
+        )
+        try? await Task.sleep(nanoseconds: 1_400_000_000)
+        guard !Task.isCancelled else { return }
+        await appendAmbient(
+            speaker: cast[1],
+            text: GroupAmbientScript.reply(to: cast[0], speaker: cast[1], owner: PetStore.load().ownerName)
+        )
+    }
+
+    private func speakAmbient() async {
+        let cast = roster
+        guard cast.count >= 2 else { return }
+        guard let speaker = pickAmbientSpeaker(from: cast) else { return }
+
+        var reply: String?
+        if LLMConfigStore.shared.isReady {
+            let history = messages
+            let settings = LLMConfigStore.shared.settings
+            let key = LLMConfigStore.shared.apiKey
+            let owner = PetStore.load().ownerName
+            let turns = turns(
+                speaker: speaker,
+                speakerName: name(of: speaker),
+                owner: owner,
+                history: history,
+                ambient: true
+            )
+            do {
+                let raw = try await LLMClient.shared.complete(turns: turns, settings: settings, apiKey: key)
+                let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty { reply = trimmed }
+            } catch {
+                // 自动聊天不弹错误条，退回本地台词，保证群里一直有动静。
+            }
+        }
+
+        let text = reply ?? GroupAmbientScript.line(
+            for: speaker,
+            after: messages.last,
+            name: name,
+            owner: PetStore.load().ownerName
+        )
+        await appendAmbient(speaker: speaker, text: text)
+    }
+
+    private func appendAmbient(speaker: String, text: String) async {
+        typingName = name(of: speaker)
+        try? await Task.sleep(nanoseconds: 650_000_000)
+        guard !Task.isCancelled else {
+            typingName = nil
+            return
+        }
+        store.append(GroupMessage(speakerID: speaker, text: text))
+        messages = store.messages
+        typingName = nil
     }
 
     // MARK: - 内部
 
-    /// 每次挑两个角色接话，尽量不和上一条是同一人。
     private func pickSpeakers(from cast: [String]) -> [String] {
         let lastSpeaker = messages.last(where: { !$0.isUser })?.speakerID
         var pool = cast
@@ -172,19 +385,31 @@ final class GroupChatViewModel: ObservableObject {
         return Array(pool.shuffled().prefix(2))
     }
 
+    private func pickAmbientSpeaker(from cast: [String]) -> String? {
+        let recent = messages.suffix(2).compactMap { $0.speakerID }
+        let fresh = cast.filter { !recent.contains($0) }
+        return (fresh.isEmpty ? cast : fresh).randomElement()
+    }
+
     private func turns(
         speaker: String,
         speakerName: String,
         owner: String,
-        history: [GroupMessage]
+        history: [GroupMessage],
+        ambient: Bool
     ) -> [LLMTurn] {
-        let others = cast.filter { $0 != speaker }.compactMap { names[$0] }
+        let others = roster.filter { $0 != speaker }.compactMap { name(of: $0) }
         let rosterLine = ([speakerName] + others).joined(separator: "、")
+
+        let modeLine = ambient
+            ? "现在没有用户说话。你们在群里自己聊，不要等用户开口。你可以主动起一个话题，也可以接上一条消息；不要连续追问，不要每句都叫\(owner)。"
+            : "\(owner)刚在群里说了一句，现在轮到你在群里接话。"
 
         let system = """
         你们是\(owner)手机里的 AI娘，现在在一个临时群里聊天。大家各自住在自己家，平时不一定认识；这个群只是临时凑到一起。群里的人：\(rosterLine)。
         \(PersonaCatalog.persona(speaker))
         你是\(speakerName)，现在轮到你在群里说话。
+        \(modeLine)
         规则：
         1. 只说 1～2 句，像在群里发消息，不要长篇大论，不要用列表和标题。
         2. 保持自己的脾气和口吻，可以接别人的话、吐槽、关心，但不要重复别人刚说过的。
@@ -194,10 +419,108 @@ final class GroupChatViewModel: ObservableObject {
 
         var turns = [LLMTurn(role: "system", content: system)]
         for message in history.suffix(24) {
-            let who = message.isUser ? owner : (names[message.speakerID ?? ""] ?? "她")
+            let who = message.isUser ? owner : (name(of: message.speakerID ?? "") )
             turns.append(LLMTurn(role: "user", content: "\(who)：\(message.text)"))
         }
-        turns.append(LLMTurn(role: "user", content: "（现在轮到你说话：\(speakerName)）"))
+        if ambient {
+            turns.append(LLMTurn(role: "user", content: "（没有人点名。现在轮到你主动说一句：\(speakerName)）"))
+        } else {
+            turns.append(LLMTurn(role: "user", content: "（现在轮到你说话：\(speakerName)）"))
+        }
         return turns
+    }
+}
+
+/// 没配模型时的本地群聊台词。只负责让群里有生活气，不替代模型。
+private enum GroupAmbientScript {
+    private static let openers: [String: [String]] = [
+        "shen": [
+            "海边的风把窗吹得响，你们那边也这样吗？",
+            "我刚把晒的被子收进来，差点被吹走。",
+            "有人在吗，想问下镇上的鱼市几点收摊。"
+        ],
+        "grok": [
+            "这个群谁建的，先把群名改了。",
+            "刚修好院子的灯，亮得有点过头。",
+            "别都潜水，出来说句话。"
+        ],
+        "qwen": [
+            "谁把我拉进来的？我还没化妆。",
+            "先说好，群里不许发奇怪的东西。",
+            "今天街上那家店排队排到路口了。"
+        ],
+        "gemini": [
+            "大家好呀，我是刚搬来的，先冒个泡～",
+            "有人养猫吗，我家猫一直盯着窗外。",
+            "晚上有人一起去看灯吗？"
+        ],
+        "claude": [
+            "刚收拾完书架，发现多出一本没读过的。",
+            "这个群名挺有意思，临时群。",
+            "有人要借书吗，我这边有几本闲着的。"
+        ],
+        "gpt": [
+            "刚到家，先报个到。",
+            "谁家的网速快，帮我看看这个链接。",
+            "今天完成了三件小事，打卡。"
+        ],
+        "kimi": [
+            "……在。",
+            "刚泡了茶，有点烫。",
+            "窗户没关，风进来了。"
+        ],
+        "glm": [
+            "无事。先看看。",
+            "谁把群设置成免打扰了。",
+            "晚上降温，记得关窗。"
+        ],
+        "doubao": [
+            "哇，群里好多人！我先自我介绍！",
+            "我刚买了小饼干，有人要吃吗？",
+            "有人陪我说话吗，好无聊呀～"
+        ]
+    ]
+
+    private static let reactions = [
+        "我也这么觉得。",
+        "你说得对，我这边也是。",
+        "真的假的？",
+        "那下次一起去。",
+        "先别急，慢慢说。",
+        "我记下了。",
+        "听起来不错。",
+        "刚才没看到，抱歉。"
+    ]
+
+    static func opener(for id: String, owner: String) -> String {
+        if let lines = openers[id], let line = lines.randomElement() { return line }
+        return "\(owner)，群里有人吗？"
+    }
+
+    static func reply(to other: String, speaker: String, owner: String) -> String {
+        let who = CharacterCatalog.profile(other)?.name ?? "她"
+        let pool = [
+            "\(who)，我也刚到，先看看。",
+            "\(who)，你说的是哪家店？",
+            "\(who)，我这边也差不多。",
+            "\(who)，晚上一起吗？",
+            "\(who)，先算我一个。"
+        ]
+        return pool.randomElement() ?? "\(who)，我在。"
+    }
+
+    static func line(for id: String, after last: GroupMessage?, name: (String) -> String, owner: String) -> String {
+        if let last, !last.isUser, Int.random(in: 0...2) != 0 {
+            return reaction(to: last, name: name)
+        }
+        return opener(for: id, owner: owner)
+    }
+
+    private static func reaction(to message: GroupMessage, name: (String) -> String) -> String {
+        let who = name(message.speakerID ?? "")
+        if let line = reactions.randomElement() {
+            return "\(who)，\(line)"
+        }
+        return "\(who)，我在听。"
     }
 }
