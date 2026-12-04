@@ -770,7 +770,7 @@ struct TownMapView: View {
 
             HStack(spacing: 5) {
                 Image(systemName: "hand.draw")
-                Text("点空地买地开店 · 长按角色看档案 · 双指缩放")
+                Text("点空地买地开店 · 长按头像看档案 · 点门牌进屋")
             }
             .font(.system(size: 9.5, weight: .medium))
             .foregroundStyle(PetTheme.deep.opacity(0.55))
@@ -923,24 +923,51 @@ struct TownMapView: View {
 
     private func residentLayer(width: CGFloat, height: CGFloat) -> some View {
         ForEach(town.residents) { resident in
-            MapFigure(
-                asset: assetName(resident.id),
-                name: state.name(of: resident.id),
-                resident: resident,
-                scale: zoom,
-                pixel: pixel,
-                onTap: {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    sheet = .resident(resident.id)
-                },
-                onLongPress: {
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    withAnimation(.easeOut(duration: 0.18)) { dossierID = resident.id }
+            Group {
+                if (region?.level ?? .town) == .town {
+                    // 镇/街道这一级只放小头像，在街区里走动；
+                    // 再往下到路、门牌、房间才看全身立绘。
+                    MapHeadFigure(
+                        asset: headAssetName(resident.id),
+                        name: state.name(of: resident.id),
+                        resident: resident,
+                        scale: zoom,
+                        onTap: {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            sheet = .resident(resident.id)
+                        },
+                        onLongPress: {
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            withAnimation(.easeOut(duration: 0.18)) { dossierID = resident.id }
+                        }
+                    )
+                    .position(x: resident.x * width, y: resident.y * height - 18 * min(zoom, 1.8))
+                } else {
+                    MapFigure(
+                        asset: assetName(resident.id),
+                        name: state.name(of: resident.id),
+                        resident: resident,
+                        scale: zoom,
+                        pixel: pixel,
+                        onTap: {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            sheet = .resident(resident.id)
+                        },
+                        onLongPress: {
+                            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                            withAnimation(.easeOut(duration: 0.18)) { dossierID = resident.id }
+                        }
+                    )
+                    .position(x: resident.x * width, y: resident.y * height - 24 * zoom)
                 }
-            )
-            .position(x: resident.x * width, y: resident.y * height - 24 * zoom)
+            }
             .zIndex(10 + resident.y)
         }
+    }
+
+    private func headAssetName(_ id: String) -> String {
+        let skin = state.skins[id]
+        return CharacterCatalog.profile(id)?.pixelHeadName(skin: skin) ?? "\(id)_px_head"
     }
 
     private func assetName(_ id: String) -> String {
@@ -1148,6 +1175,105 @@ private struct MapFigure: View {
                         )
                         .shadow(color: .black.opacity(0.10), radius: 2.5 * scale, y: 1 * scale)
                         .offset(y: -6 * scale)
+                        .transition(.scale.combined(with: .opacity))
+                        .allowsHitTesting(false)
+                }
+            }
+            .animation(.spring(response: 0.28, dampingFraction: 0.7), value: resident.bubble)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if didLongPress {
+                didLongPress = false
+                return
+            }
+            onTap()
+        }
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.45)
+                .onEnded { _ in
+                    didLongPress = true
+                    onLongPress()
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 900_000_000)
+                        didLongPress = false
+                    }
+                }
+        )
+        .animation(.easeInOut(duration: resident.duration), value: resident.x)
+        .animation(.easeInOut(duration: resident.duration), value: resident.y)
+    }
+}
+
+// MARK: - 地图上的小头像（镇/街道层）
+
+private struct MapHeadFigure: View {
+    let asset: String
+    let name: String
+    let resident: MapResident
+    let scale: CGFloat
+    let onTap: () -> Void
+    let onLongPress: () -> Void
+
+    @State private var didLongPress = false
+
+    /// 缩放时头像不要跟着无限变大
+    private var s: CGFloat { min(scale, 1.8) }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate + resident.seed
+            let bob = resident.moving
+                ? CGFloat(-abs(sin(t * 6.0))) * 1.4 * s
+                : CGFloat(-abs(sin(t * 1.6))) * 0.4 * s
+
+            VStack(spacing: 1 * s) {
+                Group {
+                    if let image = UIImage(named: asset) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .interpolation(.high)
+                            .scaledToFill()
+                            .frame(width: 30 * s, height: 30 * s)
+                            .clipShape(Circle())
+                            .overlay(Circle().stroke(.white, lineWidth: 2 * s))
+                            .shadow(color: .black.opacity(0.18), radius: 2.5 * s, y: 1.5 * s)
+                    } else {
+                        Circle()
+                            .fill(PetTheme.mid.opacity(0.25))
+                            .frame(width: 24 * s, height: 24 * s)
+                    }
+                }
+                .offset(y: bob)
+
+                Text(name)
+                    .font(.system(size: 7.5 * s, weight: .semibold))
+                    .foregroundStyle(PetTheme.deep.opacity(0.82))
+                    .lineLimit(1)
+                    .padding(.horizontal, 4 * s)
+                    .padding(.vertical, 1 * s)
+                    .background(Capsule().fill(.white.opacity(0.82)))
+                    .shadow(color: .black.opacity(0.06), radius: 1.5 * s, y: 0.5 * s)
+                    .allowsHitTesting(false)
+            }
+            .frame(width: 74 * s, height: 46 * s, alignment: .bottom)
+            .overlay(alignment: .top) {
+                if let bubble = resident.bubble {
+                    Text(bubble)
+                        .font(.system(size: 8 * s, weight: .medium))
+                        .foregroundStyle(PetTheme.deep.opacity(0.85))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 5 * s)
+                        .padding(.vertical, 3 * s)
+                        .frame(maxWidth: 112 * s)
+                        .background(
+                            RoundedRectangle(cornerRadius: 7 * s, style: .continuous)
+                                .fill(.white.opacity(0.95))
+                        )
+                        .shadow(color: .black.opacity(0.10), radius: 2 * s, y: 1 * s)
+                        .offset(y: -7 * s)
                         .transition(.scale.combined(with: .opacity))
                         .allowsHitTesting(false)
                 }
