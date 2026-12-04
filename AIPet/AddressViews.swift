@@ -1,0 +1,473 @@
+import SwiftUI
+
+// MARK: - 一位居民的门牌卡
+
+struct AddressView: View {
+    let state: PetState
+    let characterID: String
+    var onEnter: () -> Void = {}
+    var onChat: () -> Void = {}
+    var onClose: () -> Void = {}
+
+    private var address: TownAddress? { AddressBook.address(of: characterID) }
+    private var road: TownRoad? { AddressBook.road(of: characterID) }
+    private var neighbors: [RoadSpot] { AddressBook.neighbors(of: characterID) }
+    private var name: String { state.name(of: characterID) }
+
+    private var avatarName: String {
+        let skin = state.skins[characterID]
+        return CharacterCatalog.profile(characterID)?.asset(for: .idle, skin: skin) ?? "\(characterID)_idle"
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                header
+                if let address { addressCard(address) }
+                if let road { roadCard(road) }
+                if !neighbors.isEmpty { neighborCard }
+                actions
+            }
+            .padding(16)
+            .padding(.bottom, 24)
+        }
+        .background(PetTheme.background.ignoresSafeArea())
+        .overlay(alignment: .topTrailing) {
+            Button { onClose() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(PetTheme.deep.opacity(0.6))
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(.white.opacity(0.9)))
+            }
+            .buttonStyle(.plain)
+            .padding(14)
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 12) {
+            Image(avatarName)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 62, height: 62)
+                .background(Circle().fill(.white))
+                .clipShape(Circle())
+                .overlay(Circle().strokeBorder(PetTheme.mid.opacity(0.22), lineWidth: 1))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(name)
+                    .font(.system(size: 19, weight: .bold, design: .rounded))
+                    .foregroundStyle(PetTheme.deep)
+                Text(road.map { "\($0.block) · \($0.name)" } ?? "海湾小镇")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(PetTheme.deep.opacity(0.6))
+                if let address {
+                    Text(address.full)
+                        .font(.system(size: 9.5, weight: .medium))
+                        .foregroundStyle(PetTheme.mid.opacity(0.9))
+                        .lineLimit(2)
+                        .textSelection(.enabled)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.trailing, 26)
+    }
+
+    private func addressCard(_ address: TownAddress) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(address.steps.enumerated()), id: \.offset) { index, step in
+                HStack(spacing: 10) {
+                    Image(systemName: step.icon)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(PetTheme.mid)
+                        .frame(width: 24, height: 24)
+                        .background(Circle().fill(PetTheme.mid.opacity(0.1)))
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(step.label)
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundStyle(PetTheme.deep.opacity(0.42))
+                        Text(step.value)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(PetTheme.deep.opacity(0.92))
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(PetTheme.deep.opacity(0.18))
+                }
+                .padding(.vertical, 7)
+
+                if index < address.steps.count - 1 {
+                    Divider().opacity(0.35).padding(.leading, 34)
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 4)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(.white.opacity(0.86))
+        )
+    }
+
+    private func roadCard(_ road: TownRoad) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 5) {
+                Image(systemName: "road.lanes")
+                    .font(.system(size: 10, weight: .semibold))
+                Text("\(road.name) · 沿街 \(road.spots.count) 户")
+                    .font(.system(size: 11, weight: .semibold))
+                Spacer(minLength: 0)
+                Text("\(road.shopCount) 家店")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(PetTheme.deep.opacity(0.45))
+            }
+            .foregroundStyle(PetTheme.deep.opacity(0.8))
+
+            Text(road.note)
+                .font(.system(size: 10.5))
+                .foregroundStyle(PetTheme.deep.opacity(0.62))
+                .fixedSize(horizontal: false, vertical: true)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(road.sortedSpots) { spot in
+                        let mine = spot.characterID == characterID
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(spot.numberText)
+                                .font(.system(size: 10, weight: .bold))
+                            Text(spot.characterID.map { "\(state.name(of: $0))家" } ?? spot.name)
+                                .font(.system(size: 8.5, weight: .medium))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(mine ? .white : PetTheme.deep.opacity(0.75))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(mine ? AnyShapeStyle(PetTheme.mid) : AnyShapeStyle(.white.opacity(0.9)))
+                        )
+                    }
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(.white.opacity(0.86))
+        )
+    }
+
+    private var neighborCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("同一栋楼")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(PetTheme.deep.opacity(0.8))
+
+            ForEach(neighbors) { spot in
+                HStack(spacing: 8) {
+                    Image(systemName: spot.kind.icon)
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(PetTheme.mid)
+                        .frame(width: 18, height: 18)
+                        .background(Circle().fill(PetTheme.mid.opacity(0.1)))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("\(spot.doorText) · \(spot.name)")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(PetTheme.deep.opacity(0.85))
+                        Text(spot.detail)
+                            .font(.system(size: 9))
+                            .foregroundStyle(PetTheme.deep.opacity(0.5))
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(.white.opacity(0.86))
+        )
+    }
+
+    private var actions: some View {
+        VStack(spacing: 9) {
+            Button {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                onEnter()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "door.left.hand.open")
+                    Text("敲门进屋")
+                }
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 13)
+                .background(Capsule().fill(PetTheme.mid))
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                onChat()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "bubble.left.and.bubble.right.fill")
+                    Text("在门口聊两句")
+                }
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(PetTheme.mid)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 11)
+                .background(Capsule().fill(.white.opacity(0.9)))
+                .overlay(Capsule().strokeBorder(PetTheme.mid.opacity(0.25), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
+// MARK: - 地址簿：市 → 区 → 镇街 → 路 → 门牌 → 房间
+
+enum AddressRoute: Hashable {
+    case district(String)
+    case town(String)
+    case road(String)
+    case spot(String, Int)
+}
+
+struct AddressBookView: View {
+    let state: PetState
+    var onEnter: (String) -> Void = { _ in }
+    var onChat: (String) -> Void = { _ in }
+    var onClose: () -> Void = {}
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(WorldCatalog.children(of: WorldCatalog.cityID)) { district in
+                        NavigationLink(value: AddressRoute.district(district.id)) {
+                            row(icon: "building.2.fill",
+                                title: district.name,
+                                sub: "\(district.badge) · \(district.populationText) · \(district.tagline)")
+                        }
+                    }
+                } header: {
+                    Text("\(WorldCatalog.city.name) · 下辖 \(WorldCatalog.children(of: WorldCatalog.cityID).count) 个区县")
+                } footer: {
+                    Text("一直点下去可以走到每一户的门牌和房间。")
+                }
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle("地址簿")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("关闭") { onClose() }
+                }
+            }
+            .navigationDestination(for: AddressRoute.self) { route in
+                switch route {
+                case .district(let id): districtPage(id)
+                case .town(let id): townPage(id)
+                case .road(let id): roadPage(id)
+                case .spot(let roadID, let number): spotPage(roadID, number)
+                }
+            }
+        }
+        .tint(PetTheme.mid)
+    }
+
+    private func row(icon: String, title: String, sub: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(PetTheme.mid)
+                .frame(width: 26, height: 26)
+                .background(Circle().fill(PetTheme.mid.opacity(0.1)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(PetTheme.deep.opacity(0.9))
+                Text(sub)
+                    .font(.system(size: 10))
+                    .foregroundStyle(PetTheme.deep.opacity(0.5))
+                    .lineLimit(2)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    @ViewBuilder
+    private func districtPage(_ id: String) -> some View {
+        let region = WorldCatalog.region(id)
+        List {
+            if let region {
+                Section {
+                    Text(region.detail)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(PetTheme.deep.opacity(0.7))
+                }
+                Section("镇街") {
+                    ForEach(WorldCatalog.children(of: id)) { town in
+                        NavigationLink(value: AddressRoute.town(town.id)) {
+                            row(icon: "mappin.and.ellipse", title: town.name,
+                                sub: "\(town.badge) · \(town.populationText) · \(town.tagline)")
+                        }
+                    }
+                }
+                if !region.specialties.isEmpty {
+                    Section("地标") {
+                        FlowChips(items: region.specialties, tint: region.tint)
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle(region?.name ?? "区县")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder
+    private func townPage(_ id: String) -> some View {
+        let region = WorldCatalog.region(id)
+        let roads = id == WorldCatalog.bayTownID ? AddressBook.roads : []
+        List {
+            if let region {
+                Section {
+                    Text(region.detail)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(PetTheme.deep.opacity(0.7))
+                }
+            }
+            if roads.isEmpty {
+                Section {
+                    Text("这片街区还没铺路，等下一版开工。")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(PetTheme.deep.opacity(0.5))
+                }
+            } else {
+                Section("道路 · \(roads.count) 条") {
+                    ForEach(roads) { road in
+                        NavigationLink(value: AddressRoute.road(road.id)) {
+                            row(icon: "road.lanes", title: road.name,
+                                sub: "\(road.block) · \(road.spots.count) 户 · \(road.shopCount) 家店")
+                        }
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle(region?.name ?? "镇街")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder
+    private func roadPage(_ id: String) -> some View {
+        let road = AddressBook.road(id)
+        List {
+            if let road {
+                Section {
+                    Text(road.note)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(PetTheme.deep.opacity(0.7))
+                }
+                Section("门牌 · \(road.spots.count) 户") {
+                    ForEach(road.sortedSpots) { spot in
+                        NavigationLink(value: AddressRoute.spot(road.id, spot.number)) {
+                            HStack(spacing: 10) {
+                                Text(spot.numberText)
+                                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                                    .foregroundStyle(PetTheme.mid)
+                                    .frame(width: 38, alignment: .leading)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(title(of: spot))
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .foregroundStyle(PetTheme.deep.opacity(0.9))
+                                    Text("\(spot.kind.label) · \(spot.floor) 楼 \(spot.door) 室")
+                                        .font(.system(size: 9.5))
+                                        .foregroundStyle(PetTheme.deep.opacity(0.45))
+                                }
+                            }
+                            .padding(.vertical, 1)
+                        }
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle(road?.name ?? "道路")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder
+    private func spotPage(_ roadID: String, _ number: Int) -> some View {
+        let road = AddressBook.road(roadID)
+        let spot = road?.spots.first { $0.number == number }
+        List {
+            if let spot {
+                if let cid = spot.characterID, let address = AddressBook.address(of: cid) {
+                    Section("住址") {
+                        ForEach(Array(address.steps.enumerated()), id: \.offset) { _, step in
+                            HStack(spacing: 10) {
+                                Image(systemName: step.icon)
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(PetTheme.mid)
+                                    .frame(width: 24)
+                                Text(step.label)
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(PetTheme.deep.opacity(0.45))
+                                Spacer(minLength: 0)
+                                Text(step.value)
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(PetTheme.deep.opacity(0.9))
+                            }
+                        }
+                    }
+                    Section {
+                        Text(address.full)
+                            .font(.system(size: 11))
+                            .foregroundStyle(PetTheme.deep.opacity(0.55))
+                            .textSelection(.enabled)
+                    }
+                    Section {
+                        Button {
+                            onEnter(cid)
+                        } label: {
+                            Label("敲门进屋", systemImage: "door.left.hand.open")
+                                .font(.system(size: 13, weight: .semibold))
+                        }
+                        Button {
+                            onChat(cid)
+                        } label: {
+                            Label("在门口聊两句", systemImage: "bubble.left.and.bubble.right.fill")
+                                .font(.system(size: 13, weight: .semibold))
+                        }
+                    }
+                } else {
+                    Section("这是什么地方") {
+                        Text(spot.detail)
+                            .font(.system(size: 12))
+                            .foregroundStyle(PetTheme.deep.opacity(0.7))
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle(spot.map { title(of: $0) } ?? "门牌")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func title(of spot: RoadSpot) -> String {
+        if let cid = spot.characterID {
+            return "\(state.name(of: cid))家"
+        }
+        return spot.name
+    }
+}

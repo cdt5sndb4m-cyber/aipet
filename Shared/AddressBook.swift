@@ -1,0 +1,329 @@
+import Foundation
+
+/// 一个完整住址：市 → 区 → 镇/街道 → 路 → 号 → 栋 → 楼 → 室
+struct TownAddress: Hashable {
+    let city: String
+    let district: String
+    let town: String
+    let road: String
+    let number: Int
+    let building: String     // "2 栋" / "A 栋"
+    let floor: Int
+    let door: String         // "301"
+
+    var lineCity: String { "\(city) · \(district)" }
+    var lineTown: String { town }
+    var lineRoad: String { "\(road) \(number) 号" }
+    var lineDoor: String { "\(building) \(floor) 楼 \(door) 室" }
+
+    var numberText: String { "\(number) 号" }
+    var roomText: String { "\(door) 室" }
+
+    /// 一行短地址，用在卡片、气泡、地图标签
+    var short: String { "\(road) \(number) 号" }
+
+    /// 完整地址
+    var full: String {
+        "\(city)\(district)\(town)\(road)\(number)号\(building)\(floor)楼\(door)室"
+    }
+
+    /// 逐级阶梯，供地址页由上到下列出
+    var steps: [(icon: String, label: String, value: String)] {
+        [
+            ("building.2.fill", "城市", "\(city) \(district)"),
+            ("house.lodge.fill", "镇街", town),
+            ("road.lanes", "道路", lineRoad),
+            ("door.left.hand.open", "门牌", lineDoor)
+        ]
+    }
+}
+
+/// 沿街门牌的类型
+enum RoadSpotKind: String, Hashable {
+    case home
+    case shop
+    case neighbor
+    case facility
+
+    var icon: String {
+        switch self {
+        case .home: return "house.fill"
+        case .shop: return "bag.fill"
+        case .neighbor: return "person.2.fill"
+        case .facility: return "building.columns.fill"
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .home: return "家"
+        case .shop: return "店"
+        case .neighbor: return "邻居"
+        case .facility: return "公共"
+        }
+    }
+}
+
+/// 一个门牌
+struct RoadSpot: Identifiable, Hashable {
+    let number: Int
+    /// 静态名字；住着 AI 娘的门牌留空，用运行时名字拼
+    let name: String
+    let kind: RoadSpotKind
+    let detail: String
+    let characterID: String?
+    let building: String
+    let floor: Int
+    let door: String
+
+    var id: String { characterID ?? "\(number)-\(name)" }
+
+    var numberText: String { "\(number) 号" }
+    var doorText: String { "\(building) \(floor) 楼 \(door) 室" }
+
+    func displayName(characterName: String) -> String {
+        characterID == nil ? name : "\(characterName)家"
+    }
+}
+
+/// 一条路
+struct TownRoad: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let block: String        // 所属街区，如「滨海区」
+    let note: String
+    let x: Double            // 在地图上的位置（归一化）
+    let y: Double
+    let spots: [RoadSpot]
+
+    var sortedSpots: [RoadSpot] { spots.sorted { $0.number < $1.number } }
+
+    var homeSpot: RoadSpot? { spots.first { $0.kind == .home } }
+
+    var shopCount: Int { spots.filter { $0.kind == .shop }.count }
+}
+
+enum AddressBook {
+    static let cityName = "栖澜市"
+    static let districtName = "海湾区"
+    static let townName = "海湾小镇"
+
+    static let roads: [TownRoad] = [
+        TownRoad(
+            id: "chaoxi", name: "潮汐路", block: "滨海区",
+            note: "贴着栈桥的一条路，涨潮时浪会拍上路沿，路边全是鱼丸铺和晒网的竹架。",
+            x: 0.375, y: 0.495,
+            spots: [
+                RoadSpot(number: 3, name: "老陈鱼丸铺", kind: .shop,
+                         detail: "开了三十年的手打鱼丸，早上七点第一锅。", characterID: nil,
+                         building: "1 栋", floor: 1, door: "101"),
+                RoadSpot(number: 7, name: "", kind: .home,
+                         detail: "窗朝海，阳台能看到整条栈桥。", characterID: "shen",
+                         building: "2 栋", floor: 3, door: "301"),
+                RoadSpot(number: 11, name: "潮汐书屋", kind: .shop,
+                         detail: "只卖海洋和航海的书，老板养了一只三花猫。", characterID: nil,
+                         building: "3 栋", floor: 1, door: "102"),
+                RoadSpot(number: 15, name: "观潮台", kind: .facility,
+                         detail: "退潮时可以下到礁石区，栏杆上挂满祈福的木牌。", characterID: nil,
+                         building: "观景台", floor: 1, door: "001"),
+                RoadSpot(number: 19, name: "周姨家", kind: .neighbor,
+                         detail: "退休的灯塔看守人，晚上会在门口摇蒲扇。", characterID: nil,
+                         building: "4 栋", floor: 2, door: "202")
+            ]
+        ),
+        TownRoad(
+            id: "heishi", name: "黑石巷", block: "老城区",
+            note: "石板路被磨得发亮，两侧是黑石垒的老墙，巷子深处有铁匠铺的敲打声。",
+            x: 0.070, y: 0.320,
+            spots: [
+                RoadSpot(number: 2, name: "老铁匠铺", kind: .shop,
+                         detail: "还在手工打刀，门口挂着成排的镰刀和门环。", characterID: nil,
+                         building: "1 栋", floor: 1, door: "101"),
+                RoadSpot(number: 4, name: "", kind: .home,
+                         detail: "二楼朝巷，窗台上摆着几把旧斧头。", characterID: "grok",
+                         building: "2 栋", floor: 1, door: "102"),
+                RoadSpot(number: 8, name: "旧货铺", kind: .shop,
+                         detail: "什么都收，什么都卖，柜台底下压着半张老地图。", characterID: nil,
+                         building: "3 栋", floor: 1, door: "101"),
+                RoadSpot(number: 12, name: "巷口修表摊", kind: .shop,
+                         detail: "一张小桌、一盏台灯，修一块表要三天。", characterID: nil,
+                         building: "3 栋", floor: 1, door: "103")
+            ]
+        ),
+        TownRoad(
+            id: "zhonglou", name: "钟楼大道", block: "老城区",
+            note: "从老城广场笔直穿过的主街，钟楼在路口，晚上整条街都是灯笼。",
+            x: 0.300, y: 0.408,
+            spots: [
+                RoadSpot(number: 1, name: "老城钟楼", kind: .facility,
+                         detail: "每小时敲一次，整点会多敲一下。", characterID: nil,
+                         building: "钟楼", floor: 1, door: "001"),
+                RoadSpot(number: 5, name: "", kind: .home,
+                         detail: "顶楼，能看到广场和整条街的灯。", characterID: "qwen",
+                         building: "1 栋", floor: 5, door: "501"),
+                RoadSpot(number: 9, name: "织岸服装店", kind: .shop,
+                         detail: "老板娘会改衣服，量体不用尺子。", characterID: nil,
+                         building: "2 栋", floor: 1, door: "101"),
+                RoadSpot(number: 13, name: "老城电影院", kind: .facility,
+                         detail: "只有一个厅，放映机还是胶片的。", characterID: nil,
+                         building: "影院", floor: 1, door: "001"),
+                RoadSpot(number: 17, name: "老街面馆", kind: .shop,
+                         detail: "雪菜黄鱼面，晚上七点后要排队。", characterID: nil,
+                         building: "3 栋", floor: 1, door: "102")
+            ]
+        ),
+        TownRoad(
+            id: "beike", name: "贝壳路", block: "滨海区",
+            note: "沿着沙滩的一条木栈道，夏天全是冲浪板，晚上排档会摆到沙子上。",
+            x: 0.320, y: 0.585,
+            spots: [
+                RoadSpot(number: 6, name: "冲浪板租赁", kind: .shop,
+                         detail: "按小时租，老板会免费教半小时。", characterID: nil,
+                         building: "1 栋", floor: 1, door: "101"),
+                RoadSpot(number: 22, name: "", kind: .home,
+                         detail: "一楼带小院，门口永远晾着泳衣。", characterID: "gemini",
+                         building: "3 栋", floor: 2, door: "203"),
+                RoadSpot(number: 26, name: "海边排档", kind: .shop,
+                         detail: "塑料凳、白炽灯，虾是活的。", characterID: nil,
+                         building: "4 栋", floor: 1, door: "101"),
+                RoadSpot(number: 30, name: "沙滩救生站", kind: .facility,
+                         detail: "两把高脚椅，一面红旗，一台老望远镜。", characterID: nil,
+                         building: "救生站", floor: 1, door: "001")
+            ]
+        ),
+        TownRoad(
+            id: "tushu", name: "图书馆路", block: "大学城",
+            note: "两侧是梧桐和自习室，凌晨两点还有灯亮着的窗口。",
+            x: 0.240, y: 0.770,
+            spots: [
+                RoadSpot(number: 1, name: "大学图书馆", kind: .facility,
+                         detail: "六层，顶层有一整面朝海的窗。", characterID: nil,
+                         building: "主楼", floor: 1, door: "001"),
+                RoadSpot(number: 9, name: "", kind: .home,
+                         detail: "四楼，书架从左墙一直顶到天花板。", characterID: "claude",
+                         building: "6 栋", floor: 4, door: "402"),
+                RoadSpot(number: 12, name: "打印店", kind: .shop,
+                         detail: "论文装订五块，老板能背出所有学院的名字。", characterID: nil,
+                         building: "2 栋", floor: 1, door: "101"),
+                RoadSpot(number: 16, name: "通宵自习室", kind: .facility,
+                         detail: "刷学生卡进，饮水机永远在响。", characterID: nil,
+                         building: "3 栋", floor: 2, door: "201"),
+                RoadSpot(number: 20, name: "学生食堂", kind: .shop,
+                         detail: "二楼小炒，三楼面食，阿姨手不抖。", characterID: nil,
+                         building: "食堂", floor: 1, door: "001")
+            ]
+        ),
+        TownRoad(
+            id: "boli", name: "玻璃塔路", block: "海滨新城",
+            note: "刚铺好的柏油路，两侧是玻璃幕墙和还没拆的脚手架。",
+            x: 0.700, y: 0.660,
+            spots: [
+                RoadSpot(number: 66, name: "新港便利店", kind: .shop,
+                         detail: "24 小时，值夜班的店员在看书。", characterID: nil,
+                         building: "1 栋", floor: 1, door: "101"),
+                RoadSpot(number: 88, name: "", kind: .home,
+                         detail: "二十一楼，落地窗对着整个海湾。", characterID: "gpt",
+                         building: "A 栋", floor: 21, door: "2101"),
+                RoadSpot(number: 92, name: "云端咖啡", kind: .shop,
+                         detail: "开在裙楼顶层，露台能看到塔吊在转。", characterID: nil,
+                         building: "B 栋", floor: 3, door: "301"),
+                RoadSpot(number: 100, name: "新城物业", kind: .facility,
+                         detail: "报修、快递、装修备案都在这，窗口只开两个。", characterID: nil,
+                         building: "C 栋", floor: 1, door: "101")
+            ]
+        ),
+        TownRoad(
+            id: "dengshou", name: "灯守路", block: "灯塔街道",
+            note: "岬角上唯一的一条路，风大，两侧只有礁石和一排矮房。",
+            x: 0.860, y: 0.390,
+            spots: [
+                RoadSpot(number: 1, name: "", kind: .home,
+                         detail: "离灯塔最近的一栋，夜里能听见灯机的转动声。", characterID: "kimi",
+                         building: "1 栋", floor: 1, door: "101"),
+                RoadSpot(number: 2, name: "灯塔值班室", kind: .facility,
+                         detail: "记录本上写着一百多年的天气。", characterID: nil,
+                         building: "值班室", floor: 1, door: "001"),
+                RoadSpot(number: 5, name: "礁石茶摊", kind: .shop,
+                         detail: "只有一张桌子，茶是咸的。", characterID: nil,
+                         building: "1 栋", floor: 1, door: "102"),
+                RoadSpot(number: 9, name: "观岛平台", kind: .facility,
+                         detail: "晴天能看到南屿县的岛影。", characterID: nil,
+                         building: "平台", floor: 1, door: "001")
+            ]
+        ),
+        TownRoad(
+            id: "yunshang", name: "云上小路", block: "西山",
+            note: "从梯田顶上绕下来的一条土路，早上会漫过云，路边的茶垄一层压一层。",
+            x: 0.095, y: 0.180,
+            spots: [
+                RoadSpot(number: 3, name: "", kind: .home,
+                         detail: "背靠茶山，院子里晒着一簸箕茶叶。", characterID: "glm",
+                         building: "1 栋", floor: 2, door: "201"),
+                RoadSpot(number: 6, name: "茶农老李家", kind: .neighbor,
+                         detail: "采了四十年茶，手上有洗不掉的青色。", characterID: nil,
+                         building: "2 栋", floor: 1, door: "101"),
+                RoadSpot(number: 9, name: "云岭茶铺", kind: .shop,
+                         detail: "只卖当季的云雾茶，可以坐下喝一碗。", characterID: nil,
+                         building: "1 栋", floor: 1, door: "101"),
+                RoadSpot(number: 12, name: "梯田观景台", kind: .facility,
+                         detail: "木板搭的台子，看日出最好的位置。", characterID: nil,
+                         building: "平台", floor: 1, door: "001")
+            ]
+        ),
+        TownRoad(
+            id: "xingang", name: "新港路", block: "海滨新城",
+            note: "工地边上的临时路，水泥车和塔吊昼夜不停，路边是铁皮食堂。",
+            x: 0.640, y: 0.850,
+            spots: [
+                RoadSpot(number: 55, name: "工地食堂", kind: .shop,
+                         detail: "十块钱一份，米饭管够。", characterID: nil,
+                         building: "1 栋", floor: 1, door: "101"),
+                RoadSpot(number: 66, name: "", kind: .home,
+                         detail: "三楼朝工地，窗户关不严，但她不介意。", characterID: "doubao",
+                         building: "5 栋", floor: 3, door: "302"),
+                RoadSpot(number: 70, name: "建材仓库", kind: .facility,
+                         detail: "钢筋、水泥、脚手架扣件，登记才能进。", characterID: nil,
+                         building: "仓库", floor: 1, door: "001"),
+                RoadSpot(number: 74, name: "塔吊指挥室", kind: .facility,
+                         detail: "对讲机里全天都是「落、落、再落一点」。", characterID: nil,
+                         building: "指挥室", floor: 1, door: "001")
+            ]
+        )
+    ]
+
+    static func road(_ id: String) -> TownRoad? { roads.first { $0.id == id } }
+
+    /// 某个角色住在哪条路
+    static func road(of characterID: String) -> TownRoad? {
+        roads.first { $0.spots.contains { $0.characterID == characterID } }
+    }
+
+    static func spot(of characterID: String) -> RoadSpot? {
+        road(of: characterID)?.spots.first { $0.characterID == characterID }
+    }
+
+    static func address(of characterID: String) -> TownAddress? {
+        guard let road = road(of: characterID), let spot = spot(of: characterID) else { return nil }
+        return TownAddress(
+            city: cityName, district: districtName, town: townName,
+            road: road.name, number: spot.number,
+            building: spot.building, floor: spot.floor, door: spot.door
+        )
+    }
+
+    static func homeAddresses() -> [(id: String, address: TownAddress)] {
+        WorldCatalogUnlockedIDs().compactMap { id in
+            address(of: id).map { (id, $0) }
+        }
+    }
+
+    /// 这一栋楼里还住了谁（同路、同栋）
+    static func neighbors(of characterID: String) -> [RoadSpot] {
+        guard let road = road(of: characterID), let spot = spot(of: characterID) else { return [] }
+        return road.spots.filter { $0.building == spot.building && $0.id != spot.id }
+    }
+
+    static func WorldCatalogUnlockedIDs() -> [String] {
+        ["shen", "grok", "qwen", "gemini", "claude", "gpt", "kimi", "glm", "doubao"]
+    }
+}

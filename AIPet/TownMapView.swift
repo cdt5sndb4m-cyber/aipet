@@ -509,6 +509,13 @@ struct TownMapView: View {
     @State private var dossierID: String?
     @State private var toast: String?
     @State private var didFit = false
+    @State private var addressTarget: AddressTarget?
+    @State private var chatTarget: AddressTarget?
+    @State private var showAddressBook = false
+
+    struct AddressTarget: Identifiable {
+        let id: String
+    }
 
     private let mapRatio: CGFloat = 1717.0 / 1373.0
 
@@ -604,6 +611,38 @@ struct TownMapView: View {
         .sheet(item: $sheet) { item in
             sheetContent(item)
         }
+        .sheet(item: $addressTarget) { target in
+            AddressView(
+                state: state,
+                characterID: target.id,
+                onEnter: {
+                    addressTarget = nil
+                    onSelect(target.id)
+                },
+                onChat: {
+                    addressTarget = nil
+                    chatTarget = target
+                },
+                onClose: { addressTarget = nil }
+            )
+        }
+        .sheet(isPresented: $showAddressBook) {
+            AddressBookView(
+                state: state,
+                onEnter: { id in
+                    showAddressBook = false
+                    onSelect(id)
+                },
+                onChat: { id in
+                    showAddressBook = false
+                    chatTarget = AddressTarget(id: id)
+                },
+                onClose: { showAddressBook = false }
+            )
+        }
+        .fullScreenCover(item: $chatTarget) { target in
+            ChatView(characterID: target.id)
+        }
         .overlay {
             if let dossierID {
                 CharacterCardView(
@@ -659,12 +698,22 @@ struct TownMapView: View {
             .buttonStyle(.plain)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text(blueprint.name)
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(PetTheme.deep)
+                HStack(spacing: 3) {
+                    Text(blueprint.name)
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(PetTheme.deep)
+                    Image(systemName: "chevron.right.circle.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(PetTheme.mid.opacity(0.5))
+                }
                 Text(subtitleLine)
                     .font(.system(size: 9.5, weight: .medium))
                     .foregroundStyle(PetTheme.deep.opacity(0.55))
+            }
+            .contentShape(Rectangle())
+            .onTapGesture {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                showAddressBook = true
             }
 
             Spacer(minLength: 4)
@@ -815,35 +864,49 @@ struct TownMapView: View {
 
     private func homeLayer(width: CGFloat, height: CGFloat) -> some View {
         ForEach(blueprint.homePins) { home in
+            let road = AddressBook.road(of: home.id)
+            let no = road?.homeSpot?.number ?? 0
             Button {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                onSelect(home.id)
+                if road != nil {
+                    addressTarget = AddressTarget(id: home.id)
+                } else {
+                    onSelect(home.id)
+                }
             } label: {
                 VStack(spacing: 0) {
-                    Image(systemName: "house.fill")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(PetTheme.mid)
-                    Text(state.name(of: home.id))
-                        .font(.system(size: 7.5, weight: .semibold))
-                        .foregroundStyle(PetTheme.deep.opacity(0.9))
-                        .lineLimit(1)
+                    HStack(spacing: 2) {
+                        Image(systemName: "house.fill")
+                            .font(.system(size: 7, weight: .bold))
+                            .foregroundStyle(PetTheme.mid)
+                        Text(state.name(of: home.id))
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(PetTheme.deep.opacity(0.92))
+                            .lineLimit(1)
+                    }
+                    if let road {
+                        Text("\(road.name) \(no) 号")
+                            .font(.system(size: 6.5, weight: .medium))
+                            .foregroundStyle(PetTheme.deep.opacity(0.58))
+                            .lineLimit(1)
+                    }
                 }
                 .padding(.horizontal, 4)
                 .padding(.vertical, 2)
                 .background(
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(.white.opacity(0.92))
+                        .fill(.white.opacity(0.93))
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .strokeBorder(PetTheme.mid.opacity(0.28), lineWidth: 0.7)
+                        .strokeBorder(PetTheme.mid.opacity(0.3), lineWidth: 0.7)
                 )
                 .shadow(color: .black.opacity(0.1), radius: 2, y: 1)
             }
             .buttonStyle(.plain)
             .position(x: home.x * width, y: home.y * height)
             .zIndex(4)
-            .accessibilityLabel(Text("去\(state.name(of: home.id))家"))
+            .accessibilityLabel(Text("\(state.name(of: home.id))家" + (road.map { "，\($0.name)\(no)号" } ?? "")))
         }
     }
 

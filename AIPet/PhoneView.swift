@@ -912,6 +912,15 @@ struct PhoneView: View {
                             .foregroundStyle(PetTheme.deep.opacity(0.35))
                             .lineLimit(1)
                     }
+                    if let address = AddressBook.address(of: profile.id) {
+                        HStack(spacing: 3) {
+                            Image(systemName: "house.fill")
+                                .font(.system(size: 7, weight: .semibold))
+                            Text(address.short)
+                                .font(.system(size: 8.5, weight: .medium))
+                        }
+                        .foregroundStyle(PetTheme.mid.opacity(0.75))
+                    }
                     Text(profile.line(for: .happy, owner: petState.ownerName))
                         .font(.system(size: 9))
                         .foregroundStyle(PetTheme.deep.opacity(0.46))
