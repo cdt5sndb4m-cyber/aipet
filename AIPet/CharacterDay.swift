@@ -58,9 +58,12 @@ enum CharacterDay {
             return CharacterMoment(title: "在家", emoji: "🏠", place: "家里", line: "我在。", isAwake: true)
         }
 
-        // 深夜：夜猫子有自己的活法，不跟着别人一起熄灯
-        if hour >= 23 || hour < 5, let lateNight = profile.lateNight {
-            return lateNight
+        // 深夜：22 点以后就算还醒着也都在家，夜猫子只是屋里亮着灯。
+        // 这里必须和 CharacterRhythmCatalog.isAtHome / TownSchedule 的 22 点门槛一致，
+        // 否则聊天里说“在海边”，地图上却已经回家了。
+        if hour >= 22 || hour < 5 {
+            if let lateNight = profile.lateNight { return lateNight }
+            return profile.night
         }
 
         // 把她的生物钟折算回标准钟：早起的人整段日程前移，夜猫子往后挪

@@ -33,6 +33,36 @@ final class ChatViewModel: ObservableObject {
         return (PetStore.load().name(of: id), CharacterDay.isAwake(id))
     }
 
+    /// 睡着被吵醒时，不能只靠提示词求模型“说短点”。
+    /// 这里再做一道兜底：最多两句，长句截断并留个省略号，避免她突然长篇大论。
+    private func sleepyReply(_ text: String) -> String {
+        let flat = text
+            .replacingOccurrences(of: "\n", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !flat.isEmpty else { return flat }
+
+        var result = ""
+        var sentences = 0
+        for ch in flat {
+            result.append(ch)
+            if "。！？!?…".contains(ch) {
+                sentences += 1
+                if sentences >= 2 { break }
+            }
+        }
+        if result.isEmpty { result = flat }
+
+        if result.count > 46 {
+            let head = String(result.prefix(46))
+            if let cut = head.lastIndex(where: { "。！？!?…".contains($0) }) {
+                result = String(head[...cut])
+            } else {
+                result = head + "……"
+            }
+        }
+        return result
+    }
+
     func send(name: String, owner: String) {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
@@ -145,7 +175,8 @@ final class ChatViewModel: ObservableObject {
                         self.finishStreaming()
                     }
                 } else {
-                    let assistant = ChatMessage(role: "assistant", text: trimmed)
+                    let finalText = sleeping ? self.sleepyReply(trimmed) : trimmed
+                    let assistant = ChatMessage(role: "assistant", text: finalText)
                     await MainActor.run {
                         guard self.runID == myRun else { return }
                         self.store.append(assistant, for: self.characterID)

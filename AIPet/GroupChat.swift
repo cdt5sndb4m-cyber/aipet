@@ -186,6 +186,8 @@ final class GroupChatViewModel: ObservableObject {
         messages = store.messages
 
         let speakers = pickSpeakers(from: cast)
+        // 这个点一个醒着的都没有：消息发出去就好，别硬拉睡着的人起来回。
+        guard !speakers.isEmpty else { return }
         let history = messages
         let settings = LLMConfigStore.shared.settings
         let key = LLMConfigStore.shared.apiKey
@@ -318,7 +320,10 @@ final class GroupChatViewModel: ObservableObject {
 
         isSeeding = true
         defer { isSeeding = false }
-        let cast = roster
+        // 开场白只能由醒着的人说；不然 guard 只保证“有两个人醒着”，
+        // cast[0]/cast[1] 仍可能正好是睡着的成员。
+        let cast = roster.filter { CharacterDay.isAwake($0) }
+        guard cast.count >= 2 else { return }
         await appendAmbient(
             speaker: cast[0],
             text: GroupAmbientScript.opener(for: cast[0], owner: PetStore.load().ownerName)
@@ -389,8 +394,11 @@ final class GroupChatViewModel: ObservableObject {
     // MARK: - 内部
 
     private func pickSpeakers(from cast: [String]) -> [String] {
+        // 群里也一样：睡着的人不会接话，夜里可能只有一两个人醒着。
+        let awake = cast.filter { CharacterDay.isAwake($0) }
+        guard !awake.isEmpty else { return [] }
         let lastSpeaker = messages.last(where: { !$0.isUser })?.speakerID
-        var pool = cast
+        var pool = awake
         if pool.count > 2, let lastSpeaker, let index = pool.firstIndex(of: lastSpeaker) {
             pool.remove(at: index)
         }
