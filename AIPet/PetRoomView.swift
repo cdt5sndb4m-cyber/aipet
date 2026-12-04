@@ -38,6 +38,8 @@ final class PetRoomModel: ObservableObject {
         didSet { UserDefaults.standard.set(plantWater, forKey: "pet.plantWater") }
     }
     @Published var sleeping = false
+    /// 门是否打开：回家/出门时让门真的开一下
+    @Published var doorOpen = false
     @Published var isNight = false
     /// 傍晚：外面天还没黑透，但屋里该有点暖光了
     @Published var isEvening = false
@@ -91,12 +93,14 @@ final class PetRoomModel: ObservableObject {
         updateNight()
         x = 0.945
         facing = -1
+        withAnimation(.easeOut(duration: 0.28)) { doorOpen = true }
         begin { [weak self] in
             guard let self else { return }
             self.status = "刚回到家"
-            guard await self.pause(0.25) else { return }
+            guard await self.pause(0.38) else { return }
             self.say(self.homeGreeting, duration: 2.6)
             guard await self.walk(to: 0.62, fast: false) else { return }
+            withAnimation(.easeIn(duration: 0.22)) { self.doorOpen = false }
             self.facing = 1
             self.status = "在发呆"
             if let townLine {
@@ -108,6 +112,7 @@ final class PetRoomModel: ObservableObject {
 
     /// 出门：先真的走到门口，再打开街区地图
     func goOut(then: @escaping @MainActor () -> Void) {
+        withAnimation(.easeOut(duration: 0.28)) { doorOpen = true }
         begin { [weak self] in
             guard let self else { return }
             self.status = "去门口"
@@ -141,6 +146,7 @@ final class PetRoomModel: ObservableObject {
         ballX = nil
         prop = .none
         sleeping = false
+        doorOpen = false
         stretch = 1
         speech = nil
         partnerSpeech = [:]
@@ -155,6 +161,7 @@ final class PetRoomModel: ObservableObject {
         bowlX = nil
         ballX = nil
         sleeping = false
+        doorOpen = false
         stretch = 1
         status = "在发呆"
         speech = nil
@@ -1346,7 +1353,8 @@ struct PetRoomView: View {
                 weatherEmoji: state.briefing.weatherEmoji,
                 temperature: temperature,
                 plantWater: model.plantWater,
-                doorPlate: AddressBook.address(of: state.selectedID)?.door ?? "302"
+                doorPlate: AddressBook.address(of: state.selectedID)?.door ?? "302",
+                doorOpen: model.doorOpen
             )
             .allowsHitTesting(false)
 

@@ -324,6 +324,8 @@ struct RoomBackdrop: View {
     var plantWater: Int = 0
     /// 门牌号，例如「302」
     var doorPlate: String = "302"
+    /// 门是否正在打开：回家和出门时让门有开合
+    var doorOpen: Bool = false
 
     private var p: RoomPalette { .of(isNight) }
 
@@ -599,7 +601,8 @@ struct RoomBackdrop: View {
             height: doorHeight,
             night: isNight,
             palette: p,
-            plate: doorPlate
+            plate: doorPlate,
+            open: doorOpen
         )
         .position(x: doorCenterX, y: layout.floorY - doorHeight / 2)
     }
@@ -2254,6 +2257,7 @@ private struct RoomDoor: View {
     let night: Bool
     let palette: RoomPalette
     let plate: String
+    let open: Bool
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -2274,72 +2278,98 @@ private struct RoomDoor: View {
                 )
                 .frame(width: width, height: height)
 
-            // 门板
+            // 门洞：门打开时露出的屋里暗部
             RoundedRectangle(cornerRadius: 3, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [palette.wood.opacity(night ? 0.72 : 1), palette.woodDark.opacity(night ? 0.82 : 1)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
+                .fill(Color.black.opacity(open ? 0.58 : 0.18))
                 .frame(width: width - 10, height: height - 10)
 
-            // 两块凹板
-            VStack(spacing: 10) {
-                ForEach(0..<2, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                        .stroke(Color.black.opacity(night ? 0.22 : 0.12), lineWidth: 1.2)
-                        .background(
-                            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                .fill(Color.white.opacity(night ? 0.02 : 0.06))
+            // 门缝里漏进来的暖光
+            LinearGradient(
+                colors: [palette.warm.opacity(open ? 0.42 : 0), .clear],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+            .frame(width: width - 10, height: height - 10)
+            .blur(radius: 8)
+            .opacity(open ? 1 : 0)
+
+            // 门扇：把手、猫眼和门牌都跟着门一起绕左边门轴转开
+            ZStack(alignment: .bottom) {
+                // 门板
+                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [palette.wood.opacity(night ? 0.72 : 1), palette.woodDark.opacity(night ? 0.82 : 1)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
                         )
-                        .frame(width: width - 30, height: height * 0.29)
-                }
-            }
-            .offset(y: -height * 0.06)
-
-            // 门把手
-            Capsule()
-                .fill(
-                    LinearGradient(
-                        colors: [Color(red: 0.86, green: 0.75, blue: 0.55), Color(red: 0.63, green: 0.50, blue: 0.34)],
-                        startPoint: .top,
-                        endPoint: .bottom
                     )
-                )
-                .frame(width: 4, height: 15)
-                .offset(x: width * 0.32, y: -height * 0.46)
-            Circle()
-                .fill(Color.white.opacity(0.55))
-                .frame(width: 1.6, height: 1.6)
-                .offset(x: width * 0.32, y: -height * 0.49)
+                    .frame(width: width - 10, height: height - 10)
 
-            // 猫眼
-            Circle()
-                .fill(Color(red: 0.24, green: 0.22, blue: 0.24))
-                .frame(width: 5, height: 5)
-                .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 0.8))
-                .offset(y: -height * 0.84)
+                // 两块凹板
+                VStack(spacing: 10) {
+                    ForEach(0..<2, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .stroke(Color.black.opacity(night ? 0.22 : 0.12), lineWidth: 1.2)
+                            .background(
+                                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                    .fill(Color.white.opacity(night ? 0.02 : 0.06))
+                            )
+                            .frame(width: width - 30, height: height * 0.29)
+                    }
+                }
+                .offset(y: -height * 0.06)
 
-            // 门牌：让这扇门真的属于某个人家
-            Text(plate)
-                .font(.system(size: 7, weight: .bold, design: .rounded))
-                .foregroundStyle(night ? Color.white.opacity(0.8) : palette.woodDark)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 2)
-                .background(
-                    Capsule().fill(night ? Color.black.opacity(0.34) : Color.white.opacity(0.82))
-                )
-                .overlay(Capsule().stroke(Color.black.opacity(0.10), lineWidth: 0.6))
-                .offset(y: -height * 0.72)
+                // 门把手
+                Capsule()
+                    .fill(
+                        LinearGradient(
+                            colors: [Color(red: 0.86, green: 0.75, blue: 0.55), Color(red: 0.63, green: 0.50, blue: 0.34)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .frame(width: 4, height: 15)
+                    .offset(x: width * 0.32, y: -height * 0.46)
+                Circle()
+                    .fill(Color.white.opacity(0.55))
+                    .frame(width: 1.6, height: 1.6)
+                    .offset(x: width * 0.32, y: -height * 0.49)
 
-            // 门底缝里漏出来的一线光
-            Capsule()
-                .fill(palette.warm.opacity(night ? 0.28 : 0.10))
-                .frame(width: width - 18, height: 2)
-                .blur(radius: 1.5)
-                .offset(y: -1)
+                // 猫眼
+                Circle()
+                    .fill(Color(red: 0.24, green: 0.22, blue: 0.24))
+                    .frame(width: 5, height: 5)
+                    .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 0.8))
+                    .offset(y: -height * 0.84)
+
+                // 门牌：让这扇门真的属于某个人家
+                Text(plate)
+                    .font(.system(size: 7, weight: .bold, design: .rounded))
+                    .foregroundStyle(night ? Color.white.opacity(0.8) : palette.woodDark)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(
+                        Capsule().fill(night ? Color.black.opacity(0.34) : Color.white.opacity(0.82))
+                    )
+                    .overlay(Capsule().stroke(Color.black.opacity(0.10), lineWidth: 0.6))
+                    .offset(y: -height * 0.72)
+
+                // 门底缝里漏出来的一线光
+                Capsule()
+                    .fill(palette.warm.opacity(night ? 0.28 : 0.10))
+                    .frame(width: width - 18, height: 2)
+                    .blur(radius: 1.5)
+                    .offset(y: -1)
+            }
+            .frame(width: width, height: height, alignment: .bottom)
+            .rotation3DEffect(
+                .degrees(open ? -68 : 0),
+                axis: (x: 0, y: 1, z: 0),
+                anchor: .leading,
+                perspective: 0.55
+            )
+            .shadow(color: .black.opacity(open ? 0.24 : 0), radius: 9, x: -4, y: 0)
         }
         .frame(width: width, height: height, alignment: .bottom)
     }
