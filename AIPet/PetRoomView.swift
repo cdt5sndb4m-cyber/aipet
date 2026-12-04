@@ -1,0 +1,864 @@
+import SwiftUI
+import UIKit
+
+// MARK: - 房间行为模型
+
+/// App 内的房间舞台：她会真的在房间里走、跑、发呆、打盹、去吃饭、回小窝睡觉。
+///
+/// 没有骨骼动画素材，所以用「位置补间 + 迈步起伏 + 转身镜像」把静态立绘演活：
+/// 每一段行为都是一个 async 序列，视图只负责按当前状态画。
+@MainActor
+final class PetRoomModel: ObservableObject {
+    /// 横向位置，0…1（地板可用宽度）
+    @Published var x: CGFloat = 0.5
+    /// 1 朝右，-1 朝左
+    @Published var facing: Int = 1
+    /// 被拎起来的高度
+    @Published var lift: CGFloat = 0
+    /// 临时表情；nil 表示用角色自己的心情
+    @Published var moodOverride: PetMood?
+    @Published var walking = false
+    @Published var stepPhase = 0
+    @Published var prop: PetProp = .none
+    /// 碗 / 球的位置（nil 表示场上没有）
+    @Published var bowlX: CGFloat?
+    @Published var ballX: CGFloat?
+    @Published var status = "在发呆"
+    @Published var reaction: String?
+    @Published var sleeping = false
+    @Published var isNight = false
+
+    /// 小窝固定在地板左侧
+    let cushionX: CGFloat = 0.12
+
+    private var loop: Task<Void, Never>?
+    private var stepTask: Task<Void, Never>?
+    private var burstStamp = Date.distantPast
+
+    private let walkSpeed: CGFloat = 0.16
+    private let runSpeed: CGFloat = 0.38
+
+    // MARK: 生命周期
+
+    func start() {
+        guard loop == nil else { return }
+        updateNight()
+        status = "在发呆"
+        loop = Task { @MainActor [weak self] in
+            await self?.ambient()
+        }
+    }
+
+    func stop() {
+        loop?.cancel()
+        loop = nil
+        stopStepping()
+        bowlX = nil
+        ballX = nil
+        prop = .none
+        sleeping = false
+    }
+
+    /// 换主位时用：清掉上一只留下的动作，重新开始巡游
+    func reset() {
+        loop?.cancel()
+        stopStepping()
+        moodOverride = nil
+        prop = .none
+        bowlX = nil
+        ballX = nil
+        sleeping = false
+        status = "在发呆"
+        updateNight()
+        loop = Task { @MainActor [weak self] in
+            await self?.ambient()
+        }
+    }
+
+    // MARK: 用户互动
+
+    /// 点地板：走过去
+    func walkTo(_ unit: CGFloat) {
+        begin { [weak self] in
+            guard let self else { return }
+            self.status = "走过来看看"
+            guard await self.walk(to: unit, fast: false) else { return }
+            self.status = "在这里发呆"
+            _ = await self.pause(1.6)
+        }
+    }
+
+    /// 投喂：放下碗 → 跑过去 → 捧着吃 → 开心
+    func feed() {
+        begin { [weak self] in
+            guard let self else { return }
+            withAnimation(.easeInOut(duration: 0.2)) {
+                self.bowlX = CGFloat.random(in: 0.16...0.84)
+                self.status = "饭团放好啦"
+            }
+            guard await self.pause(0.7) else { return }
+
+            self.status = "去吃饭"
+            guard await self.walk(to: self.bowlX ?? 0.5, fast: true) else { return }
+            withAnimation(.easeInOut(duration: 0.2)) {
+                self.bowlX = nil
+                self.moodOverride = .eating
+                self.prop = .bowl
+                self.facing = 1
+            }
+            self.status = "在吃饭"
+            guard await self.pause(3.0) else { return }
+
+            withAnimation(.easeInOut(duration: 0.2)) {
+                self.prop = .none
+                self.moodOverride = .happy
+            }
+            self.status = "吃饱啦"
+            self.burst("💗")
+            _ = await self.pause(1.4)
+        }
+    }
+
+    /// 玩球：把球丢出去 → 追 → 扑 → 开心
+    func play() {
+        begin { [weak self] in
+            guard let self else { return }
+            let target = CGFloat.random(in: 0.12...0.88)
+            withAnimation(.easeInOut(duration: 0.2)) {
+                self.ballX = target
+                self.status = "球丢出去啦"
+            }
+            guard await self.pause(0.6) else { return }
+
+            self.status = "去追球"
+            guard await self.walk(to: target, fast: true) else { return }
+            withAnimation(.easeInOut(duration: 0.2)) {
+                self.ballX = nil
+                self.moodOverride = .happy
+            }
+            self.burst("✨")
+            guard await self.hop(times: 3) else { return }
+            self.status = "玩得好开心"
+            _ = await self.pause(1.2)
+        }
+    }
+
+    /// 哄睡：回小窝 → 趴下 → 冒 zzz
+    func sleep() {
+        begin { [weak self] in
+            guard let self else { return }
+            self.status = "困了，回小窝"
+            guard await self.walk(to: self.cushionX, fast: false) else { return }
+            withAnimation(.easeInOut(duration: 0.3)) {
+                self.facing = 1
+                self.moodOverride = .sleeping
+                self.prop = .zzz
+                self.sleeping = true
+            }
+            self.status = "睡着了"
+            guard await self.pause(14.0) else { return }
+            self.sleeping = false
+            withAnimation(.easeInOut(duration: 0.3)) {
+                self.prop = .none
+                self.moodOverride = nil
+            }
+            self.status = "睡醒啦"
+        }
+    }
+
+    /// 摸摸头：原地跳两下、冒心
+    func pat() {
+        begin { [weak self] in
+            guard let self else { return }
+            self.status = "被摸摸头"
+            self.burst("💗")
+            withAnimation(.easeInOut(duration: 0.18)) { self.moodOverride = .happy }
+            guard await self.hop(times: 2) else { return }
+            _ = await self.pause(0.9)
+        }
+    }
+
+    /// 连戳五下：生气
+    func angry() {
+        begin { [weak self] in
+            guard let self else { return }
+            self.status = "被戳烦了！"
+            self.burst("💢")
+            withAnimation(.spring(response: 0.25, dampingFraction: 0.5)) {
+                self.moodOverride = .angry
+                self.prop = .sweat
+                self.lift = 12
+                self.facing = 1
+            }
+            guard await self.pause(0.3) else { return }
+            withAnimation(.easeIn(duration: 0.2)) { self.lift = 0 }
+            _ = await self.pause(2.2)
+        }
+    }
+
+    /// 升级庆祝
+    func celebrate() {
+        burst("🎉")
+        Task { @MainActor [weak self] in
+            _ = await self.hop(times: 3)
+        }
+    }
+
+    // MARK: 拖拽
+
+    func beginDrag() {
+        loop?.cancel()
+        loop = nil
+        stopStepping()
+        sleeping = false
+        withAnimation(.easeInOut(duration: 0.16)) {
+            moodOverride = .dizzy
+            prop = .none
+        }
+        status = "被拎起来了"
+    }
+
+    func dragChanged(dx: CGFloat, dy: CGFloat) {
+        x = min(0.92, max(0.08, x + dx))
+        lift = max(0, -dy)
+    }
+
+    func endDrag() {
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.45)) { lift = 0 }
+        begin { [weak self] in
+            guard let self else { return }
+            guard await self.pause(0.18) else { return }
+            self.burst("💫")
+            withAnimation(.easeInOut(duration: 0.18)) { self.moodOverride = .happy }
+            self.status = "被放下来了"
+            guard await self.hop(times: 1) else { return }
+            _ = await self.pause(0.8)
+        }
+    }
+
+    // MARK: 自主行为
+
+    private func ambient() async {
+        updateNight()
+        guard await pause(1.1) else { return }
+
+        while !Task.isCancelled {
+            if sleeping {
+                guard await pause(1.0) else { return }
+                continue
+            }
+            updateNight()
+
+            let roll = Int.random(in: 0..<100)
+            if roll < 38 {
+                await wander(fast: false)
+            } else if roll < 52 {
+                let ok = await hop(times: 1)
+                if ok { status = "在发呆" }
+            } else if roll < 64 {
+                await lookAround()
+            } else if roll < 76 {
+                await dozeOff()
+            } else if roll < 90 {
+                await greet()
+            } else {
+                await wander(fast: true)
+            }
+
+            guard !Task.isCancelled else { return }
+            let rest = Double.random(in: 0.9...2.4)
+            guard await pause(rest) else { return }
+        }
+    }
+
+    private func wander(fast: Bool) async {
+        status = fast ? "在房间里跑" : "在房间里溜达"
+        guard await walk(to: CGFloat.random(in: 0.1...0.9), fast: fast) else { return }
+        status = "在发呆"
+    }
+
+    private func lookAround() async {
+        status = "在东张西望"
+        withAnimation(.easeInOut(duration: 0.2)) { facing = -1 }
+        guard await pause(0.7) else { return }
+        withAnimation(.easeInOut(duration: 0.2)) { facing = 1 }
+        guard await pause(0.7) else { return }
+        status = "在发呆"
+    }
+
+    private func dozeOff() async {
+        status = "在打盹"
+        withAnimation(.easeInOut(duration: 0.25)) {
+            moodOverride = .sleepy
+            prop = .zzz
+            facing = 1
+        }
+        guard await pause(4.0) else { return }
+        withAnimation(.easeInOut(duration: 0.25)) {
+            moodOverride = nil
+            prop = .none
+        }
+        status = "在发呆"
+    }
+
+    private func greet() async {
+        status = "在跟你打招呼"
+        withAnimation(.easeInOut(duration: 0.2)) {
+            moodOverride = .happy
+            prop = .note
+            facing = 1
+        }
+        guard await pause(2.0) else { return }
+        withAnimation(.easeInOut(duration: 0.2)) {
+            moodOverride = nil
+            prop = .none
+        }
+        status = "在发呆"
+    }
+
+    // MARK: 基础动作
+
+    /// 走到某个归一化位置。返回 false 表示中途被打断
+    private func walk(to target: CGFloat, fast: Bool) async -> Bool {
+        let destination = min(0.9, max(0.1, target))
+        let distance = abs(destination - x)
+        guard distance > 0.015 else { return !Task.isCancelled }
+
+        facing = destination > x ? 1 : -1
+        moodOverride = nil
+        prop = .none
+        walking = true
+        startStepping()
+
+        let duration = max(0.16, Double(distance / (fast ? runSpeed : walkSpeed)))
+        withAnimation(.linear(duration: duration)) { x = destination }
+        let finished = await pause(duration)
+        if finished { stopStepping() }
+        return finished
+    }
+
+    private func hop(times: Int) async -> Bool {
+        for _ in 0..<max(1, times) {
+            guard !Task.isCancelled else { return false }
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.5)) { lift = 26 }
+            guard await pause(0.23) else { resetLift(); return false }
+            withAnimation(.easeIn(duration: 0.18)) { lift = 0 }
+            guard await pause(0.23) else { resetLift(); return false }
+        }
+        return !Task.isCancelled
+    }
+
+    private func resetLift() {
+        withAnimation(.easeOut(duration: 0.15)) { lift = 0 }
+    }
+
+    private func startStepping() {
+        stepTask?.cancel()
+        stepTask = Task { @MainActor [weak self] in
+            var phase = 0
+            while !Task.isCancelled {
+                self?.stepPhase = phase
+                phase = (phase + 1) % 2
+                try? await Task.sleep(nanoseconds: 140_000_000)
+            }
+        }
+    }
+
+    private func stopStepping() {
+        stepTask?.cancel()
+        stepTask = nil
+        walking = false
+        stepPhase = 0
+    }
+
+    /// 一次可被打断的暂停。返回 false 表示被取消
+    @discardableResult
+    private func pause(_ seconds: Double) async -> Bool {
+        do {
+            try await Task.sleep(nanoseconds: UInt64(max(0, seconds) * 1_000_000_000))
+            return !Task.isCancelled
+        } catch {
+            return false
+        }
+    }
+
+    /// 开一段新编排：先停掉正在跑的，再在结束时回到自主巡游
+    private func begin(_ body: @escaping @MainActor () async -> Void) {
+        loop?.cancel()
+        stopStepping()
+        moodOverride = nil
+        prop = .none
+        sleeping = false
+
+        loop = Task { @MainActor [weak self] in
+            await body()
+            guard let self, !Task.isCancelled else { return }
+            guard await self.pause(0.7) else { return }
+            self.moodOverride = nil
+            self.prop = .none
+            self.sleeping = false
+            self.status = "在发呆"
+            await self.ambient()
+        }
+    }
+
+    // MARK: 小工具
+
+    func burst(_ symbol: String) {
+        let stamp = Date()
+        burstStamp = stamp
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { reaction = symbol }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 1_300_000_000)
+            guard let self, self.burstStamp == stamp else { return }
+            withAnimation(.easeOut(duration: 0.2)) { self.reaction = nil }
+        }
+    }
+
+    private func updateNight() {
+        let hour = Calendar.current.component(.hour, from: .now)
+        isNight = hour >= 22 || hour < 6
+    }
+}
+
+// MARK: - 房间舞台
+
+/// 房间视图：墙、窗、地板、地毯、小窝、绿植、饭碗、球，还有会自己走动的她。
+struct PetRoomView: View {
+    let state: PetState
+    let heroMood: PetMood
+    let pixel: Bool
+    let heroName: String
+    @ObservedObject var model: PetRoomModel
+    var onTapHero: () -> Void = {}
+    var onTapPartner: (String) -> Void = { _ in }
+    var onTapFloor: (CGFloat) -> Void = { _ in }
+
+    @State private var dragging = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let layout = RoomLayout(size: geo.size)
+
+            ZStack(alignment: .topLeading) {
+                backdrop(layout)
+                window(layout)
+                wallArt(layout)
+                rug(layout)
+                plant(layout)
+                cushion(layout)
+
+                if let bowlX = model.bowlX {
+                    bowl(layout, at: bowlX)
+                }
+                if let ballX = model.ballX {
+                    ball(layout, at: ballX)
+                }
+
+                partners(layout)
+                hero(layout)
+                reaction(layout)
+            }
+            .overlay(alignment: .topLeading) { statusChip.allowsHitTesting(false) }
+            .overlay(alignment: .bottomTrailing) { hint.allowsHitTesting(false) }
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                    .strokeBorder(.white.opacity(model.isNight ? 0.10 : 0.55), lineWidth: 1.5)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .gesture(
+                SpatialTapGesture(coordinateSpace: .local)
+                    .onEnded { value in
+                        guard value.location.y > layout.floorY - 26 else { return }
+                        let unit = (value.location.x - layout.margin) / layout.travel
+                        onTapFloor(min(0.9, max(0.1, unit)))
+                    }
+            )
+        }
+        .frame(height: 352)
+        .shadow(color: PetTheme.mid.opacity(model.isNight ? 0.28 : 0.16), radius: 26, y: 14)
+    }
+
+    // MARK: 场景
+
+    private func backdrop(_ l: RoomLayout) -> some View {
+        ZStack(alignment: .topLeading) {
+            wallPaint
+                .frame(width: l.w, height: l.floorY)
+
+            floorPaint
+                .frame(width: l.w, height: l.h - l.floorY)
+                .offset(y: l.floorY)
+
+            Rectangle()
+                .fill(.white.opacity(model.isNight ? 0.10 : 0.55))
+                .frame(width: l.w, height: 3)
+                .offset(y: l.floorY)
+
+            ForEach(1..<5, id: \.self) { i in
+                Rectangle()
+                    .fill(Color.black.opacity(model.isNight ? 0.10 : 0.05))
+                    .frame(width: l.w, height: 1)
+                    .offset(y: l.floorY + CGFloat(i) * (l.h - l.floorY) / 5)
+            }
+        }
+        .frame(width: l.w, height: l.h, alignment: .topLeading)
+    }
+
+    private func window(_ l: RoomLayout) -> some View {
+        let winW = l.w * 0.30
+        let winH = l.floorY * 0.34
+
+        return ZStack {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(windowPaint)
+
+            if model.isNight {
+                Circle().fill(.white.opacity(0.92))
+                    .frame(width: winH * 0.20)
+                    .offset(x: winW * 0.22, y: -winH * 0.20)
+                Circle().fill(.white.opacity(0.55))
+                    .frame(width: 2.5)
+                    .offset(x: -winW * 0.24, y: winH * 0.14)
+                Circle().fill(.white.opacity(0.4))
+                    .frame(width: 2)
+                    .offset(x: winW * 0.04, y: -winH * 0.28)
+            } else {
+                Circle()
+                    .fill(Color(red: 1.0, green: 0.90, blue: 0.62))
+                    .frame(width: winH * 0.26)
+                    .offset(x: winW * 0.22, y: -winH * 0.18)
+                Capsule()
+                    .fill(.white.opacity(0.8))
+                    .frame(width: winW * 0.34, height: 6)
+                    .offset(x: -winW * 0.12, y: winH * 0.16)
+                Capsule()
+                    .fill(.white.opacity(0.55))
+                    .frame(width: winW * 0.22, height: 5)
+                    .offset(x: winW * 0.12, y: winH * 0.28)
+            }
+
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(.white.opacity(0.92), lineWidth: 5)
+
+            Rectangle().fill(.white.opacity(0.9)).frame(width: 3)
+            Rectangle().fill(.white.opacity(0.9)).frame(height: 3)
+        }
+        .frame(width: winW, height: winH)
+        .offset(x: l.w * 0.07, y: l.floorY * 0.12)
+        .shadow(color: .black.opacity(0.08), radius: 6, y: 3)
+    }
+
+    private func wallArt(_ l: RoomLayout) -> some View {
+        let w = l.w * 0.13
+
+        return RoundedRectangle(cornerRadius: 6, style: .continuous)
+            .fill(.white.opacity(model.isNight ? 0.18 : 0.75))
+            .frame(width: w, height: w * 0.78)
+            .overlay(
+                Image(systemName: "heart.fill")
+                    .font(.system(size: w * 0.30))
+                    .foregroundStyle(Color(red: 0.98, green: 0.55, blue: 0.66).opacity(0.9))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(.white.opacity(model.isNight ? 0.25 : 0.7), lineWidth: 2)
+            )
+            .offset(x: l.w * 0.72, y: l.floorY * 0.16)
+    }
+
+    private func rug(_ l: RoomLayout) -> some View {
+        Ellipse()
+            .fill(.white.opacity(model.isNight ? 0.08 : 0.32))
+            .frame(width: l.w * 0.64, height: (l.h - l.floorY) * 0.46)
+            .overlay(
+                Ellipse()
+                    .strokeBorder(.white.opacity(model.isNight ? 0.06 : 0.45), lineWidth: 1.5)
+                    .padding(6)
+            )
+            .position(x: l.w * 0.52, y: l.floorY + (l.h - l.floorY) * 0.40)
+    }
+
+    private func plant(_ l: RoomLayout) -> some View {
+        ZStack(alignment: .bottom) {
+            ForEach(0..<5, id: \.self) { i in
+                Ellipse()
+                    .fill(Color(red: 0.45, green: 0.72, blue: 0.55).opacity(0.88))
+                    .frame(width: 15, height: 40)
+                    .rotationEffect(.degrees(Double(i - 2) * 20), anchor: .bottom)
+                    .offset(y: -16)
+            }
+            Trapezoid()
+                .fill(Color(red: 0.86, green: 0.60, blue: 0.46))
+                .frame(width: 34, height: 24)
+        }
+        .frame(width: 74, height: 72, alignment: .bottom)
+        .position(x: l.w - 44, y: l.floorY - 18)
+    }
+
+    private func cushion(_ l: RoomLayout) -> some View {
+        let w = l.w * 0.16
+
+        return RoundedRectangle(cornerRadius: w * 0.34, style: .continuous)
+            .fill(Color(red: 0.93, green: 0.76, blue: 0.84))
+            .frame(width: w, height: w * 0.42)
+            .overlay(
+                RoundedRectangle(cornerRadius: w * 0.34, style: .continuous)
+                    .strokeBorder(.white.opacity(0.65), lineWidth: 2)
+                    .padding(2)
+            )
+            .position(x: l.centerX(model.cushionX), y: l.floorY + 7)
+            .shadow(color: .black.opacity(0.08), radius: 3, y: 2)
+    }
+
+    private func bowl(_ l: RoomLayout, at unit: CGFloat) -> some View {
+        PetPropView(kind: .bowl, frame: 0, scale: 1.5)
+            .position(x: l.centerX(unit), y: l.floorY + 6)
+    }
+
+    private func ball(_ l: RoomLayout, at unit: CGFloat) -> some View {
+        ZStack {
+            Ellipse()
+                .fill(.black.opacity(0.10))
+                .frame(width: 16, height: 5)
+                .offset(y: 8)
+            Circle()
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color(red: 1.0, green: 0.65, blue: 0.56),
+                            Color(red: 0.94, green: 0.38, blue: 0.45)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .frame(width: 16, height: 16)
+            Circle()
+                .fill(.white.opacity(0.75))
+                .frame(width: 4, height: 4)
+                .offset(x: -4, y: -4)
+        }
+        .position(x: l.centerX(unit), y: l.floorY - 4)
+    }
+
+    // MARK: 角色
+
+    private func partners(_ l: RoomLayout) -> some View {
+        let others = state.lineup.filter { $0 != state.selectedID }
+        let height = l.petH * 0.52
+
+        return ForEach(Array(others.prefix(2).enumerated()), id: \.element) { index, id in
+            VStack(spacing: 0) {
+                Image(assetName(id: id, mood: state.mood(id)))
+                    .resizable()
+                    .interpolation(pixel ? .none : .medium)
+                    .scaledToFit()
+                    .frame(height: height)
+
+                Text(state.name(of: id))
+                    .font(.system(size: 8, weight: .medium))
+                    .foregroundStyle(model.isNight ? Color.white.opacity(0.7) : PetTheme.deep.opacity(0.55))
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .background(
+                        Capsule().fill(model.isNight ? Color.black.opacity(0.3) : Color.white.opacity(0.65))
+                    )
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { onTapPartner(id) }
+            .position(
+                x: l.centerX(index == 0 ? 0.02 : 0.98),
+                y: l.floorY - height / 2 - 4
+            )
+        }
+    }
+
+    private func hero(_ l: RoomLayout) -> some View {
+        let asset = assetName(id: state.selectedID, mood: model.moodOverride ?? heroMood)
+        let lean: Double = model.walking ? (model.stepPhase == 0 ? -1.6 : 1.6) : 0
+        let bob: CGFloat = model.walking ? (model.stepPhase == 0 ? 0 : -5) : 0
+        let centerY = l.floorY - l.petH / 2 + 12
+
+        return ZStack {
+            Ellipse()
+                .fill(Color.black.opacity(model.isNight ? 0.22 : 0.13))
+                .frame(width: l.petW * 0.62, height: 10)
+                .position(x: l.centerX(model.x), y: l.floorY + 9)
+
+            Image(asset)
+                .resizable()
+                .interpolation(pixel ? .none : .medium)
+                .scaledToFit()
+                .frame(width: l.petW, height: l.petH)
+                .scaleEffect(x: model.facing >= 0 ? 1 : -1, y: 1)
+                .rotationEffect(.degrees(lean))
+                .offset(y: -(model.lift + bob))
+                .animation(.easeInOut(duration: 0.14), value: model.stepPhase)
+                .animation(.easeInOut(duration: 0.16), value: model.facing)
+                .contentShape(Rectangle())
+                .onTapGesture { onTapHero() }
+                .highPriorityGesture(
+                    DragGesture(minimumDistance: 8)
+                        .onChanged { value in
+                            if !dragging {
+                                dragging = true
+                                model.beginDrag()
+                            }
+                            model.dragChanged(
+                                dx: value.translation.width / l.travel,
+                                dy: value.translation.height
+                            )
+                        }
+                        .onEnded { _ in
+                            dragging = false
+                            model.endDrag()
+                        }
+                )
+                .position(x: l.centerX(model.x), y: centerY)
+        }
+    }
+
+    private func reaction(_ l: RoomLayout) -> some View {
+        Group {
+            if let reaction = model.reaction {
+                Text(reaction)
+                    .font(.system(size: 15, weight: .semibold))
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(.white.opacity(0.94)))
+                    .foregroundStyle(PetTheme.deep.opacity(0.8))
+                    .position(
+                        x: min(l.w - 34, max(34, l.centerX(model.x))),
+                        y: l.floorY - l.petH + 2 - model.lift
+                    )
+                    .transition(.scale.combined(with: .opacity))
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    // MARK: 小标签
+
+    private var statusChip: some View {
+        HStack(spacing: 5) {
+            Circle()
+                .fill(CharacterCatalog.profile(state.selectedID)?.tint ?? PetTheme.mid)
+                .frame(width: 5, height: 5)
+            Text("\(heroName) · \(model.status)")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(model.isNight ? Color.white.opacity(0.85) : PetTheme.deep.opacity(0.7))
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(
+            Capsule().fill(model.isNight ? Color.black.opacity(0.32) : Color.white.opacity(0.75))
+        )
+        .padding(10)
+    }
+
+    private var hint: some View {
+        Text("点地板会走过来")
+            .font(.system(size: 8))
+            .foregroundStyle(model.isNight ? Color.white.opacity(0.45) : PetTheme.deep.opacity(0.35))
+            .padding(10)
+    }
+
+    // MARK: 配色与素材
+
+    private var wallPaint: LinearGradient {
+        if model.isNight {
+            return LinearGradient(
+                colors: [
+                    Color(red: 0.13, green: 0.16, blue: 0.32),
+                    Color(red: 0.24, green: 0.26, blue: 0.46)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        return LinearGradient(
+            colors: [
+                Color(red: 0.95, green: 0.96, blue: 1.0),
+                Color(red: 0.87, green: 0.91, blue: 1.0)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    private var floorPaint: LinearGradient {
+        if model.isNight {
+            return LinearGradient(
+                colors: [
+                    Color(red: 0.32, green: 0.28, blue: 0.40),
+                    Color(red: 0.23, green: 0.20, blue: 0.31)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        return LinearGradient(
+            colors: [
+                Color(red: 0.95, green: 0.89, blue: 0.81),
+                Color(red: 0.89, green: 0.81, blue: 0.72)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    private var windowPaint: LinearGradient {
+        if model.isNight {
+            return LinearGradient(
+                colors: [
+                    Color(red: 0.10, green: 0.13, blue: 0.31),
+                    Color(red: 0.26, green: 0.30, blue: 0.56)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        return LinearGradient(
+            colors: [
+                Color(red: 0.72, green: 0.87, blue: 1.0),
+                Color(red: 0.93, green: 0.97, blue: 1.0)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    private func assetName(id: String, mood: PetMood) -> String {
+        guard pixel else {
+            return CharacterCatalog.profile(id)?.asset(for: mood) ?? "\(id)_idle"
+        }
+        switch mood {
+        case .idle: return "\(id)_px"
+        case .happy: return "\(id)_px_wave"
+        case .sleepy: return "\(id)_px_sleepy"
+        case .sleeping: return "\(id)_px_sleep"
+        case .eating: return "\(id)_px_eat"
+        case .angry: return "\(id)_px_angry"
+        case .dizzy: return "\(id)_px_dizzy"
+        }
+    }
+}
+
+// MARK: - 布局
+
+private struct RoomLayout {
+    let size: CGSize
+
+    var w: CGFloat { size.width }
+    var h: CGFloat { size.height }
+    var floorY: CGFloat { h * 0.66 }
+    var petH: CGFloat { min(h * 0.56, 200) }
+    var petW: CGFloat { petH * 0.80 }
+    var margin: CGFloat { 16 }
+    var travel: CGFloat { max(1, w - petW - margin * 2) }
+
+    func left(_ unit: CGFloat) -> CGFloat { margin + unit * travel }
+    func centerX(_ unit: CGFloat) -> CGFloat { left(unit) + petW / 2 }
+}

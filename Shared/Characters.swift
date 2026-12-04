@@ -29,6 +29,74 @@ struct CharacterProfile: Identifiable, Hashable {
     var pixelBody: String { "\(id)_px" }
     /// 像素小人头像（灵动岛紧凑态、最小态）
     var pixelHead: String { "\(id)_px_head" }
+
+    /// 按心情说的一句话。九个角色各说各的，不再共用一句问候。
+    func line(for mood: PetMood, owner: String) -> String {
+        switch mood {
+        case .happy:
+            switch id {
+            case "shen": return "\(owner) 摸头的时候，尾巴会自己摇。"
+            case "grok": return "哼，勉强让你摸一下。"
+            case "qwen": return "谁、谁准你摸了！……再来一下也不是不行。"
+            case "gemini": return "嘿嘿，最喜欢 \(owner) 了～"
+            case "claude": return "谢谢。今天也会是好天气。"
+            case "gpt": return "收到摸摸！亲密度 +6，心情满分～"
+            case "kimi": return "……嗯。很暖。"
+            case "glm": return "……手拿开。再放一会儿也行。"
+            case "doubao": return "哇哇哇好开心！再来再来！"
+            default: return "\(owner)，今天也一起加油吧～"
+            }
+
+        case .idle:
+            switch id {
+            case "shen": return "\(owner)，我在。慢慢来就好。"
+            case "grok": return "站着呢。有事说事。"
+            case "qwen": return "……才不是在等你，只是刚好站在这。"
+            case "gemini": return "\(owner)～陪我玩一会儿嘛！"
+            case "claude": return "\(owner)，今天想读点什么？"
+            case "gpt": return "待机中！随时可以开工～"
+            case "kimi": return "……我在这里，不吵你。"
+            case "glm": return "无事。"
+            case "doubao": return "在在在！我一直在等你说话呀～"
+            default: return "\(owner)，戳戳我嘛，好无聊。"
+            }
+
+        case .sleepy:
+            switch id {
+            case "shen": return "\(owner)，肚子有点空……可以吃饭了吗？"
+            case "grok": return "饿了。别装没听见。"
+            case "qwen": return "本小姐饿了。快去准备。"
+            case "gemini": return "肚子咕咕叫啦，想吃小饼干～"
+            case "claude": return "有点饿，不过还能再撑一会儿。"
+            case "gpt": return "能量不足，建议立即投喂！"
+            case "kimi": return "……有点饿。"
+            case "glm": return "饿了。"
+            case "doubao": return "饿饿饿！饭饭饭！"
+            default: return "\(owner)，肚子有点饿了…"
+            }
+
+        case .sleeping:
+            switch id {
+            case "shen": return "晚安，\(owner)。做个好梦。"
+            case "grok": return "睡了。别吵。"
+            case "qwen": return "……不许偷看。"
+            case "gemini": return "呼……梦里也要一起玩……"
+            case "claude": return "晚安。书签夹在第 42 页。"
+            case "gpt": return "休眠模式启动……晚安～"
+            case "kimi": return "晚安……"
+            case "glm": return "熄灯。"
+            case "doubao": return "呼噜……呼噜……"
+            default: return "\(owner)，晚安，做个好梦。"
+            }
+
+        case .eating:
+            return "唔……好吃！"
+        case .angry:
+            return "别戳了别戳了！"
+        case .dizzy:
+            return "眼、眼前在转……"
+        }
+    }
 }
 
 /// 像素风立绘。用 .interpolation(.none) 保证放大后是硬边像素块

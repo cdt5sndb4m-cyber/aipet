@@ -11,9 +11,7 @@ struct ContentView: View {
     @State private var draftName = ""
     @State private var draftOwner = ""
 
-    @State private var reaction: String?
-    @State private var petScale: CGFloat = 1
-    @State private var dragOffset: CGSize = .zero
+    @StateObject private var room = PetRoomModel()
     @State private var isBriefing = false
     @StateObject private var shaker = ShakeDetector()
     @ObservedObject private var voice = PetVoiceSpeaker.shared
@@ -36,7 +34,7 @@ struct ContentView: View {
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 16) {
                     header
-                    groupAvatars
+                    petRoom
                     bubble
                     briefingCard
                     crewPicker
@@ -69,19 +67,6 @@ struct ContentView: View {
                 await refreshBriefing(speak: false)
             }
         }
-        .task {
-            // 没人理的时候自己发呆、冒点小符号
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 40_000_000_000)
-                guard reaction == nil else { continue }
-                let idleMarks = ["……", "♪", "？", "☁️"]
-                withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) {
-                    reaction = idleMarks.randomElement()
-                }
-                try? await Task.sleep(nanoseconds: 2_200_000_000)
-                withAnimation { reaction = nil }
-            }
-        }
         .sheet(isPresented: $showEditor) {
             PetProfileEditor(name: draftName, owner: draftOwner) { newName, newOwner in
                 applyProfile(newName, newOwner)
@@ -94,8 +79,14 @@ struct ContentView: View {
             guard let action = PetDeepLink.action(for: url) else { return }
             handle(action)
         }
-        .onAppear { shaker.start() }
-        .onDisappear { shaker.stop() }
+        .onAppear {
+            shaker.start()
+            room.start()
+        }
+        .onDisappear {
+            shaker.stop()
+            room.stop()
+        }
         .onChange(of: shaker.shakeCount) { _, _ in
             UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
             SoundPlayer.shared.play("whoosh")
@@ -182,72 +173,21 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - 阵容
+    // MARK: - 房间舞台
 
-    private var groupAvatars: some View {
-        let others = state.lineup.filter { $0 != state.selectedID }
-
-        return ZStack(alignment: .bottom) {
-            ForEach(Array(others.prefix(2).enumerated()), id: \.element) { index, id in
-                VStack(spacing: 2) {
-                    PetAvatar(characterID: id, mood: state.mood(id), pixel: state.pixelMode)
-                        .frame(height: 176)
-                    Text(state.name(of: id))
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(PetTheme.deep.opacity(0.45))
-                }
-                .offset(x: index == 0 ? -94 : 94, y: 2)
-                .opacity(0.95)
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                    switchHero(id)
-                }
+    private var petRoom: some View {
+        PetRoomView(
+            state: state,
+            heroMood: heroMood,
+            pixel: state.pixelMode,
+            heroName: state.heroName,
+            model: room,
+            onTapHero: { patHero() },
+            onTapPartner: { id in switchHero(id) },
+            onTapFloor: { unit in
+                room.walkTo(unit)
             }
-
-            Group {
-                if !state.pixelMode {
-                    PetAvatar(characterID: state.selectedID, mood: heroMood)
-                } else {
-                    PetAvatar(characterID: state.selectedID, mood: heroMood, pixel: state.pixelMode)
-                }
-            }
-            .frame(height: 238)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 268)
-        .shadow(color: PetTheme.mid.opacity(0.16), radius: 24, y: 12)
-        .scaleEffect(petScale)
-        .offset(dragOffset)
-        .contentShape(Rectangle())
-        .gesture(
-            DragGesture()
-                .onChanged { value in
-                    dragOffset = CGSize(
-                        width: value.translation.width * 0.35,
-                        height: value.translation.height * 0.22
-                    )
-                }
-                .onEnded { _ in
-                    withAnimation(.spring(response: 0.45, dampingFraction: 0.55)) {
-                        dragOffset = .zero
-                    }
-                }
         )
-        .onTapGesture(count: 2) { react("💗💗") }
-        .onTapGesture { react("💗") }
-        .onLongPressGesture(minimumDuration: 0.6) { react("🎵 呼噜呼噜") }
-        .overlay(alignment: .top) {
-            if let reaction {
-                Text(reaction)
-                    .font(.system(size: 13, weight: .medium))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Capsule().fill(.white.opacity(0.92)))
-                    .foregroundStyle(PetTheme.deep.opacity(0.75))
-                    .transition(.scale.combined(with: .opacity))
-            }
-        }
     }
 
     private var bubble: some View {
@@ -552,17 +492,25 @@ struct ContentView: View {
     // MARK: - 操作
 
     private var actions: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
             ActionButton(title: "投喂", icon: "fork.knife") {
                 feedHero()
             }
 
-            ActionButton(title: "摸摸头", icon: "hand.raised.fill") {
+            ActionButton(title: "摸摸", icon: "hand.raised.fill") {
                 patHero()
             }
 
+            ActionButton(title: "玩球", icon: "tennisball.fill") {
+                playHero()
+            }
+
+            ActionButton(title: "哄睡", icon: "moon.zzz.fill") {
+                sleepHero()
+            }
+
             ActionButton(
-                title: activity == nil ? "灵动岛陪伴" : "结束陪伴",
+                title: activity == nil ? "陪伴" : "结束",
                 icon: activity == nil ? "bolt.heart.fill" : "stop.circle.fill",
                 highlighted: activity != nil
             ) {
@@ -591,6 +539,7 @@ struct ContentView: View {
 
     /// 投喂 C 位：组件、锁屏、App 内共用这一条路径
     private func feedHero() {
+        let before = state.hero.level
         withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
             state = PetStore.update { current in
                 let id = current.selectedID
@@ -599,14 +548,21 @@ struct ContentView: View {
         }
         setTempMood(.eating, for: 2.6)
         SoundPlayer.shared.play("eat")
+        room.feed()
         PetDirector.shared.react(.eat, prop: .bowl, ticks: 8)
         PetDirector.shared.sync(state)
-        showToast("好吃！经验 +12")
+        if state.hero.level > before {
+            room.celebrate()
+            showToast("升级啦！Lv.\(state.hero.level)")
+        } else {
+            showToast("好吃！经验 +12")
+        }
     }
 
-    /// 摸摸 C 位
+    /// 摸摸 C 位：戳她、按按钮、锁屏上点，都走这一条
     private func patHero() {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        let before = state.hero.level
         withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
             state = PetStore.update { current in
                 let id = current.selectedID
@@ -615,9 +571,54 @@ struct ContentView: View {
         }
         SoundPlayer.shared.play("pop")
         setTempMood(.happy, for: 2.0)
+        room.pat()
         PetDirector.shared.react(.wave, prop: .heart, ticks: 4)
         PetDirector.shared.sync(state)
-        showToast("摸摸头，亲密 +6")
+
+        // 4 秒内连戳 5 下，她会生气
+        tapTimes.append(Date())
+        tapTimes = tapTimes.filter { Date().timeIntervalSince($0) < 4 }
+        var gotAngry = false
+        if tapTimes.count >= 5 {
+            tapTimes.removeAll()
+            gotAngry = true
+            setTempMood(.angry, for: 2.6)
+            room.angry()
+        }
+
+        if state.hero.level > before {
+            room.celebrate()
+            showToast("升级啦！Lv.\(state.hero.level)")
+        } else if gotAngry {
+            showToast("别戳啦，她生气了")
+        } else {
+            showToast("摸摸头，亲密 +6")
+        }
+    }
+
+    /// 玩球：把球丢出去，她会跑去追
+    private func playHero() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        SoundPlayer.shared.play("pop")
+        let before = state.hero.level
+        state = PetStore.update { current in
+            let id = current.selectedID
+            current.play(id)
+        }
+        room.play()
+        if state.hero.level > before {
+            room.celebrate()
+            showToast("升级啦！Lv.\(state.hero.level)")
+        } else {
+            showToast("球丢出去啦")
+        }
+    }
+
+    /// 哄睡：回小窝趴一会儿
+    private func sleepHero() {
+        SoundPlayer.shared.play("whoosh")
+        room.sleep()
+        showToast("嘘——她回小窝了")
     }
 
     /// 组件的深链接统一在这里分发
@@ -639,12 +640,14 @@ struct ContentView: View {
         showEditor = true
     }
 
-    /// 换主位：阵容置顶 + 导演跟着换 + 灵动岛重启
+    /// 换主位：阵容置顶 + 导演跟着换 + 房间重新巡游 + 灵动岛重启
     private func switchHero(_ id: String) {
         guard id != state.selectedID else { return }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
         withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
             state = PetStore.update { $0.focus(id) }
         }
+        room.reset()
         PetDirector.shared.sync(state)
         if activity != nil {
             Task { await restartCompanion() }
@@ -657,38 +660,6 @@ struct ContentView: View {
         Task {
             try? await Task.sleep(nanoseconds: 1_800_000_000)
             withAnimation { toast = nil }
-        }
-    }
-
-    /// 摸一下：冒个符号、震一下、加点亲密度；连着戳五下会生气
-    private func react(_ symbol: String) {
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        SoundPlayer.shared.play("pop")
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.6)) {
-            reaction = symbol
-            petScale = 1.05
-        }
-        state = PetStore.update { current in
-            let id = current.selectedID
-            current.pat(id)
-        }
-
-        tapTimes.append(Date())
-        tapTimes = tapTimes.filter { Date().timeIntervalSince($0) < 4 }
-        if tapTimes.count >= 5 {
-            tapTimes.removeAll()
-            setTempMood(.angry, for: 2.6)
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) {
-                reaction = "💢"
-            }
-        }
-
-        Task {
-            try? await Task.sleep(nanoseconds: 750_000_000)
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) {
-                petScale = 1
-                reaction = nil
-            }
         }
     }
 
@@ -884,12 +855,12 @@ private struct ActionButton: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 6) {
-                Image(systemName: icon).font(.system(size: 16, weight: .semibold))
-                Text(title).font(.caption2.weight(.medium))
+            VStack(spacing: 5) {
+                Image(systemName: icon).font(.system(size: 15, weight: .semibold))
+                Text(title).font(.system(size: 10, weight: .medium))
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
+            .padding(.vertical, 12)
             .background(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .fill(highlighted ? PetTheme.mid : .white.opacity(0.75))

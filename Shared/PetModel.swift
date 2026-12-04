@@ -94,6 +94,12 @@ struct CharacterState: Codable, Equatable, Sendable {
         gainExp(4)
     }
 
+    mutating func play() {
+        affection = min(100, affection + 4)
+        lastInteraction = .now
+        gainExp(6)
+    }
+
     mutating func gainExp(_ amount: Int) {
         exp += amount
         while exp >= expToNext {
@@ -161,7 +167,10 @@ struct PetState: Codable, Equatable, Sendable {
     }
 
     func greeting(_ mood: PetMood) -> String {
-        "\(ownerName)，\(mood.line)"
+        if let profile = CharacterCatalog.profile(selectedID) {
+            return profile.line(for: mood, owner: ownerName)
+        }
+        return "\(ownerName)，\(mood.line)"
     }
 
     // MARK: 修改
@@ -179,6 +188,10 @@ struct PetState: Codable, Equatable, Sendable {
 
     mutating func pat(_ id: String) {
         characters[id, default: CharacterState()].pat()
+    }
+
+    mutating func play(_ id: String) {
+        characters[id, default: CharacterState()].play()
     }
 
     mutating func rename(_ id: String, to newName: String, owner: String? = nil) {
