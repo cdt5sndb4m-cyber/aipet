@@ -39,6 +39,14 @@ enum CharacterRhythmCatalog {
         }
     }
 
+    /// 夜里算不算“在家”：睡着的人当然在家；22:00–05:00 就算还醒着，
+    /// 也留在屋里（夜猫子只是屋里亮着灯），不参与镇上的出门和偶遇。
+    static func isAtHome(_ id: String, at date: Date = .now, calendar: Calendar = .current) -> Bool {
+        let hour = calendar.component(.hour, from: date)
+        if hour >= 22 || hour < 5 { return true }
+        return !rhythm(for: id).isAwake(hour: hour)
+    }
+
     /// 半夜还醒着的固定搭子：小月和小谱是闺蜜，作息也一样晚。
     static func nightCompanion(of id: String) -> String? {
         switch id {

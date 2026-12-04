@@ -570,6 +570,10 @@ enum CharacterPresenceStore {
     }
 
     static func regionID(for characterID: String) -> String {
+        // 夜里或睡着时统一算在家，城市地图/镇街头像不会把人画到外面。
+        if CharacterRhythmCatalog.isAtHome(characterID) {
+            return WorldCatalog.bayTownID
+        }
         let saved = UserDefaults.standard.dictionary(forKey: key) as? [String: String]
         // 玩家没有手动指定位置时，白天会有两位按日期轮换出门。
         if saved?[characterID] == nil,
