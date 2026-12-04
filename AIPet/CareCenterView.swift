@@ -246,7 +246,7 @@ struct CareCenterView: View {
 
             dailyClearCard
 
-            sectionHeader("本周的三件事", subtitle: "每周一 0 点刷新，不用赶")
+            sectionHeader("本周的四件事", subtitle: "每周一 0 点刷新，不用赶")
 
             VStack(spacing: 0) {
                 ForEach(WeeklyQuestCatalog.all) { quest in

@@ -114,6 +114,7 @@ enum WeeklyQuestKind: String, Codable {
     case task
     case checkin
     case wish
+    case chat
 }
 
 struct WeeklyQuest: Identifiable {
@@ -132,7 +133,9 @@ enum WeeklyQuestCatalog {
         WeeklyQuest(id: "w_checkin", title: "本周签到 2 天", icon: "📅",
                     target: 2, reward: 50, kind: .checkin),
         WeeklyQuest(id: "w_wish", title: "实现 2 个心愿", icon: "🎁",
-                    target: 2, reward: 100, kind: .wish)
+                    target: 2, reward: 100, kind: .wish),
+        WeeklyQuest(id: "w_chat", title: "和她说 12 句话", icon: "💬",
+                    target: 12, reward: 60, kind: .chat)
     ]
 }
 

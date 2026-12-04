@@ -318,6 +318,7 @@ enum ChatBondStore {
         UserDefaults.standard.set(day, forKey: dayKey)
         UserDefaults.standard.set(count, forKey: countKey)
         UserDefaults.standard.set(total() + 1, forKey: totalKey)
+        WeeklyQuestStore.bump(.chat)
         return count
     }
 }

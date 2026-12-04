@@ -222,6 +222,9 @@ struct ChatView: View {
     private var heroName: String { petState.name(of: characterID) }
     private var ownerName: String { petState.ownerName }
     private var bondStage: PetStage { PetStage.stage(for: petState.state(characterID).affection) }
+    private var weeklyChatTarget: Int {
+        WeeklyQuestCatalog.all.first { $0.kind == .chat }?.target ?? 12
+    }
     private var currentMoment: CharacterMoment { CharacterDay.moment(for: characterID, at: now) }
     private var isJustWoken: Bool {
         guard !currentMoment.isAwake, let wokeAt else { return false }
@@ -557,6 +560,9 @@ struct ChatView: View {
                     .minimumScaleFactor(0.8)
                 Text("💗 心意 \(bondCount)/\(ChatBondStore.dailyLimit)")
                     .foregroundStyle(PetTheme.mid)
+                    .monospacedDigit()
+                Text("· 周 \(min(WeeklyQuestStore.progress(.chat), weeklyChatTarget))/\(weeklyChatTarget)")
+                    .foregroundStyle(PetTheme.deep.opacity(0.42))
                     .monospacedDigit()
                 Spacer(minLength: 4)
                 if bondCount >= ChatBondStore.dailyLimit {
