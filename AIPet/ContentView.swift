@@ -14,6 +14,11 @@ struct ContentView: View {
     @StateObject private var room = PetRoomModel()
     @State private var care = CareStore.load()
     @State private var showCare = false
+    @State private var activeEvent: PetEvent?
+    @State private var eventDoneToday = JourneyStore.hasEventToday()
+    @State private var newStage: PetStage?
+    @State private var didOfferEvent = false
+    @Environment(\.scenePhase) private var scenePhase
     @State private var isBriefing = false
     @StateObject private var shaker = ShakeDetector()
     @ObservedObject private var voice = PetVoiceSpeaker.shared
@@ -41,7 +46,7 @@ struct ContentView: View {
                     bubble
                     briefingCard
                     crewPicker
-                    statsCard
+                    journeyCard
                     actions
                 }
                 .padding(.horizontal, 20)
@@ -65,9 +70,18 @@ struct ContentView: View {
         }
         .task {
             await bootstrap()
+            eventDoneToday = JourneyStore.hasEventToday()
             if !state.briefing.isFresh {
                 // 打开 App 先安静取数，等用户点刷新或换模式再念
                 await refreshBriefing(speak: false)
+            }
+            if !eventDoneToday {
+                // 等她安顿下来，再让今天的小事发生
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                if !didOfferEvent, activeEvent == nil, !showCare, !showEditor {
+                    didOfferEvent = true
+                    activeEvent = JourneyStore.todaysEvent()
+                }
             }
         }
         .sheet(isPresented: $showEditor) {
@@ -81,7 +95,13 @@ struct ContentView: View {
                     state = PetStore.load()
                     care = CareStore.load()
                     PetDirector.shared.sync(state)
+                    syncStage()
                 }
+        }
+        .sheet(item: $activeEvent) { event in
+            DailyEventSheet(event: event, heroName: state.heroName) { choice in
+                resolveEvent(event, choice)
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .petDidChange)) { _ in
             state = PetStore.load()
@@ -109,11 +129,26 @@ struct ContentView: View {
                 setTempMood(.happy, for: 0.6)
             }
         }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                // 跨过零点再回来时，今日小事要重新对一次日期
+                eventDoneToday = JourneyStore.hasEventToday()
+                state = PetStore.load()
+                care = CareStore.load()
+            }
+        }
         .overlay {
             if showSplash {
                 SplashView()
                     .transition(.opacity)
                     .allowsHitTesting(false)
+            }
+        }
+        .overlay {
+            if let stage = newStage {
+                StageUpView(stage: stage, name: state.heroName) {
+                    withAnimation(.easeOut(duration: 0.2)) { newStage = nil }
+                }
             }
         }
         .task {
@@ -138,7 +173,7 @@ struct ContentView: View {
                             .font(.system(size: 15))
                             .foregroundStyle(PetTheme.mid.opacity(0.5))
                     }
-                    Text("Lv.\(state.hero.level) · \(CareCatalog.title(for: state.hero.affection)) · 经验 \(state.hero.exp)/\(state.hero.expToNext)")
+                    Text("Lv.\(state.hero.level) · 经验 \(state.hero.exp)/\(state.hero.expToNext)")
                         .font(.caption)
                         .foregroundStyle(PetTheme.deep.opacity(0.55))
                 }
@@ -220,7 +255,7 @@ struct ContentView: View {
     }
 
     private var bubble: some View {
-        Text(state.greeting(heroMood))
+        Text(bubbleLine)
             .font(.subheadline)
             .foregroundStyle(PetTheme.deep.opacity(0.8))
             .multilineTextAlignment(.center)
@@ -496,26 +531,23 @@ struct ContentView: View {
 
     // MARK: - 状态
 
-    private var statsCard: some View {
-        VStack(spacing: 14) {
-            StatRow(title: "饱食度", value: state.hero.fullness, tint: .orange)
-            StatRow(title: "亲密度", value: state.hero.affection, tint: .pink)
-            StatRow(title: "清洁度", value: care.clean(state.selectedID), tint: .teal)
-            Divider().opacity(0.4)
-            HStack {
-                Label("累计陪伴 \(state.focusMinutes) 分钟", systemImage: "clock")
-                    .font(.caption)
-                    .foregroundStyle(PetTheme.deep.opacity(0.6))
-                Spacer()
-                Text(state.lineupProfiles.map { $0.name }.joined(separator: " · "))
-                    .font(.system(size: 10))
-                    .foregroundStyle(PetTheme.deep.opacity(0.4))
-            }
+    private var bubbleLine: String {
+        if care.clean(state.selectedID) < 30 {
+            return "身上黏黏的……想洗个澡。"
         }
-        .padding(18)
-        .background(
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(.white.opacity(0.55))
+        return state.greeting(heroMood)
+    }
+
+    private var journeyCard: some View {
+        JourneyCard(
+            state: state,
+            care: care,
+            eventDone: eventDoneToday,
+            onOpenCare: {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                showCare = true
+            },
+            onOpenEvent: { openEvent() }
         )
     }
 
@@ -566,6 +598,53 @@ struct ContentView: View {
         activity = Activity<PetActivityAttributes>.activities.first
         PetDirector.shared.attach(activity)
         PetDirector.shared.sync(latest)
+        syncStage(celebrate: false)
+    }
+
+    /// 今日小事：没做过就打开，做过就把结果再给她看一遍
+    private func openEvent() {
+        if eventDoneToday, let result = JourneyStore.lastEventResult() {
+            showToast(result)
+        } else {
+            activeEvent = JourneyStore.todaysEvent()
+        }
+    }
+
+    private func resolveEvent(_ event: PetEvent, _ choice: PetEventChoice) {
+        state = PetStore.update { current in
+            current.apply(
+                affection: choice.affection,
+                exp: choice.exp,
+                fullness: choice.fullness,
+                id: current.selectedID
+            )
+        }
+        care = CareStore.update { progress in
+            progress.coins = max(0, progress.coins + choice.coins)
+            let id = state.selectedID
+            let clean = progress.clean(id)
+            progress.setClean(id, clean + choice.clean)
+            progress.addDiary("\(event.title)：\(choice.result)")
+        }
+        JourneyStore.markEventDone(choice.result)
+        eventDoneToday = true
+        PetDirector.shared.sync(state)
+        showToast(choice.affection >= 0 ? "她好像更亲近你了" : "她把这件事记下了")
+        syncStage()
+    }
+
+    /// 亲密度跨过阶段线时，给她一个正式的进阶
+    private func syncStage(celebrate: Bool = true) {
+        let id = state.selectedID
+        let index = PetStage.stage(for: state.hero.affection).id
+        let seen = JourneyStore.seenStage(id)
+        JourneyStore.markStage(id, index)
+        guard celebrate, let seen, index > seen else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        SoundPlayer.shared.play("pop")
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
+            newStage = PetStage.stage(for: state.hero.affection)
+        }
     }
 
     /// 投喂 C 位：组件、锁屏、App 内共用这一条路径
@@ -593,6 +672,7 @@ struct ContentView: View {
         } else {
             showToast("好吃！经验 +12")
         }
+        syncStage()
     }
 
     /// 摸摸 C 位：戳她、按按钮、锁屏上点，都走这一条
@@ -634,6 +714,7 @@ struct ContentView: View {
         } else {
             showToast("摸摸头，亲密 +6")
         }
+        syncStage()
     }
 
     /// 玩球：把球丢出去，她会跑去追
@@ -652,6 +733,7 @@ struct ContentView: View {
         } else {
             showToast("球丢出去啦")
         }
+        syncStage()
     }
 
     /// 举高高：拎到半空停一下
@@ -666,6 +748,7 @@ struct ContentView: View {
         PetDirector.shared.react(.wave, prop: .spark, ticks: 4)
         PetDirector.shared.sync(state)
         showToast("举高高——")
+        syncStage()
     }
 
     /// 哄睡：回小窝趴一会儿
@@ -708,6 +791,7 @@ struct ContentView: View {
         } else {
             showToast("抱抱～")
         }
+        syncStage()
     }
 
     /// 一排明牌互动，不用猜手势
@@ -968,8 +1052,7 @@ private struct PetProfileEditor: View {
     }
 }
 
-private struct ActionButton: View {
-    let title: String
+private struct ActionButton: View {    let title: String
     let icon: String
     var highlighted: Bool = false
     let action: () -> Void
@@ -989,35 +1072,6 @@ private struct ActionButton: View {
             .foregroundStyle(highlighted ? .white : PetTheme.deep.opacity(0.85))
         }
         .buttonStyle(.plain)
-    }
-}
-
-private struct StatRow: View {
-    let title: String
-    let value: Int
-    let tint: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack {
-                Text(title)
-                    .font(.caption)
-                    .foregroundStyle(PetTheme.deep.opacity(0.6))
-                Spacer()
-                Text("\(value)")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(PetTheme.deep.opacity(0.8))
-            }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(PetTheme.deep.opacity(0.08))
-                    Capsule()
-                        .fill(tint.gradient)
-                        .frame(width: max(10, geo.size.width * CGFloat(value) / 100))
-                }
-            }
-            .frame(height: 8)
-        }
     }
 }
 

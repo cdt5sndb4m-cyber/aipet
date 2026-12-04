@@ -1,0 +1,223 @@
+import Foundation
+
+// MARK: - 成长阶段
+
+/// 以亲密度为轴的成长阶段。等级（经验）管能力，阶段管关系。
+struct PetStage: Identifiable, Equatable {
+    let id: Int
+    let title: String
+    let caption: String
+    let symbol: String
+    /// 进入这一阶段所需的亲密度
+    let affection: Int
+
+    static let all: [PetStage] = [
+        PetStage(id: 0, title: "初见", caption: "刚认识，还有点拘谨", symbol: "🌱", affection: 0),
+        PetStage(id: 1, title: "眼熟", caption: "开始记住你的作息", symbol: "🍀", affection: 20),
+        PetStage(id: 2, title: "亲近", caption: "会主动凑到你手边", symbol: "🌸", affection: 40),
+        PetStage(id: 3, title: "依赖", caption: "一天不见就会想你", symbol: "💞", affection: 60),
+        PetStage(id: 4, title: "黏人", caption: "走哪跟哪，甩都甩不掉", symbol: "🧸", affection: 80),
+        PetStage(id: 5, title: "灵魂伴侣", caption: "不用说也懂", symbol: "💫", affection: 95)
+    ]
+
+    static func stage(for affection: Int) -> PetStage {
+        all.last { affection >= $0.affection } ?? all[0]
+    }
+
+    /// 下一个还没到的阶段
+    static func next(after affection: Int) -> PetStage? {
+        all.first { $0.affection > affection }
+    }
+}
+
+// MARK: - 每日小事
+
+struct PetEventChoice: Identifiable {
+    let id: String
+    let label: String
+    let result: String
+    var affection: Int = 0
+    var exp: Int = 0
+    var coins: Int = 0
+    var fullness: Int = 0
+    var clean: Int = 0
+}
+
+struct PetEvent: Identifiable {
+    let id: String
+    let title: String
+    let icon: String
+    let text: String
+    let choices: [PetEventChoice]
+}
+
+enum PetEventCatalog {
+    static let all: [PetEvent] = [
+        PetEvent(
+            id: "box",
+            title: "窗台上的纸箱",
+            icon: "📦",
+            text: "快递拆完，纸箱还放在窗边。她围着转了两圈，尾巴似的东西蠢蠢欲动。",
+            choices: [
+                PetEventChoice(id: "give", label: "把纸箱推给她",
+                               result: "她一头钻进去，只露出半张脸，满意得不肯出来。",
+                               affection: 5, exp: 12, clean: -3),
+                PetEventChoice(id: "tidy", label: "把纸箱收起来",
+                               result: "她盯着你叠纸箱的手，安静了三秒，然后扭头走了。",
+                               affection: -2, exp: 4)
+            ]
+        ),
+        PetEvent(
+            id: "night",
+            title: "半夜的脚步声",
+            icon: "🌙",
+            text: "凌晨一点，客厅传来窸窸窣窣的声响。她好像又偷偷起来了。",
+            choices: [
+                PetEventChoice(id: "check", label: "起来看看",
+                               result: "你推开门，她正抱着饼干罐愣住，耳朵都僵了。",
+                               affection: 4, exp: 8, fullness: 8),
+                PetEventChoice(id: "sleep", label: "装睡，假装没听见",
+                               result: "第二天早上，罐子空了，她装作什么都不知道。",
+                               affection: 1, exp: 5, fullness: 6)
+            ]
+        ),
+        PetEvent(
+            id: "milk",
+            title: "打翻的牛奶",
+            icon: "🥛",
+            text: "桌边的牛奶洒了一地。她站在原地，爪子还悬在半空。",
+            choices: [
+                PetEventChoice(id: "care", label: "先看她有没有吓到",
+                               result: "她愣愣地让你检查，小声说没事，然后主动去拿抹布。",
+                               affection: 7, exp: 10, clean: -8),
+                PetEventChoice(id: "clean", label: "招呼她一起收拾",
+                               result: "你们蹲在地上擦了半天，她边擦边偷笑。",
+                               affection: 3, exp: 8, clean: 10)
+            ]
+        ),
+        PetEvent(
+            id: "button",
+            title: "一颗纽扣",
+            icon: "🔘",
+            text: "她在地毯缝里抠出一颗旧纽扣，举到你面前，像献宝。",
+            choices: [
+                PetEventChoice(id: "keep", label: "认真收进抽屉",
+                               result: "她把抽屉看了又看，确认你真的收好了，才满意地走开。",
+                               affection: 5, exp: 8),
+                PetEventChoice(id: "play", label: "笑着给她当玩具",
+                               result: "她滚着纽扣满屋跑，最后一头撞在沙发脚上。",
+                               affection: 2, exp: 6, clean: -5)
+            ]
+        ),
+        PetEvent(
+            id: "rain",
+            title: "下雨的午后",
+            icon: "🌧️",
+            text: "窗外下起雨，她趴在玻璃前，用指尖跟着雨滴走。",
+            choices: [
+                PetEventChoice(id: "watch", label: "陪她看一会儿",
+                               result: "你们谁都没说话。雨声里，她慢慢靠在你肩上。",
+                               affection: 6, exp: 10),
+                PetEventChoice(id: "blanket", label: "给她一条毯子，继续忙",
+                               result: "她裹着毯子睡着了，呼吸声很轻。",
+                               affection: 2, exp: 6)
+            ]
+        ),
+        PetEvent(
+            id: "coin",
+            title: "沙发缝里的硬币",
+            icon: "🪙",
+            text: "沙发缝里摸出一枚硬币，她眼睛一下亮了。",
+            choices: [
+                PetEventChoice(id: "bank", label: "投进她的小猪存钱罐",
+                               result: "硬币落进去叮当一声，她趴在那儿听了半天。",
+                               affection: 3, exp: 5, coins: 15),
+                PetEventChoice(id: "hers", label: "让她自己决定怎么花",
+                               result: "她攥着硬币想了很久，最后买了你爱吃的糖。",
+                               affection: 8, exp: 8)
+            ]
+        ),
+        PetEvent(
+            id: "hungry",
+            title: "半夜饿了",
+            icon: "🍜",
+            text: "她抱着肚子坐在床边，可怜巴巴地看着你。",
+            choices: [
+                PetEventChoice(id: "cook", label: "去厨房煮点热的",
+                               result: "她端着碗，小口小口地喝，眼睛一直弯着。",
+                               affection: 4, exp: 10, fullness: 18),
+                PetEventChoice(id: "wait", label: "哄她再忍一晚",
+                               result: "她乖乖躺回去，翻来覆去很久才睡着。",
+                               affection: -2, exp: 5)
+            ]
+        ),
+        PetEvent(
+            id: "album",
+            title: "手机相册",
+            icon: "📷",
+            text: "她凑过来看你的手机，屏幕上正好是一张她的照片。",
+            choices: [
+                PetEventChoice(id: "show", label: "翻给她看",
+                               result: "她一边说拍得不好看，一边把每张都看完了。",
+                               affection: 6, exp: 8),
+                PetEventChoice(id: "lock", label: "赶紧锁屏",
+                               result: "她哼了一声，转身去玩毛线球了。",
+                               affection: -2, exp: 4)
+            ]
+        )
+    ]
+}
+
+// MARK: - 养成存档（本地轻量记录）
+
+enum JourneyStore {
+    private static let eventDayKey = "pet.event.day"
+    private static let eventResultKey = "pet.event.result"
+    private static let stagePrefix = "pet.stage.seen."
+
+    static func hasEventToday() -> Bool {
+        UserDefaults.standard.string(forKey: eventDayKey) == CareProgress.dayKey()
+    }
+
+    static func lastEventResult() -> String? {
+        guard hasEventToday() else { return nil }
+        return UserDefaults.standard.string(forKey: eventResultKey)
+    }
+
+    static func markEventDone(_ result: String) {
+        UserDefaults.standard.set(CareProgress.dayKey(), forKey: eventDayKey)
+        UserDefaults.standard.set(result, forKey: eventResultKey)
+    }
+
+    /// 按日期固定地挑一件今天的小事，同一天不会变
+    static func todaysEvent(now: Date = .now) -> PetEvent {
+        let calendar = Calendar.current
+        let day = calendar.ordinality(of: .day, in: .year, for: now) ?? 1
+        let month = calendar.component(.month, from: now)
+        let index = abs(day &* 7 &+ month) % PetEventCatalog.all.count
+        return PetEventCatalog.all[index]
+    }
+
+    static func seenStage(_ id: String) -> Int? {
+        UserDefaults.standard.object(forKey: stagePrefix + id) as? Int
+    }
+
+    static func markStage(_ id: String, _ index: Int) {
+        UserDefaults.standard.set(index, forKey: stagePrefix + id)
+    }
+}
+
+// MARK: - 事件结算
+
+extension PetState {
+    /// 一次性结算事件带来的数值变化，统一做上下限保护
+    mutating func apply(affection: Int = 0, exp: Int = 0, fullness: Int = 0, id: String? = nil) {
+        let key = id ?? selectedID
+        var value = characters[key] ?? CharacterState()
+        value.affection = max(0, min(100, value.affection + affection))
+        value.fullness = max(0, min(100, value.fullness + fullness))
+        value.lastInteraction = .now
+        value.gainExp(max(0, exp))
+        characters[key] = value
+    }
+}

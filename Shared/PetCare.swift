@@ -38,14 +38,7 @@ enum CareCatalog {
 
     /// 亲密度称号
     static func title(for affection: Int) -> String {
-        switch affection {
-        case 0..<20: return "初见"
-        case 20..<40: return "眼熟"
-        case 40..<60: return "亲近"
-        case 60..<80: return "依赖"
-        case 80..<95: return "黏人"
-        default: return "灵魂伴侣"
-        }
+        PetStage.stage(for: affection).title
     }
 
     static let achievements: [Achievement] = [

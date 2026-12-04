@@ -895,9 +895,8 @@ struct PetRoomView: View {
 
     private func assetName(id: String, mood: PetMood) -> String {
         guard pixel else {
-            if model.walking, UIImage(named: "\(id)_walk") != nil {
-                return "\(id)_walk"
-            }
+            // 走路仍用当前姿态，靠 leaning + 上下浮动表现步伐；
+            // walk 素材是 6 帧横条，直接塞进单图位置会被压扁，不能在这里用。
             return CharacterCatalog.profile(id)?.asset(for: mood) ?? "\(id)_idle"
         }
         switch mood {
