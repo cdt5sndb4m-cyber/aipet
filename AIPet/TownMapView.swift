@@ -916,6 +916,9 @@ struct TownMapView: View {
     @State private var meCompanion: String?
     @State private var followID: String?
     @State private var followTicks = 0
+    @State private var companyID: String?
+    @State private var companySeconds = 0
+    @State private var companyText: String?
     @AppStorage("town.meHint") private var meHintShown = false
     @AppStorage("town.meX") private var storedMeX = 0.30
     @AppStorage("town.meY") private var storedMeY = 0.42
@@ -1006,7 +1009,45 @@ struct TownMapView: View {
                 .padding(.top, 4)
                 .padding(.bottom, 8)
 
-                if let follow = followID {
+                if let companyID {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "heart.fill")
+                                .font(.system(size: 11, weight: .semibold))
+                            Text("你在陪 \(state.name(of: companyID))")
+                                .font(.system(size: 11.5, weight: .semibold))
+                            Spacer(minLength: 0)
+                            Button {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                endCompany()
+                            } label: {
+                                Text("走")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .foregroundStyle(PetTheme.mid)
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 4)
+                                    .background(Capsule().fill(.white))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        Text("\(state.name(of: companyID))：\(companyText ?? "……")")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.white.opacity(0.92))
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(PetTheme.deep.opacity(0.88))
+                    )
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 120)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .transition(.opacity)
+                } else if let follow = followID {
                     HStack(spacing: 8) {
                         Image(systemName: "figure.walk.motion")
                             .font(.system(size: 11, weight: .semibold))
@@ -1033,45 +1074,68 @@ struct TownMapView: View {
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .transition(.opacity)
                 } else if let meArrival {
-                    HStack(spacing: 8) {
-                        Image(systemName: "figure.walk")
-                            .font(.system(size: 11, weight: .semibold))
-                        Text(meArrival)
-                            .font(.system(size: 11.5, weight: .medium))
-                            .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "figure.walk")
+                                .font(.system(size: 11, weight: .semibold))
+                            Text(meArrival)
+                                .font(.system(size: 11.5, weight: .medium))
+                                .lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
                         if let companion = meCompanion {
-                            Button {
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                chatTarget = AddressTarget(id: companion)
-                            } label: {
-                                Text("说两句")
-                                    .font(.system(size: 10.5, weight: .semibold))
-                                    .foregroundStyle(PetTheme.mid)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 4)
-                                    .background(Capsule().fill(.white))
-                            }
-                            .buttonStyle(.plain)
+                            HStack(spacing: 6) {
+                                Button {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    chatTarget = AddressTarget(id: companion)
+                                } label: {
+                                    Text("说两句")
+                                        .font(.system(size: 10.5, weight: .semibold))
+                                        .foregroundStyle(PetTheme.mid)
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 4)
+                                        .background(Capsule().fill(.white))
+                                }
+                                .buttonStyle(.plain)
 
-                            Button {
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                startFollowing(companion)
-                            } label: {
-                                Text("跟着她")
-                                    .font(.system(size: 10.5, weight: .semibold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 4)
-                                    .background(Capsule().fill(PetTheme.mid))
+                                Button {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    startCompany(companion)
+                                } label: {
+                                    Text("陪她一会儿")
+                                        .font(.system(size: 10.5, weight: .semibold))
+                                        .foregroundStyle(PetTheme.mid)
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 4)
+                                        .background(Capsule().fill(.white))
+                                }
+                                .buttonStyle(.plain)
+
+                                Button {
+                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                    startFollowing(companion)
+                                } label: {
+                                    Text("跟着她")
+                                        .font(.system(size: 10.5, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 4)
+                                        .background(Capsule().fill(PetTheme.mid))
+                                }
+                                .buttonStyle(.plain)
+                                Spacer(minLength: 0)
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                     .foregroundStyle(.white)
                     .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(Capsule().fill(PetTheme.deep.opacity(0.86)))
-                    .padding(.bottom, 128)
+                    .padding(.vertical, 10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(PetTheme.deep.opacity(0.86))
+                    )
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 120)
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .transition(.opacity)
                 }
@@ -1504,6 +1568,50 @@ struct TownMapView: View {
         }
     }
 
+    private func startCompany(_ id: String) {
+        companyID = id
+        companySeconds = 0
+        companyText = TownTogether.line(for: id, tick: 0)
+        followID = id
+        followTicks = 0
+        meCompanion = id
+        followLoop(id)
+        companyLoop(id)
+    }
+
+    private func endCompany() {
+        guard let id = companyID else { return }
+        TownBond.record(id, seconds: companySeconds)
+        let name = state.name(of: id)
+        let secs = companySeconds
+        companyID = nil
+        companyText = nil
+        followID = nil
+        meArrival = secs >= 60 ? "你和\(name)待了 \(secs / 60) 分钟" : "你和\(name)待了 \(secs) 秒"
+    }
+
+    /// 陪着她：她隔一会儿说一句，到点自己散场
+    private func companyLoop(_ id: String) {
+        Task { @MainActor in
+            var tick = 0
+            while true {
+                try? await Task.sleep(nanoseconds: 7_000_000_000)
+                guard companyID == id else { return }
+                tick += 1
+                companySeconds += 7
+                companyText = TownTogether.line(for: id, tick: tick)
+                if companySeconds >= 42 {
+                    TownBond.record(id, seconds: companySeconds)
+                    companyID = nil
+                    companyText = nil
+                    followID = nil
+                    meArrival = "\(state.name(of: id))：\(TownTogether.goodbye(for: id))"
+                    return
+                }
+            }
+        }
+    }
+
     private func startFollowing(_ id: String) {
         followID = id
         followTicks = 0
@@ -1527,7 +1635,17 @@ struct TownMapView: View {
                 if resident.atHome {
                     followID = nil
                     meCompanion = nil
-                    meArrival = "\(state.name(of: id))回家了"
+                    if companyID == id {
+                        TownBond.record(id, seconds: companySeconds)
+                        let secs = companySeconds
+                        companyID = nil
+                        companyText = nil
+                        meArrival = secs >= 60
+                            ? "\(state.name(of: id))回家了，你们一起待了 \(secs / 60) 分钟"
+                            : "\(state.name(of: id))回家了"
+                    } else {
+                        meArrival = "\(state.name(of: id))回家了"
+                    }
                     return
                 }
                 guard let myPoint = me else { return }

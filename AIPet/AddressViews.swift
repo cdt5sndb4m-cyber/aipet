@@ -26,6 +26,7 @@ struct AddressView: View {
             VStack(alignment: .leading, spacing: 14) {
                 header
                 nowPill
+                bondLine
                 if let address { addressCard(address) }
                 if let road { roadCard(road) }
                 dayCard
@@ -140,6 +141,21 @@ struct AddressView: View {
     }
 
     @ViewBuilder
+    @ViewBuilder
+    private var bondLine: some View {
+        if let note = TownBond.note(characterID) {
+            HStack(spacing: 5) {
+                Image(systemName: "heart.fill")
+                    .font(.system(size: 8, weight: .semibold))
+                Text(note)
+                    .font(.system(size: 9.5, weight: .medium))
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(PetTheme.mid.opacity(0.8))
+            .padding(.horizontal, 4)
+        }
+    }
+
     private var nowPill: some View {
         let plan = DayPlanner.plan(for: characterID)
         let hour = Calendar.current.component(.hour, from: .now)
