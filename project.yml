@@ -1,0 +1,61 @@
+name: AIPet
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+
+targets:
+  AIPet:
+    type: application
+    platform: iOS
+    sources:
+      - path: AIPet
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+      - path: Sounds
+        buildPhase: resources
+      - path: Shared
+      - path: Assets.xcassets
+    settings:
+      base:
+        INFOPLIST_FILE: AIPet/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.aipet
+        CODE_SIGN_ENTITLEMENTS: AIPet/AIPet.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1"
+        ENABLE_PREVIEWS: YES
+    dependencies:
+      - target: AIPetWidgets
+        embed: true
+
+  AIPetWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: AIPetWidgets
+        excludes:
+          - "Info.plist"
+          - "*.entitlements"
+      - path: Shared
+      - path: Assets.xcassets
+    settings:
+      base:
+        INFOPLIST_FILE: AIPetWidgets/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.aipet.widgets
+        CODE_SIGN_ENTITLEMENTS: AIPetWidgets/AIPetWidgets.entitlements
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1"
+        ENABLE_PREVIEWS: YES
+        SKIP_INSTALL: YES

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--
+	自用模式：免费 Apple ID 签不出 App Groups，这里留空即可。
+	如果用的是付费账号、想让 App 和小组件共享状态，填成：
+	<key>com.apple.security.application-groups</key>
+	<array><string>group.你的前缀.aipet</string></array>
+	并把 Shared/PetStore.swift 里的 appGroupID 改成同一个值。
+	-->
+</dict>
+</plist>

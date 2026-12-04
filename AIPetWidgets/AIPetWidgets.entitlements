@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--
+	自用模式：免费 Apple ID 签不出 App Groups，这里留空即可。
+	开共享时和主 App 用同一个 group id。
+	-->
+</dict>
+</plist>

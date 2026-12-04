@@ -1,0 +1,73 @@
+name: Build unsigned IPA
+
+# 没有 Mac 也能出包：GitHub 给你一台 macOS 机器编译，产出未签名 IPA，
+# 再用 Windows 上的 Sideloadly 用自己的 Apple ID 签名装进手机。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 自检资源与配置
+        run: python3 tools/check_assets.py
+
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
+
+      - name: 生成 Xcode 工程
+        run: xcodegen generate
+
+      - name: 编译（不签名）
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project AIPet.xcodeproj \
+            -target AIPet \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee build.log
+
+      - name: 收集编译日志
+        if: always()
+        run: |
+          grep -n "error:" build.log | head -60 || true
+
+      - name: 打包成 IPA
+        run: |
+          APP="build/Build/Products/Release-iphoneos/AIPet.app"
+          test -d "$APP" || { echo "没找到 $APP"; ls build/Build/Products || true; exit 1; }
+          test -d "$APP/PlugIns/AIPetWidgets.appex" || echo "警告：组件没有嵌进去"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry AIPet-unsigned.ipa Payload
+          ls -lh AIPet-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AIPet-unsigned-ipa
+          path: AIPet-unsigned.ipa
+          retention-days: 30
+
+      - name: 发布到 Release（免登录下载）
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: AIPet 未签名 IPA #${{ github.run_number }}
+          body: |
+            自动构建的未签名安装包。用 Sideloadly / AltStore 以自己的 Apple ID 重签后安装。
+          files: AIPet-unsigned.ipa
