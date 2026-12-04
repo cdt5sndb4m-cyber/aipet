@@ -8,12 +8,32 @@ struct SocialFeedView: View {
     @ObservedObject private var feed = SocialFeedStore.shared
     @State private var petState = PetStore.load()
     @State private var now = Date()
-
-    private var lineup: [String] {
-        CharacterCatalog.all.filter { !$0.locked }.map(\.id)
-    }
+    @State private var openedChat: SocialEvent?
+    @State private var commentingID: UUID?
+    @State private var commentDrafts: [UUID: String] = [:]
+    @FocusState private var commentFocused: Bool
 
     var body: some View {
+        ZStack {
+            if let event = openedChat {
+                SocialChatPage(event: event) {
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+                        openedChat = nil
+                    }
+                }
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+            } else {
+                feedBody
+                    .transition(.opacity)
+            }
+        }
+        .background(Color(red: 0.968, green: 0.955, blue: 0.945))
+        .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { date in
+            now = date
+        }
+    }
+
+    private var feedBody: some View {
         VStack(spacing: 0) {
             statusBar
             header
@@ -33,10 +53,6 @@ struct SocialFeedView: View {
                 .padding(.horizontal, 14)
                 .padding(.bottom, 24)
             }
-        }
-        .background(Color(red: 0.968, green: 0.955, blue: 0.945))
-        .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { date in
-            now = date
         }
     }
 
@@ -125,28 +141,43 @@ struct SocialFeedView: View {
     }
 
     private func bondCard(_ pair: BondPair) -> some View {
-        HStack(spacing: 5) {
-            HStack(spacing: -7) {
-                avatar(pair.a, size: 24)
-                avatar(pair.b, size: 24)
+        let event = feed.latestEvent(between: pair.a, pair.b)
+        return Button {
+            if let event {
+                openChat(event)
             }
+        } label: {
+            HStack(spacing: 5) {
+                HStack(spacing: -7) {
+                    avatar(pair.a, size: 24)
+                    avatar(pair.b, size: 24)
+                }
 
-            VStack(alignment: .leading, spacing: 1) {
-                Text("\(name(pair.a)) & \(name(pair.b))")
-                    .font(.system(size: 8.5, weight: .semibold))
-                    .foregroundStyle(PetTheme.deep.opacity(0.8))
-                    .lineLimit(1)
-                Text(bondLabel(pair.score))
-                    .font(.system(size: 7))
-                    .foregroundStyle(PetTheme.mid.opacity(0.9))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("\(name(pair.a)) & \(name(pair.b))")
+                        .font(.system(size: 8.5, weight: .semibold))
+                        .foregroundStyle(PetTheme.deep.opacity(0.8))
+                        .lineLimit(1)
+                    Text(bondLabel(pair.score))
+                        .font(.system(size: 7))
+                        .foregroundStyle(PetTheme.mid.opacity(0.9))
+                }
+
+                if event != nil {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 6, weight: .bold))
+                        .foregroundStyle(PetTheme.deep.opacity(0.22))
+                }
             }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 7)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(.white.opacity(0.86))
+            )
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 7)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.white.opacity(0.86))
-        )
+        .buttonStyle(.plain)
+        .disabled(event == nil)
     }
 
     private func eventCard(_ event: SocialEvent) -> some View {
@@ -202,14 +233,58 @@ struct SocialFeedView: View {
                 .lineSpacing(3)
                 .foregroundStyle(PetTheme.deep.opacity(0.88))
 
-            HStack(spacing: 4) {
-                Image(systemName: "heart.fill")
-                    .font(.system(size: 7))
-                    .foregroundStyle(Color(red: 0.85, green: 0.35, blue: 0.40))
+            if !event.likes.isEmpty {
                 Text(likeNames(event.likes))
                     .font(.system(size: 8))
                     .foregroundStyle(PetTheme.deep.opacity(0.48))
                     .lineLimit(1)
+            }
+
+            HStack(spacing: 13) {
+                Button {
+                    feed.toggleLike(eventID: event.id)
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: event.likes.contains("me") ? "heart.fill" : "heart")
+                            .font(.system(size: 8.5, weight: .semibold))
+                        Text(event.likes.contains("me") ? "已赞" : "赞")
+                            .font(.system(size: 8.5, weight: .medium))
+                    }
+                    .foregroundStyle(
+                        event.likes.contains("me")
+                            ? Color(red: 0.85, green: 0.35, blue: 0.40)
+                            : PetTheme.deep.opacity(0.5)
+                    )
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    beginComment(event)
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "bubble.left")
+                            .font(.system(size: 8.5, weight: .semibold))
+                        Text(event.comments.isEmpty ? "评论" : "评论 \(event.comments.count)")
+                            .font(.system(size: 8.5, weight: .medium))
+                    }
+                    .foregroundStyle(PetTheme.deep.opacity(0.5))
+                }
+                .buttonStyle(.plain)
+
+                Spacer(minLength: 0)
+
+                Button {
+                    openChat(event)
+                } label: {
+                    HStack(spacing: 2) {
+                        Text("她们的聊天")
+                            .font(.system(size: 8.5, weight: .semibold))
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 6.5, weight: .bold))
+                    }
+                    .foregroundStyle(PetTheme.mid.opacity(0.9))
+                }
+                .buttonStyle(.plain)
             }
 
             if !event.comments.isEmpty {
@@ -232,6 +307,35 @@ struct SocialFeedView: View {
                         .fill(Color.black.opacity(0.035))
                 )
             }
+
+            if commentingID == event.id {
+                HStack(spacing: 6) {
+                    TextField("说点什么…", text: draftBinding(for: event.id))
+                        .font(.system(size: 9))
+                        .focused($commentFocused)
+                        .submitLabel(.send)
+                        .onSubmit { sendComment(event) }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                        .background(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(.white)
+                        )
+
+                    Button {
+                        sendComment(event)
+                    } label: {
+                        Text("发送")
+                            .font(.system(size: 8.5, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Capsule().fill(PetTheme.mid))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.top, 1)
+            }
         }
         .padding(11)
         .background(
@@ -239,6 +343,38 @@ struct SocialFeedView: View {
                 .fill(.white.opacity(0.9))
                 .shadow(color: .black.opacity(0.035), radius: 8, y: 4)
         )
+    }
+
+    private func openChat(_ event: SocialEvent) {
+        commentFocused = false
+        commentingID = nil
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+            openedChat = event
+        }
+    }
+
+    private func beginComment(_ event: SocialEvent) {
+        withAnimation(.easeOut(duration: 0.18)) {
+            commentingID = event.id
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            commentFocused = true
+        }
+    }
+
+    private func draftBinding(for id: UUID) -> Binding<String> {
+        Binding(
+            get: { commentDrafts[id] ?? "" },
+            set: { commentDrafts[id] = $0 }
+        )
+    }
+
+    private func sendComment(_ event: SocialEvent) {
+        let text = commentDrafts[event.id] ?? ""
+        guard feed.addUserComment(eventID: event.id, text: text) else { return }
+        commentDrafts[event.id] = ""
+        commentingID = nil
+        commentFocused = false
     }
 
     private var emptyState: some View {
@@ -258,7 +394,15 @@ struct SocialFeedView: View {
 
     private func avatar(_ id: String, size: CGFloat) -> some View {
         Group {
-            if let profile = CharacterCatalog.profile(id) {
+            if id == "me" {
+                Circle()
+                    .fill(PetTheme.mid.opacity(0.16))
+                    .overlay(
+                        Text("我")
+                            .font(.system(size: max(7, size * 0.42), weight: .bold))
+                            .foregroundStyle(PetTheme.mid)
+                    )
+            } else if let profile = CharacterCatalog.profile(id) {
                 Image(profile.asset(for: .happy))
                     .resizable()
                     .scaledToFit()
@@ -273,13 +417,17 @@ struct SocialFeedView: View {
     }
 
     private func name(_ id: String) -> String {
-        petState.name(of: id)
+        if id == "me" { return "我" }
+        return petState.name(of: id)
     }
 
     private func likeNames(_ ids: [String]) -> String {
-        let names = ids.filter { lineup.contains($0) }.map { name($0) }
+        let names = ids.map { name($0) }
         guard !names.isEmpty else { return "有人觉得很赞" }
-        return names.joined(separator: "、") + " 觉得很赞"
+        if names.count <= 2 {
+            return names.joined(separator: "、") + " 觉得很赞"
+        }
+        return names.prefix(2).joined(separator: "、") + " 等 \(names.count) 人觉得很赞"
     }
 
     private func bondLabel(_ score: Double) -> String {

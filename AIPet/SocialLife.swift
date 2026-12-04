@@ -180,6 +180,15 @@ struct SocialEvent: Identifiable, Codable, Hashable {
     }
 }
 
+/// 她们俩当时的一段对话。动态只放结果，这里给用户“偷看”过程。
+struct SocialChatLine: Identifiable, Hashable {
+    let id: Int
+    let speakerID: String
+    let text: String
+    let date: Date
+    let isRead: Bool
+}
+
 // MARK: - 关系亲疏
 
 struct BondPair: Identifiable {
@@ -319,6 +328,68 @@ final class SocialFeedStore: ObservableObject {
                 && $0.date <= date
                 && date.timeIntervalSince($0.date) <= seconds
         }
+    }
+
+    func latestEvent(between a: String, _ b: String) -> SocialEvent? {
+        events.first {
+            $0.contains(a) && $0.contains(b) && $0.posterID != $0.partnerID
+        }
+    }
+
+    /// 用户自己点赞；再点一次取消。
+    func toggleLike(eventID: UUID, by id: String = "me") {
+        guard let index = events.firstIndex(where: { $0.id == eventID }) else { return }
+        var event = events[index]
+        if let likeIndex = event.likes.firstIndex(of: id) {
+            event.likes.remove(at: likeIndex)
+        } else {
+            event.likes.append(id)
+        }
+        events[index] = event
+        save()
+    }
+
+    /// 用户留言。留言后会由其中一位接一句。
+    @discardableResult
+    func addUserComment(eventID: UUID, text: String, authorID: String = "me") -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let index = events.firstIndex(where: { $0.id == eventID }) else { return false }
+        var event = events[index]
+        event.comments.append(
+            SocialComment(id: UUID(), authorID: authorID, text: trimmed, date: .now)
+        )
+        events[index] = event
+        save()
+        scheduleReply(to: eventID)
+        return true
+    }
+
+    private func scheduleReply(to eventID: UUID) {
+        Task { @MainActor [weak self] in
+            let delay = UInt64(Double.random(in: 1.3...2.6) * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: delay)
+            guard !Task.isCancelled else { return }
+            self?.appendAutoReply(to: eventID)
+        }
+    }
+
+    private func appendAutoReply(to eventID: UUID) {
+        guard let index = events.firstIndex(where: { $0.id == eventID }) else { return }
+        let event = events[index]
+        let responders = [event.posterID, event.partnerID]
+        guard let responder = responders.randomElement() else { return }
+        var updated = event
+        updated.comments.append(
+            SocialComment(
+                id: UUID(),
+                authorID: responder,
+                text: SocialCommentScript.replyLine(for: responder, event: event),
+                date: .now
+            )
+        )
+        events[index] = updated
+        save()
     }
 
     /// 小镇上的所有人都过日子，不要求她刚好在“出场阵容”里。
@@ -604,6 +675,251 @@ enum SocialCommentScript {
         default:
             return "下次带我。"
         }
+    }
+
+    /// 用户留言后，她们接的一句。不是客服式回复，更像随手回一句。
+    static func replyLine(for id: String, event: SocialEvent) -> String {
+        switch id {
+        case "doubao":
+            return [
+                "你来啦！下次一起！",
+                "看到你评论了，嘿嘿。",
+                "这个真的好玩，下次带你。"
+            ].randomElement() ?? "下次一起！"
+        case "gemini":
+            return [
+                "你也在呀，下次一起嘛。",
+                "猫猫刚刚也在看这条。",
+                "好呀好呀，人多热闹。"
+            ].randomElement() ?? "下次一起嘛。"
+        case "qwen":
+            return [
+                "你也想来？本小姐准了。",
+                "下次记得早点说。",
+                "行，带你一个。"
+            ].randomElement() ?? "行，带你一个。"
+        case "shen":
+            return [
+                "下次一起来吧。",
+                "你也要记得吃饭。",
+                "回来给你带点热的。"
+            ].randomElement() ?? "下次一起来吧。"
+        case "claude":
+            return [
+                "下次可以一起。",
+                "你看到啦。",
+                "那天天气很好。"
+            ].randomElement() ?? "下次可以一起。"
+        case "gpt":
+            return [
+                "已把你加入下次名单。",
+                "收到，下次提前通知你。",
+                "这条记录我看到了。"
+            ].randomElement() ?? "收到。"
+        case "kimi":
+            return [
+                "……你也想去吗。",
+                "下次……一起。",
+                "嗯，看到了。"
+            ].randomElement() ?? "……嗯。"
+        case "glm":
+            return [
+                "下次。",
+                "你也来。",
+                "看到了。"
+            ].randomElement() ?? "下次。"
+        case "grok":
+            return [
+                "行，下次叫你。",
+                "你来我就开车。",
+                "看到了，别太晚。"
+            ].randomElement() ?? "行。"
+        default:
+            return "下次一起。"
+        }
+    }
+}
+
+// MARK: - 她们的聊天记录
+
+enum SocialChatScript {
+    static func conversation(for event: SocialEvent) -> [SocialChatLine] {
+        let exchange = exchangeLines(for: event.kind)
+        var seed: UInt64 = 0
+        withUnsafeBytes(of: event.id.uuid) { bytes in
+            for byte in bytes {
+                seed = seed &* 31 &+ UInt64(byte)
+            }
+        }
+        if seed == 0 { seed = 1 }
+        var rng = SeededGenerator(state: seed)
+
+        let start = event.date.addingTimeInterval(
+            -Double(Int.random(in: 30...42, using: &rng)) * 60
+        )
+        var current = start
+        var lines: [SocialChatLine] = []
+
+        for (index, text) in exchange.enumerated() {
+            if index > 0 {
+                current = current.addingTimeInterval(
+                    Double(Int.random(in: 45...150, using: &rng))
+                )
+            }
+            let speaker = index % 2 == 0 ? event.posterID : event.partnerID
+            lines.append(
+                SocialChatLine(
+                    id: index,
+                    speakerID: speaker,
+                    text: text,
+                    date: current,
+                    isRead: false
+                )
+            )
+        }
+
+        current = current.addingTimeInterval(Double(Int.random(in: 60...140, using: &rng)))
+        lines.append(
+            SocialChatLine(
+                id: lines.count,
+                speakerID: event.partnerID,
+                text: closingLine(for: event.partnerID, kind: event.kind),
+                date: current,
+                isRead: true
+            )
+        )
+        return lines
+    }
+
+    private static func exchangeLines(for kind: SocialEventKind) -> [String] {
+        switch kind {
+        case .walk:
+            return [
+                "你到楼下了吗？",
+                "刚出门，风有点大。",
+                "那你多穿一件。",
+                "知道啦。",
+                "今天走灯塔那边？",
+                "行，我带了水。",
+                "你每次都忘。",
+                "这不是有你。"
+            ]
+        case .snack:
+            return [
+                "夜市开了，鱼丸摊还在。",
+                "你先去占位，我马上到。",
+                "要辣的还是不辣？",
+                "一半一半。",
+                "你怎么这么麻烦。",
+                "那你别吃。",
+                "我全吃。",
+                "给我留两颗！"
+            ]
+        case .shopping:
+            return [
+                "商业街那家店打折。",
+                "你不是说不买了？",
+                "看看又不花钱。",
+                "上次你也这么说。",
+                "这次真的只看。",
+                "行，我陪你。",
+                "试完那件就走。",
+                "你上次也是这句。"
+            ]
+        case .coffee:
+            return [
+                "街角咖啡，靠窗的位置。",
+                "你先点，我十分钟。",
+                "还是美式？",
+                "嗯，你记得。",
+                "书带了吗？",
+                "带了，一页没翻也行。",
+                "那就坐着。",
+                "坐到天黑。"
+            ]
+        case .cooking:
+            return [
+                "晚上来我家吃饭？",
+                "你做什么？",
+                "汤，还有你上次说想吃的。",
+                "我买点水果过去。",
+                "别买太多。",
+                "那我带两个橘子。",
+                "够啦。",
+                "不够，你吃得多。"
+            ]
+        case .game:
+            return [
+                "上线，今晚必须赢一局。",
+                "昨天那局不算。",
+                "明明是你先送的。",
+                "我那是诱敌。",
+                "行，诱敌。",
+                "开语音。",
+                "等我拿耳机。",
+                "快点，匹配到了。"
+            ]
+        case .chat:
+            return [
+                "睡了吗？",
+                "还没，怎么了？",
+                "今天那件事我还在想。",
+                "哪件？",
+                "就下午说的那个。",
+                "哦……我也在想。",
+                "你说她是不是那个意思。",
+                "要不明天问问。"
+            ]
+        case .help:
+            return [
+                "你那边搬完了吗？",
+                "还差一箱。",
+                "我过来。",
+                "不用，挺重的。",
+                "我力气大。",
+                "行吧，谢了。",
+                "搬完请我喝水。",
+                "两瓶。"
+            ]
+        case .sea:
+            return [
+                "堤上风好大。",
+                "你到哪了？",
+                "已经在看船了。",
+                "给我留个位置。",
+                "快点，马上落日。",
+                "看到了。",
+                "今天云很好看。",
+                "嗯，别说话，看一会儿。"
+            ]
+        }
+    }
+
+    private static func closingLine(for id: String, kind: SocialEventKind) -> String {
+        switch id {
+        case "doubao": return "下次还来！我请奶茶！"
+        case "gemini": return "猫猫说它也想去。"
+        case "qwen": return "本小姐今天心情不错。"
+        case "shen": return "回去路上慢点。"
+        case "claude": return "今天很好。"
+        case "gpt": return "本次出行记录完毕。"
+        case "kimi": return "……下次还去吗。"
+        case "glm": return "下次。"
+        case "grok": return "下次我开车。"
+        default: return "下次见。"
+        }
+    }
+}
+
+private struct SeededGenerator: RandomNumberGenerator {
+    var state: UInt64
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
     }
 }
 
