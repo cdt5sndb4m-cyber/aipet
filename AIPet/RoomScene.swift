@@ -30,6 +30,8 @@ struct RoomPalette {
     let wallStripe: Color
     let crown: Color
     let baseboard: Color
+    let wainscot: Color
+    let wainscotLine: Color
     let floorTop: Color
     let floorBottom: Color
     let planks: [Color]
@@ -61,6 +63,8 @@ struct RoomPalette {
         wallStripe: Color.white.opacity(0.22),
         crown: Color(red: 1.0, green: 0.992, blue: 0.976),
         baseboard: Color(red: 0.988, green: 0.972, blue: 0.949),
+        wainscot: Color(red: 0.929, green: 0.867, blue: 0.788),
+        wainscotLine: Color.white.opacity(0.52),
         floorTop: Color(red: 0.867, green: 0.753, blue: 0.627),
         floorBottom: Color(red: 0.804, green: 0.671, blue: 0.533),
         planks: [
@@ -97,6 +101,8 @@ struct RoomPalette {
         wallStripe: Color.white.opacity(0.045),
         crown: Color(red: 0.216, green: 0.243, blue: 0.373),
         baseboard: Color(red: 0.220, green: 0.243, blue: 0.365),
+        wainscot: Color(red: 0.125, green: 0.149, blue: 0.247),
+        wainscotLine: Color.white.opacity(0.10),
         floorTop: Color(red: 0.243, green: 0.200, blue: 0.200),
         floorBottom: Color(red: 0.165, green: 0.133, blue: 0.141),
         planks: [
@@ -143,16 +149,19 @@ struct RoomBackdrop: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             wall
+            wainscot
             floor
             baseboard
             window
             shelf
             wallArt
             clock
+            pendant
             rug
             bed
             plant
             lighting
+            grain
         }
         .frame(width: layout.w, height: layout.h, alignment: .topLeading)
     }
@@ -243,6 +252,98 @@ struct RoomBackdrop: View {
         }
         .frame(width: layout.w, height: 18, alignment: .top)
         .offset(y: layout.floorY - 9)
+    }
+
+    private var wainscot: some View {
+        Canvas { context, size in
+            let top = size.height - 52
+            context.fill(
+                Path(CGRect(x: 0, y: top, width: size.width, height: size.height - top)),
+                with: .color(p.wainscot)
+            )
+
+            // 横向压条 + 下沿阴影，给下半墙一个真实厚度
+            context.fill(
+                Path(CGRect(x: 0, y: top, width: size.width, height: 3)),
+                with: .color(p.trim)
+            )
+            context.fill(
+                Path(CGRect(x: 0, y: top + 3, width: size.width, height: 1.2)),
+                with: .color(Color.black.opacity(isNight ? 0.28 : 0.10))
+            )
+
+            // 竖向分格：间距按 42pt 走，靠近墙角的格子自然被窗和书架挡住
+            var x: CGFloat = 16
+            while x < size.width {
+                context.fill(
+                    Path(CGRect(x: x, y: top + 8, width: 1, height: size.height - top - 18)),
+                    with: .color(p.wainscotLine)
+                )
+                context.fill(
+                    Path(CGRect(x: x + 1, y: top + 8, width: 1, height: size.height - top - 18)),
+                    with: .color(Color.black.opacity(isNight ? 0.10 : 0.035))
+                )
+                x += 42
+            }
+        }
+        .frame(width: layout.w, height: layout.floorY)
+        .allowsHitTesting(false)
+    }
+
+    private var pendant: some View {
+        let x = layout.w - 96
+        return ZStack(alignment: .top) {
+            Rectangle()
+                .fill(p.woodDark.opacity(isNight ? 0.8 : 0.55))
+                .frame(width: 1.4, height: 27)
+
+            LampShade()
+                .fill(
+                    LinearGradient(
+                        colors: [p.trim, p.wood.opacity(isNight ? 0.72 : 0.55)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(width: 34, height: 18)
+                .offset(y: 27)
+
+            Ellipse()
+                .fill(isNight ? p.warm.opacity(0.95) : p.trim.opacity(0.9))
+                .frame(width: 6, height: 5)
+                .offset(y: 44)
+                .shadow(color: p.warm.opacity(isNight ? 0.7 : 0.16), radius: isNight ? 13 : 5)
+        }
+        .frame(width: 40, height: 50, alignment: .top)
+        .position(x: x, y: 25)
+        .allowsHitTesting(false)
+    }
+
+    private var grain: some View {
+        Canvas { context, size in
+            var seed: UInt64 = 0x9E3779B97F4A7C15
+            func next() -> CGFloat {
+                seed = seed &* 6364136223846793005 &+ 1442695040888963407
+                return CGFloat((seed >> 33) & 0xFFFF) / 65535
+            }
+
+            for _ in 0..<520 {
+                let x = next() * size.width
+                let y = next() * size.height
+                let radius = 0.35 + next() * 0.9
+                let dark = next() > 0.42
+                context.fill(
+                    Path(ellipseIn: CGRect(x: x, y: y, width: radius, height: radius)),
+                    with: .color(
+                        dark
+                            ? Color.black.opacity(isNight ? 0.035 : 0.028)
+                            : Color.white.opacity(isNight ? 0.020 : 0.055)
+                    )
+                )
+            }
+        }
+        .frame(width: layout.w, height: layout.h)
+        .allowsHitTesting(false)
     }
 
     private var window: some View {
@@ -1019,6 +1120,20 @@ private struct RoomBed: View {
                 .rotationEffect(.degrees(-12))
         }
         .frame(width: width, height: height + 10, alignment: .bottom)
+    }
+}
+
+// MARK: - 吊灯罩
+
+private struct LampShade: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.width * 0.18, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.width * 0.82, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        path.closeSubpath()
+        return path
     }
 }
 
