@@ -122,8 +122,8 @@ enum WeeklyQuestCatalog {
     static let all: [WeeklyQuest] = [
         WeeklyQuest(id: "w_task", title: "完成 8 个今日任务", icon: "📋",
                     target: 8, reward: 80, kind: .task),
-        WeeklyQuest(id: "w_checkin", title: "本周签到 3 天", icon: "📅",
-                    target: 3, reward: 60, kind: .checkin),
+        WeeklyQuest(id: "w_checkin", title: "本周签到 2 天", icon: "📅",
+                    target: 2, reward: 50, kind: .checkin),
         WeeklyQuest(id: "w_wish", title: "实现 2 个心愿", icon: "🎁",
                     target: 2, reward: 100, kind: .wish)
     ]
