@@ -33,6 +33,8 @@ final class PetRoomModel: ObservableObject {
     }
     @Published var sleeping = false
     @Published var isNight = false
+    /// 傍晚：外面天还没黑透，但屋里该有点暖光了
+    @Published var isEvening = false
 
     // 同伴：位置、朝向、临时表情、是否在挪动
     @Published var partnerX: [String: CGFloat] = [:]
@@ -303,14 +305,38 @@ final class PetRoomModel: ObservableObject {
 
     func endDrag() {
         withAnimation(.spring(response: 0.35, dampingFraction: 0.45)) { lift = 0 }
-        begin { [weak self] in
+        let drop = x
+        Task { @MainActor [weak self] in
             guard let self else { return }
-            guard await self.pause(0.18) else { return }
-            self.burst("💫")
-            withAnimation(.easeInOut(duration: 0.18)) { self.moodOverride = .happy }
-            self.status = "被放下来了"
-            guard await self.hop(times: 1) else { return }
-            _ = await self.pause(0.8)
+            try? await Task.sleep(nanoseconds: 240_000_000)
+            guard !Task.isCancelled else { return }
+
+            // 放到家具旁边就顺便做那件事，不用再点一次
+            if abs(drop - self.cushionX) < 0.07 {
+                self.burst("💤")
+                self.sleep()
+                return
+            }
+            if drop < 0.28 {
+                self.burst("🌤")
+                self.lookOutside(weather: nil, temperature: nil)
+                return
+            }
+            if drop > 0.82 {
+                self.burst("📖")
+                self.readBook()
+                return
+            }
+
+            self.begin { [weak self] in
+                guard let self else { return }
+                guard await self.pause(0.18) else { return }
+                self.burst("💫")
+                withAnimation(.easeInOut(duration: 0.18)) { self.moodOverride = .happy }
+                self.status = "被放下来了"
+                guard await self.hop(times: 1) else { return }
+                _ = await self.pause(0.8)
+            }
         }
     }
 
@@ -486,6 +512,7 @@ final class PetRoomModel: ObservableObject {
 
     private func tickClock() {
         let now = Calendar.current.component(.hour, from: Date())
+        updateNight()
         guard now != hour else { return }
         hour = now
         announceHour(now)
@@ -575,7 +602,9 @@ final class PetRoomModel: ObservableObject {
         }
 
         if Int.random(in: 0..<10) < 5 {
-            let target = freeSpot(near: CGFloat.random(in: 0.05...0.95), for: id)
+            let picked = freeSpot(near: CGFloat.random(in: 0.05...0.95), for: id)
+            // 直线走会穿过主位/同伴时就换个落点，别从人家身上穿过去
+            let target = freeSpot(near: avoidCrossing(from: from, to: picked, for: id), for: id)
             guard abs(target - from) > 0.04 else { return }
             partnerMoving.insert(id)
             partnerFacing[id] = target > from ? 1 : -1
@@ -596,6 +625,21 @@ final class PetRoomModel: ObservableObject {
             try? await Task.sleep(nanoseconds: 1_200_000_000)
             withAnimation(.easeInOut(duration: 0.2)) { partnerMood[id] = nil }
         }
+    }
+
+    /// 如果这段路会从主位或另一个同伴身上穿过去，就把落点挪到出发点这一侧
+    private func avoidCrossing(from: CGFloat, to target: CGFloat, for id: String) -> CGFloat {
+        let heroGap = heroHalf + partnerHalf + 0.015
+        if (from - x) * (target - x) < 0, abs(from - x) > heroGap {
+            return x + (from > x ? heroGap : -heroGap)
+        }
+        for (other, px) in partnerX where other != id {
+            let gap = partnerHalf * 2 + 0.015
+            if (from - px) * (target - px) < 0, abs(from - px) > gap {
+                return px + (from > px ? gap : -gap)
+            }
+        }
+        return target
     }
 
     /// 给同伴找一个不和主角、其他同伴重叠的落点
@@ -802,6 +846,7 @@ final class PetRoomModel: ObservableObject {
     private func updateNight() {
         let hour = Calendar.current.component(.hour, from: .now)
         isNight = hour >= 22 || hour < 6
+        isEvening = hour >= 17 && hour < 22
     }
 }
 
@@ -858,6 +903,20 @@ struct PetRoomView: View {
                 hero(layout)
                 prop(layout)
                 reaction(layout)
+            }
+            .overlay {
+                if model.isEvening {
+                    LinearGradient(
+                        colors: [
+                            Color(red: 1.0, green: 0.66, blue: 0.38).opacity(0.13),
+                            Color(red: 0.62, green: 0.40, blue: 0.52).opacity(0.07)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+                }
             }
             .overlay(alignment: .topLeading) { statusChip.allowsHitTesting(false) }
             .overlay(alignment: .bottomTrailing) { hint.allowsHitTesting(false) }
