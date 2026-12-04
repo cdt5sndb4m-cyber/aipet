@@ -232,6 +232,37 @@ enum PetEventCatalog {
     ]
 }
 
+// MARK: - 聊天心意
+
+/// 每天和她说几句话，也能攒一点心意；最多 3 点，避免聊天刷亲密度。
+enum ChatBondStore {
+    static let dailyLimit = 3
+    private static let dayKey = "pet.chat.day"
+    private static let countKey = "pet.chat.count"
+
+    static func count(now: Date = .now) -> Int {
+        guard UserDefaults.standard.string(forKey: dayKey) == CareProgress.dayKey(now) else { return 0 }
+        return min(dailyLimit, UserDefaults.standard.integer(forKey: countKey))
+    }
+
+    static func remaining(now: Date = .now) -> Int {
+        max(0, dailyLimit - count(now: now))
+    }
+
+    /// 记录一条发出的消息，返回今天累计发了几条。
+    @discardableResult
+    static func record(now: Date = .now) -> Int {
+        let day = CareProgress.dayKey(now)
+        var count = UserDefaults.standard.string(forKey: dayKey) == day
+            ? UserDefaults.standard.integer(forKey: countKey)
+            : 0
+        count += 1
+        UserDefaults.standard.set(day, forKey: dayKey)
+        UserDefaults.standard.set(count, forKey: countKey)
+        return count
+    }
+}
+
 // MARK: - 养成存档（本地轻量记录）
 
 enum JourneyStore {

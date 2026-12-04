@@ -77,6 +77,13 @@ final class ChatViewModel: ObservableObject {
             let user = ChatMessage(role: "user", text: text)
             store.append(user, for: characterID)
             messages = store.messages(for: characterID)
+
+            let bondCount = ChatBondStore.record()
+            if bondCount <= ChatBondStore.dailyLimit {
+                _ = PetStore.update { current in
+                    current.apply(affection: 1, exp: 2, id: characterID)
+                }
+            }
         }
 
         streamingText = ""
@@ -196,6 +203,7 @@ struct ChatView: View {
     @State private var showClearConfirm = false
     @State private var showGroup = false
     @State private var petState = PetStore.load()
+    @State private var bondCount = ChatBondStore.count()
     @State private var now = Date()
     /// 她本来睡着，被这条消息吵醒的时间点
     @State private var wokeAt: Date?
@@ -246,6 +254,8 @@ struct ChatView: View {
             }
             .onChange(of: vm.messages.count) { _, _ in
                 ChatStore.shared.markRead(characterID)
+                petState = PetStore.load()
+                bondCount = ChatBondStore.count()
             }
             .onChange(of: store.sessions[characterID]?.count) { _, _ in
                 vm.reload()
@@ -527,38 +537,55 @@ struct ChatView: View {
     // MARK: 输入栏
 
     private var inputBar: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            TextField(
-                currentMoment.isAwake ? "和\(heroName)说点什么…" : "她睡着了，发消息会吵醒她…",
-                text: $vm.draft,
-                axis: .vertical
-            )
-                .lineLimit(1...4)
-                .font(.system(size: 15))
-                .padding(.horizontal, 13)
-                .padding(.vertical, 9)
-                .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(Color.white.opacity(0.95))
-                )
-
-            Button {
-                if vm.isStreaming {
-                    vm.stop()
-                } else {
-                    send()
+        VStack(spacing: 0) {
+            HStack(spacing: 4) {
+                Text("💗 今日聊天心意")
+                Text("\(bondCount)/\(ChatBondStore.dailyLimit)")
+                    .foregroundStyle(PetTheme.mid)
+                    .monospacedDigit()
+                Spacer(minLength: 4)
+                if bondCount >= ChatBondStore.dailyLimit {
+                    Text("今天聊够了，明天继续")
                 }
-            } label: {
-                Image(systemName: vm.isStreaming ? "stop.circle.fill" : "arrow.up.circle.fill")
-                    .font(.system(size: 31))
-                    .foregroundStyle(canSend || vm.isStreaming ? PetTheme.mid : PetTheme.mid.opacity(0.28))
             }
-            .buttonStyle(.plain)
-            .disabled(!vm.isStreaming && !canSend)
+            .font(.system(size: 8, weight: .medium))
+            .foregroundStyle(PetTheme.deep.opacity(0.4))
+            .padding(.horizontal, 16)
+            .padding(.top, 6)
+
+            HStack(alignment: .bottom, spacing: 8) {
+                TextField(
+                    currentMoment.isAwake ? "和\(heroName)说点什么…" : "她睡着了，发消息会吵醒她…",
+                    text: $vm.draft,
+                    axis: .vertical
+                )
+                    .lineLimit(1...4)
+                    .font(.system(size: 15))
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 9)
+                    .background(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(Color.white.opacity(0.95))
+                    )
+
+                Button {
+                    if vm.isStreaming {
+                        vm.stop()
+                    } else {
+                        send()
+                    }
+                } label: {
+                    Image(systemName: vm.isStreaming ? "stop.circle.fill" : "arrow.up.circle.fill")
+                        .font(.system(size: 31))
+                        .foregroundStyle(canSend || vm.isStreaming ? PetTheme.mid : PetTheme.mid.opacity(0.28))
+                }
+                .buttonStyle(.plain)
+                .disabled(!vm.isStreaming && !canSend)
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 6)
+            .padding(.bottom, 8)
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 8)
-        .padding(.bottom, 8)
         .background(.ultraThinMaterial)
     }
 
