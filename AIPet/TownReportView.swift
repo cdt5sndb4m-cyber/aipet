@@ -4,6 +4,8 @@ import SwiftUI
 
 struct TownReportCard: View {
     let day: TownReportDay?
+    var pending: Int = 0
+    var onCollect: () -> Void = {}
     var onClose: () -> Void
 
     var body: some View {
@@ -27,11 +29,12 @@ struct TownReportCard: View {
                         ForEach(day.groups) { group in
                             groupCard(title: group.title, events: group.events)
                         }
-                        if day.revenue > 0 {
-                            revenueCard(day)
-                        }
                     } else {
                         emptyCard
+                    }
+
+                    if pending > 0 || (day?.revenue ?? 0) > 0 {
+                        revenueCard(day)
                     }
 
                     Button {
@@ -113,18 +116,41 @@ struct TownReportCard: View {
         )
     }
 
-    private func revenueCard(_ day: TownReportDay) -> some View {
+    private func revenueCard(_ day: TownReportDay?) -> some View {
         HStack(spacing: 8) {
             Text("🪙").font(.system(size: 15))
             VStack(alignment: .leading, spacing: 2) {
-                Text("店里昨天进账 \(day.revenue) 金币")
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(PetTheme.deep)
-                Text("已经记在小镇账本上")
-                    .font(.system(size: 9.5))
-                    .foregroundStyle(PetTheme.deep.opacity(0.45))
+                if pending > 0 {
+                    Text("店里的营业额 \(pending) 金币还没收")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(PetTheme.deep)
+                    Text("点右边收下，直接进钱包")
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(PetTheme.deep.opacity(0.45))
+                } else {
+                    Text("今天店里进账 \(day?.revenue ?? 0) 金币")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(PetTheme.deep)
+                    Text("已经收进钱包")
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(PetTheme.deep.opacity(0.45))
+                }
             }
             Spacer()
+            if pending > 0 {
+                Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    onCollect()
+                } label: {
+                    Text("收下")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
+                        .background(Capsule().fill(PetTheme.mid))
+                }
+                .buttonStyle(.plain)
+            }
         }
         .padding(13)
         .background(
