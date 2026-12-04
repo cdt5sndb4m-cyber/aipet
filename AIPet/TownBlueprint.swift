@@ -89,12 +89,12 @@ enum TownBlueprintCatalog {
         template: .bay,
         plots: TownPlotCatalog.defaults,
         zones: [
-            CGRect(x: 0.24, y: 0.37, width: 0.10, height: 0.07),
+            CGRect(x: 0.275, y: 0.400, width: 0.100, height: 0.070),
             CGRect(x: 0.38, y: 0.47, width: 0.17, height: 0.06),
             CGRect(x: 0.66, y: 0.42, width: 0.11, height: 0.05),
             CGRect(x: 0.07, y: 0.38, width: 0.10, height: 0.08),
             CGRect(x: 0.14, y: 0.81, width: 0.16, height: 0.06),
-            CGRect(x: 0.56, y: 0.75, width: 0.14, height: 0.09)
+            CGRect(x: 0.625, y: 0.715, width: 0.135, height: 0.100)
         ],
         zoneNames: ["老城广场", "海边栈道", "码头", "住宅区", "大学城", "海滨新城"],
         areas: [
@@ -108,13 +108,13 @@ enum TownBlueprintCatalog {
             TownAreaLabel(id: "new", text: "海滨新城", color: Color(red: 0.38, green: 0.47, blue: 0.55), x: 0.735, y: 0.770)
         ],
         pins: [
-            TownPinLabel(id: "lighthouse", emoji: "🗼", text: "灯塔", x: 0.800, y: 0.335),
+            TownPinLabel(id: "lighthouse", emoji: "🗼", text: "灯塔", x: 0.860, y: 0.372),
             TownPinLabel(id: "harbor", emoji: "⛵️", text: "码头", x: 0.705, y: 0.438),
-            TownPinLabel(id: "plaza", emoji: "⛲️", text: "广场", x: 0.285, y: 0.408),
-            TownPinLabel(id: "track", emoji: "🏃", text: "操场", x: 0.175, y: 0.838),
+            TownPinLabel(id: "plaza", emoji: "⛲️", text: "广场", x: 0.322, y: 0.442),
+            TownPinLabel(id: "track", emoji: "🏃", text: "操场", x: 0.205, y: 0.862),
             TownPinLabel(id: "library", emoji: "📖", text: "图书馆", x: 0.065, y: 0.785),
-            TownPinLabel(id: "metro", emoji: "🚇", text: "地铁 1 号线", x: 0.462, y: 0.735),
-            TownPinLabel(id: "bus", emoji: "🚌", text: "37 路", x: 0.545, y: 0.480)
+            TownPinLabel(id: "metro", emoji: "🚇", text: "地铁 1 号线", x: 0.422, y: 0.752),
+            TownPinLabel(id: "bus", emoji: "🚌", text: "37 路", x: 0.500, y: 0.445)
         ],
         homePins: [
             TownHomePin(id: "shen", x: 0.390, y: 0.520),
