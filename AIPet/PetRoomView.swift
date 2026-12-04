@@ -395,10 +395,14 @@ final class PetRoomModel: ObservableObject {
                 await dozeOff()
             } else if roll < 74 {
                 await greet()
-            } else if roll < 84 {
+            } else if roll < 80 {
                 await readAlone()
-            } else if roll < 92 {
+            } else if roll < 86 {
                 await watchView()
+            } else if roll < 92 {
+                await balconyMoment()
+            } else if roll < 96 {
+                await sofaMoment()
             } else {
                 await wander(fast: true)
             }
@@ -477,6 +481,32 @@ final class PetRoomModel: ObservableObject {
         status = "在看窗外"
         burst("🌤")
         guard await pause(4.0) else { return }
+        status = "在发呆"
+    }
+
+    /// 自己溜达到阳台吹吹风
+    private func balconyMoment() async {
+        status = "去阳台"
+        guard await walk(to: 0.43, fast: false) else { return }
+        facing = 1
+        status = "在阳台吹风"
+        burst("🪴")
+        withAnimation(.easeInOut(duration: 0.2)) { prop = .spark }
+        guard await pause(3.2) else { return }
+        withAnimation(.easeInOut(duration: 0.2)) { prop = .none }
+        status = "在发呆"
+    }
+
+    /// 自己窝到沙发上歇一会儿
+    private func sofaMoment() async {
+        status = "去沙发"
+        guard await walk(to: 0.62, fast: false) else { return }
+        facing = 1
+        status = "窝在沙发上"
+        burst("🛋")
+        withAnimation(.easeInOut(duration: 0.2)) { prop = .heart }
+        guard await pause(3.4) else { return }
+        withAnimation(.easeInOut(duration: 0.2)) { prop = .none }
         status = "在发呆"
     }
 
@@ -594,6 +624,52 @@ final class PetRoomModel: ObservableObject {
             }
             self.burst("🪴")
             guard await self.pause(4.2) else { return }
+            withAnimation(.easeInOut(duration: 0.2)) {
+                self.prop = .none
+                self.moodOverride = nil
+            }
+            self.status = "在发呆"
+        }
+    }
+
+    /// 点沙发：窝在沙发上休息一会儿
+    func sofaTime() {
+        begin { [weak self] in
+            guard let self else { return }
+            self.status = "去沙发"
+            self.say(["窝一会儿。", "今天想赖在沙发上。"].randomElement() ?? "休息一下。")
+            guard await self.walk(to: 0.62, fast: false) else { return }
+            self.facing = 1
+            self.status = "窝在沙发上"
+            withAnimation(.easeInOut(duration: 0.2)) {
+                self.moodOverride = .happy
+                self.prop = .heart
+            }
+            self.burst("🛋")
+            guard await self.pause(4.0) else { return }
+            withAnimation(.easeInOut(duration: 0.2)) {
+                self.prop = .none
+                self.moodOverride = nil
+            }
+            self.status = "在发呆"
+        }
+    }
+
+    /// 点电视：走到电视前看一会儿
+    func watchTV() {
+        begin { [weak self] in
+            guard let self else { return }
+            self.status = "去看电视"
+            self.say("看看今天有什么节目。")
+            guard await self.walk(to: 0.74, fast: false) else { return }
+            self.facing = 1
+            self.status = "在看电视"
+            withAnimation(.easeInOut(duration: 0.2)) {
+                self.moodOverride = .happy
+                self.prop = .spark
+            }
+            self.burst("📺")
+            guard await self.pause(4.6) else { return }
             withAnimation(.easeInOut(duration: 0.2)) {
                 self.prop = .none
                 self.moodOverride = nil
@@ -1100,6 +1176,8 @@ struct PetRoomView: View {
             balconyTap(layout)
             shelfTap(layout)
             clockTap(layout)
+            sofaTap(layout)
+            tvTap(layout)
             diningTap(layout)
             deskTap(layout)
             entryTap(layout)
@@ -1226,6 +1304,30 @@ struct PetRoomView: View {
             .contentShape(Rectangle())
             .onTapGesture { model.chime(); onRoomMoment("挂钟") }
             .position(x: l.w * 0.65, y: l.floorY - 250)
+    }
+
+    /// 点沙发：窝一会儿
+    private func sofaTap(_ l: RoomLayout) -> some View {
+        Color.clear
+            .frame(width: 108, height: 72)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                model.sofaTime()
+                onRoomMoment("沙发")
+            }
+            .position(x: l.w * 0.62, y: l.standY - 12)
+    }
+
+    /// 点电视：站到电视前看一会儿
+    private func tvTap(_ l: RoomLayout) -> some View {
+        Color.clear
+            .frame(width: 46, height: 42)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                model.watchTV()
+                onRoomMoment("电视")
+            }
+            .position(x: l.w * 0.82, y: l.floorY - 195)
     }
 
     /// 点餐桌：坐下来吃一点
