@@ -59,3 +59,13 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         ENABLE_PREVIEWS: YES
         SKIP_INSTALL: YES
+
+schemes:
+  AIPet:
+    build:
+      targets:
+        AIPet: all
+    run:
+      config: Debug
+    archive:
+      config: Release

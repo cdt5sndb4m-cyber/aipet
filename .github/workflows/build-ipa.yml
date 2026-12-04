@@ -32,7 +32,7 @@ jobs:
           set -o pipefail
           xcodebuild \
             -project AIPet.xcodeproj \
-            -target AIPet \
+            -scheme AIPet \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
