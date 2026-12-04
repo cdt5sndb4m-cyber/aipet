@@ -235,7 +235,14 @@ final class TownMapModel: ObservableObject {
         syncResidents(ids: ids)
         news = sim.events.last?.text ?? "\(blueprint.name)的一天开始了"
         if !residents.isEmpty, residents.allSatisfy({ $0.atHome }) {
-            news = "夜深了，大家都回家了，镇上只剩路灯亮着"
+            let hour = Calendar.current.component(.hour, from: .now)
+            if hour >= 22 || hour < 5 {
+                news = "夜深了，大家都回家了，镇上只剩路灯亮着"
+            } else if hour < 8 {
+                news = "天刚亮，镇上还没什么人，海面上一层薄雾"
+            } else {
+                news = "这个点大家都待在家里，窗户透出一点光"
+            }
         }
         prepareReport()
 
