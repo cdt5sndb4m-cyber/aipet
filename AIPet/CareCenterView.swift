@@ -106,10 +106,15 @@ struct CareCenterView: View {
     // MARK: - 商店
 
     private var shop: some View {
-        VStack(spacing: 12) {
-            sectionHeader("给她买点什么", subtitle: "食物当顿吃，玩具当场玩，香皂立刻洗")
+        let wishItem = CareWishStore.isDone(for: pet.selectedID)
+            ? nil
+            : CareWishStore.wish(for: pet.selectedID)
+
+        return VStack(spacing: 12) {
+            sectionHeader("给她买点什么", subtitle: "食物当顿吃，玩具当场玩；带「心愿」标的买给她有额外金币")
 
             ForEach(CareCatalog.items) { item in
+                let wished = wishItem?.id == item.id
                 HStack(spacing: 12) {
                     Text(item.emoji)
                         .font(.system(size: 26))
@@ -117,9 +122,12 @@ struct CareCenterView: View {
                         .background(Circle().fill(.white.opacity(0.9)))
 
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(item.name)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(PetTheme.deep)
+                        HStack(spacing: 5) {
+                            Text(item.name)
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(PetTheme.deep)
+                            if wished { chip("心愿", .orange) }
+                        }
                         Text(item.desc)
                             .font(.system(size: 10))
                             .foregroundStyle(PetTheme.deep.opacity(0.45))
@@ -150,6 +158,10 @@ struct CareCenterView: View {
                 .background(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .fill(.white.opacity(0.6))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .stroke(wished ? PetTheme.mid.opacity(0.5) : .clear, lineWidth: 1.2)
                 )
             }
         }
@@ -491,9 +503,26 @@ struct CareCenterView: View {
             progress.addDiary("给\(pet.heroName)洗了个澡")
         }
 
+        var wishDone = false
+        if CareWishStore.complete(itemID: item.id, for: hero) {
+            progress.coins += CareWishStore.rewardCoins
+            pet = PetStore.update { s in
+                s.apply(affection: CareWishStore.rewardAffection,
+                        exp: CareWishStore.rewardExp,
+                        id: hero)
+            }
+            progress.addDiary("实现了\(pet.heroName)今天的心愿：\(item.name)")
+            wishDone = true
+        }
+
         if pet.hero.level > beforeLevel {
-            show("升级啦！Lv.\(pet.hero.level)")
             progress.coins += 20
+        }
+        if wishDone {
+            let levelUp = pet.hero.level > beforeLevel ? "，升到 Lv.\(pet.hero.level)" : ""
+            show("心愿达成！+\(CareWishStore.rewardCoins) 金币\(levelUp)")
+        } else if pet.hero.level > beforeLevel {
+            show("升级啦！Lv.\(pet.hero.level)")
         } else {
             show("\(item.emoji) \(item.name) 用掉了")
         }

@@ -248,3 +248,63 @@ enum CareStore {
         return value
     }
 }
+
+// MARK: - 每日心愿
+
+/// 每天她想要一件小东西：买给她，除了东西本身的效果，还能拿到金币和亲密奖励。
+/// 状态按角色分开存在 UserDefaults 里，跨天自动换新，也在旧存档上零迁移。
+enum CareWishStore {
+    static let rewardCoins = 30
+    static let rewardAffection = 6
+    static let rewardExp = 12
+
+    private static func key(_ suffix: String, _ id: String) -> String {
+        "pet.wish.\(id).\(suffix)"
+    }
+
+    /// 香皂是清洁用品，不算“想要”
+    private static var pool: [CareItem] {
+        CareCatalog.items.filter { $0.kind != .soap }
+    }
+
+    static func line(for item: CareItem) -> String {
+        item.kind == .food ? "今天想吃\(item.name)" : "今天想玩\(item.name)"
+    }
+
+    static func wish(for id: String, now: Date = .now) -> CareItem {
+        let day = CareProgress.dayKey(now)
+        let dayKey = key("day", id)
+        let itemKey = key("item", id)
+
+        if UserDefaults.standard.string(forKey: dayKey) == day,
+           let stored = UserDefaults.standard.string(forKey: itemKey),
+           let item = pool.first(where: { $0.id == stored }) {
+            return item
+        }
+
+        let ordinal = Calendar.current.ordinality(of: .day, in: .year, for: now) ?? 1
+        let seed = ordinal &* 17 &+ id.unicodeScalars.reduce(0) { $0 &+ Int($1.value) }
+        let item = pool[abs(seed) % pool.count]
+
+        UserDefaults.standard.set(day, forKey: dayKey)
+        UserDefaults.standard.set(item.id, forKey: itemKey)
+        UserDefaults.standard.set(false, forKey: key("done", id))
+        return item
+    }
+
+    static func isDone(for id: String, now: Date = .now) -> Bool {
+        guard UserDefaults.standard.string(forKey: key("day", id)) == CareProgress.dayKey(now) else {
+            return false
+        }
+        return UserDefaults.standard.bool(forKey: key("done", id))
+    }
+
+    /// 用掉的正是一直想要的那件，才结算；返回是否刚达成
+    @discardableResult
+    static func complete(itemID: String, for id: String, now: Date = .now) -> Bool {
+        let item = wish(for: id, now: now)
+        guard item.id == itemID, !isDone(for: id, now: now) else { return false }
+        UserDefaults.standard.set(true, forKey: key("done", id))
+        return true
+    }
+}

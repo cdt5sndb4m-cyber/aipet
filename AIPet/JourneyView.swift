@@ -15,6 +15,8 @@ struct JourneyCard: View {
     private var questDone: Int {
         QuestCatalog.daily.filter { care.progress($0) >= $0.target }.count
     }
+    private var wish: CareItem { CareWishStore.wish(for: state.selectedID) }
+    private var wishDone: Bool { CareWishStore.isDone(for: state.selectedID) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -82,6 +84,30 @@ struct JourneyCard: View {
                 need("💗", state.hero.affection, .pink)
                 need("🫧", care.clean(state.selectedID), .teal)
             }
+
+            Button(action: onOpenCare) {
+                HStack(spacing: 6) {
+                    Text("🎁").font(.system(size: 11))
+                    Text(wishDone ? "今天的心愿已经实现" : "她\(CareWishStore.line(for: wish))")
+                        .font(.system(size: 10, weight: .medium))
+                    Spacer(minLength: 4)
+                    if wishDone {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 8, weight: .bold))
+                    } else {
+                        Text("去准备")
+                            .font(.system(size: 9, weight: .semibold))
+                    }
+                }
+                .foregroundStyle(wishDone ? PetTheme.deep.opacity(0.4) : PetTheme.mid)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(PetTheme.mid.opacity(wishDone ? 0.05 : 0.1))
+                )
+            }
+            .buttonStyle(.plain)
 
             Divider().opacity(0.35)
 
