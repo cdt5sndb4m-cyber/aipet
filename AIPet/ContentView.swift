@@ -1014,6 +1014,7 @@ struct ContentView: View {
     private func patHero() {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         let before = state.hero.level
+        let beforeAffection = state.hero.affection
         withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
             state = PetStore.update { current in
                 let id = current.selectedID
@@ -1046,8 +1047,10 @@ struct ContentView: View {
             showToast("升级啦！Lv.\(state.hero.level)")
         } else if gotAngry {
             showToast("别戳啦，她生气了")
+        } else if state.hero.affection > beforeAffection {
+            showToast("摸摸头，亲密 +\(state.hero.affection - beforeAffection)")
         } else {
-            showToast("摸摸头，亲密 +6")
+            showToast("今天的心意已经满了，明天再摸")
         }
         syncStage()
     }

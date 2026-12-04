@@ -135,7 +135,8 @@ struct PetWidgetView: View {
                 }
 
                 WidgetStatBar(title: "饱食", value: entry.hero.fullness, tint: .orange)
-                WidgetStatBar(title: "亲密", value: entry.hero.affection, tint: .pink)
+                WidgetStatBar(title: "亲密", value: entry.hero.affection, tint: .pink,
+                              total: CharacterState.maxAffection)
 
                 HStack(spacing: 6) {
                     Link(destination: PetDeepLink.feed) {
@@ -171,6 +172,7 @@ private struct WidgetStatBar: View {
     let title: String
     let value: Int
     let tint: Color
+    var total: Int = 100
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -188,7 +190,7 @@ private struct WidgetStatBar: View {
                     Capsule().fill(PetTheme.deep.opacity(0.08))
                     Capsule()
                         .fill(tint.opacity(0.75))
-                        .frame(width: max(6, geo.size.width * CGFloat(value) / 100))
+                        .frame(width: max(6, geo.size.width * CGFloat(max(0, min(total, value))) / CGFloat(max(1, total))))
                 }
             }
             .frame(height: 5)

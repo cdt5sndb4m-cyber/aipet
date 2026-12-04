@@ -284,18 +284,19 @@ struct CharacterCardView: View {
     private var statusBars: some View {
         HStack(spacing: 12) {
             statBar("饱食度", value: data.fullness, tint: Color(red: 0.92, green: 0.60, blue: 0.26))
-            statBar("亲密度", value: data.affection, tint: Color(red: 0.87, green: 0.42, blue: 0.55))
+            statBar("亲密度", value: data.affection, tint: Color(red: 0.87, green: 0.42, blue: 0.55),
+                    total: CharacterState.maxAffection)
         }
     }
 
-    private func statBar(_ title: String, value: Int, tint: Color) -> some View {
+    private func statBar(_ title: String, value: Int, tint: Color, total: Int = 100) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text(title)
                     .font(.system(size: 9))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text("\(value)")
+                Text(total == 100 ? "\(value)" : "\(value)/\(total)")
                     .font(.system(size: 9, weight: .medium))
                     .foregroundStyle(PetTheme.deep.opacity(0.55))
             }
@@ -304,7 +305,7 @@ struct CharacterCardView: View {
                     Capsule().fill(tint.opacity(0.14))
                     Capsule()
                         .fill(tint.opacity(0.72))
-                        .frame(width: geo.size.width * CGFloat(max(0, min(100, value))) / 100)
+                        .frame(width: geo.size.width * CGFloat(max(0, min(total, value))) / CGFloat(max(1, total)))
                 }
             }
             .frame(height: 4)

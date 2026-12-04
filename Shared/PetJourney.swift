@@ -17,7 +17,9 @@ struct PetStage: Identifiable, Equatable {
         PetStage(id: 2, title: "亲近", caption: "会主动凑到你手边", symbol: "🌸", affection: 40),
         PetStage(id: 3, title: "依赖", caption: "一天不见就会想你", symbol: "💞", affection: 60),
         PetStage(id: 4, title: "黏人", caption: "走哪跟哪，甩都甩不掉", symbol: "🧸", affection: 80),
-        PetStage(id: 5, title: "灵魂伴侣", caption: "不用说也懂", symbol: "💫", affection: 95)
+        PetStage(id: 5, title: "灵魂伴侣", caption: "不用说也懂", symbol: "💫", affection: 95),
+        PetStage(id: 6, title: "习惯", caption: "你不在的时候，她会去门口等", symbol: "🏡", affection: 140),
+        PetStage(id: 7, title: "家人", caption: "不用说什么，已经是一家人了", symbol: "🫶", affection: 180)
     ]
 
     static func stage(for affection: Int) -> PetStage {
@@ -61,7 +63,7 @@ enum PetEventCatalog {
             choices: [
                 PetEventChoice(id: "give", label: "把纸箱推给她",
                                result: "她一头钻进去，只露出半张脸，满意得不肯出来。",
-                               affection: 5, exp: 12, clean: -3),
+                               affection: 3, exp: 12, clean: -3),
                 PetEventChoice(id: "tidy", label: "把纸箱收起来",
                                result: "她盯着你叠纸箱的手，安静了三秒，然后扭头走了。",
                                affection: -2, exp: 4)
@@ -75,7 +77,7 @@ enum PetEventCatalog {
             choices: [
                 PetEventChoice(id: "check", label: "起来看看",
                                result: "你推开门，她正抱着饼干罐愣住，耳朵都僵了。",
-                               affection: 4, exp: 8, fullness: 8),
+                               affection: 2, exp: 8, fullness: 8),
                 PetEventChoice(id: "sleep", label: "装睡，假装没听见",
                                result: "第二天早上，罐子空了，她装作什么都不知道。",
                                affection: 1, exp: 5, fullness: 6)
@@ -89,10 +91,10 @@ enum PetEventCatalog {
             choices: [
                 PetEventChoice(id: "care", label: "先看她有没有吓到",
                                result: "她愣愣地让你检查，小声说没事，然后主动去拿抹布。",
-                               affection: 7, exp: 10, clean: -8),
+                               affection: 4, exp: 10, clean: -8),
                 PetEventChoice(id: "clean", label: "招呼她一起收拾",
                                result: "你们蹲在地上擦了半天，她边擦边偷笑。",
-                               affection: 3, exp: 8, clean: 10)
+                               affection: 2, exp: 8, clean: 10)
             ]
         ),
         PetEvent(
@@ -103,10 +105,10 @@ enum PetEventCatalog {
             choices: [
                 PetEventChoice(id: "keep", label: "认真收进抽屉",
                                result: "她把抽屉看了又看，确认你真的收好了，才满意地走开。",
-                               affection: 5, exp: 8),
+                               affection: 3, exp: 8),
                 PetEventChoice(id: "play", label: "笑着给她当玩具",
                                result: "她滚着纽扣满屋跑，最后一头撞在沙发脚上。",
-                               affection: 2, exp: 6, clean: -5)
+                               affection: 1, exp: 6, clean: -5)
             ]
         ),
         PetEvent(
@@ -117,10 +119,10 @@ enum PetEventCatalog {
             choices: [
                 PetEventChoice(id: "watch", label: "陪她看一会儿",
                                result: "你们谁都没说话。雨声里，她慢慢靠在你肩上。",
-                               affection: 6, exp: 10),
+                               affection: 3, exp: 10),
                 PetEventChoice(id: "blanket", label: "给她一条毯子，继续忙",
                                result: "她裹着毯子睡着了，呼吸声很轻。",
-                               affection: 2, exp: 6)
+                               affection: 1, exp: 6)
             ]
         ),
         PetEvent(
@@ -131,10 +133,10 @@ enum PetEventCatalog {
             choices: [
                 PetEventChoice(id: "bank", label: "投进她的小猪存钱罐",
                                result: "硬币落进去叮当一声，她趴在那儿听了半天。",
-                               affection: 3, exp: 5, coins: 15),
+                               affection: 2, exp: 5, coins: 15),
                 PetEventChoice(id: "hers", label: "让她自己决定怎么花",
                                result: "她攥着硬币想了很久，最后买了你爱吃的糖。",
-                               affection: 8, exp: 8)
+                               affection: 4, exp: 8)
             ]
         ),
         PetEvent(
@@ -145,7 +147,7 @@ enum PetEventCatalog {
             choices: [
                 PetEventChoice(id: "cook", label: "去厨房煮点热的",
                                result: "她端着碗，小口小口地喝，眼睛一直弯着。",
-                               affection: 4, exp: 10, fullness: 18),
+                               affection: 2, exp: 10, fullness: 18),
                 PetEventChoice(id: "wait", label: "哄她再忍一晚",
                                result: "她乖乖躺回去，翻来覆去很久才睡着。",
                                affection: -2, exp: 5)
@@ -159,7 +161,7 @@ enum PetEventCatalog {
             choices: [
                 PetEventChoice(id: "show", label: "翻给她看",
                                result: "她一边说拍得不好看，一边把每张都看完了。",
-                               affection: 6, exp: 8),
+                               affection: 3, exp: 8),
                 PetEventChoice(id: "lock", label: "赶紧锁屏",
                                result: "她哼了一声，转身去玩毛线球了。",
                                affection: -2, exp: 4)
@@ -214,7 +216,7 @@ extension PetState {
     mutating func apply(affection: Int = 0, exp: Int = 0, fullness: Int = 0, id: String? = nil) {
         let key = id ?? selectedID
         var value = characters[key] ?? CharacterState()
-        value.affection = max(0, min(100, value.affection + affection))
+        value.affection = max(0, min(CharacterState.maxAffection, value.affection + affection))
         value.fullness = max(0, min(100, value.fullness + fullness))
         value.lastInteraction = .now
         value.gainExp(max(0, exp))

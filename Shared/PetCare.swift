@@ -23,25 +23,25 @@ struct CareItem: Identifiable, Hashable {
 enum CareCatalog {
     static let items: [CareItem] = [
         CareItem(id: "fish", name: "小鱼干", emoji: "🐟", desc: "最常吃的一种，便宜管饱",
-                 price: 15, fullness: 18, affection: 3, exp: 10, kind: .food),
+                 price: 15, fullness: 18, affection: 1, exp: 10, kind: .food),
         CareItem(id: "pudding", name: "焦糖布丁", emoji: "🍮", desc: "甜食，亲密度涨得快",
-                 price: 35, fullness: 14, affection: 12, exp: 16, kind: .food),
+                 price: 35, fullness: 14, affection: 3, exp: 16, kind: .food),
         CareItem(id: "feast", name: "豪华鱼宴", emoji: "🍱", desc: "一顿顶三顿，经验也多",
-                 price: 80, fullness: 42, affection: 18, exp: 42, kind: .food),
+                 price: 80, fullness: 42, affection: 4, exp: 42, kind: .food),
         CareItem(id: "cake", name: "草莓蛋糕", emoji: "🍰", desc: "奶油很足，她会慢慢吃完",
-                 price: 55, fullness: 16, affection: 15, exp: 24, kind: .food),
+                 price: 55, fullness: 16, affection: 4, exp: 24, kind: .food),
         CareItem(id: "milk", name: "热牛奶", emoji: "🥛", desc: "睡前一杯，暖乎乎的",
-                 price: 20, fullness: 12, affection: 6, exp: 8, kind: .food),
+                 price: 20, fullness: 12, affection: 2, exp: 8, kind: .food),
         CareItem(id: "yarn", name: "毛线球", emoji: "🧶", desc: "滚来滚去能玩半天",
-                 price: 45, fullness: 0, affection: 12, exp: 18, kind: .toy),
+                 price: 45, fullness: 0, affection: 3, exp: 18, kind: .toy),
         CareItem(id: "wand", name: "逗猫棒", emoji: "🎣", desc: "跳起来抓，超开心",
-                 price: 60, fullness: 0, affection: 18, exp: 26, kind: .toy),
+                 price: 60, fullness: 0, affection: 4, exp: 26, kind: .toy),
         CareItem(id: "bell", name: "小铃铛", emoji: "🔔", desc: "一摇就响，她会追着跑",
-                 price: 30, fullness: 0, affection: 8, exp: 12, kind: .toy),
+                 price: 30, fullness: 0, affection: 2, exp: 12, kind: .toy),
         CareItem(id: "plane", name: "纸飞机", emoji: "✈️", desc: "扔出去，她会扑过去接",
-                 price: 40, fullness: 0, affection: 10, exp: 16, kind: .toy),
+                 price: 40, fullness: 0, affection: 3, exp: 16, kind: .toy),
         CareItem(id: "soap", name: "香香皂", emoji: "🧼", desc: "洗个澡，清洁 +45",
-                 price: 25, fullness: 0, affection: 6, exp: 8, kind: .soap)
+                 price: 25, fullness: 0, affection: 1, exp: 8, kind: .soap)
     ]
 
     /// 亲密度称号
@@ -210,7 +210,40 @@ enum DailyClearStore {
 
     static func reward(streak: Int) -> (coins: Int, affection: Int, exp: Int) {
         let level = min(max(streak, 1), 7)
-        return (50 + level * 10, 3 + level, 5 + level)
+        return (50 + level * 10, 2 + level / 2, 5 + level)
+    }
+}
+
+// MARK: - 每日心意额度
+
+/// 正常互动每天最多涨这么多亲密度，防止一直戳就刷满；心愿、纪念日等奖励不走这里。
+enum AffectionBudget {
+    static let dailyLimit = 6
+    private static let dayKey = "pet.affection.day"
+    private static let usedKey = "pet.affection.used"
+
+    static func usedToday(now: Date = .now) -> Int {
+        guard UserDefaults.standard.string(forKey: dayKey) == CareProgress.dayKey(now) else { return 0 }
+        return min(dailyLimit, UserDefaults.standard.integer(forKey: usedKey))
+    }
+
+    static func remaining(now: Date = .now) -> Int {
+        max(0, dailyLimit - usedToday(now: now))
+    }
+
+    /// 返回真正发出去的心意值
+    static func grant(_ amount: Int, now: Date = .now) -> Int {
+        guard amount > 0 else { return 0 }
+        let day = CareProgress.dayKey(now)
+        var used = UserDefaults.standard.string(forKey: dayKey) == day
+            ? UserDefaults.standard.integer(forKey: usedKey)
+            : 0
+        let granted = min(amount, max(0, dailyLimit - used))
+        guard granted > 0 else { return 0 }
+        used += granted
+        UserDefaults.standard.set(day, forKey: dayKey)
+        UserDefaults.standard.set(used, forKey: usedKey)
+        return granted
     }
 }
 
@@ -380,7 +413,7 @@ enum CareStore {
 enum CareCollectionStore {
     static let firstReward = 10
     static let completeReward = 200
-    static let completeAffection = 20
+    static let completeAffection = 10
     static let completeExp = 30
 
     private static let key = "pet.collection"
@@ -412,7 +445,7 @@ enum CareCollectionStore {
 /// 状态按角色分开存在 UserDefaults 里，跨天自动换新，也在旧存档上零迁移。
 enum CareWishStore {
     static let rewardCoins = 30
-    static let rewardAffection = 6
+    static let rewardAffection = 3
     static let rewardExp = 12
 
     private static func key(_ suffix: String, _ id: String) -> String {

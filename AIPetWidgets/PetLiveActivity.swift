@@ -380,7 +380,8 @@ private struct LockScreenPetView: View {
                 PetStatusBar(
                     title: "亲密",
                     value: context.state.affection,
-                    tint: Color(red: 1.0, green: 0.38, blue: 0.56)
+                    tint: Color(red: 1.0, green: 0.38, blue: 0.56),
+                    total: CharacterState.maxAffection
                 )
             }
 
@@ -415,6 +416,7 @@ private struct PetStatusBar: View {
     let title: String
     let value: Int
     let tint: Color
+    var total: Int = 100
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -433,7 +435,7 @@ private struct PetStatusBar: View {
                     Capsule().fill(.white.opacity(0.16))
                     Capsule()
                         .fill(tint.opacity(0.9))
-                        .frame(width: max(6, geo.size.width * CGFloat(value) / 100))
+                        .frame(width: max(6, geo.size.width * CGFloat(max(0, min(total, value))) / CGFloat(max(1, total))))
                 }
             }
             .frame(height: 5)

@@ -118,9 +118,13 @@ struct CareCenterView: View {
         let wishItem = CareWishStore.isDone(for: pet.selectedID)
             ? nil
             : CareWishStore.wish(for: pet.selectedID)
+        let affectionFull = AffectionBudget.remaining() == 0
 
         return VStack(spacing: 12) {
-            sectionHeader("给她买点什么", subtitle: "食物当顿吃，玩具当场玩；带「心愿」标的买给她有额外金币")
+            sectionHeader("给她买点什么",
+                         subtitle: affectionFull
+                            ? "今天心意已满，买东西只加饱食和经验"
+                            : "食物当顿吃，玩具当场玩；带「心愿」标的买给她有额外金币")
 
             ForEach(CareCatalog.items) { item in
                 let wished = wishItem?.id == item.id
@@ -143,7 +147,7 @@ struct CareCenterView: View {
                             .lineLimit(1)
                         HStack(spacing: 5) {
                             if item.fullness > 0 { chip("+\(item.fullness) 饱食", .orange) }
-                            if item.affection > 0 { chip("+\(item.affection) 亲密", .pink) }
+                            if item.affection > 0 && !affectionFull { chip("+\(item.affection) 亲密", .pink) }
                             if item.exp > 0 { chip("+\(item.exp) 经验", PetTheme.mid) }
                         }
                     }
@@ -1118,13 +1122,13 @@ struct CareCenterView: View {
 extension CharacterState {
     mutating func eat(_ item: CareItem) {
         fullness = min(100, fullness + item.fullness)
-        affection = min(100, affection + item.affection)
+        addAffection(item.affection)
         lastInteraction = .now
         gainExp(item.exp)
     }
 
     mutating func play(_ item: CareItem) {
-        affection = min(100, affection + item.affection)
+        addAffection(item.affection)
         lastInteraction = .now
         gainExp(item.exp)
     }

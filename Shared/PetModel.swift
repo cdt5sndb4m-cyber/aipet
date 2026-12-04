@@ -59,11 +59,13 @@ enum PetMood: String, Codable, CaseIterable, Sendable {
 
 /// 单个角色的养成数据
 struct CharacterState: Codable, Equatable, Sendable {
+    static let maxAffection = 200
+
     var level: Int = 1
     var exp: Int = 0
     /// 饱食度 0-100
     var fullness: Int = 72
-    /// 亲密度 0-100
+    /// 亲密度 0-200
     var affection: Int = 30
     /// 上次结算时间，用来做离线衰减
     var lastTick: Date = .now
@@ -78,24 +80,33 @@ struct CharacterState: Codable, Equatable, Sendable {
 
         let hunger = Int(hours * 7)
         if hunger > 0 { fullness = max(0, fullness - hunger) }
-        if hours > 2 { affection = max(0, affection - Int(hours * 1.5)) }
+    }
+
+    mutating func addAffection(_ amount: Int) {
+        guard amount != 0 else { return }
+        if amount < 0 {
+            affection = max(0, min(Self.maxAffection, affection + amount))
+            return
+        }
+        let granted = AffectionBudget.grant(amount)
+        affection = min(Self.maxAffection, affection + granted)
     }
 
     mutating func feed() {
         fullness = min(100, fullness + 18)
-        affection = min(100, affection + 3)
+        addAffection(1)
         lastInteraction = .now
         gainExp(12)
     }
 
     mutating func pat() {
-        affection = min(100, affection + 6)
+        addAffection(1)
         lastInteraction = .now
         gainExp(4)
     }
 
     mutating func play() {
-        affection = min(100, affection + 4)
+        addAffection(1)
         lastInteraction = .now
         gainExp(6)
     }

@@ -141,9 +141,22 @@ struct JourneyCard: View {
 
             HStack(spacing: 12) {
                 need("🍚", state.hero.fullness, .orange)
-                need("💗", state.hero.affection, .pink)
+                need("💗", state.hero.affection, .pink, total: CharacterState.maxAffection)
                 need("🫧", care.clean(state.selectedID), .teal)
             }
+
+            HStack(spacing: 4) {
+                Text("今日心意")
+                Text("\(AffectionBudget.usedToday())/\(AffectionBudget.dailyLimit)")
+                    .foregroundStyle(PetTheme.mid)
+                    .monospacedDigit()
+                Spacer(minLength: 4)
+                if AffectionBudget.remaining() == 0 {
+                    Text("已满，明天继续")
+                }
+            }
+            .font(.system(size: 9, weight: .medium))
+            .foregroundStyle(PetTheme.deep.opacity(0.4))
 
             Button(action: onOpenCare) {
                 HStack(spacing: 6) {
@@ -207,11 +220,11 @@ struct JourneyCard: View {
         )
     }
 
-    private func need(_ icon: String, _ value: Int, _ tint: Color) -> some View {
+    private func need(_ icon: String, _ value: Int, _ tint: Color, total: Int = 100) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 3) {
                 Text(icon).font(.system(size: 10))
-                Text("\(value)")
+                Text(total == 100 ? "\(value)" : "\(value)/\(total)")
                     .font(.system(size: 11, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(PetTheme.deep.opacity(0.7))
@@ -221,7 +234,7 @@ struct JourneyCard: View {
                     Capsule().fill(PetTheme.deep.opacity(0.08))
                     Capsule()
                         .fill(tint.opacity(0.8))
-                        .frame(width: max(4, geo.size.width * CGFloat(min(100, max(0, value))) / 100))
+                        .frame(width: max(4, geo.size.width * CGFloat(min(total, max(0, value))) / CGFloat(max(1, total))))
                 }
             }
             .frame(height: 5)
