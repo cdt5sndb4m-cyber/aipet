@@ -32,6 +32,10 @@ enum PetTogetherStore {
         return milestones.last { $0 <= days && $0 > celebrated }
     }
 
+    static var celebrated: Int {
+        UserDefaults.standard.integer(forKey: celebratedKey)
+    }
+
     static func markCelebrated(_ milestone: Int) {
         let celebrated = UserDefaults.standard.integer(forKey: celebratedKey)
         guard milestone > celebrated else { return }

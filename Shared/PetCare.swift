@@ -266,6 +266,13 @@ enum CareWishStore {
         "pet.wish.\(id).\(suffix)"
     }
 
+    private static let totalKey = "pet.wish.total"
+
+    /// 累计实现过多少个心愿（跨角色），档案页用
+    static func completedCount() -> Int {
+        UserDefaults.standard.integer(forKey: totalKey)
+    }
+
     /// 香皂是清洁用品，不算“想要”
     private static var pool: [CareItem] {
         CareCatalog.items.filter { $0.kind != .soap }
@@ -309,6 +316,7 @@ enum CareWishStore {
         let item = wish(for: id, now: now)
         guard item.id == itemID, !isDone(for: id, now: now) else { return false }
         UserDefaults.standard.set(true, forKey: key("done", id))
+        UserDefaults.standard.set(completedCount() + 1, forKey: totalKey)
         return true
     }
 }

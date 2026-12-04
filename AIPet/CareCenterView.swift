@@ -29,7 +29,7 @@ struct CareCenterView: View {
                     Text("商店").tag(0)
                     Text("任务").tag(1)
                     Text("玩法").tag(2)
-                    Text("成就").tag(3)
+                    Text("档案").tag(3)
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
@@ -41,7 +41,7 @@ struct CareCenterView: View {
                         case 0: shop
                         case 1: questList
                         case 2: playGround
-                        default: achievementList
+                        default: archiveView
                         }
                     }
                     .padding(.horizontal, 16)
@@ -427,10 +427,15 @@ struct CareCenterView: View {
         )
     }
 
-    // MARK: - 成就
+    // MARK: - 档案
 
-    private var achievementList: some View {
+    private var archiveView: some View {
         VStack(spacing: 12) {
+            archiveHeader
+            archiveStats
+            skinShelf
+            milestoneShelf
+
             sectionHeader("成就", subtitle: "达成就自动点亮，不用手动领")
 
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 10)], spacing: 10) {
@@ -464,6 +469,161 @@ struct CareCenterView: View {
             }
 
             diaryCard
+        }
+    }
+
+    private var archiveHeader: some View {
+        let stage = PetStage.stage(for: pet.hero.affection)
+        let days = PetTogetherStore.days(fallback: progress.diary.last?.date)
+
+        return HStack(spacing: 14) {
+            PetAvatar(characterID: pet.selectedID, mood: .idle, animated: false, pixel: true,
+                      skin: pet.skins[pet.selectedID])
+                .frame(width: 62, height: 62)
+                .background(Circle().fill(.white.opacity(0.85)))
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(pet.heroName)
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(PetTheme.deep)
+                    Text("\(stage.symbol) \(stage.title)")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(PetTheme.mid)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(PetTheme.mid.opacity(0.12)))
+                }
+                Text("她叫你「\(pet.ownerName)」")
+                    .font(.system(size: 10))
+                    .foregroundStyle(PetTheme.deep.opacity(0.45))
+                Text("相伴第 \(days) 天 · Lv.\(pet.hero.level)")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(PetTheme.deep.opacity(0.55))
+            }
+
+            Spacer(minLength: 4)
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(.white.opacity(0.6))
+        )
+    }
+
+    private var archiveStats: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+            statCell("🍙", progress.feeds, "投喂")
+            statCell("🤚", progress.pats, "摸摸")
+            statCell("✊", progress.games, "猜拳")
+            statCell("🛁", progress.baths, "洗澡")
+            statCell("🎁", CareWishStore.completedCount(), "心愿达成")
+            statCell("📅", progress.streak, "连续签到")
+        }
+    }
+
+    private func statCell(_ icon: String, _ value: Int, _ label: String) -> some View {
+        VStack(spacing: 3) {
+            Text(icon).font(.system(size: 14))
+            Text("\(value)")
+                .font(.system(size: 15, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(PetTheme.deep)
+            Text(label)
+                .font(.system(size: 8))
+                .foregroundStyle(PetTheme.deep.opacity(0.4))
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 9)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(.white.opacity(0.6))
+        )
+    }
+
+    private var skinShelf: some View {
+        let options = PetSkinCatalog.options(for: pet.selectedID)
+        let current = pet.skins[pet.selectedID] ?? ""
+
+        return VStack(alignment: .leading, spacing: 8) {
+            sectionHeader("皮肤柜", subtitle: options.isEmpty ? "这位还没有额外造型" : "旧版女仆要亲密度到「亲近」解锁")
+
+            if options.isEmpty {
+                Text("小克和小G各有一套旧版女仆，切到她们时这里会出现。")
+                    .font(.system(size: 10))
+                    .foregroundStyle(PetTheme.deep.opacity(0.4))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(.white.opacity(0.45))
+                    )
+            } else {
+                HStack(spacing: 10) {
+                    ForEach(options) { option in
+                        let unlocked = PetSkinCatalog.isUnlocked(option.id, for: pet.selectedID,
+                                                                  affection: pet.hero.affection)
+                        VStack(spacing: 5) {
+                            PetAvatar(characterID: pet.selectedID, mood: .idle, animated: false,
+                                      pixel: true, skin: option.id)
+                                .frame(width: 50, height: 50)
+                            Text(option.name)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(PetTheme.deep.opacity(unlocked ? 0.85 : 0.4))
+                            Text(current == option.id ? "正在用" : (unlocked ? "已解锁" : "亲密度 \(option.unlock) 解锁"))
+                                .font(.system(size: 8))
+                                .foregroundStyle(PetTheme.deep.opacity(0.4))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .fill(.white.opacity(current == option.id ? 0.85 : 0.55))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .stroke(current == option.id ? PetTheme.mid.opacity(0.4) : .clear, lineWidth: 1)
+                        )
+                        .overlay(alignment: .topTrailing) {
+                            if !unlocked {
+                                Image(systemName: "lock.fill")
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(PetTheme.deep.opacity(0.35))
+                                    .padding(7)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var milestoneShelf: some View {
+        let celebrated = PetTogetherStore.celebrated
+        let icons = [7: "🌱", 30: "🌸", 100: "💞", 365: "💫"]
+
+        return VStack(alignment: .leading, spacing: 8) {
+            sectionHeader("纪念章", subtitle: "相伴到第 7 / 30 / 100 / 365 天各一枚")
+
+            HStack(spacing: 8) {
+                ForEach(PetTogetherStore.milestones, id: \.self) { milestone in
+                    let lit = celebrated >= milestone
+                    VStack(spacing: 4) {
+                        Text(lit ? (icons[milestone] ?? "🏅") : "🔒")
+                            .font(.system(size: 20))
+                            .opacity(lit ? 1 : 0.35)
+                        Text("\(milestone) 天")
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundStyle(PetTheme.deep.opacity(lit ? 0.6 : 0.3))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(.white.opacity(lit ? 0.7 : 0.4))
+                    )
+                }
+            }
         }
     }
 
