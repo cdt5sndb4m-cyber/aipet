@@ -225,3 +225,11 @@ static let watchlist = ["sh000001", "sz399001"]                                 
 ## 碰不到的地方（iOS 沙盒）
 
 读其他 App 的通知、读微信聊天、读券商持仓、监听别处正在放的音乐或导航——这些都读不到。能拿到的只有系统级数据：定位、提醒事项、日历、健康、照片。所以待办走提醒事项、行情走公开接口，是最稳的一条路。
+
+## 动作素材来源
+
+`PetAnims/` 与 `Assets.xcassets/*_strip` 里的角色动作帧来自
+[hunmer/aboutme-pets](https://github.com/hunmer/aboutme-pets)（蓝毛小女仆 / GPT / Claude / Gemini / Qwen / GLM / Grok / Kimi 动作包），
+基础立绘形象来自 [lokicorvus/crosspet](https://github.com/lokicorvus/crosspet)，
+按 **CC BY-NC-SA 4.0** 授权：署名、非商业性使用、相同方式共享。
+本工程只做自用安装，不上架、不商用；如需分发请遵守上述许可。

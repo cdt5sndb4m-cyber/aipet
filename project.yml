@@ -25,6 +25,8 @@ targets:
           - "*.entitlements"
       - path: Sounds
         buildPhase: resources
+      - path: PetAnims
+        buildPhase: resources
       - path: Shared
       - path: Assets.xcassets
     settings:

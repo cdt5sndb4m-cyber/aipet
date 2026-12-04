@@ -22,6 +22,16 @@ struct ContentView: View {
     @State private var showSplash = true
     @AppStorage("pet.soundOn") private var soundOn = true
 
+    /// 当前该播哪套动作
+    private var heroAction: String {
+        switch heroMood {
+        case .eating: return "eat"
+        case .sleeping, .sleepy: return "sleep"
+        case .happy: return "wave"
+        default: return "idle"
+        }
+    }
+
     private var heroMood: PetMood {
         if let tempMood { return tempMood }
         return state.mood(state.selectedID)
@@ -193,8 +203,14 @@ struct ContentView: View {
                     .opacity(0.95)
             }
 
-            PetAvatar(characterID: state.selectedID, mood: heroMood, pixel: state.pixelMode)
-                .frame(height: 238)
+            Group {
+                if !state.pixelMode, PetAnimLibrary.shared.hasAnimation(state.selectedID, heroAction) {
+                    SpritePetView(characterID: state.selectedID, action: heroAction, height: 238)
+                } else {
+                    PetAvatar(characterID: state.selectedID, mood: heroMood, pixel: state.pixelMode)
+                }
+            }
+            .frame(height: 238)
         }
         .frame(maxWidth: .infinity)
         .frame(height: 268)
@@ -497,6 +513,8 @@ struct ContentView: View {
         PetStore.save(latest)
         state = latest
         activity = Activity<PetActivityAttributes>.activities.first
+        PetDirector.shared.attach(activity)
+        PetDirector.shared.sync(latest)
     }
 
     /// 投喂 C 位：组件、锁屏、App 内共用这一条路径
@@ -509,6 +527,8 @@ struct ContentView: View {
         }
         setTempMood(.eating, for: 2.6)
         SoundPlayer.shared.play("eat")
+        PetDirector.shared.react(.eat, prop: .bowl, ticks: 8)
+        PetDirector.shared.sync(state)
         showToast("好吃！经验 +12")
     }
 
@@ -523,6 +543,8 @@ struct ContentView: View {
         }
         SoundPlayer.shared.play("pop")
         setTempMood(.happy, for: 2.0)
+        PetDirector.shared.react(.wave, prop: .heart, ticks: 4)
+        PetDirector.shared.sync(state)
         showToast("摸摸头，亲密 +6")
     }
 
@@ -652,6 +674,7 @@ struct ContentView: View {
     @MainActor
     private func toggleCompanion() async {
         if let activity {
+            PetDirector.shared.attach(nil)
             await activity.end(nil, dismissalPolicy: .immediate)
             self.activity = nil
         } else {
@@ -683,7 +706,10 @@ struct ContentView: View {
         )
 
         do {
-            activity = try Activity.request(attributes: attributes, content: content, pushType: nil)
+            let started = try Activity.request(attributes: attributes, content: content, pushType: nil)
+            activity = started
+            PetDirector.shared.attach(started)
+            PetDirector.shared.sync(state)
             if countTowardStats {
                 state = PetStore.update { $0.focusMinutes += minutes }
             }
