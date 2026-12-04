@@ -434,6 +434,7 @@ struct CareCenterView: View {
             archiveHeader
             archiveStats
             skinShelf
+            collectionShelf
             milestoneShelf
 
             sectionHeader("成就", subtitle: "达成就自动点亮，不用手动领")
@@ -594,6 +595,47 @@ struct CareCenterView: View {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    private var collectionShelf: some View {
+        let collected = CareCollectionStore.collected()
+        let total = CareCollectionStore.total
+
+        return VStack(alignment: .leading, spacing: 8) {
+            sectionHeader("她的收藏", subtitle: "买过的东西都会记下来 · \(collected.count)/\(total)")
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 5), spacing: 7) {
+                ForEach(CareCatalog.items) { item in
+                    let got = collected.contains(item.id)
+                    VStack(spacing: 3) {
+                        Text(got ? item.emoji : "❔")
+                            .font(.system(size: 20))
+                            .opacity(got ? 1 : 0.28)
+                        Text(got ? item.name : "？？")
+                            .font(.system(size: 8, weight: .medium))
+                            .foregroundStyle(PetTheme.deep.opacity(got ? 0.65 : 0.3))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 9)
+                    .background(
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .fill(.white.opacity(got ? 0.8 : 0.35))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            .stroke(got ? PetTheme.mid.opacity(0.25) : .clear, lineWidth: 1)
+                    )
+                }
+            }
+
+            if collected.count == total {
+                Text("集齐了。她把这 \(total) 样都尝过、玩过了。")
+                    .font(.system(size: 9))
+                    .foregroundStyle(PetTheme.mid)
             }
         }
     }
@@ -812,12 +854,36 @@ struct CareCenterView: View {
             wishDone = true
         }
 
+        let newCollection = CareCollectionStore.mark(item.id)
+        if newCollection {
+            progress.coins += CareCollectionStore.firstReward
+        }
+        let collectionComplete = newCollection
+            && CareCollectionStore.count() == CareCollectionStore.total
+        if collectionComplete {
+            progress.coins += CareCollectionStore.completeReward
+            pet = PetStore.update { s in
+                s.apply(affection: CareCollectionStore.completeAffection,
+                        exp: CareCollectionStore.completeExp,
+                        id: hero)
+            }
+            progress.addDiary("集齐了\(pet.heroName)的收藏册")
+        }
+
         if pet.hero.level > beforeLevel {
             progress.coins += 20
         }
+        let levelUp = pet.hero.level > beforeLevel ? "，升到 Lv.\(pet.hero.level)" : ""
+        let collectionNote = newCollection
+            ? (collectionComplete ? "，收藏集齐！+\(CareCollectionStore.completeReward) 金币"
+                                  : "，+\(CareCollectionStore.firstReward) 金币")
+            : ""
         if wishDone {
-            let levelUp = pet.hero.level > beforeLevel ? "，升到 Lv.\(pet.hero.level)" : ""
-            show("心愿达成！+\(CareWishStore.rewardCoins) 金币\(levelUp)")
+            show("心愿达成！+\(CareWishStore.rewardCoins) 金币\(levelUp)\(collectionNote)")
+        } else if collectionComplete {
+            show("收藏集齐！+\(CareCollectionStore.completeReward) 金币\(levelUp)")
+        } else if newCollection {
+            show("新收藏：\(item.name)\(levelUp)\(collectionNote)")
         } else if pet.hero.level > beforeLevel {
             show("升级啦！Lv.\(pet.hero.level)")
         } else {

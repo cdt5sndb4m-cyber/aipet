@@ -28,10 +28,18 @@ enum CareCatalog {
                  price: 35, fullness: 14, affection: 12, exp: 16, kind: .food),
         CareItem(id: "feast", name: "豪华鱼宴", emoji: "🍱", desc: "一顿顶三顿，经验也多",
                  price: 80, fullness: 42, affection: 18, exp: 42, kind: .food),
+        CareItem(id: "cake", name: "草莓蛋糕", emoji: "🍰", desc: "奶油很足，她会慢慢吃完",
+                 price: 55, fullness: 16, affection: 15, exp: 24, kind: .food),
+        CareItem(id: "milk", name: "热牛奶", emoji: "🥛", desc: "睡前一杯，暖乎乎的",
+                 price: 20, fullness: 12, affection: 6, exp: 8, kind: .food),
         CareItem(id: "yarn", name: "毛线球", emoji: "🧶", desc: "滚来滚去能玩半天",
                  price: 45, fullness: 0, affection: 12, exp: 18, kind: .toy),
         CareItem(id: "wand", name: "逗猫棒", emoji: "🎣", desc: "跳起来抓，超开心",
                  price: 60, fullness: 0, affection: 18, exp: 26, kind: .toy),
+        CareItem(id: "bell", name: "小铃铛", emoji: "🔔", desc: "一摇就响，她会追着跑",
+                 price: 30, fullness: 0, affection: 8, exp: 12, kind: .toy),
+        CareItem(id: "plane", name: "纸飞机", emoji: "✈️", desc: "扔出去，她会扑过去接",
+                 price: 40, fullness: 0, affection: 10, exp: 16, kind: .toy),
         CareItem(id: "soap", name: "香香皂", emoji: "🧼", desc: "洗个澡，清洁 +45",
                  price: 25, fullness: 0, affection: 6, exp: 8, kind: .soap)
     ]
@@ -250,6 +258,38 @@ enum CareStore {
         body(&value)
         save(value)
         return value
+    }
+}
+
+// MARK: - 收藏图鉴
+
+/// 买过一次的东西就会留进收藏册，不跟角色走；集齐有一次性奖励。
+enum CareCollectionStore {
+    static let firstReward = 10
+    static let completeReward = 200
+    static let completeAffection = 20
+    static let completeExp = 30
+
+    private static let key = "pet.collection"
+
+    static var total: Int { CareCatalog.items.count }
+
+    static func collected() -> Set<String> {
+        Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
+    }
+
+    static func count() -> Int { collected().count }
+
+    static func has(_ id: String) -> Bool { collected().contains(id) }
+
+    /// 记一件新东西，返回是否第一次收进来
+    @discardableResult
+    static func mark(_ id: String) -> Bool {
+        var ids = collected()
+        guard !ids.contains(id) else { return false }
+        ids.insert(id)
+        UserDefaults.standard.set(Array(ids), forKey: key)
+        return true
     }
 }
 
