@@ -29,7 +29,7 @@ struct SocialChatPage: View {
 
                     HStack(spacing: 5) {
                         Image(systemName: "eye.slash")
-                        Text("这是她们俩的聊天，你只是路过")
+                        Text("这是她们的聊天，你只是路过")
                     }
                     .font(.system(size: 8))
                     .foregroundStyle(PetTheme.deep.opacity(0.35))
@@ -78,16 +78,17 @@ struct SocialChatPage: View {
             .buttonStyle(.plain)
 
             HStack(spacing: -8) {
-                avatar(event.posterID, size: 30)
-                avatar(event.partnerID, size: 30)
+                ForEach(event.participantIDs.prefix(3), id: \.self) { participant in
+                    avatar(participant, size: 30)
+                }
             }
 
             VStack(alignment: .leading, spacing: 1) {
-                Text("\(name(event.posterID)) × \(name(event.partnerID))")
+                Text(event.participantIDs.map { name($0) }.joined(separator: " × "))
                     .font(.system(size: 13, weight: .bold, design: .rounded))
                     .foregroundStyle(PetTheme.deep)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.72)
                 Text("\(bondLabel(bondScore)) · \(event.kind.title)")
                     .font(.system(size: 8))
                     .foregroundStyle(PetTheme.deep.opacity(0.42))
@@ -136,7 +137,7 @@ struct SocialChatPage: View {
         let isPoster = line.speakerID == event.posterID
         return HStack(alignment: .bottom, spacing: 5) {
             if !isPoster {
-                avatar(event.partnerID, size: 18)
+                avatar(line.speakerID, size: 18)
             } else {
                 Spacer(minLength: 38)
             }

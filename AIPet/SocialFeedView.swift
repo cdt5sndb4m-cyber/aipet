@@ -290,7 +290,7 @@ struct SocialFeedView: View {
                         Text(event.kind.title)
                             .font(.system(size: 12, weight: .bold, design: .rounded))
                             .foregroundStyle(.white.opacity(0.95))
-                        Text("和 \(name(event.partnerID))")
+                        Text("和 \(companionNames(event))")
                             .font(.system(size: 8.5, weight: .medium))
                             .foregroundStyle(.white.opacity(0.7))
                     }
@@ -518,6 +518,12 @@ struct SocialFeedView: View {
     private func name(_ id: String) -> String {
         if id == "me" { return "我" }
         return petState.name(of: id)
+    }
+
+    private func companionNames(_ event: SocialEvent) -> String {
+        ([event.partnerID] + (event.extraIDs ?? []))
+            .map(name)
+            .joined(separator: "、")
     }
 
     private func commentLabel(_ comment: SocialComment, in event: SocialEvent) -> String {

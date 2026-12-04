@@ -151,7 +151,7 @@ struct BondWebView: View {
                                 Text(event.kind.emoji)
                                     .font(.system(size: 15))
                                 VStack(alignment: .leading, spacing: 0) {
-                                    Text("\(name(event.posterID)) × \(name(event.partnerID))")
+                                    Text(event.participantIDs.map { name($0) }.joined(separator: " × "))
                                         .font(.system(size: 8, weight: .semibold))
                                         .foregroundStyle(PetTheme.deep.opacity(0.72))
                                     Text(event.place)

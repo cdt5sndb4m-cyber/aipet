@@ -187,11 +187,13 @@ struct SocialEvent: Identifiable, Codable, Hashable {
     var townName: String? = nil
     /// 评论里约好的下一次，真的成行时标一下；旧存档没有这个字段。
     var planned: Bool? = nil
+    /// 偶尔不止两个人，还有顺路碰上的第三个；旧存档没有这个字段。
+    var extraIDs: [String]? = nil
 
-    var participantIDs: [String] { [posterID, partnerID] }
+    var participantIDs: [String] { [posterID, partnerID] + (extraIDs ?? []) }
 
     func contains(_ id: String) -> Bool {
-        posterID == id || partnerID == id
+        participantIDs.contains(id)
     }
 
     /// 本人视角的分享句，直接发到私聊里也不会串人称。
@@ -418,7 +420,7 @@ final class SocialFeedStore: ObservableObject {
         guard let index = events.firstIndex(where: { $0.id == eventID }) else { return }
         let event = events[index]
         // 动态可能是白天发的；半夜给旧动态留言时，睡着的人不该爬起来回。
-        let responders = [event.posterID, event.partnerID].filter { CharacterDay.isAwake($0) }
+        let responders = event.participantIDs.filter { CharacterDay.isAwake($0) }
         guard let responder = responders.randomElement() else { return }
         var updated = event
         updated.comments.append(
@@ -460,6 +462,9 @@ final class SocialFeedStore: ObservableObject {
         save()
         bonds.bump(authorID, event.posterID, by: 0.2)
         bonds.bump(authorID, event.partnerID, by: 0.15)
+        for extra in event.extraIDs ?? [] {
+            bonds.bump(authorID, extra, by: 0.12)
+        }
         return true
     }
 
@@ -529,6 +534,7 @@ final class SocialFeedStore: ObservableObject {
 
         let poster = pickPoster(from: awake)
         let partner = pickPartner(for: poster, among: awake.filter { $0 != poster }, at: date)
+        let extra = pickExtra(for: poster, partner: partner, among: awake)
         let hour = Calendar.current.component(.hour, from: date)
         let kind = SocialEventKind.options(for: hour).randomElement() ?? .chat
 
@@ -537,7 +543,8 @@ final class SocialFeedStore: ObservableObject {
             partner: partner,
             kind: kind,
             date: date,
-            lineup: lineup
+            lineup: lineup,
+            extraIDs: extra
         )
 
         events.insert(event, at: 0)
@@ -545,6 +552,10 @@ final class SocialFeedStore: ObservableObject {
             events.removeLast(events.count - limit)
         }
         bonds.bump(poster, partner, by: kind.bondGain)
+        for extraID in extra {
+            bonds.bump(poster, extraID, by: kind.bondGain * 0.7)
+            bonds.bump(partner, extraID, by: kind.bondGain * 0.45)
+        }
         for comment in event.comments {
             bonds.bump(poster, comment.authorID, by: 0.6)
             bonds.bump(partner, comment.authorID, by: 0.4)
@@ -626,6 +637,21 @@ final class SocialFeedStore: ObservableObject {
         return weightedPick(candidates, weights: weights) ?? candidates[0]
     }
 
+    /// 偶尔不是两个人出门，而是她路上又碰到了一个关系不错的朋友。
+    private func pickExtra(for poster: String, partner: String, among awake: [String]) -> [String] {
+        let candidates = awake.filter { id in
+            id != poster && id != partner
+                && bonds.score(poster, id) >= 62
+                && bonds.score(partner, id) >= 42
+        }
+        guard !candidates.isEmpty else { return [] }
+        // 大多数还是两个人；三个人的小团体只是偶尔出现。
+        guard Double.random(in: 0...1) < 0.22 else { return [] }
+        let weights = candidates.map { pow(max(1, bonds.score(poster, $0)), 1.5) }
+        guard let picked = weightedPick(candidates, weights: weights) else { return [] }
+        return [picked]
+    }
+
     private func makeEvent(
         poster: String,
         partner: String,
@@ -633,14 +659,22 @@ final class SocialFeedStore: ObservableObject {
         date: Date,
         lineup: [String],
         town: TownBlueprint? = nil,
-        planned: Bool = false
+        planned: Bool = false,
+        extraIDs: [String] = []
     ) -> SocialEvent {
         let store = PetStore.load()
         let town = town ?? pickTown(for: kind)
         let posterName = store.name(of: poster)
         let partnerName = store.name(of: partner)
-        let basePosterText = kind.posterLine(poster: posterName, partner: partnerName)
-        let basePartnerText = kind.partnerLine(poster: posterName, partner: partnerName)
+        let extraNames = extraIDs.map { store.name(of: $0) }
+        let extraSuffix: String
+        if extraNames.isEmpty {
+            extraSuffix = ""
+        } else {
+            extraSuffix = "路上碰到\(extraNames.joined(separator: "和"))，就一起走了。"
+        }
+        let basePosterText = kind.posterLine(poster: posterName, partner: partnerName) + extraSuffix
+        let basePartnerText = kind.partnerLine(poster: posterName, partner: partnerName) + extraSuffix
         let text = planned
             ? "说好的下次一起，今天真的成行了。" + basePosterText
             : basePosterText
@@ -648,7 +682,8 @@ final class SocialFeedStore: ObservableObject {
             ? "之前说下次一起，今天真的出来了。" + basePartnerText
             : basePartnerText
 
-        let commentPool = lineup.filter { $0 != poster && $0 != partner }
+        let participants = [poster, partner] + extraIDs
+        let commentPool = lineup.filter { !participants.contains($0) }
         let commentWeights = commentPool.map { candidate -> Double in
             let a = bonds.score(candidate, poster)
             let b = bonds.score(candidate, partner)
@@ -690,7 +725,8 @@ final class SocialFeedStore: ObservableObject {
             likes: likes,
             townID: town.regionID,
             townName: town.name,
-            planned: planned ? true : nil
+            planned: planned ? true : nil,
+            extraIDs: extraIDs.isEmpty ? nil : extraIDs
         )
     }
 
@@ -1138,13 +1174,14 @@ enum SocialChatScript {
         var current = start
         var lines: [SocialChatLine] = []
 
+        let speakers = event.participantIDs
         for (index, text) in exchange.enumerated() {
             if index > 0 {
                 current = current.addingTimeInterval(
                     Double(Int.random(in: 45...150, using: &rng))
                 )
             }
-            let speaker = index % 2 == 0 ? event.posterID : event.partnerID
+            let speaker = speakers[index % speakers.count]
             lines.append(
                 SocialChatLine(
                     id: index,
@@ -1157,11 +1194,12 @@ enum SocialChatScript {
         }
 
         current = current.addingTimeInterval(Double(Int.random(in: 60...140, using: &rng)))
+        let closer = speakers.last ?? event.partnerID
         lines.append(
             SocialChatLine(
                 id: lines.count,
-                speakerID: event.partnerID,
-                text: closingLine(for: event.partnerID, kind: event.kind),
+                speakerID: closer,
+                text: closingLine(for: closer, kind: event.kind),
                 date: current,
                 isRead: true
             )
