@@ -895,6 +895,9 @@ struct PetRoomView: View {
 
     private func assetName(id: String, mood: PetMood) -> String {
         guard pixel else {
+            if model.walking, UIImage(named: "\(id)_walk") != nil {
+                return "\(id)_walk"
+            }
             return CharacterCatalog.profile(id)?.asset(for: mood) ?? "\(id)_idle"
         }
         switch mood {
