@@ -101,32 +101,31 @@ struct TownTrait {
     let dayZone: TownZone
     let eveningZone: TownZone
     let earlyBird: Bool
-    let nightOwl: Bool
 }
 
 enum TownTraits {
     static func trait(_ id: String) -> TownTrait {
         switch id {
         case "shen":
-            return TownTrait(dayZone: .seaside, eveningZone: .seaside, earlyBird: false, nightOwl: true)
+            return TownTrait(dayZone: .seaside, eveningZone: .seaside, earlyBird: false)
         case "grok":
-            return TownTrait(dayZone: .dock, eveningZone: .newtown, earlyBird: true, nightOwl: false)
+            return TownTrait(dayZone: .dock, eveningZone: .newtown, earlyBird: true)
         case "qwen":
-            return TownTrait(dayZone: .campus, eveningZone: .plaza, earlyBird: true, nightOwl: false)
+            return TownTrait(dayZone: .campus, eveningZone: .plaza, earlyBird: true)
         case "gemini":
-            return TownTrait(dayZone: .dock, eveningZone: .newtown, earlyBird: false, nightOwl: true)
+            return TownTrait(dayZone: .dock, eveningZone: .newtown, earlyBird: false)
         case "claude":
-            return TownTrait(dayZone: .plaza, eveningZone: .plaza, earlyBird: false, nightOwl: true)
+            return TownTrait(dayZone: .plaza, eveningZone: .plaza, earlyBird: false)
         case "gpt":
-            return TownTrait(dayZone: .newtown, eveningZone: .dock, earlyBird: true, nightOwl: false)
+            return TownTrait(dayZone: .newtown, eveningZone: .dock, earlyBird: true)
         case "kimi":
-            return TownTrait(dayZone: .seaside, eveningZone: .seaside, earlyBird: false, nightOwl: false)
+            return TownTrait(dayZone: .seaside, eveningZone: .seaside, earlyBird: false)
         case "glm":
-            return TownTrait(dayZone: .residential, eveningZone: .plaza, earlyBird: false, nightOwl: false)
+            return TownTrait(dayZone: .residential, eveningZone: .plaza, earlyBird: false)
         case "doubao":
-            return TownTrait(dayZone: .newtown, eveningZone: .plaza, earlyBird: false, nightOwl: true)
+            return TownTrait(dayZone: .newtown, eveningZone: .plaza, earlyBird: false)
         default:
-            return TownTrait(dayZone: .plaza, eveningZone: .plaza, earlyBird: false, nightOwl: false)
+            return TownTrait(dayZone: .plaza, eveningZone: .plaza, earlyBird: false)
         }
     }
 }
@@ -142,47 +141,95 @@ struct TownBlock {
 }
 
 enum TownSchedule {
+    /// 按每个角色自己的作息排一天：睡觉时一定在家，夜猫子中午才起床。
     static func blocks(for id: String, date: Date = .now, weather: TownWeather, calendar: Calendar = .current) -> [TownBlock] {
         let trait = TownTraits.trait(id)
+        let rhythm = CharacterRhythmCatalog.rhythm(for: id)
         let weekday = calendar.component(.weekday, from: date)
         let weekend = weekday == 1 || weekday == 7
         let inside = weather.keepsPeopleInside
 
         let dayZone: TownZone? = inside ? .plaza : trait.dayZone
         let eveningZone: TownZone? = inside ? .plaza : trait.eveningZone
+        let shift = rhythm.wakeHour - 7
+
+        func slot(_ hour: Int) -> TownBlock {
+            guard rhythm.isAwake(hour: hour) else {
+                return TownBlock(fromHour: hour, toHour: hour + 1, zone: nil, activity: "睡觉")
+            }
+            // 深夜还醒着的夜猫子也留在家里，不上街晃
+            if hour >= 22 || hour < 5 {
+                return TownBlock(fromHour: hour, toHour: hour + 1, zone: nil, activity: "还没睡")
+            }
+            let clock = (hour - shift + 24) % 24
+            switch clock {
+            case 7..<9:
+                if rhythm.wakeHour >= 9 {
+                    return TownBlock(fromHour: hour, toHour: hour + 1, zone: nil, activity: "刚起床")
+                }
+                if trait.earlyBird && !inside {
+                    return TownBlock(fromHour: hour, toHour: hour + 1, zone: .plaza, activity: "吃早饭")
+                }
+                return TownBlock(fromHour: hour, toHour: hour + 1, zone: nil, activity: "赖床")
+            case 9..<12:
+                return TownBlock(fromHour: hour, toHour: hour + 1,
+                                 zone: dayZone,
+                                 activity: activity(for: dayZone, weekend: weekend, morning: true))
+            case 12..<14:
+                return TownBlock(fromHour: hour, toHour: hour + 1,
+                                 zone: inside ? .plaza : (weekend ? .plaza : dayZone),
+                                 activity: inside ? "躲雨吃饭" : "吃午饭")
+            case 14..<18:
+                return TownBlock(fromHour: hour, toHour: hour + 1,
+                                 zone: dayZone,
+                                 activity: activity(for: dayZone, weekend: weekend, morning: false))
+            case 18..<21:
+                return TownBlock(fromHour: hour, toHour: hour + 1,
+                                 zone: eveningZone,
+                                 activity: eveningActivity(for: eveningZone, weather: weather))
+            default:
+                return TownBlock(fromHour: hour, toHour: hour + 1, zone: nil, activity: "在家")
+            }
+        }
 
         var blocks: [TownBlock] = []
-        blocks.append(TownBlock(fromHour: 0, toHour: 7, zone: nil, activity: "睡觉"))
-        if trait.earlyBird && !inside {
-            blocks.append(TownBlock(fromHour: 7, toHour: 9, zone: .plaza, activity: "吃早饭"))
-        } else {
-            blocks.append(TownBlock(fromHour: 7, toHour: 9, zone: nil, activity: "赖床"))
+        var start = 0
+        var current = slot(0)
+        for hour in 1...24 {
+            let next = hour < 24 ? slot(hour) : current
+            if hour == 24 || next.zone != current.zone || next.activity != current.activity {
+                blocks.append(TownBlock(fromHour: start, toHour: hour, zone: current.zone, activity: current.activity))
+                start = hour
+                current = next
+            }
         }
-        blocks.append(TownBlock(fromHour: 9, toHour: 12,
-                                zone: dayZone,
-                                activity: activity(for: dayZone, weekend: weekend, morning: true)))
-        blocks.append(TownBlock(fromHour: 12, toHour: 14,
-                                zone: inside ? .plaza : (weekend ? .plaza : dayZone),
-                                activity: inside ? "躲雨吃饭" : "吃午饭"))
-        blocks.append(TownBlock(fromHour: 14, toHour: 18,
-                                zone: dayZone,
-                                activity: activity(for: dayZone, weekend: weekend, morning: false)))
-        blocks.append(TownBlock(fromHour: 18, toHour: 21,
-                                zone: eveningZone,
-                                activity: eveningActivity(for: eveningZone, weather: weather)))
-        if trait.nightOwl && !inside {
-            blocks.append(TownBlock(fromHour: 21, toHour: 23, zone: eveningZone, activity: "舍不得回去"))
-        } else {
-            blocks.append(TownBlock(fromHour: 21, toHour: 23, zone: nil, activity: "在家"))
+
+        // 睡觉跨夜：首尾同状态就接成一段，免得零点前后断成两截
+        if blocks.count > 1,
+           let head = blocks.first,
+           let tail = blocks.last,
+           head.zone == tail.zone,
+           head.activity == tail.activity {
+            blocks.removeFirst()
+            blocks.removeLast()
+            blocks.insert(
+                TownBlock(fromHour: tail.fromHour, toHour: head.toHour, zone: head.zone, activity: head.activity),
+                at: 0
+            )
         }
-        blocks.append(TownBlock(fromHour: 23, toHour: 24, zone: nil, activity: "睡觉"))
         return blocks
     }
 
     static func block(for id: String, at date: Date = .now, weather: TownWeather, calendar: Calendar = .current) -> TownBlock {
         let hour = calendar.component(.hour, from: date)
         let all = blocks(for: id, date: date, weather: weather, calendar: calendar)
-        return all.first(where: { hour >= $0.fromHour && hour < $0.toHour }) ?? all[0]
+        if let hit = all.first(where: { hour >= $0.fromHour && hour < $0.toHour }) {
+            return hit
+        }
+        if let hit = all.first(where: { $0.fromHour > $0.toHour && (hour >= $0.fromHour || hour < $0.toHour) }) {
+            return hit
+        }
+        return all[0]
     }
 
     private static func activity(for zone: TownZone?, weekend: Bool, morning: Bool) -> String {

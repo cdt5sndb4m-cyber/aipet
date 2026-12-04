@@ -213,7 +213,7 @@ final class TownMapModel: ObservableObject {
 
     func statusText(_ id: String) -> String {
         guard let resident = residents.first(where: { $0.id == id }) else { return "在\(blueprint.name)" }
-        if resident.atHome { return "在家" }
+        if resident.atHome { return resident.activity }
         return "\(placeName(x: resident.x, y: resident.y)) · \(resident.activity)"
     }
 
@@ -288,7 +288,7 @@ final class TownMapModel: ObservableObject {
                 }
                 if let home = homePoint(of: id) {
                     return MapResident(id: id, x: Double(home.x), y: Double(home.y),
-                                       facing: 1, activity: "在家", atHome: true, seed: seed)
+                                       facing: 1, activity: block.activity, atHome: true, seed: seed)
                 }
                 let base = zones.first ?? TownZone.plaza.rect
                 let spot = pickPoint(in: base, avoiding: nil, seed: Double(index))
@@ -301,7 +301,7 @@ final class TownMapModel: ObservableObject {
                 let block = TownSchedule.block(for: id, at: .now, weather: weather)
                 let home = homePoint(of: id)
                 residents[index].atHome = block.zone == nil && home != nil
-                residents[index].activity = block.zone == nil ? (home == nil ? "在住处" : "在家") : block.activity
+                residents[index].activity = block.zone == nil && home == nil ? "在住处" : block.activity
                 if block.zone == nil {
                     let base = zones.first ?? TownZone.plaza.rect
                     let spot = home ?? CGPoint(x: base.midX, y: base.midY)
@@ -408,7 +408,7 @@ final class TownMapModel: ObservableObject {
         let id = residents[index].id
         let block = TownSchedule.block(for: id, at: .now, weather: weather)
         let home = homePoint(of: id)
-        residents[index].activity = block.zone == nil ? (home == nil ? "在住处" : "在家") : block.activity
+        residents[index].activity = block.zone == nil && home == nil ? "在住处" : block.activity
 
         guard let zone = block.zone else {
             if !residents[index].atHome { goHome(index) }
@@ -430,7 +430,8 @@ final class TownMapModel: ObservableObject {
         let target = home ?? CGPoint(x: base.midX, y: base.midY)
         let close = hypot(residents[index].x - Double(target.x), residents[index].y - Double(target.y)) < 0.02
         if close {
-            residents[index].activity = home == nil ? "在住处" : "在家"
+            let block = TownSchedule.block(for: id, at: .now, weather: weather)
+            residents[index].activity = block.zone == nil && home == nil ? "在住处" : block.activity
             if home != nil { residents[index].atHome = true }
             return
         }
@@ -505,7 +506,13 @@ final class TownMapModel: ObservableObject {
         }
         let store = LLMConfigStore.shared
 
-        let index = Int.random(in: 0..<residents.count)
+        // 只有此刻在外面的人才会有街上的想法；在家睡觉的人不参与
+        let candidates = residents.indices.filter { index in
+            let id = residents[index].id
+            return !residents[index].atHome
+                && TownSchedule.block(for: id, at: .now, weather: weather).zone != nil
+        }
+        guard let index = candidates.randomElement() else { return }
         let resident = residents[index]
         let name = names[resident.id] ?? "居民"
         let profile = CharacterCatalog.profile(resident.id)
@@ -587,6 +594,10 @@ final class TownMapModel: ObservableObject {
 
     private func apply(_ thought: Thought, at index: Int, name: String) async {
         guard residents.indices.contains(index) else { return }
+        // 想法生成到落地之间可能已经到点了，睡觉的人不许再上街
+        let id = residents[index].id
+        guard !residents[index].atHome,
+              TownSchedule.block(for: id, at: .now, weather: weather).zone != nil else { return }
         withAnimation(.spring(response: 0.3, dampingFraction: 0.72)) {
             residents[index].bubble = thought.line
         }
@@ -600,7 +611,9 @@ final class TownMapModel: ObservableObject {
             try? await Task.sleep(nanoseconds: 2_800_000_000)
         case "chat":
             if let buddy = residents.enumerated().first(where: {
-                $0.offset != index && hypot($0.element.x - residents[index].x, $0.element.y - residents[index].y) < 0.14
+                $0.offset != index
+                    && TownSchedule.block(for: $0.element.id, at: .now, weather: weather).zone != nil
+                    && hypot($0.element.x - residents[index].x, $0.element.y - residents[index].y) < 0.14
             }) {
                 let side: Double = buddy.element.x >= residents[index].x ? -0.032 : 0.032
                 move(index, to: CGPoint(x: buddy.element.x + side, y: buddy.element.y + 0.006))
