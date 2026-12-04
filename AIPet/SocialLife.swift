@@ -417,7 +417,8 @@ final class SocialFeedStore: ObservableObject {
     private func appendAutoReply(to eventID: UUID, userText: String) {
         guard let index = events.firstIndex(where: { $0.id == eventID }) else { return }
         let event = events[index]
-        let responders = [event.posterID, event.partnerID]
+        // 动态可能是白天发的；半夜给旧动态留言时，睡着的人不该爬起来回。
+        let responders = [event.posterID, event.partnerID].filter { CharacterDay.isAwake($0) }
         guard let responder = responders.randomElement() else { return }
         var updated = event
         updated.comments.append(
