@@ -315,6 +315,10 @@ final class CharacterBondStore {
 final class SocialFeedStore: ObservableObject {
     static let shared = SocialFeedStore()
 
+    /// 她们自己接话不是无限刷：一条动态最多 10 条，同一个人最多接 3 次。
+    static let maxCommentsPerEvent = 10
+    static let maxCommentsPerAuthor = 3
+
     @Published private(set) var events: [SocialEvent] = []
 
     private let folder: URL
@@ -432,8 +436,9 @@ final class SocialFeedStore: ObservableObject {
     ) -> Bool {
         guard let index = events.firstIndex(where: { $0.id == eventID }) else { return false }
         var event = events[index]
-        guard event.comments.count < 8 else { return false }
-        guard !event.comments.contains(where: { $0.authorID == authorID }) else { return false }
+        guard event.comments.count < Self.maxCommentsPerEvent else { return false }
+        let mine = event.comments.filter { $0.authorID == authorID }.count
+        guard mine < Self.maxCommentsPerAuthor else { return false }
         event.comments.append(
             SocialComment(
                 authorID: authorID,
@@ -1127,6 +1132,52 @@ enum SocialGossipScript {
         return lines.randomElement()
     }
 
+    /// 朋友在别人动态下面接了句话，她会在私聊里顺口提一句。
+    static func commentReaction(for id: String, at date: Date = .now) -> String? {
+        let bonds = CharacterBondStore.shared
+        let candidates: [(event: SocialEvent, comment: SocialComment, score: Double)] =
+            SocialFeedStore.shared.events.flatMap { event -> [(event: SocialEvent, comment: SocialComment, score: Double)] in
+                guard !event.contains(id) else { return [] }
+                return event.comments.compactMap { comment in
+                    guard comment.authorID != id, comment.authorID != "me" else { return nil }
+                    let age = date.timeIntervalSince(comment.date)
+                    guard age >= 0, age < 12 * 3_600 else { return nil }
+                    let score = bonds.score(id, comment.authorID)
+                    guard score >= 60 else { return nil }
+                    return (event: event, comment: comment, score: score)
+                }
+            }
+        guard let pick = Array(candidates.prefix(10)).randomElement() else { return nil }
+
+        let friend = PetStore.load().name(of: pick.comment.authorID)
+        let poster = PetStore.load().name(of: pick.event.posterID)
+        let place = pick.event.place
+        let raw = pick.comment.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let snippet = raw.count > 24 ? String(raw.prefix(24)) + "…" : raw
+
+        let lines: [String]
+        switch pick.score {
+        case 82...:
+            lines = [
+                "刚看到\(friend)在\(poster)那条\(place)下面说「\(snippet)」，笑死。",
+                "\(friend)又在\(poster)动态下面接话，说「\(snippet)」。",
+                "你看\(poster)那条了吗？\(friend)在下面说「\(snippet)」。"
+            ]
+        case 70..<82:
+            lines = [
+                "刚刷到\(friend)在\(poster)的\(place)动态下面留言。",
+                "\(friend)在\(poster)那条下面说「\(snippet)」。",
+                "\(poster)发\(place)那条，\(friend)也去接了句话。"
+            ]
+        default:
+            lines = [
+                "\(friend)刚在\(poster)的动态下面留言了。",
+                "看到\(friend)在\(poster)那条\(place)下面说话。"
+            ]
+        }
+        return lines.randomElement()
+    }
+
     private static func weightedPick(_ friends: [(id: String, score: Double)]) -> (id: String, score: Double)? {
         let weights = friends.map { max(1, $0.score - 45) }
         let total = weights.reduce(0, +)
@@ -1222,7 +1273,9 @@ final class SocialCommentLife {
         let now = Date()
         let events = store.events.filter { event in
             let age = now.timeIntervalSince(event.date)
-            return age >= 0 && age < 18 * 3_600 && event.comments.count < 8
+            return age >= 0
+                && age < 18 * 3_600
+                && event.comments.count < SocialFeedStore.maxCommentsPerEvent
         }
         guard !events.isEmpty else { return }
 
@@ -1236,23 +1289,39 @@ final class SocialCommentLife {
             event = events.randomElement() ?? events[0]
         }
 
-        let existing = Set(event.comments.map(\.authorID))
         let cast = CharacterCatalog.all.filter { !$0.locked }.map(\.id)
         let bonds = CharacterBondStore.shared
+        let lastCharacterComment = event.comments.last { $0.authorID != "me" }
+        let perAuthor = Dictionary(grouping: event.comments, by: \.authorID)
+            .mapValues { $0.count }
         let candidates = cast.filter { id in
             !event.contains(id)
-                && !existing.contains(id)
+                && id != lastCharacterComment?.authorID
+                && (perAuthor[id] ?? 0) < SocialFeedStore.maxCommentsPerAuthor
                 && CharacterDay.isAwake(id, at: now)
         }
         guard !candidates.isEmpty else { return }
 
         let ranked = candidates
-            .map { (id: $0, score: max(bonds.score($0, event.posterID), bonds.score($0, event.partnerID))) }
+            .map { candidate -> (id: String, score: Double) in
+                let replyScore = lastCharacterComment.map {
+                    bonds.score(candidate, $0.authorID)
+                } ?? 0
+                let score = max(
+                    max(
+                        bonds.score(candidate, event.posterID),
+                        bonds.score(candidate, event.partnerID)
+                    ),
+                    replyScore
+                )
+                return (id: candidate, score: score)
+            }
             .sorted { $0.score > $1.score }
         guard let speaker = Array(ranked.prefix(4)).randomElement()?.id else { return }
 
-        let replies = event.comments.filter { $0.authorID != "me" && $0.authorID != speaker }
-        if let target = replies.randomElement(), Double.random(in: 0...1) < 0.65 {
+        let target = lastCharacterComment
+            ?? event.comments.filter { $0.authorID != "me" }.randomElement()
+        if let target, Double.random(in: 0...1) < 0.78 {
             let text = SocialCommentScript.organicReply(to: target, speaker: speaker, event: event)
             store.appendOrganicComment(
                 eventID: event.id,

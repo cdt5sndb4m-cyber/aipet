@@ -492,11 +492,12 @@ struct SocialFeedView: View {
 
     private func commentLabel(_ comment: SocialComment, in event: SocialEvent) -> String {
         let author = name(comment.authorID)
+        let time = timeLabel(comment.date)
         if let replyID = comment.replyToID,
            let parent = event.comments.first(where: { $0.id == replyID }) {
-            return "\(author) 回复 \(name(parent.authorID))：\(comment.text)"
+            return "\(author) 回复 \(name(parent.authorID))：\(comment.text) · \(time)"
         }
-        return "\(author)：\(comment.text)"
+        return "\(author)：\(comment.text) · \(time)"
     }
 
     private func likeNames(_ ids: [String]) -> String {

@@ -225,6 +225,12 @@ enum ChatLifeScript {
            !recentTexts.contains(where: { $0.contains(groupLine) }) {
             return groupLine
         }
+        if Double.random(in: 0...1) < 0.26,
+           let commentLine = SocialGossipScript.commentReaction(for: id, at: date),
+           !recentTexts.contains(commentLine),
+           !recentTexts.contains(where: { $0.contains(commentLine) }) {
+            return commentLine
+        }
         if Double.random(in: 0...1) < 0.34,
            let reaction = SocialGossipScript.feedReaction(for: id, at: date),
            !recentTexts.contains(reaction),
