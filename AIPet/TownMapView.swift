@@ -853,6 +853,12 @@ struct TownMapView: View {
     @State private var showAddressBook = false
     @State private var roadTarget: TownRoad?
     @State private var areaTarget: TownAreaLabel?
+    @State private var me: CGPoint?
+    @State private var meWalking = false
+    @State private var meTrip = 0
+    @State private var meArrival: String?
+    @State private var meCompanion: String?
+    @AppStorage("town.meHint") private var meHintShown = false
     @AppStorage("town.areaLabels") private var showAreaLabels = true
     @State private var residentSignature = ""
 
@@ -940,6 +946,37 @@ struct TownMapView: View {
                 .padding(.top, 4)
                 .padding(.bottom, 8)
 
+                if let meArrival {
+                    HStack(spacing: 8) {
+                        Image(systemName: "figure.walk")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(meArrival)
+                            .font(.system(size: 11.5, weight: .medium))
+                            .lineLimit(1)
+                        if let companion = meCompanion {
+                            Button {
+                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                chatTarget = AddressTarget(id: companion)
+                            } label: {
+                                Text("说两句")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .foregroundStyle(PetTheme.mid)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(Capsule().fill(.white))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(Capsule().fill(PetTheme.deep.opacity(0.86)))
+                    .padding(.bottom, 128)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .transition(.opacity)
+                }
+
                 if let toast {
                     Text(toast)
                         .font(.system(size: 12, weight: .medium))
@@ -960,6 +997,15 @@ struct TownMapView: View {
                     lastZoom = zoom
                 }
                 startTown()
+                if me == nil { me = CGPoint(x: 0.30, y: 0.42) }
+                if !meHintShown {
+                    meHintShown = true
+                    withAnimation(.easeOut(duration: 0.2)) { toast = "点地图任意位置，你就走过去" }
+                    Task {
+                        try? await Task.sleep(nanoseconds: 4_200_000_000)
+                        withAnimation(.easeIn(duration: 0.2)) { toast = nil }
+                    }
+                }
                 if town.showReport {
                     town.markReportSeen()
                     Task { @MainActor in
@@ -1323,8 +1369,82 @@ struct TownMapView: View {
             facilityLayer(width: width, height: height)
             plotLayer(width: width, height: height)
             residentLayer(width: width, height: height)
+            meLayer(width: width, height: height)
         }
         .frame(width: width, height: height, alignment: .topLeading)
+        .onTapGesture(coordinateSpace: .local) { location in
+            moveMe(to: location, size: CGSize(width: width, height: height))
+        }
+    }
+
+    /// 地图上的「你」：点哪走哪
+    @ViewBuilder
+    private func meLayer(width: CGFloat, height: CGFloat) -> some View {
+        if let me {
+            let scale = min(zoom, 1.8)
+            VStack(spacing: -2) {
+                Text("你")
+                    .font(.system(size: 6.5 * scale, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 3)
+                    .padding(.vertical, 1)
+                    .background(Capsule().fill(PetTheme.deep.opacity(0.9)))
+                Image(systemName: meWalking ? "figure.walk" : "figure.stand")
+                    .font(.system(size: 9 * scale, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 20 * scale, height: 20 * scale)
+                    .background(Circle().fill(PetTheme.mid))
+                    .overlay(Circle().strokeBorder(.white, lineWidth: 1.2))
+                    .shadow(color: .black.opacity(0.22), radius: 2, y: 1)
+            }
+            .position(x: me.x * width, y: me.y * height - 14)
+            .allowsHitTesting(false)
+            .animation(.easeInOut(duration: 0.2), value: meWalking)
+            .zIndex(20)
+        }
+    }
+
+    private func moveMe(to location: CGPoint, size: CGSize) {
+        let nx = min(0.96, max(0.04, location.x / max(size.width, 1)))
+        let ny = min(0.93, max(0.06, location.y / max(size.height, 1)))
+        let from = me ?? CGPoint(x: 0.30, y: 0.42)
+        let distance = hypot(nx - from.x, ny - from.y)
+        guard distance > 0.006 else { return }
+
+        meTrip += 1
+        let trip = meTrip
+        let duration = min(6.5, max(0.7, distance * 11))
+        meCompanion = nil
+        meArrival = nil
+        meWalking = true
+        withAnimation(.easeInOut(duration: duration)) {
+            me = CGPoint(x: nx, y: ny)
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
+            guard trip == meTrip else { return }
+            meWalking = false
+            arriveAtMe()
+        }
+    }
+
+    private func arriveAtMe() {
+        guard let me, blueprint.isBay,
+              let hit = AddressBook.nearestSpot(x: me.x, y: me.y, maxDistance: 0.055) else {
+            meArrival = nil
+            meCompanion = nil
+            return
+        }
+        let addressText = "\(hit.road.name) \(hit.spot.number) 号"
+        let visitors = DayPlanner.visitors(roadID: hit.road.id, number: hit.spot.number)
+        if visitors.isEmpty {
+            meArrival = "你到了 \(addressText)"
+            meCompanion = nil
+        } else {
+            let names = visitors.map { state.name(of: $0.id) }.joined(separator: "、")
+            meArrival = "你到了 \(addressText)，\(names)在这"
+            meCompanion = visitors.first?.id
+        }
     }
 
     private func areaLabels(width: CGFloat, height: CGFloat) -> some View {
