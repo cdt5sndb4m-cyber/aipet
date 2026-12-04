@@ -83,11 +83,11 @@ struct TownPlot: Codable, Identifiable {
 enum TownPlotCatalog {
     static let defaults: [TownPlot] = [
         TownPlot(id: "plot_north", title: "北山梯田", area: "北山脊·梯田边", x: 0.085, y: 0.225, price: 40),
-        TownPlot(id: "plot_west", title: "西山脚下", area: "住宅区·西口", x: 0.055, y: 0.600, price: 50),
-        TownPlot(id: "plot_south", title: "南山坡地", area: "南山脊·林间", x: 0.415, y: 0.675, price: 60),
-        TownPlot(id: "plot_campus", title: "大学城旁", area: "大学城·操场东", x: 0.335, y: 0.795, price: 70),
-        TownPlot(id: "plot_newtown", title: "新城工地", area: "海滨新城·路口", x: 0.645, y: 0.865, price: 80),
-        TownPlot(id: "plot_beach", title: "沙滩边", area: "滨海区·沙滩入口", x: 0.415, y: 0.515, price: 90)
+        TownPlot(id: "plot_west", title: "西山脚下", area: "住宅区·西坡", x: 0.080, y: 0.640, price: 50),
+        TownPlot(id: "plot_south", title: "南山坡地", area: "南山脊·林间", x: 0.500, y: 0.690, price: 60),
+        TownPlot(id: "plot_campus", title: "大学城旁", area: "大学城·操场东", x: 0.400, y: 0.840, price: 70),
+        TownPlot(id: "plot_newtown", title: "新城工地", area: "海滨新城·路口", x: 0.660, y: 0.920, price: 80),
+        TownPlot(id: "plot_beach", title: "沙滩边", area: "滨海区·沙滩入口", x: 0.400, y: 0.530, price: 90)
     ]
 }
 
@@ -143,12 +143,12 @@ final class TownMapModel: ObservableObject {
 
     /// 居民平时活动的几块区域（相对地图坐标）
     private let zones: [CGRect] = [
-        CGRect(x: 0.20, y: 0.31, width: 0.20, height: 0.13), // 老城广场
-        CGRect(x: 0.41, y: 0.46, width: 0.19, height: 0.07), // 海边栈道
-        CGRect(x: 0.64, y: 0.40, width: 0.15, height: 0.07), // 码头
-        CGRect(x: 0.05, y: 0.32, width: 0.13, height: 0.13), // 西侧住宅
-        CGRect(x: 0.10, y: 0.76, width: 0.22, height: 0.10), // 大学城
-        CGRect(x: 0.58, y: 0.73, width: 0.17, height: 0.11)  // 海滨新城
+        CGRect(x: 0.24, y: 0.37, width: 0.10, height: 0.07), // 老城广场
+        CGRect(x: 0.38, y: 0.47, width: 0.17, height: 0.06), // 海边栈道
+        CGRect(x: 0.66, y: 0.42, width: 0.11, height: 0.05), // 码头
+        CGRect(x: 0.07, y: 0.38, width: 0.10, height: 0.08), // 西侧住宅
+        CGRect(x: 0.14, y: 0.81, width: 0.16, height: 0.06), // 大学城
+        CGRect(x: 0.56, y: 0.75, width: 0.14, height: 0.09)  // 海滨新城
     ]
 
     var builtCount: Int { plots.filter { $0.shop != nil }.count }
@@ -601,7 +601,7 @@ struct TownMapView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(town.aiEnabled ? .white : PetTheme.deep.opacity(0.45))
                     .frame(width: 32, height: 32)
-                    .background(Circle().fill(town.aiEnabled ? PetTheme.mid : .white.opacity(0.88)))
+                    .background(Circle().fill(town.aiEnabled ? PetTheme.mid : Color.white.opacity(0.88)))
                     .shadow(color: .black.opacity(0.06), radius: 3, y: 1)
             }
             .buttonStyle(.plain)
@@ -705,7 +705,7 @@ struct TownMapView: View {
                 scale: zoom,
                 pixel: pixel
             )
-            .position(x: resident.x * width, y: resident.y * height)
+            .position(x: resident.x * width, y: resident.y * height - 24 * zoom)
             .zIndex(10 + resident.y)
             .onTapGesture {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -771,11 +771,10 @@ struct TownMapView: View {
     private static let pins: [PinTagModel] = [
         PinTagModel(id: "lighthouse", emoji: "🗼", text: "灯塔", x: 0.800, y: 0.335),
         PinTagModel(id: "harbor", emoji: "⛵️", text: "码头", x: 0.705, y: 0.438),
-        PinTagModel(id: "beach", emoji: "🏖️", text: "沙滩", x: 0.370, y: 0.525),
         PinTagModel(id: "plaza", emoji: "⛲️", text: "广场", x: 0.285, y: 0.408),
         PinTagModel(id: "track", emoji: "🏃", text: "操场", x: 0.175, y: 0.838),
         PinTagModel(id: "library", emoji: "📖", text: "图书馆", x: 0.065, y: 0.785),
-        PinTagModel(id: "metro", emoji: "🚇", text: "地铁 1 号线", x: 0.470, y: 0.690),
+        PinTagModel(id: "metro", emoji: "🚇", text: "地铁 1 号线", x: 0.462, y: 0.735),
         PinTagModel(id: "bus", emoji: "🚌", text: "37 路", x: 0.545, y: 0.480)
     ]
 }
