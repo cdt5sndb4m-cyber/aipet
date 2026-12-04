@@ -965,7 +965,6 @@ struct PetRoomView: View {
                 }
             }
             .overlay(alignment: .topLeading) { statusChip.allowsHitTesting(false) }
-            .overlay(alignment: .bottomTrailing) { hint.allowsHitTesting(false) }
             .frame(width: geo.size.width, height: RoomCanvas.height)
             .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
             .overlay(

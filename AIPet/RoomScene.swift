@@ -25,8 +25,46 @@ struct RoomLayout {
 /// 房间画布尺寸：屏幕只看到一屏，左右滑动能看完整间屋子。
 /// 以后加新区域只需要继续加宽画布，不用重做页面结构。
 enum RoomCanvas {
-    static let minWidth: CGFloat = 780
+    static let minWidth: CGFloat = 920
     static let height: CGFloat = 600
+}
+
+/// 房间里的几个落脚点。滑动之外再给一排小按钮，
+/// 想直接去卧室、餐厨或玄关时不用盲滑。
+enum RoomZone: String, CaseIterable, Identifiable {
+    case bedroom
+    case living
+    case dining
+    case entry
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .bedroom: return "卧室"
+        case .living: return "客厅"
+        case .dining: return "餐厨"
+        case .entry: return "玄关"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .bedroom: return "bed.double.fill"
+        case .living: return "sofa.fill"
+        case .dining: return "fork.knife"
+        case .entry: return "door.left.hand.open"
+        }
+    }
+
+    var anchor: CGFloat {
+        switch self {
+        case .bedroom: return 0.20
+        case .living: return 0.50
+        case .dining: return 0.66
+        case .entry: return 0.90
+        }
+    }
 }
 
 /// 可横向滑动的房间容器。默认把镜头放在屋子中间，
@@ -48,14 +86,77 @@ struct RoomViewport<Content: View>: View {
         GeometryReader { geo in
             let width = max(geo.size.width, minCanvasWidth)
             let layout = RoomLayout(size: CGSize(width: width, height: height))
-            ScrollView(.horizontal, showsIndicators: false) {
-                content(layout)
-                    .frame(width: width, height: height, alignment: .topLeading)
+            ScrollViewReader { proxy in
+                ZStack(alignment: .bottom) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        ZStack(alignment: .topLeading) {
+                            content(layout)
+
+                            // 每个区域放一个隐形锚点，下面的小按钮靠它跳转
+                            ForEach(RoomZone.allCases) { zone in
+                                Color.clear
+                                    .frame(width: 1, height: 1)
+                                    .position(x: layout.w * zone.anchor, y: layout.floorY - 60)
+                                    .id(zone.id)
+                            }
+                        }
+                        .frame(width: width, height: height, alignment: .topLeading)
+                    }
+                    .defaultScrollAnchor(.center)
+                    .scrollBounceBehavior(.basedOnSize)
+
+                    RoomZoneBar { zone in
+                        withAnimation(.easeInOut(duration: 0.36)) {
+                            proxy.scrollTo(zone.id, anchor: .center)
+                        }
+                    }
+                }
             }
-            .defaultScrollAnchor(.center)
-            .scrollBounceBehavior(.basedOnSize)
         }
         .frame(height: height)
+    }
+}
+
+/// 房间底部的区域跳转条：比纯手势更好找门，也让房间以后继续加宽时有导航。
+private struct RoomZoneBar: View {
+    var onSelect: (RoomZone) -> Void
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Image(systemName: "hand.draw.fill")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.55))
+                .padding(.leading, 2)
+                .padding(.trailing, 1)
+
+            ForEach(RoomZone.allCases) { zone in
+                Button {
+                    onSelect(zone)
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: zone.icon)
+                            .font(.system(size: 8.5, weight: .semibold))
+                        Text(zone.title)
+                            .font(.system(size: 9.5, weight: .semibold))
+                    }
+                    .foregroundStyle(.white.opacity(0.92))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(.white.opacity(0.14)))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 5)
+        .background(
+            Capsule()
+                .fill(.black.opacity(0.34))
+                .overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 0.6))
+        )
+        .shadow(color: .black.opacity(0.16), radius: 8, y: 3)
+        .padding(.bottom, 8)
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -234,6 +335,9 @@ struct RoomBackdrop: View {
             bed
             sofa
             coffeeTable
+            diningSet
+            desk
+            entryCabinet
             floorLamp
             plant
             doormat
@@ -491,7 +595,7 @@ struct RoomBackdrop: View {
     }
 
     private var rug: some View {
-        let width = layout.w * 0.48
+        let width = min(layout.w * 0.30, 230)
         let height = (layout.h - layout.floorY) * 0.80
         return ZStack {
             RoomRugShape()
@@ -542,6 +646,36 @@ struct RoomBackdrop: View {
             palette: p
         )
         .position(x: layout.w * 0.53, y: layout.standY + 42)
+    }
+
+    /// 卧室和客厅之间的梳妆台，补上“正常住人”的生活痕迹
+    private var desk: some View {
+        RoomDesk(
+            width: min(layout.w * 0.10, 88),
+            night: isNight,
+            palette: p
+        )
+        .position(x: layout.w * 0.36, y: layout.standY - 26)
+    }
+
+    /// 沙发和厨房之间的小餐桌；一个人住也够两个人挤一挤
+    private var diningSet: some View {
+        RoomDiningSet(
+            width: min(layout.w * 0.10, 86),
+            night: isNight,
+            palette: p
+        )
+        .position(x: layout.w * 0.64, y: layout.standY - 8)
+    }
+
+    /// 门边的鞋柜和挂钩，让玄关不再只是一块空地
+    private var entryCabinet: some View {
+        RoomEntryCabinet(
+            width: min(layout.w * 0.055, 36),
+            night: isNight,
+            palette: p
+        )
+        .position(x: layout.w * 0.84, y: layout.standY - 30)
     }
 
     private var floorLamp: some View {
@@ -1395,6 +1529,192 @@ private struct RoomSofa: View {
                 .offset(x: -width * 0.36, y: -h * 0.24)
         }
         .frame(width: width, height: h + 10, alignment: .bottom)
+    }
+}
+
+/// 梳妆台：卧室和客厅的过渡，也让房间更像有人长期住
+private struct RoomDesk: View {
+    let width: CGFloat
+    let night: Bool
+    let palette: RoomPalette
+
+    private var h: CGFloat { 58 }
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Ellipse()
+                .fill(Color.black.opacity(night ? 0.24 : 0.10))
+                .frame(width: width * 1.05, height: 7)
+                .offset(y: 4)
+                .blur(radius: 4)
+
+            HStack(spacing: width * 0.68) {
+                Capsule().fill(palette.woodDark.opacity(0.82)).frame(width: 3, height: h * 0.52)
+                Capsule().fill(palette.woodDark.opacity(0.82)).frame(width: 3, height: h * 0.52)
+            }
+            .offset(y: -h * 0.16)
+
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [palette.wood, palette.woodDark.opacity(night ? 0.72 : 0.88)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(width: width, height: 6)
+                .offset(y: -h * 0.54)
+
+            // 小镜子
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(night ? 0.22 : 0.74),
+                            palette.cool.opacity(night ? 0.28 : 0.48)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .frame(width: width * 0.34, height: 28)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(palette.wood.opacity(0.85), lineWidth: 2)
+                )
+                .offset(y: -h * 1.16)
+
+            // 桌上一只小瓶和一支口红
+            Capsule()
+                .fill(palette.cool.opacity(0.85))
+                .frame(width: 5, height: 13)
+                .offset(x: -width * 0.22, y: -h * 0.58)
+            Capsule()
+                .fill(palette.bedBlanket.opacity(0.9))
+                .frame(width: 3, height: 8)
+                .offset(x: width * 0.18, y: -h * 0.57)
+        }
+        .frame(width: width, height: h + 10, alignment: .bottom)
+    }
+}
+
+/// 小餐桌：一个人吃饭，也给来串门的人留个位置
+private struct RoomDiningSet: View {
+    let width: CGFloat
+    let night: Bool
+    let palette: RoomPalette
+
+    private var h: CGFloat { 52 }
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Ellipse()
+                .fill(Color.black.opacity(night ? 0.24 : 0.10))
+                .frame(width: width * 1.28, height: 8)
+                .offset(y: 4)
+                .blur(radius: 4)
+
+            // 两把小圆凳
+            HStack(spacing: width * 0.82) {
+                Circle()
+                    .fill(palette.bedOuter.opacity(night ? 0.50 : 0.88))
+                    .frame(width: width * 0.23, height: 7)
+                    .overlay(
+                        Capsule().fill(palette.woodDark.opacity(0.8)).frame(width: 3, height: 14).offset(y: 8)
+                    )
+                Circle()
+                    .fill(palette.bedOuter.opacity(night ? 0.50 : 0.88))
+                    .frame(width: width * 0.23, height: 7)
+                    .overlay(
+                        Capsule().fill(palette.woodDark.opacity(0.8)).frame(width: 3, height: 14).offset(y: 8)
+                    )
+            }
+            .offset(y: -2)
+
+            // 桌腿
+            HStack(spacing: width * 0.50) {
+                Capsule().fill(palette.woodDark.opacity(0.85)).frame(width: 3, height: h * 0.50)
+                Capsule().fill(palette.woodDark.opacity(0.85)).frame(width: 3, height: h * 0.50)
+            }
+            .offset(y: -h * 0.18)
+
+            // 桌面
+            Ellipse()
+                .fill(
+                    LinearGradient(
+                        colors: [palette.wood, palette.woodDark.opacity(night ? 0.68 : 0.88)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(width: width, height: 9)
+                .offset(y: -h * 0.52)
+                .shadow(color: .black.opacity(night ? 0.25 : 0.10), radius: 4, y: 2)
+
+            // 一只碗和一杯水
+            Circle()
+                .fill(palette.trim.opacity(night ? 0.52 : 0.92))
+                .frame(width: width * 0.18, height: 5)
+                .offset(x: -width * 0.18, y: -h * 0.58)
+            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                .fill(Color.white.opacity(night ? 0.36 : 0.90))
+                .frame(width: 6, height: 8)
+                .offset(x: width * 0.18, y: -h * 0.60)
+        }
+        .frame(width: width * 1.35, height: h + 10, alignment: .bottom)
+    }
+}
+
+/// 玄关鞋柜：门边有放鞋、挂包的地方，才像真的从这扇门进出
+private struct RoomEntryCabinet: View {
+    let width: CGFloat
+    let night: Bool
+    let palette: RoomPalette
+
+    private var h: CGFloat { 66 }
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Ellipse()
+                .fill(Color.black.opacity(night ? 0.24 : 0.10))
+                .frame(width: width * 1.12, height: 6)
+                .offset(y: 3)
+                .blur(radius: 3)
+
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [palette.wood, palette.woodDark.opacity(night ? 0.70 : 0.86)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(width: width, height: h)
+                .overlay(
+                    VStack(spacing: 12) {
+                        Capsule().fill(palette.woodDark.opacity(0.45)).frame(width: width * 0.78, height: 1)
+                        Capsule().fill(palette.woodDark.opacity(0.45)).frame(width: width * 0.78, height: 1)
+                    }
+                )
+                .overlay(
+                    VStack(spacing: 2) {
+                        Circle().fill(palette.trim.opacity(0.9)).frame(width: 3, height: 3)
+                        Spacer(minLength: 0)
+                        Circle().fill(palette.trim.opacity(0.9)).frame(width: 3, height: 3)
+                    }
+                    .padding(.vertical, 12)
+                )
+
+            // 挂钩上的帆布包
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .fill(palette.bedBlanket.opacity(night ? 0.54 : 0.84))
+                .frame(width: width * 0.44, height: 22)
+                .overlay(
+                    Capsule().fill(palette.woodDark.opacity(0.75)).frame(width: 2, height: 12).offset(y: -14)
+                )
+                .offset(x: width * 0.55, y: -h * 0.58)
+        }
+        .frame(width: width * 1.25, height: h + 10, alignment: .bottom)
     }
 }
 

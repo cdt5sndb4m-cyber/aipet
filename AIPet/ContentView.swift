@@ -388,19 +388,6 @@ struct ContentView: View {
                 .frame(maxHeight: .infinity, alignment: .top)
                 .padding(.top, 72)
                 .allowsHitTesting(false)
-
-                HStack(spacing: 5) {
-                    Image(systemName: "hand.draw.fill")
-                    Text("向左滑，点门出门")
-                }
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(PetTheme.deep.opacity(0.48))
-                .padding(.horizontal, 11)
-                .padding(.vertical, 6)
-                .background(Capsule().fill(.white.opacity(homeIsNight ? 0.18 : 0.66)))
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                .padding(.bottom, 16)
-                .allowsHitTesting(false)
             }
             .frame(width: geo.size.width, height: RoomCanvas.height)
             .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
