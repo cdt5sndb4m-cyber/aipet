@@ -512,6 +512,7 @@ struct TownMapView: View {
     @State private var addressTarget: AddressTarget?
     @State private var chatTarget: AddressTarget?
     @State private var showAddressBook = false
+    @State private var roadTarget: TownRoad?
 
     struct AddressTarget: Identifiable {
         let id: String
@@ -642,6 +643,21 @@ struct TownMapView: View {
         }
         .fullScreenCover(item: $chatTarget) { target in
             ChatView(characterID: target.id)
+        }
+        .sheet(item: $roadTarget) { road in
+            RoadDetailView(
+                state: state,
+                road: road,
+                onEnter: { id in
+                    roadTarget = nil
+                    onSelect(id)
+                },
+                onChat: { id in
+                    roadTarget = nil
+                    chatTarget = AddressTarget(id: id)
+                },
+                onClose: { roadTarget = nil }
+            )
         }
         .overlay {
             if let dossierID {
@@ -838,6 +854,7 @@ struct TownMapView: View {
                 .allowsHitTesting(false)
 
             areaLabels(width: width, height: height)
+            roadLayer(width: width, height: height)
             homeLayer(width: width, height: height)
             pinLabels(width: width, height: height)
             plotLayer(width: width, height: height)
@@ -859,6 +876,61 @@ struct TownMapView: View {
             MapPinTag(emoji: pin.emoji, text: pin.text, scale: zoom)
                 .position(x: pin.x * width, y: pin.y * height)
                 .allowsHitTesting(false)
+        }
+    }
+
+    private struct RoadShape: Shape {
+        let points: [CGPoint]
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            guard let first = points.first else { return path }
+            path.move(to: first)
+            for point in points.dropFirst() { path.addLine(to: point) }
+            return path
+        }
+    }
+
+    /// 九条路：底图上铺一层淡描边的虚线街道，路头挂可点的路牌。
+    private func roadLayer(width: CGFloat, height: CGFloat) -> some View {
+        ForEach(AddressBook.roads) { road in
+            let pts = road.line.map { CGPoint(x: $0.x * width, y: $0.y * height) }
+            if pts.count > 1 {
+                ZStack {
+                    RoadShape(points: pts)
+                        .stroke(Color.white.opacity(0.46),
+                                style: StrokeStyle(lineWidth: 3.0 * zoom, lineCap: .round, lineJoin: .round))
+                    RoadShape(points: pts)
+                        .stroke(PetTheme.mid.opacity(0.34),
+                                style: StrokeStyle(lineWidth: 1.0 * zoom, lineCap: .round, lineJoin: .round,
+                                                   dash: [3.5 * zoom, 2.5 * zoom]))
+                }
+                .allowsHitTesting(false)
+
+                if let head = pts.first {
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        roadTarget = road
+                    } label: {
+                        HStack(spacing: 2) {
+                            Image(systemName: "signpost.right.fill")
+                                .font(.system(size: 5.5, weight: .bold))
+                            Text(road.name)
+                                .font(.system(size: 6.5, weight: .semibold))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(PetTheme.mid)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1.5)
+                        .background(Capsule().fill(.white.opacity(0.86)))
+                        .overlay(Capsule().strokeBorder(PetTheme.mid.opacity(0.22), lineWidth: 0.6))
+                        .shadow(color: .black.opacity(0.06), radius: 1.5, y: 0.5)
+                    }
+                    .buttonStyle(.plain)
+                    .position(head)
+                    .zIndex(3)
+                    .accessibilityLabel(Text("\(road.name)，\(road.spots.count) 户"))
+                }
+            }
         }
     }
 

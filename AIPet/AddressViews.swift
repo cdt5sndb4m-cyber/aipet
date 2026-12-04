@@ -471,3 +471,149 @@ struct AddressBookView: View {
         return spot.name
     }
 }
+
+// MARK: - 一条路的详情（地图上点路牌进这里）
+
+struct RoadDetailView: View {
+    let state: PetState
+    let road: TownRoad
+    var onEnter: (String) -> Void = { _ in }
+    var onChat: (String) -> Void = { _ in }
+    var onClose: () -> Void = {}
+
+    @State private var expanded: Set<String> = []
+
+    private var homeSpot: RoadSpot? { road.homeSpot }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                header
+
+                Text(road.note)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(PetTheme.deep.opacity(0.62))
+                    .fixedSize(horizontal: false, vertical: true)
+
+                VStack(spacing: 8) {
+                    ForEach(road.sortedSpots) { spot in
+                        row(spot)
+                    }
+                }
+
+                if let homeSpot, let cid = homeSpot.characterID {
+                    Button {
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                        onEnter(cid)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "door.left.hand.open")
+                            Text("去\(state.name(of: cid))家")
+                        }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 13)
+                        .background(Capsule().fill(PetTheme.mid))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(16)
+            .padding(.bottom, 24)
+        }
+        .background(PetTheme.background.ignoresSafeArea())
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "road.lanes")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(PetTheme.mid)
+                .frame(width: 30, height: 30)
+                .background(Circle().fill(PetTheme.mid.opacity(0.1)))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(road.name)
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .foregroundStyle(PetTheme.deep)
+                Text("\(AddressBook.cityName) · \(AddressBook.districtName) · \(AddressBook.townName) · \(road.block)")
+                    .font(.system(size: 9.5, weight: .medium))
+                    .foregroundStyle(PetTheme.deep.opacity(0.5))
+            }
+
+            Spacer(minLength: 0)
+
+            Button { onClose() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(PetTheme.deep.opacity(0.6))
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(.white.opacity(0.9)))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func row(_ spot: RoadSpot) -> some View {
+        let isHome = spot.kind == .home
+        let isOpen = expanded.contains(spot.id)
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 8) {
+                Text(spot.numberText)
+                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .foregroundStyle(isHome ? .white : PetTheme.mid)
+                    .frame(width: 42, height: 22)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(isHome ? AnyShapeStyle(PetTheme.mid) : AnyShapeStyle(PetTheme.mid.opacity(0.1)))
+                    )
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(spot.characterID.map { "\(state.name(of: $0))家" } ?? spot.name)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(PetTheme.deep.opacity(0.9))
+                    Text("\(spot.kind.label) · \(spot.building) \(spot.floor) 楼 \(spot.door) 室")
+                        .font(.system(size: 9))
+                        .foregroundStyle(PetTheme.deep.opacity(0.45))
+                }
+
+                Spacer(minLength: 0)
+
+                if isHome {
+                    Image(systemName: "house.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(PetTheme.mid)
+                } else {
+                    Image(systemName: isOpen ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(PetTheme.deep.opacity(0.25))
+                }
+            }
+
+            if isOpen {
+                Text(spot.detail)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(PetTheme.deep.opacity(0.6))
+                    .padding(.leading, 50)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(.white.opacity(isHome ? 0.95 : 0.8))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(PetTheme.mid.opacity(isHome ? 0.28 : 0), lineWidth: 1)
+        )
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard !isHome else { return }
+            withAnimation(.easeOut(duration: 0.16)) {
+                if isOpen { expanded.remove(spot.id) } else { expanded.insert(spot.id) }
+            }
+        }
+    }
+}

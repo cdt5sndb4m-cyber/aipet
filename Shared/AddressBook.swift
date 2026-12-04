@@ -101,6 +101,15 @@ struct TownRoad: Identifiable, Hashable {
     var homeSpot: RoadSpot? { spots.first { $0.kind == .home } }
 
     var shopCount: Int { spots.filter { $0.kind == .shop }.count }
+
+    /// 这条路在地图上的走向（归一化坐标），用来把路画到底图上
+    var line: [RoadPathPoint] { AddressBook.lines[id] ?? [] }
+}
+
+/// 道路走向上的一个点
+struct RoadPathPoint: Hashable {
+    let x: Double
+    let y: Double
 }
 
 enum AddressBook {
@@ -291,8 +300,65 @@ enum AddressBook {
         )
     ]
 
-    static func road(_ id: String) -> TownRoad? { roads.first { $0.id == id } }
+    /// 九条路在地图上的走向。首点是路牌位置，其余点顺着底图上的街巷铺开。
+    static let lines: [String: [RoadPathPoint]] = [
+        "chaoxi": [
+            RoadPathPoint(x: 0.255, y: 0.445),
+            RoadPathPoint(x: 0.330, y: 0.475),
+            RoadPathPoint(x: 0.420, y: 0.505),
+            RoadPathPoint(x: 0.500, y: 0.518)
+        ],
+        "heishi": [
+            RoadPathPoint(x: 0.058, y: 0.265),
+            RoadPathPoint(x: 0.062, y: 0.290),
+            RoadPathPoint(x: 0.078, y: 0.345),
+            RoadPathPoint(x: 0.095, y: 0.400)
+        ],
+        "zhonglou": [
+            RoadPathPoint(x: 0.285, y: 0.285),
+            RoadPathPoint(x: 0.292, y: 0.360),
+            RoadPathPoint(x: 0.300, y: 0.430),
+            RoadPathPoint(x: 0.318, y: 0.505)
+        ],
+        "beike": [
+            RoadPathPoint(x: 0.255, y: 0.625),
+            RoadPathPoint(x: 0.300, y: 0.600),
+            RoadPathPoint(x: 0.360, y: 0.588),
+            RoadPathPoint(x: 0.415, y: 0.605)
+        ],
+        "tushu": [
+            RoadPathPoint(x: 0.075, y: 0.745),
+            RoadPathPoint(x: 0.160, y: 0.762),
+            RoadPathPoint(x: 0.260, y: 0.778),
+            RoadPathPoint(x: 0.345, y: 0.792)
+        ],
+        "boli": [
+            RoadPathPoint(x: 0.665, y: 0.600),
+            RoadPathPoint(x: 0.680, y: 0.625),
+            RoadPathPoint(x: 0.705, y: 0.685),
+            RoadPathPoint(x: 0.725, y: 0.755)
+        ],
+        "dengshou": [
+            RoadPathPoint(x: 0.795, y: 0.325),
+            RoadPathPoint(x: 0.835, y: 0.365),
+            RoadPathPoint(x: 0.875, y: 0.410),
+            RoadPathPoint(x: 0.905, y: 0.455)
+        ],
+        "yunshang": [
+            RoadPathPoint(x: 0.022, y: 0.155),
+            RoadPathPoint(x: 0.070, y: 0.175),
+            RoadPathPoint(x: 0.120, y: 0.195),
+            RoadPathPoint(x: 0.175, y: 0.215)
+        ],
+        "xingang": [
+            RoadPathPoint(x: 0.545, y: 0.815),
+            RoadPathPoint(x: 0.600, y: 0.840),
+            RoadPathPoint(x: 0.665, y: 0.862),
+            RoadPathPoint(x: 0.725, y: 0.885)
+        ]
+    ]
 
+    static func road(_ id: String) -> TownRoad? { roads.first { $0.id == id } }
     /// 某个角色住在哪条路
     static func road(of characterID: String) -> TownRoad? {
         roads.first { $0.spots.contains { $0.characterID == characterID } }
