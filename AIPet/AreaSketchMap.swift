@@ -6,10 +6,17 @@ struct AreaSketchMap: View {
     let blueprint: TownBlueprint
     let area: TownAreaLabel
     let buildings: [AreaBuilding]
+    let residents: [MapResident]
+    let state: PetState
     @Binding var selectedBuildingID: String?
+    var onResident: (String) -> Void
 
     private var visibleBuildings: [AreaBuilding] {
         Array(buildings.prefix(9))
+    }
+
+    private var visibleResidents: [MapResident] {
+        Array(residents.prefix(4))
     }
 
     var body: some View {
@@ -21,6 +28,10 @@ struct AreaSketchMap: View {
                 paper
                 scenery(width: w, height: h)
                 roads(width: w, height: h)
+
+                if !visibleResidents.isEmpty {
+                    residentStreet(width: w, height: h)
+                }
 
                 ForEach(visibleBuildings.indices, id: \.self) { index in
                     let building = visibleBuildings[index]
@@ -55,12 +66,6 @@ struct AreaSketchMap: View {
                         .foregroundStyle(PetTheme.deep.opacity(0.45))
                     }
                     Spacer()
-                    HStack {
-                        Spacer()
-                        Text("片区示意图 · 非实际比例")
-                            .font(.system(size: 7.5, weight: .medium, design: .serif))
-                            .foregroundStyle(PetTheme.deep.opacity(0.35))
-                    }
                 }
                 .padding(10)
             }
@@ -100,6 +105,57 @@ struct AreaSketchMap: View {
                 .stroke(Color(red: 0.55, green: 0.47, blue: 0.33).opacity(0.055), lineWidth: 0.6)
             }
         )
+    }
+
+    @ViewBuilder
+    private func residentStreet(width w: CGFloat, height h: CGFloat) -> some View {
+        Path { p in
+            p.move(to: CGPoint(x: w * 0.06, y: h * 0.845))
+            p.addCurve(
+                to: CGPoint(x: w * 0.94, y: h * 0.845),
+                control1: CGPoint(x: w * 0.32, y: h * 0.815),
+                control2: CGPoint(x: w * 0.68, y: h * 0.875)
+            )
+        }
+        .stroke(.white.opacity(0.72), style: StrokeStyle(lineWidth: 15, lineCap: .round))
+        .overlay(
+            Path { p in
+                p.move(to: CGPoint(x: w * 0.06, y: h * 0.845))
+                p.addCurve(
+                    to: CGPoint(x: w * 0.94, y: h * 0.845),
+                    control1: CGPoint(x: w * 0.32, y: h * 0.815),
+                    control2: CGPoint(x: w * 0.68, y: h * 0.875)
+                )
+            }
+            .stroke(Color(red: 0.66, green: 0.56, blue: 0.40).opacity(0.28),
+                    style: StrokeStyle(lineWidth: 1.2, dash: [4, 5]))
+        )
+
+        ForEach(visibleResidents.indices, id: \.self) { index in
+            let resident = visibleResidents[index]
+            VStack(spacing: 1) {
+                Text(state.name(of: resident.id))
+                    .font(.system(size: 7, weight: .bold))
+                    .foregroundStyle(PetTheme.deep.opacity(0.78))
+                    .lineLimit(1)
+                    .padding(.horizontal, 3)
+                    .padding(.vertical, 1)
+                    .background(Capsule().fill(.white.opacity(0.82)))
+                PixelPet(characterID: resident.id, head: true, skin: state.skins[resident.id])
+                    .frame(width: 19, height: 19)
+                    .background(Circle().fill(.white.opacity(0.92)))
+                    .clipShape(Circle())
+                    .shadow(color: PetTheme.deep.opacity(0.18), radius: 2, y: 1)
+            }
+            .contentShape(Rectangle())
+            .position(x: residentX(index: index, count: visibleResidents.count) * w, y: h * 0.865)
+            .onTapGesture { onResident(resident.id) }
+        }
+    }
+
+    private func residentX(index: Int, count: Int) -> CGFloat {
+        if count <= 1 { return 0.5 }
+        return 0.24 + CGFloat(index) / CGFloat(count - 1) * 0.52
     }
 
     @ViewBuilder

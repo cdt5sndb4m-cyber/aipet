@@ -1754,12 +1754,21 @@ private struct TownAreaPanel: View {
                         .lineSpacing(3)
                         .foregroundStyle(PetTheme.deep.opacity(0.72))
 
+                    HStack(spacing: 8) {
+                        statChip("建筑", "\(buildings.count)")
+                        statChip("地块", "\(plots.count)")
+                        statChip("此刻", "\(residents.count) 人")
+                    }
+
                     if mapMode {
                         AreaSketchMap(
                             blueprint: blueprint,
                             area: area,
                             buildings: buildings,
-                            selectedBuildingID: $selectedBuildingID
+                            residents: residents,
+                            state: state,
+                            selectedBuildingID: $selectedBuildingID,
+                            onResident: onResident
                         )
 
                         if let building = selectedBuilding {
@@ -1935,6 +1944,20 @@ private struct TownAreaPanel: View {
     private var selectedBuilding: AreaBuilding? {
         guard let id = selectedBuildingID else { return nil }
         return buildings.first { $0.id == id }
+    }
+
+    private func statChip(_ title: String, _ value: String) -> some View {
+        HStack(spacing: 2) {
+            Text(title)
+                .foregroundStyle(PetTheme.deep.opacity(0.42))
+            Text(value)
+                .foregroundStyle(PetTheme.deep.opacity(0.72))
+                .fontWeight(.semibold)
+        }
+        .font(.system(size: 9))
+        .padding(.horizontal, 7)
+        .padding(.vertical, 4)
+        .background(Capsule().fill(.white.opacity(0.68)))
     }
 
     private func mapBuildingCard(_ building: AreaBuilding) -> some View {
