@@ -19,7 +19,7 @@ struct PetAnimIndex: Decodable {
 }
 
 /// 精灵图加载 + 缓存。整套动作来自 aboutme-pets（CC BY-NC-SA 4.0，自用）
-enum PetAnimLibrary {
+final class PetAnimLibrary {
     static let shared = PetAnimLibrary()
 
     private let index: PetAnimIndex?

@@ -15,7 +15,7 @@ struct PetLiveActivity: Widget {
                         Text(context.attributes.title)
                             .font(.caption.bold())
                             .lineLimit(1)
-                        Text("Lv.\(context.state.level) · \(context.state.pose.label)")
+                        Text("Lv.\(context.state.level) · \(context.state.stage.pose.label)")
                             .font(.system(size: 9))
                             .foregroundStyle(.secondary)
                     }
@@ -133,7 +133,7 @@ private struct LockScreenPetView: View {
                             .background(Capsule().fill(.white.opacity(0.18)))
                             .foregroundStyle(.white.opacity(0.85))
                         Spacer(minLength: 0)
-                        Text(context.state.pose.label)
+                        Text(context.state.stage.pose.label)
                             .font(.system(size: 9))
                             .foregroundStyle(.white.opacity(0.55))
                     }
