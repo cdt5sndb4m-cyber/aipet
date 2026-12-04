@@ -1289,7 +1289,7 @@ private struct TownResidentPanel: View {
                 Button {
                     onSelect()
                 } label: {
-                    Text("设为主位")
+                    Text("去她家")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 16)
