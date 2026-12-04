@@ -596,7 +596,6 @@ struct ContentView: View {
     }
 
     @MainActor
-    @MainActor
     private func refreshBriefing(speak: Bool = true) async {
         guard !isBriefing else { return }
         isBriefing = true
