@@ -226,27 +226,32 @@ struct AddressView: View {
     }
 
     @ViewBuilder
+    @ViewBuilder
     private var dayCard: some View {
-        let plan = AddressBook.todayPlan(of: characterID)
-        if !plan.isEmpty {
-            let hour = Calendar.current.component(.hour, from: .now)
-            VStack(alignment: .leading, spacing: 9) {
-                HStack(spacing: 5) {
-                    Image(systemName: "clock.badge.checkmark")
-                        .font(.system(size: 10, weight: .semibold))
-                    Text("\(name)的一天")
-                        .font(.system(size: 11, weight: .semibold))
-                    Spacer(minLength: 0)
-                    Text(dayNowLine(plan, hour))
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(PetTheme.mid)
-                }
-                .foregroundStyle(PetTheme.deep.opacity(0.8))
+        let plan = DayPlanner.plan(for: characterID)
+        let hour = Calendar.current.component(.hour, from: .now)
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 5) {
+                Image(systemName: "clock.badge.checkmark")
+                    .font(.system(size: 10, weight: .semibold))
+                Text("\(name)今天")
+                    .font(.system(size: 11, weight: .semibold))
+                Spacer(minLength: 0)
+                Text(nowLine(plan, hour))
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(PetTheme.mid)
+            }
+            .foregroundStyle(PetTheme.deep.opacity(0.8))
 
+            if plan.isEmpty {
+                Text("今天不出门，一整天都在家。")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(PetTheme.deep.opacity(0.6))
+            } else {
                 ForEach(Array(plan.enumerated()), id: \.offset) { _, item in
-                    let active = hour >= item.stop.fromHour && hour < item.stop.toHour
+                    let active = hour >= item.fromHour && hour < item.toHour
                     HStack(spacing: 9) {
-                        Text(item.stop.timeText)
+                        Text(item.timeText)
                             .font(.system(size: 10, weight: .semibold, design: .rounded))
                             .foregroundStyle(active ? PetTheme.mid : PetTheme.deep.opacity(0.38))
                             .frame(width: 38, alignment: .leading)
@@ -256,11 +261,11 @@ struct AddressView: View {
                             .frame(width: 5, height: 5)
 
                         VStack(alignment: .leading, spacing: 1) {
-                            Text("\(item.road.name) \(item.spot.number) 号 · \(item.spot.name.isEmpty ? "\(name)家" : item.spot.name)")
+                            Text("\(roadName(item.roadID)) \(item.number) 号 · \(spotLabel(item))")
                                 .font(.system(size: 11, weight: active ? .bold : .medium))
                                 .foregroundStyle(PetTheme.deep.opacity(active ? 0.95 : 0.7))
                                 .lineLimit(1)
-                            Text(item.stop.activity)
+                            Text(item.activity)
                                 .font(.system(size: 9))
                                 .foregroundStyle(PetTheme.deep.opacity(active ? 0.62 : 0.42))
                                 .lineLimit(1)
@@ -275,26 +280,37 @@ struct AddressView: View {
                     )
                 }
 
-                Text("其余时间在家 · \(AddressBook.address(of: characterID)?.short ?? "")")
+                Text("\(DayPlanner.headline(for: characterID)) · 其余时间在家 \(AddressBook.address(of: characterID)?.short ?? "")")
                     .font(.system(size: 9))
                     .foregroundStyle(PetTheme.deep.opacity(0.4))
             }
-            .padding(12)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(.white.opacity(0.86))
-            )
         }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(.white.opacity(0.86))
+        )
     }
 
-    private func dayNowLine(_ plan: [(stop: DayStop, road: TownRoad, spot: RoadSpot)], _ hour: Int) -> String {
-        if let hit = plan.first(where: { hour >= $0.stop.fromHour && hour < $0.stop.toHour }) {
-            return "此刻在 \(hit.road.name) \(hit.spot.number) 号"
-        }
-        return "此刻在家"
+    private func roadName(_ roadID: String) -> String {
+        AddressBook.road(roadID)?.name ?? roadID
     }
 
-    private var neighborCard: some View {        VStack(alignment: .leading, spacing: 8) {
+    private func spotLabel(_ item: PlannedStop) -> String {
+        guard let road = AddressBook.road(item.roadID),
+              let spot = road.spots.first(where: { $0.number == item.number }) else { return "\(item.number) 号" }
+        return spot.name.isEmpty ? "\(name)家" : spot.name
+    }
+
+    private func nowLine(_ plan: [PlannedStop], _ hour: Int) -> String {
+        if let hit = plan.first(where: { hour >= $0.fromHour && hour < $0.toHour }) {
+            return "此刻在 \(roadName(hit.roadID)) \(hit.number) 号"
+        }
+        return plan.isEmpty ? "今天在家" : "此刻在家"
+    }
+
+    private var neighborCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
             Text("同一栋楼")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(PetTheme.deep.opacity(0.8))

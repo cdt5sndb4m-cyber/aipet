@@ -237,6 +237,10 @@ final class TownMapModel: ObservableObject {
             return live
         }
         guard let resident = residents.first(where: { $0.id == id }) else { return "在\(blueprint.name)" }
+        if blueprint.isBay, let plan = DayPlanner.stop(for: id, at: .now) {
+            if resident.atHome { return "在家 · \(resident.activity)" }
+            return "\(plan.road.name) \(plan.spot.number) 号 · \(resident.activity)"
+        }
         if resident.atHome { return resident.activity }
         return "\(placeName(x: resident.x, y: resident.y)) · \(resident.activity)"
     }
@@ -556,8 +560,7 @@ final class TownMapModel: ObservableObject {
         }
         // 海湾小镇：日程落到真实门牌上，人真的走到那条街那个号
         if blueprint.isBay {
-            let hour = Calendar.current.component(.hour, from: .now)
-            if let stop = AddressBook.dayStop(of: id, hour: hour),
+            if let stop = DayPlanner.stop(for: id, at: .now),
                let point = AddressBook.point(of: stop.road, number: stop.spot.number) {
                 residents[index].atHome = false
                 let atSpot = hypot(residents[index].x - point.x, residents[index].y - point.y) < 0.024
