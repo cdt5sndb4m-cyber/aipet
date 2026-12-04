@@ -937,6 +937,67 @@ private struct SeededGenerator: RandomNumberGenerator {
     }
 }
 
+// MARK: - 私聊里顺口提朋友
+
+/// 她们不是只围着用户转，也会在私聊里提到自己的朋友今天在干嘛。
+enum SocialGossipScript {
+    static func line(for id: String, at date: Date = .now) -> String? {
+        let friends = CharacterBondStore.shared.closeFriends(of: id, minScore: 55)
+        guard !friends.isEmpty else { return nil }
+        let pool = Array(friends.prefix(4))
+        guard let friend = weightedPick(pool) else { return nil }
+
+        let name = PetStore.load().name(of: friend.id)
+        let moment = CharacterDay.moment(for: friend.id, at: date)
+        guard moment.isAwake else {
+            return [
+                "\(name)这个点应该睡了，她今天说有点累。",
+                "\(name)那边灯都关了，明天再找她。",
+                "\(name)睡得挺早，今天没怎么见她。"
+            ].randomElement()
+        }
+
+        let lines: [String]
+        switch friend.score {
+        case 85...:
+            lines = [
+                "\(name)刚给我发消息，说她在\(moment.place)，问我要不要过去。",
+                "\(name)今天\(moment.title)，我刚路过\(moment.place)看到她了。",
+                "刚和\(name)聊了两句，她说她\(moment.title)。",
+                "\(name)刚给我发：“\(moment.line)”",
+                "\(name)问我晚上去不去\(moment.place)，我还没回。"
+            ]
+        case 70..<85:
+            lines = [
+                "\(name)说她\(moment.title)，问我要不要一起。",
+                "刚看到\(name)在\(moment.place)，她今天好像挺忙。",
+                "\(name)发消息问我吃饭没。",
+                "\(name)今天也在\(moment.place)，我路过的时候没叫她。"
+            ]
+        default:
+            lines = [
+                "\(name)刚才在群里说话，我没接。",
+                "路过\(moment.place)的时候看到\(name)了。",
+                "\(name)今天好像也在\(moment.place)。",
+                "\(name)发了个消息，我还没想好怎么回。"
+            ]
+        }
+        return lines.randomElement()
+    }
+
+    private static func weightedPick(_ friends: [(id: String, score: Double)]) -> (id: String, score: Double)? {
+        let weights = friends.map { max(1, $0.score - 45) }
+        let total = weights.reduce(0, +)
+        guard total > 0 else { return friends.first }
+        var roll = Double.random(in: 0..<total)
+        for index in friends.indices {
+            roll -= weights[index]
+            if roll <= 0 { return friends[index] }
+        }
+        return friends.last
+    }
+}
+
 // MARK: - 私聊里顺口分享
 
 enum SocialShareScript {

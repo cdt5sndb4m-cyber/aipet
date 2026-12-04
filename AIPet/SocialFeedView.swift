@@ -9,6 +9,7 @@ struct SocialFeedView: View {
     @State private var petState = PetStore.load()
     @State private var now = Date()
     @State private var openedChat: SocialEvent?
+    @State private var showingBonds = false
     @State private var commentingID: UUID?
     @State private var commentDrafts: [UUID: String] = [:]
     @FocusState private var commentFocused: Bool
@@ -21,6 +22,19 @@ struct SocialFeedView: View {
                         openedChat = nil
                     }
                 }
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+            } else if showingBonds {
+                BondWebView(
+                    onClose: {
+                        withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+                            showingBonds = false
+                        }
+                    },
+                    onOpenEvent: { event in
+                        showingBonds = false
+                        openChat(event)
+                    }
+                )
                 .transition(.move(edge: .trailing).combined(with: .opacity))
             } else {
                 feedBody
@@ -126,6 +140,23 @@ struct SocialFeedView: View {
                     Text("关系越好，越常一起出门")
                         .font(.system(size: 7.5))
                         .foregroundStyle(PetTheme.deep.opacity(0.35))
+
+                    Spacer(minLength: 2)
+
+                    Button {
+                        withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+                            showingBonds = true
+                        }
+                    } label: {
+                        HStack(spacing: 1) {
+                            Text("关系网")
+                                .font(.system(size: 7.5, weight: .semibold))
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 5.5, weight: .bold))
+                        }
+                        .foregroundStyle(PetTheme.mid.opacity(0.8))
+                    }
+                    .buttonStyle(.plain)
                 }
 
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -348,6 +379,7 @@ struct SocialFeedView: View {
     private func openChat(_ event: SocialEvent) {
         commentFocused = false
         commentingID = nil
+        showingBonds = false
         withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
             openedChat = event
         }

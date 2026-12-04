@@ -219,6 +219,12 @@ enum ChatLifeScript {
            let share = SocialShareScript.line(for: id, event: event) {
             return share
         }
+        if Double.random(in: 0...1) < 0.45,
+           let gossip = SocialGossipScript.line(for: id, at: date),
+           !recentTexts.contains(gossip),
+           !recentTexts.contains(where: { $0.contains(gossip) }) {
+            return gossip
+        }
         if !recentTexts.contains(moment.line) { return moment.line }
         if let alternate = lines[id]?.filter({ !recentTexts.contains($0) }).randomElement() {
             return alternate
