@@ -311,7 +311,7 @@ struct ContentView: View {
                 RoomBackdrop(
                     layout: l,
                     isNight: homeIsNight,
-                    bedX: 0.12,
+                    bedX: 0.06,
                     weatherEmoji: state.briefing.weatherEmoji,
                     temperature: homeTemperature,
                     plantWater: 0
@@ -354,7 +354,7 @@ struct ContentView: View {
                 .position(x: l.w / 2, y: l.standY + 42)
             }
         }
-        .frame(height: 352)
+        .frame(height: 452)
         .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 28, style: .continuous)

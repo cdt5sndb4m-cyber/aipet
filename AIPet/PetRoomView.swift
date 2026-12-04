@@ -63,7 +63,7 @@ final class PetRoomModel: ObservableObject {
     private var clockTask: Task<Void, Never>?
 
     /// 小窝固定在地板左侧
-    let cushionX: CGFloat = 0.12
+    let cushionX: CGFloat = 0.06
 
     private var loop: Task<Void, Never>?
     private var stepTask: Task<Void, Never>?
@@ -949,7 +949,6 @@ struct PetRoomView: View {
     @State private var dragging = false
     @State private var breathing = false
     @State private var swaying = false
-    @State private var rigPatAt: TimeInterval = 0
 
     var body: some View {
         GeometryReader { geo in
@@ -966,7 +965,8 @@ struct PetRoomView: View {
                     bedX: model.cushionX,
                     weatherEmoji: state.briefing.weatherEmoji,
                     temperature: temperature,
-                    plantWater: model.plantWater
+                    plantWater: model.plantWater,
+                    doorPlate: AddressBook.address(of: state.selectedID)?.door ?? "302"
                 )
                 .allowsHitTesting(false)
 
@@ -1021,7 +1021,7 @@ struct PetRoomView: View {
                     }
             )
         }
-        .frame(height: 352)
+        .frame(height: 452)
         .shadow(color: PetTheme.mid.opacity(model.isNight ? 0.28 : 0.16), radius: 26, y: 14)
         .onAppear {
             model.syncPartners(state.lineup.filter { $0 != state.selectedID })
@@ -1044,7 +1044,7 @@ struct PetRoomView: View {
 
     /// 点小窝：回窝睡一觉（新房间的小窝是床）
     private func bedTap(_ l: RoomLayout) -> some View {
-        let width = min(l.w * 0.46, l.petW * 1.04)
+        let width = min(l.w * 0.34, l.petW * 0.82)
         return Color.clear
             .frame(width: width * 0.86, height: 52)
             .contentShape(Rectangle())
@@ -1061,14 +1061,14 @@ struct PetRoomView: View {
                 model.waterPlant()
                 if !model.sleeping { onRoomMoment("绿植") }
             }
-            .position(x: 26, y: l.standY - 31)
+            .position(x: l.w * 0.07, y: l.standY - 31)
     }
 
     /// 点窗户：走到窗边看今天的天气
     private func windowTap(_ l: RoomLayout) -> some View {
-        let winW = min(l.w * 0.48, 166)
-        let winH = min(l.floorY * 0.86, 188)
-        let top = max(26, l.floorY - winH - 12)
+        let winW = min(l.w * 0.36, 140)
+        let winH = min(l.floorY * 0.78, 172)
+        let top = max(28, l.floorY - winH - 14)
         return Color.clear
             .frame(width: winW * 0.94, height: winH * 0.94)
             .contentShape(Rectangle())
@@ -1080,16 +1080,16 @@ struct PetRoomView: View {
                 model.lookOutside(weather: state.briefing.weatherEmoji, temperature: temp)
                 onRoomMoment("窗户")
             }
-            .position(x: -2 + winW / 2, y: top + winH / 2)
+            .position(x: l.w * 0.015 + winW / 2, y: top + winH / 2)
     }
 
     /// 点书架：她会走过去翻书
     private func shelfTap(_ l: RoomLayout) -> some View {
         Color.clear
-            .frame(width: 76, height: 136)
+            .frame(width: min(l.w * 0.16, 56) + 10, height: 102)
             .contentShape(Rectangle())
             .onTapGesture { model.readBook(); onRoomMoment("书架") }
-            .position(x: l.w - 47, y: l.floorY - 63)
+            .position(x: l.w * 0.59, y: l.floorY - 126)
     }
 
     /// 点挂钟：报时
@@ -1098,7 +1098,7 @@ struct PetRoomView: View {
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
             .onTapGesture { model.chime(); onRoomMoment("挂钟") }
-            .position(x: l.w - 45.5, y: l.floorY - 158.5)
+            .position(x: l.w * 0.77, y: l.floorY - 150)
     }
 
     private func bowl(_ l: RoomLayout, at unit: CGFloat) -> some View {
@@ -1169,10 +1169,6 @@ struct PetRoomView: View {
 
     private func hero(_ l: RoomLayout) -> some View {
         let mood = model.moodOverride ?? heroMood
-        let skin = state.skins[state.selectedID]
-        let base = PetSkinCatalog.base(state.selectedID, skin: skin)
-        // 小鲸的 idle/happy 用分层骨骼接管；像素模式和其他姿势继续用整张立绘
-        let rigActive = PetRigAssets.isEnabled && !pixel && (mood == .idle || mood == .happy) && PetRigAssets.hasRig(base)
         let asset = assetName(id: state.selectedID, mood: mood)
         // 不同姿势的立绘画布宽度不一样（挥手、困倦会宽很多）。统一按高度缩放，
         // 再给宽度留 1.35 倍余量，换姿势时人才不会突然缩一圈。
@@ -1181,18 +1177,18 @@ struct PetRoomView: View {
         let centerY = l.standY - imageMaxH / 2
         let heroImage = UIImage(named: asset)
 
-        // 骨骼自己会呼吸、迈步；整图那套补间只在非骨骼模式生效
-        let stepBob: CGFloat = rigActive ? 0 : (model.walking ? (model.stepPhase == 0 ? 0 : -3.0) : 0)
-        let stepSquash: CGFloat = rigActive ? 1 : (model.walking ? (model.stepPhase == 0 ? 1.012 : 0.990) : 1)
-        let stepSway: CGFloat = rigActive ? 0 : (model.walking ? (model.stepPhase == 0 ? -1.6 : 1.6) : 0)
+        // 步伐幅度压小、节奏放慢，靠位移和起伏表达走路，不再切换走路贴图
+        let stepBob: CGFloat = model.walking ? (model.stepPhase == 0 ? 0 : -3.0) : 0
+        let stepSquash: CGFloat = model.walking ? (model.stepPhase == 0 ? 1.012 : 0.990) : 1
+        let stepSway: CGFloat = model.walking ? (model.stepPhase == 0 ? -1.6 : 1.6) : 0
         let squash = model.stretch * stepSquash
-        let breath: CGFloat = rigActive ? 1.0 : (breathing ? 1.02 : 1.0)
+        let breath: CGFloat = breathing ? 1.02 : 1.0
         let scaleY = squash * breath
         let scaleX = 1 / max(0.82, squash)
-        let walkLean = (model.walking && !rigActive)
+        let walkLean = model.walking
             ? Double(model.facing) * 0.8 + (model.stepPhase == 0 ? -0.7 : 0.7)
             : 0
-        let idleSway: CGFloat = (model.walking || rigActive) ? 0 : (swaying ? 1.1 : -1.1)
+        let idleSway: CGFloat = model.walking ? 0 : (swaying ? 1.1 : -1.1)
         let lean = walkLean + idleSway
 
         // 离地越高，贴地影越小越淡；另一层软影负责“阳光/灯光把影子拉出去”的方向感
@@ -1240,18 +1236,7 @@ struct PetRoomView: View {
             }
 
             Group {
-                if rigActive {
-                    PetRigView(
-                        base: base,
-                        mood: mood,
-                        walking: model.walking,
-                        facing: model.facing,
-                        lift: model.lift,
-                        patAt: rigPatAt,
-                        height: imageMaxH
-                    )
-                    .frame(width: imageMaxW, height: imageMaxH, alignment: .bottom)
-                } else if let heroImage {
+                if let heroImage {
                     GroundedSprite(
                         image: heroImage,
                         maxWidth: imageMaxW,
@@ -1273,7 +1258,6 @@ struct PetRoomView: View {
             .animation(.easeInOut(duration: 0.2), value: model.sleeping)
             .contentShape(Rectangle())
             .onTapGesture {
-                rigPatAt = Date().timeIntervalSinceReferenceDate
                 onTapHero()
             }
             .simultaneousGesture(

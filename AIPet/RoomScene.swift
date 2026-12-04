@@ -10,10 +10,10 @@ struct RoomLayout {
     var w: CGFloat { size.width }
     var h: CGFloat { size.height }
     /// 墙和地板的分界线
-    var floorY: CGFloat { h * 0.64 }
+    var floorY: CGFloat { h * 0.58 }
     /// 角色真正站立的地面线：在墙脚前方，而不是贴着墙脚站成一张贴纸
-    var standY: CGFloat { floorY + (h - floorY) * 0.30 }
-    var petH: CGFloat { min(h * 0.54, 188) }
+    var standY: CGFloat { floorY + (h - floorY) * 0.36 }
+    var petH: CGFloat { min(h * 0.52, 200) }
     var petW: CGFloat { petH * 0.78 }
     var margin: CGFloat { max(14, w * 0.045) }
     var travel: CGFloat { max(1, w - petW - margin * 2) }
@@ -143,6 +143,8 @@ struct RoomBackdrop: View {
     let temperature: String?
     /// 绿植浇水次数（0…6），浇满会开花
     var plantWater: Int = 0
+    /// 门牌号，例如「302」
+    var doorPlate: String = "302"
 
     private var p: RoomPalette { .of(isNight) }
 
@@ -153,13 +155,21 @@ struct RoomBackdrop: View {
             floor
             baseboard
             window
+            door
+            keyHook
+            kitchen
+            fridge
             shelf
             wallArt
             clock
             pendant
             rug
             bed
+            stools
             plant
+            doormat
+            slippers
+            laundry
             lighting
             grain
         }
@@ -291,7 +301,7 @@ struct RoomBackdrop: View {
     }
 
     private var pendant: some View {
-        let x = layout.w - 96
+        let x = layout.w * 0.59
         return ZStack(alignment: .top) {
             Rectangle()
                 .fill(p.woodDark.opacity(isNight ? 0.8 : 0.55))
@@ -346,36 +356,77 @@ struct RoomBackdrop: View {
         .allowsHitTesting(false)
     }
 
+    private var windowWidth: CGFloat { min(layout.w * 0.36, 140) }
+    private var windowHeight: CGFloat { min(layout.floorY * 0.78, 172) }
+
     private var window: some View {
         RoomWindow(
-            width: min(layout.w * 0.48, 166),
-            height: min(layout.floorY * 0.86, 188),
+            width: windowWidth,
+            height: windowHeight,
             night: isNight,
             palette: p,
             weatherEmoji: weatherEmoji,
             temperature: temperature
         )
-        .offset(x: -2, y: max(26, layout.floorY - min(layout.floorY * 0.86, 188) - 12))
+        .offset(x: layout.w * 0.015, y: max(28, layout.floorY - windowHeight - 14))
     }
 
+    private var doorWidth: CGFloat { min(layout.w * 0.17, 64) }
+    private var doorHeight: CGFloat { layout.floorY * 0.76 }
+    private var doorCenterX: CGFloat { layout.w * 0.905 }
+
+    private var door: some View {
+        RoomDoor(
+            width: doorWidth,
+            height: doorHeight,
+            night: isNight,
+            palette: p,
+            plate: doorPlate
+        )
+        .position(x: doorCenterX, y: layout.floorY - doorHeight / 2)
+    }
+
+    private var keyHook: some View {
+        RoomKeyHook(night: isNight, palette: p)
+            .position(x: layout.w * 0.77, y: layout.floorY - 126)
+    }
+
+    private var kitchenWidth: CGFloat { min(layout.w * 0.26, 96) }
+    private var kitchenCenterX: CGFloat { layout.w * 0.59 }
+
+    private var kitchen: some View {
+        RoomKitchen(width: kitchenWidth, night: isNight, palette: p)
+            .position(x: kitchenCenterX, y: layout.floorY - 40)
+    }
+
+    private var fridgeWidth: CGFloat { min(layout.w * 0.08, 30) }
+    private var fridgeCenterX: CGFloat { layout.w * 0.77 }
+
+    private var fridge: some View {
+        RoomFridge(width: fridgeWidth, height: 112, night: isNight, palette: p)
+            .position(x: fridgeCenterX, y: layout.floorY - 56)
+    }
+
+    private var shelfWidth: CGFloat { min(layout.w * 0.16, 56) }
+
     private var shelf: some View {
-        RoomShelf(width: 62, height: 126, night: isNight, palette: p)
-            .offset(x: layout.w - 78, y: layout.floorY - 126)
+        RoomShelf(width: shelfWidth, height: 92, night: isNight, palette: p)
+            .position(x: kitchenCenterX, y: layout.floorY - 126)
     }
 
     private var wallArt: some View {
-        RoomWallArt(width: 42, height: 34, night: isNight, palette: p)
-            .offset(x: layout.w * 0.58, y: layout.floorY * 0.30)
+        RoomWallArt(width: min(layout.w * 0.10, 38), height: 30, night: isNight, palette: p)
+            .position(x: layout.w * 0.49, y: layout.floorY * 0.22)
     }
 
     private var clock: some View {
         RoomClock(diameter: 23, night: isNight, palette: p)
-            .offset(x: layout.w - 57, y: layout.floorY - 170)
+            .position(x: fridgeCenterX, y: layout.floorY - 150)
     }
 
     private var rug: some View {
-        let width = layout.w * 0.62
-        let height = (layout.h - layout.floorY) * 0.84
+        let width = layout.w * 0.56
+        let height = (layout.h - layout.floorY) * 0.82
         return ZStack {
             RoomRugShape()
                 .fill(
@@ -393,20 +444,45 @@ struct RoomBackdrop: View {
                 .padding(12)
         }
         .frame(width: width, height: height)
-        .position(x: layout.w * 0.52, y: layout.floorY + 2 + height / 2)
+        .position(x: layout.w * 0.48, y: layout.floorY + 2 + height / 2)
         .shadow(color: .black.opacity(isNight ? 0.22 : 0.08), radius: 5, y: 2)
     }
 
     private var plant: some View {
         RoomFloorPlant(water: plantWater, night: isNight)
             .frame(width: 34, height: 44)
-            .position(x: 26, y: layout.standY - 22)
+            .position(x: layout.w * 0.07, y: layout.standY - 22)
     }
 
     private var bed: some View {
-        let width = min(layout.w * 0.46, layout.petW * 1.04)
+        let width = min(layout.w * 0.34, layout.petW * 0.82)
         return RoomBed(width: width, night: isNight, palette: p)
             .position(x: layout.centerX(bedX), y: layout.standY - 12 - 18)
+    }
+
+    private var stools: some View {
+        ZStack {
+            RoomStool(night: isNight, palette: p)
+                .position(x: layout.w * 0.55, y: layout.standY + 7)
+            RoomStool(night: isNight, palette: p)
+                .position(x: layout.w * 0.62, y: layout.standY + 7)
+        }
+    }
+
+    private var doormat: some View {
+        RoomDoormat(night: isNight, palette: p)
+            .frame(width: min(layout.w * 0.14, 52), height: 16)
+            .position(x: doorCenterX, y: layout.floorY + 24)
+    }
+
+    private var slippers: some View {
+        RoomSlippers(night: isNight, palette: p)
+            .position(x: layout.w * 0.20, y: layout.standY + 44)
+    }
+
+    private var laundry: some View {
+        RoomLaundryBasket(night: isNight, palette: p)
+            .position(x: layout.w * 0.76, y: layout.standY + 44)
     }
 
     private var lighting: some View {
@@ -429,7 +505,7 @@ struct RoomBackdrop: View {
                     endRadius: 90
                 )
                 .frame(width: 180, height: 180)
-                .position(x: layout.w - 31, y: layout.floorY - 130)
+                .position(x: layout.w * 0.59, y: layout.floorY - 130)
 
                 // 吊灯的光锥和地面光斑：灯不是只亮一个灯泡，而是真的照到房间里
                 RadialGradient(
@@ -439,13 +515,13 @@ struct RoomBackdrop: View {
                     endRadius: 70
                 )
                 .frame(width: 140, height: 140)
-                .position(x: layout.w - 96, y: 55)
+                .position(x: layout.w * 0.59, y: 55)
 
                 Path { path in
-                    path.move(to: CGPoint(x: layout.w - 112, y: 48))
-                    path.addLine(to: CGPoint(x: layout.w - 80, y: 48))
-                    path.addLine(to: CGPoint(x: layout.w - 54, y: layout.floorY + 12))
-                    path.addLine(to: CGPoint(x: layout.w - 138, y: layout.floorY + 12))
+                    path.move(to: CGPoint(x: layout.w * 0.59 - 16, y: 48))
+                    path.addLine(to: CGPoint(x: layout.w * 0.59 + 16, y: 48))
+                    path.addLine(to: CGPoint(x: layout.w * 0.59 + 42, y: layout.floorY + 12))
+                    path.addLine(to: CGPoint(x: layout.w * 0.59 - 42, y: layout.floorY + 12))
                     path.closeSubpath()
                 }
                 .fill(p.warm.opacity(0.10))
@@ -454,7 +530,7 @@ struct RoomBackdrop: View {
                 Ellipse()
                     .fill(p.warm.opacity(0.13))
                     .frame(width: 118, height: 24)
-                    .position(x: layout.w - 96, y: layout.floorY + 24)
+                    .position(x: layout.w * 0.59, y: layout.floorY + 24)
                     .blur(radius: 9)
             } else {
                 RadialGradient(
@@ -1146,6 +1222,476 @@ private struct RoomBed: View {
                 .rotationEffect(.degrees(-12))
         }
         .frame(width: width, height: height + 10, alignment: .bottom)
+    }
+}
+
+// MARK: - 玄关与厨房
+
+/// 家里真正的一扇门：门套、门板、门把手、猫眼、门牌和门缝光。
+private struct RoomDoor: View {
+    let width: CGFloat
+    let height: CGFloat
+    let night: Bool
+    let palette: RoomPalette
+    let plate: String
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(Color.black.opacity(night ? 0.34 : 0.16))
+                .frame(width: width + 8, height: height + 8)
+                .offset(x: 5, y: 5)
+                .blur(radius: 7)
+
+            // 门套
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [palette.trim, palette.trim.opacity(night ? 0.72 : 0.92)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(width: width, height: height)
+
+            // 门板
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [palette.wood.opacity(night ? 0.72 : 1), palette.woodDark.opacity(night ? 0.82 : 1)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .frame(width: width - 10, height: height - 10)
+
+            // 两块凹板
+            VStack(spacing: 10) {
+                ForEach(0..<2, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .stroke(Color.black.opacity(night ? 0.22 : 0.12), lineWidth: 1.2)
+                        .background(
+                            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                .fill(Color.white.opacity(night ? 0.02 : 0.06))
+                        )
+                        .frame(width: width - 30, height: height * 0.29)
+                }
+            }
+            .offset(y: -height * 0.06)
+
+            // 门把手
+            Capsule()
+                .fill(
+                    LinearGradient(
+                        colors: [Color(red: 0.86, green: 0.75, blue: 0.55), Color(red: 0.63, green: 0.50, blue: 0.34)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(width: 4, height: 15)
+                .offset(x: width * 0.32, y: -height * 0.46)
+            Circle()
+                .fill(Color.white.opacity(0.55))
+                .frame(width: 1.6, height: 1.6)
+                .offset(x: width * 0.32, y: -height * 0.49)
+
+            // 猫眼
+            Circle()
+                .fill(Color(red: 0.24, green: 0.22, blue: 0.24))
+                .frame(width: 5, height: 5)
+                .overlay(Circle().stroke(Color.white.opacity(0.35), lineWidth: 0.8))
+                .offset(y: -height * 0.84)
+
+            // 门牌：让这扇门真的属于某个人家
+            Text(plate)
+                .font(.system(size: 7, weight: .bold, design: .rounded))
+                .foregroundStyle(night ? Color.white.opacity(0.8) : palette.woodDark)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 2)
+                .background(
+                    Capsule().fill(night ? Color.black.opacity(0.34) : Color.white.opacity(0.82))
+                )
+                .overlay(Capsule().stroke(Color.black.opacity(0.10), lineWidth: 0.6))
+                .offset(y: -height * 0.72)
+
+            // 门底缝里漏出来的一线光
+            Capsule()
+                .fill(palette.warm.opacity(night ? 0.28 : 0.10))
+                .frame(width: width - 18, height: 2)
+                .blur(radius: 1.5)
+                .offset(y: -1)
+        }
+        .frame(width: width, height: height, alignment: .bottom)
+    }
+}
+
+/// 门边挂钥匙的小木条：两把钥匙，一把家门一把小窝。
+private struct RoomKeyHook: View {
+    let night: Bool
+    let palette: RoomPalette
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Capsule()
+                .fill(palette.woodDark.opacity(night ? 0.62 : 0.8))
+                .frame(width: 28, height: 3)
+
+            ForEach(0..<2, id: \.self) { index in
+                let x = CGFloat(index) * 9 - 4.5
+                Capsule()
+                    .fill(palette.woodDark.opacity(0.7))
+                    .frame(width: 1.4, height: 4)
+                    .offset(x: x, y: 3)
+                Circle()
+                    .stroke(
+                        index == 0
+                            ? Color(red: 0.82, green: 0.66, blue: 0.36)
+                            : Color(red: 0.64, green: 0.72, blue: 0.84),
+                        lineWidth: 1.4
+                    )
+                    .frame(width: 5.5, height: 5.5)
+                    .offset(x: x, y: 8)
+                Rectangle()
+                    .fill(
+                        index == 0
+                            ? Color(red: 0.82, green: 0.66, blue: 0.36)
+                            : Color(red: 0.64, green: 0.72, blue: 0.84)
+                    )
+                    .frame(width: 1.6, height: 4)
+                    .offset(x: x, y: 12)
+            }
+        }
+        .frame(width: 30, height: 18)
+    }
+}
+
+/// 右侧一字型小厨房：下柜、台面、挡水板、水槽、灶眼、砧板和挂杆。
+private struct RoomKitchen: View {
+    let width: CGFloat
+    let night: Bool
+    let palette: RoomPalette
+
+    private let counterHeight: CGFloat = 58
+    private let backsplashHeight: CGFloat = 22
+
+    var body: some View {
+        let totalHeight = counterHeight + backsplashHeight
+        return ZStack(alignment: .bottom) {
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .fill(Color.black.opacity(night ? 0.28 : 0.14))
+                .frame(width: width + 4, height: totalHeight)
+                .offset(x: 4, y: 4)
+                .blur(radius: 6)
+
+            // 挡水板
+            Rectangle()
+                .fill(night ? palette.wainscot : Color.white.opacity(0.72))
+                .frame(width: width, height: backsplashHeight)
+                .overlay(
+                    Canvas { context, size in
+                        var x: CGFloat = 0
+                        while x < size.width {
+                            context.fill(
+                                Path(CGRect(x: x, y: 0, width: 0.8, height: size.height)),
+                                with: .color(Color.black.opacity(night ? 0.12 : 0.05))
+                            )
+                            var y: CGFloat = 0
+                            while y < size.height {
+                                context.fill(
+                                    Path(CGRect(x: x, y: y, width: 12, height: 0.7)),
+                                    with: .color(Color.black.opacity(night ? 0.10 : 0.04))
+                                )
+                                y += 11
+                            }
+                            x += 12
+                        }
+                    }
+                )
+                .offset(y: -counterHeight)
+
+            // 下柜
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [palette.shelfBack, palette.shelfBack.opacity(night ? 0.64 : 0.9)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(width: width, height: counterHeight)
+
+            // 柜门缝和把手
+            Rectangle()
+                .fill(Color.black.opacity(night ? 0.20 : 0.08))
+                .frame(width: 1, height: counterHeight - 10)
+                .offset(y: 2)
+            HStack(spacing: width * 0.28) {
+                Capsule().fill(palette.woodDark.opacity(0.75)).frame(width: 10, height: 2)
+                Capsule().fill(palette.woodDark.opacity(0.75)).frame(width: 10, height: 2)
+            }
+            .offset(y: -counterHeight * 0.52)
+
+            // 台面
+            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [palette.trim, palette.trim.opacity(night ? 0.72 : 0.88)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(width: width + 4, height: 5)
+                .offset(y: -counterHeight)
+
+            // 水槽
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .fill(Color(red: 0.62, green: 0.66, blue: 0.70).opacity(night ? 0.5 : 0.72))
+                .frame(width: 22, height: 9)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .stroke(Color.white.opacity(0.55), lineWidth: 0.8)
+                )
+                .offset(x: -width * 0.24, y: -counterHeight - 1)
+
+            // 水龙头
+            Capsule()
+                .fill(Color(red: 0.52, green: 0.55, blue: 0.58))
+                .frame(width: 2, height: 10)
+                .offset(x: -width * 0.24, y: -counterHeight - 6)
+            Capsule()
+                .fill(Color(red: 0.52, green: 0.55, blue: 0.58))
+                .frame(width: 9, height: 2)
+                .offset(x: -width * 0.24 + 4, y: -counterHeight - 10)
+
+            // 灶眼
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .fill(Color(red: 0.24, green: 0.23, blue: 0.25).opacity(night ? 0.7 : 0.85))
+                .frame(width: 23, height: 10)
+                .offset(x: width * 0.23, y: -counterHeight - 1)
+            HStack(spacing: 7) {
+                Circle().stroke(Color.white.opacity(0.45), lineWidth: 1).frame(width: 7, height: 7)
+                Circle().stroke(Color.white.opacity(0.45), lineWidth: 1).frame(width: 7, height: 7)
+            }
+            .offset(x: width * 0.23, y: -counterHeight - 1)
+
+            // 水壶：小厨房里最像“有人住”的东西
+            Ellipse()
+                .fill(Color(red: 0.84, green: 0.44, blue: 0.35).opacity(night ? 0.66 : 0.94))
+                .frame(width: 10, height: 8)
+                .offset(x: width * 0.23 - 7, y: -counterHeight - 5)
+            Capsule()
+                .fill(Color(red: 0.84, green: 0.44, blue: 0.35).opacity(night ? 0.66 : 0.94))
+                .frame(width: 2, height: 4)
+                .offset(x: width * 0.23 - 7, y: -counterHeight - 10)
+
+            // 斜靠的砧板
+            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                .fill(palette.wood.opacity(night ? 0.6 : 0.88))
+                .frame(width: 13, height: 19)
+                .rotationEffect(.degrees(-9))
+                .offset(x: -width * 0.02, y: -counterHeight - 7)
+
+            // 墙面挂杆 + 小锅
+            Capsule()
+                .fill(palette.woodDark.opacity(0.8))
+                .frame(width: width * 0.56, height: 2)
+                .offset(y: -counterHeight - 15)
+            ForEach(0..<3, id: \.self) { index in
+                Capsule()
+                    .fill(palette.woodDark.opacity(0.7))
+                    .frame(width: 1.4, height: 4)
+                    .offset(x: -width * 0.18 + CGFloat(index) * width * 0.18, y: -counterHeight - 12)
+            }
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .fill(Color(red: 0.58, green: 0.60, blue: 0.63).opacity(night ? 0.55 : 0.82))
+                .frame(width: 12, height: 8)
+                .offset(x: width * 0.12, y: -counterHeight - 8)
+        }
+        .frame(width: width, height: totalHeight, alignment: .bottom)
+    }
+}
+
+/// 小冰箱：上下两门、把手、磁贴和一张便签。
+private struct RoomFridge: View {
+    let width: CGFloat
+    let height: CGFloat
+    let night: Bool
+    let palette: RoomPalette
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(Color.black.opacity(night ? 0.28 : 0.13))
+                .frame(width: width + 4, height: height)
+                .offset(x: 4, y: 4)
+                .blur(radius: 5)
+
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            night ? palette.trim : Color(red: 0.94, green: 0.95, blue: 0.95),
+                            night ? palette.trim.opacity(0.72) : Color(red: 0.82, green: 0.85, blue: 0.86)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(width: width, height: height)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .stroke(Color.white.opacity(night ? 0.10 : 0.5), lineWidth: 1)
+                )
+
+            Rectangle()
+                .fill(Color.black.opacity(night ? 0.24 : 0.10))
+                .frame(width: width, height: 1)
+                .offset(y: -height * 0.68)
+            Capsule()
+                .fill(palette.woodDark.opacity(0.75))
+                .frame(width: 2, height: height * 0.18)
+                .offset(x: width * 0.32, y: -height * 0.78)
+            Capsule()
+                .fill(palette.woodDark.opacity(0.75))
+                .frame(width: 2, height: height * 0.24)
+                .offset(x: width * 0.32, y: -height * 0.38)
+
+            // 磁贴和便签
+            Circle().fill(Color(red: 0.94, green: 0.62, blue: 0.54)).frame(width: 4, height: 4)
+                .offset(x: -width * 0.18, y: -height * 0.52)
+            Circle().fill(Color(red: 0.55, green: 0.72, blue: 0.88)).frame(width: 3.6, height: 3.6)
+                .offset(x: -width * 0.02, y: -height * 0.48)
+            RoundedRectangle(cornerRadius: 1, style: .continuous)
+                .fill(Color.white.opacity(night ? 0.55 : 0.92))
+                .frame(width: 10, height: 12)
+                .rotationEffect(.degrees(4))
+                .offset(x: width * 0.04, y: -height * 0.36)
+            Rectangle()
+                .fill(palette.wood.opacity(0.55))
+                .frame(width: 7, height: 0.8)
+                .offset(x: width * 0.04, y: -height * 0.34)
+        }
+        .frame(width: width, height: height, alignment: .bottom)
+    }
+}
+
+/// 厨房吧台前的小圆凳。
+private struct RoomStool: View {
+    let night: Bool
+    let palette: RoomPalette
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Ellipse()
+                .fill(Color.black.opacity(night ? 0.24 : 0.10))
+                .frame(width: 24, height: 5)
+                .offset(y: 1)
+                .blur(radius: 2)
+            Capsule().fill(palette.woodDark).frame(width: 2, height: 18).offset(x: -6, y: 2)
+            Capsule().fill(palette.woodDark).frame(width: 2, height: 18).offset(x: 6, y: 2)
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [palette.wood, palette.woodDark],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .frame(width: 23, height: 6)
+                .offset(y: -13)
+        }
+        .frame(width: 26, height: 32, alignment: .bottom)
+    }
+}
+
+/// 门口的地垫。
+private struct RoomDoormat: View {
+    let night: Bool
+    let palette: RoomPalette
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(palette.rug.opacity(night ? 0.56 : 0.78))
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .stroke(palette.rugBorder.opacity(night ? 0.45 : 0.85), lineWidth: 1)
+                .padding(2.5)
+            HStack(spacing: 4) {
+                ForEach(0..<3, id: \.self) { _ in
+                    Capsule()
+                        .fill(palette.rugBorder.opacity(night ? 0.30 : 0.55))
+                        .frame(width: 2, height: 7)
+                }
+            }
+        }
+    }
+}
+
+/// 床边/or 门口随便一蹬的拖鞋。
+private struct RoomSlippers: View {
+    let night: Bool
+    let palette: RoomPalette
+
+    var body: some View {
+        ZStack {
+            ForEach(0..<2, id: \.self) { index in
+                ZStack {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(palette.bedBlanket.opacity(night ? 0.58 : 0.88))
+                        .frame(width: 17, height: 11)
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        .fill(Color.white.opacity(night ? 0.12 : 0.48))
+                        .frame(width: 12, height: 6)
+                        .offset(x: -1, y: -1)
+                }
+                .rotationEffect(.degrees(index == 0 ? -12 : 10))
+                .offset(x: CGFloat(index) * 13 - 6, y: CGFloat(index) * 2)
+            }
+        }
+        .frame(width: 34, height: 20)
+    }
+}
+
+/// 洗衣篮：露出两件没叠的衣服，房间才像有人生活。
+private struct RoomLaundryBasket: View {
+    let night: Bool
+    let palette: RoomPalette
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Ellipse()
+                .fill(Color.black.opacity(night ? 0.22 : 0.10))
+                .frame(width: 26, height: 5)
+                .offset(y: 1)
+                .blur(radius: 2)
+
+            // 洗衣篮里的衣服
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(Color(red: 0.80, green: 0.71, blue: 0.86).opacity(night ? 0.55 : 0.88))
+                .frame(width: 17, height: 12)
+                .rotationEffect(.degrees(-9))
+                .offset(x: -4, y: -22)
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .fill(Color(red: 0.95, green: 0.80, blue: 0.66).opacity(night ? 0.55 : 0.9))
+                .frame(width: 13, height: 9)
+                .rotationEffect(.degrees(12))
+                .offset(x: 5, y: -20)
+
+            // 篮子
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .fill(palette.wood.opacity(night ? 0.66 : 0.92))
+                .frame(width: 25, height: 22)
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .stroke(palette.woodDark.opacity(0.55), lineWidth: 1)
+                .frame(width: 21, height: 18)
+            HStack(spacing: 3) {
+                ForEach(0..<4, id: \.self) { _ in
+                    Rectangle().fill(Color.white.opacity(night ? 0.04 : 0.14)).frame(width: 1)
+                }
+            }
+            .frame(width: 22, height: 12)
+        }
+        .frame(width: 28, height: 38, alignment: .bottom)
     }
 }
 
