@@ -21,6 +21,7 @@ struct CareCenterView: View {
     @State private var calendarMonth = Date()
     @State private var garden = GardenStore.load()
     @State private var hobby = HobbyStore.load(characterID: PetStore.load().selectedID)
+    @State private var commissions = CommissionStore.loadForToday()
 
     private let moods = ["✊", "✌️", "✋"]
 
@@ -71,6 +72,7 @@ struct CareCenterView: View {
             .onAppear {
                 progress.rollover()
                 CareStore.save(progress)
+                commissions = CommissionStore.loadForToday()
                 if memory.isEmpty {
                     startMemory()
                 }
@@ -248,6 +250,7 @@ struct CareCenterView: View {
             chatMilestoneCard
 
             dailyClearCard
+            commissionCard
 
             sectionHeader("本周的四件事", subtitle: "每周一 0 点刷新，不用赶")
 
@@ -269,6 +272,131 @@ struct CareCenterView: View {
 
             diaryCard
         }
+    }
+
+    private var commissionCard: some View {
+        let items = commissions.ids.compactMap(CommissionCatalog.commission)
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("今日委托")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(PetTheme.deep)
+                    Text("她今天想请你帮两件小事")
+                        .font(.system(size: 10))
+                        .foregroundStyle(PetTheme.deep.opacity(0.45))
+                }
+                Spacer()
+                Text("\(commissions.claimed.count)/\(max(1, items.count))")
+                    .font(.system(size: 9, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(PetTheme.mid)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(PetTheme.mid.opacity(0.1)))
+            }
+
+            ForEach(items) { item in
+                let value = min(commissionProgress(item.kind), item.target)
+                let done = value >= item.target
+                let claimed = commissions.claimed.contains(item.id)
+
+                HStack(spacing: 10) {
+                    Text(item.icon)
+                        .font(.system(size: 20))
+                        .frame(width: 36, height: 36)
+                        .background(Circle().fill(.white.opacity(0.85)))
+
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack {
+                            Text(item.title)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(PetTheme.deep)
+                            Spacer()
+                            Text("\(value)/\(item.target)")
+                                .font(.system(size: 9))
+                                .monospacedDigit()
+                                .foregroundStyle(PetTheme.deep.opacity(0.4))
+                        }
+                        ProgressView(value: Double(value), total: Double(item.target))
+                            .tint(claimed ? .gray : PetTheme.mid)
+                            .scaleEffect(x: 1, y: 0.6, anchor: .center)
+                    }
+
+                    Button {
+                        claimCommission(item)
+                    } label: {
+                        Text(claimed ? "已领" : (done ? "领 \(item.reward)" : "🪙\(item.reward)"))
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(claimed ? Color.gray : (done ? .white : PetTheme.deep.opacity(0.35)))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 6)
+                            .background(
+                                Capsule().fill(done && !claimed ? PetTheme.mid : Color.white.opacity(0.8))
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!done || claimed)
+                }
+                .padding(9)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(.white.opacity(0.55))
+                )
+            }
+
+            if CommissionStore.allClaimed(commissions) {
+                Text("今天的委托都做完了，她会记着的。")
+                    .font(.system(size: 9))
+                    .foregroundStyle(PetTheme.deep.opacity(0.35))
+            }
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(.white.opacity(0.6))
+        )
+    }
+
+    private func commissionProgress(_ kind: CommissionKind) -> Int {
+        switch kind {
+        case .feed:
+            return progress.questProgress["q_feed"] ?? 0
+        case .pat:
+            return progress.questProgress["q_pat"] ?? 0
+        case .chat:
+            return ChatBondStore.count()
+        case .game:
+            return progress.questProgress["q_game"] ?? 0
+        case .bath:
+            return progress.questProgress["q_bath"] ?? 0
+        case .room:
+            return progress.questProgress["q_room"] ?? 0
+        case .tasks:
+            return progress.questClaimed.count
+        case .memory:
+            return MemoryGameStore.playsToday()
+        case .wish:
+            return CareWishStore.isDone(for: pet.selectedID) ? 1 : 0
+        case .checkin:
+            guard let last = progress.lastCheckIn else { return 0 }
+            return Calendar.current.isDateInToday(last) ? 1 : 0
+        }
+    }
+
+    private func claimCommission(_ item: Commission) {
+        guard commissionProgress(item.kind) >= item.target,
+              !commissions.claimed.contains(item.id),
+              CommissionStore.claim(item.id) else { return }
+
+        commissions = CommissionStore.loadForToday()
+
+        var next = CareStore.load()
+        next.coins += item.reward
+        CareStore.save(next)
+        progress = next
+        toast = "完成委托：🪙 +\(item.reward)"
     }
 
     private var chatQuestCard: some View {
