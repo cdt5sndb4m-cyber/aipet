@@ -34,6 +34,25 @@ final class ChatViewModel: ObservableObject {
         start(text: lastUser.text, name: name, owner: owner, appendUser: false)
     }
 
+    func reload() {
+        messages = store.messages(for: characterID)
+    }
+
+    /// 空聊天页不再只摆一张立绘，等半秒让她先开口。
+    func greetIfNeeded(name: String, owner: String) {
+        guard messages.isEmpty else { return }
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            guard let self else { return }
+            await MainActor.run {
+                guard self.messages.isEmpty else { return }
+                let text = ChatLifeScript.opener(for: self.characterID, name: name, owner: owner, at: .now)
+                self.store.append(ChatMessage(role: "assistant", text: text), for: self.characterID)
+                self.messages = self.store.messages(for: self.characterID)
+            }
+        }
+    }
+
     private func start(text: String, name: String, owner: String, appendUser: Bool) {
         guard !isStreaming else { return }
         guard LLMConfigStore.shared.isReady else {
@@ -69,6 +88,9 @@ final class ChatViewModel: ObservableObject {
 
         streamTask = Task { [weak self] in
             guard let self else { return }
+            // 先让“正在输入”停留一会儿，别像接口一按就弹答案。
+            try? await Task.sleep(nanoseconds: UInt64(Double.random(in: 0.8...1.7) * 1_000_000_000))
+            guard !Task.isCancelled else { return }
             do {
                 var reply = ""
                 for try await piece in LLMClient.shared.stream(turns: turns, settings: settings, apiKey: key) {
@@ -144,6 +166,7 @@ struct ChatView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var vm: ChatViewModel
     @ObservedObject private var config = LLMConfigStore.shared
+    @ObservedObject private var store = ChatStore.shared
     @State private var showSettings = false
     @State private var showClearConfirm = false
     @State private var showGroup = false
@@ -175,8 +198,15 @@ struct ChatView: View {
             }
             .onAppear {
                 ChatStore.shared.markRead(characterID)
+                if config.isReady {
+                    vm.greetIfNeeded(name: heroName, owner: ownerName)
+                }
             }
             .onChange(of: vm.messages.count) { _, _ in
+                ChatStore.shared.markRead(characterID)
+            }
+            .onChange(of: store.sessions[characterID]?.count) { _, _ in
+                vm.reload()
                 ChatStore.shared.markRead(characterID)
             }
             .fullScreenCover(isPresented: $showGroup) {
@@ -216,9 +246,14 @@ struct ChatView: View {
                     Text(heroName)
                         .font(.subheadline.bold())
                         .foregroundStyle(PetTheme.deep)
-                    Text(profile?.subtitle ?? "")
-                        .font(.system(size: 9))
-                        .foregroundStyle(PetTheme.deep.opacity(0.5))
+                    HStack(spacing: 3) {
+                        Circle()
+                            .fill(vm.isStreaming ? PetTheme.mid : Color(red: 0.32, green: 0.75, blue: 0.48))
+                            .frame(width: 5, height: 5)
+                        Text(vm.isStreaming ? "正在输入…" : "在线")
+                            .font(.system(size: 9))
+                            .foregroundStyle(PetTheme.deep.opacity(0.5))
+                    }
                 }
             }
         }
@@ -398,11 +433,9 @@ struct ChatView: View {
 
     private var typingBubble: some View {
         HStack {
-            Text("…")
-                .font(.system(size: 15))
-                .foregroundStyle(PetTheme.deep.opacity(0.6))
+            TypingDots()
                 .padding(.horizontal, 15)
-                .padding(.vertical, 9)
+                .padding(.vertical, 11)
                 .background(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .fill(Color.white.opacity(0.92))
@@ -484,5 +517,21 @@ struct ChatView: View {
     private func send() {
         petState = PetStore.load()
         vm.send(name: heroName, owner: ownerName)
+    }
+}
+
+/// 三个点轮流亮，代替一个静止的省略号。
+struct TypingDots: View {
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 0.32)) { context in
+            let phase = Int(context.date.timeIntervalSinceReferenceDate * 3.2) % 3
+            HStack(spacing: 4) {
+                ForEach(0..<3, id: \.self) { index in
+                    Circle()
+                        .fill(PetTheme.deep.opacity(index == phase ? 0.55 : 0.18))
+                        .frame(width: 4.5, height: 4.5)
+                }
+            }
+        }
     }
 }
