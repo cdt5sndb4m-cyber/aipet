@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 // MARK: - 聊天状态
 
@@ -12,6 +13,7 @@ final class ChatViewModel: ObservableObject {
     @Published var errorMessage: String?
 
     private var streamTask: Task<Void, Never>?
+    private var runID = UUID()
     private let store = ChatStore.shared
 
     init(characterID: String) {
@@ -23,21 +25,34 @@ final class ChatViewModel: ObservableObject {
 
     func send(name: String, owner: String) {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !isStreaming else { return }
+        guard !text.isEmpty else { return }
+        start(text: text, name: name, owner: owner, appendUser: true)
+    }
+
+    func retry(name: String, owner: String) {
+        guard let lastUser = messages.last(where: { $0.isUser }) else { return }
+        start(text: lastUser.text, name: name, owner: owner, appendUser: false)
+    }
+
+    private func start(text: String, name: String, owner: String, appendUser: Bool) {
+        guard !isStreaming else { return }
         guard LLMConfigStore.shared.isReady else {
             errorMessage = "还没配置模型，点右上角「模型设置」填一下"
             return
         }
 
-        draft = ""
         errorMessage = nil
-
-        let user = ChatMessage(role: "user", text: text)
-        store.append(user, for: characterID)
-        messages = store.messages(for: characterID)
+        if appendUser {
+            draft = ""
+            let user = ChatMessage(role: "user", text: text)
+            store.append(user, for: characterID)
+            messages = store.messages(for: characterID)
+        }
 
         streamingText = ""
         isStreaming = true
+        let myRun = UUID()
+        runID = myRun
 
         var turns: [LLMTurn] = [
             LLMTurn(
@@ -58,17 +73,22 @@ final class ChatViewModel: ObservableObject {
                 var reply = ""
                 for try await piece in LLMClient.shared.stream(turns: turns, settings: settings, apiKey: key) {
                     reply += piece
-                    await MainActor.run { self.streamingText = reply }
+                    await MainActor.run {
+                        guard self.runID == myRun else { return }
+                        self.streamingText = reply
+                    }
                 }
                 let trimmed = reply.trimmingCharacters(in: .whitespacesAndNewlines)
                 if trimmed.isEmpty {
                     await MainActor.run {
+                        guard self.runID == myRun else { return }
                         self.errorMessage = "模型没有返回内容"
                         self.finishStreaming()
                     }
                 } else {
                     let assistant = ChatMessage(role: "assistant", text: trimmed)
                     await MainActor.run {
+                        guard self.runID == myRun else { return }
                         self.store.append(assistant, for: self.characterID)
                         self.messages = self.store.messages(for: self.characterID)
                         self.finishStreaming()
@@ -76,6 +96,7 @@ final class ChatViewModel: ObservableObject {
                 }
             } catch {
                 await MainActor.run {
+                    guard self.runID == myRun else { return }
                     self.errorMessage = (error as? LocalizedError)?.errorDescription
                         ?? error.localizedDescription
                     self.finishStreaming()
@@ -85,15 +106,27 @@ final class ChatViewModel: ObservableObject {
     }
 
     func stop() {
+        let partial = streamingText.trimmingCharacters(in: .whitespacesAndNewlines)
+        runID = UUID()
         streamTask?.cancel()
         streamTask = nil
         isStreaming = false
         streamingText = ""
+        if !partial.isEmpty {
+            let assistant = ChatMessage(role: "assistant", text: partial)
+            store.append(assistant, for: characterID)
+            messages = store.messages(for: characterID)
+        }
     }
 
     func clear() {
         store.clear(characterID)
         messages = []
+    }
+
+    func delete(_ id: UUID) {
+        store.delete(id, for: characterID)
+        messages = store.messages(for: characterID)
     }
 
     private func finishStreaming() {
@@ -182,11 +215,15 @@ struct ChatView: View {
 
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
-                Button { showSettings = true } label: {
-                    Label("模型设置", systemImage: "gearshape")
-                }
-                Button(role: .destructive) { showClearConfirm = true } label: {
-                    Label("清空对话", systemImage: "trash")
+                Section {
+                    Button { showSettings = true } label: {
+                        Label("模型设置", systemImage: "gearshape")
+                    }
+                    Button(role: .destructive) { showClearConfirm = true } label: {
+                        Label("清空对话", systemImage: "trash")
+                    }
+                } header: {
+                    Text(config.isReady ? "当前 \(config.settings.model)" : "还没配置模型")
                 }
             } label: {
                 Image(systemName: "ellipsis.circle")
@@ -206,8 +243,11 @@ struct ChatView: View {
                             .padding(.top, 24)
                     }
 
-                    ForEach(vm.messages) { message in
-                        bubble(message.text, isUser: message.isUser)
+                    ForEach(Array(vm.messages.enumerated()), id: \.element.id) { index, message in
+                        if showsTime(at: index) {
+                            timeDivider(message.date)
+                        }
+                        bubble(message)
                             .id(message.id)
                     }
 
@@ -282,9 +322,22 @@ struct ChatView: View {
         return profile.line(for: .happy, owner: ownerName)
     }
 
-    private func bubble(_ text: String, isUser: Bool) -> some View {
+    private func bubble(_ message: ChatMessage) -> some View {
+        bubble(message.text, isUser: message.isUser, messageID: message.id)
+    }
+
+    private func bubble(_ text: String, isUser: Bool, messageID: UUID? = nil) -> some View {
         HStack(alignment: .bottom, spacing: 6) {
             if isUser { Spacer(minLength: 46) }
+
+            if !isUser, let profile {
+                Image(profile.asset(for: .happy))
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 26, height: 26)
+                    .background(Circle().fill(.white.opacity(0.8)))
+                    .clipShape(Circle())
+            }
 
             Text(text)
                 .font(.system(size: 15))
@@ -297,9 +350,37 @@ struct ChatView: View {
                         .fill(isUser ? PetTheme.mid : Color.white.opacity(0.92))
                 )
                 .textSelection(.enabled)
+                .contextMenu {
+                    Button {
+                        UIPasteboard.general.string = text
+                    } label: {
+                        Label("复制", systemImage: "doc.on.doc")
+                    }
+                    if let messageID {
+                        Button(role: .destructive) {
+                            vm.delete(messageID)
+                        } label: {
+                            Label("删除", systemImage: "trash")
+                        }
+                    }
+                }
 
             if !isUser { Spacer(minLength: 46) }
         }
+    }
+
+    private func timeDivider(_ date: Date) -> some View {
+        Text(date, format: .dateTime.hour().minute())
+            .font(.system(size: 10))
+            .foregroundStyle(PetTheme.deep.opacity(0.35))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 2)
+    }
+
+    private func showsTime(at index: Int) -> Bool {
+        guard index > 0, index < vm.messages.count else { return true }
+        let gap = vm.messages[index].date.timeIntervalSince(vm.messages[index - 1].date)
+        return gap > 1800
     }
 
     private var typingBubble: some View {
@@ -325,6 +406,16 @@ struct ChatView: View {
                 .font(.system(size: 11))
                 .lineLimit(2)
             Spacer(minLength: 0)
+
+            if vm.messages.contains(where: { $0.isUser }) {
+                Button("重试") {
+                    petState = PetStore.load()
+                    vm.retry(name: heroName, owner: ownerName)
+                }
+                .font(.system(size: 11, weight: .semibold))
+                .buttonStyle(.plain)
+            }
+
             Button {
                 vm.errorMessage = nil
             } label: {

@@ -45,6 +45,13 @@ final class ChatStore: ObservableObject {
         save(id)
     }
 
+    func delete(_ messageID: UUID, for id: String) {
+        guard var list = sessions[id] else { return }
+        list.removeAll { $0.id == messageID }
+        sessions[id] = list
+        save(id)
+    }
+
     private func fileURL(_ id: String) -> URL {
         folder.appendingPathComponent("\(id).json")
     }
