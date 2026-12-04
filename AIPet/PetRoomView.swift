@@ -135,14 +135,14 @@ final class PetRoomModel: ObservableObject {
         begin { [weak self] in
             guard let self else { return }
             withAnimation(.easeInOut(duration: 0.2)) {
-                self.bowlX = CGFloat.random(in: 0.16...0.84)
-                self.status = "饭团放好啦"
+                self.bowlX = 0.755
+                self.status = "饭团放餐桌上了"
             }
             self.say("饭团？是给我的吗？")
             guard await self.pause(0.7) else { return }
 
-            self.status = "去吃饭"
-            guard await self.walk(to: self.bowlX ?? 0.5, fast: true) else { return }
+            self.status = "去餐桌"
+            guard await self.walk(to: self.bowlX ?? 0.755, fast: true) else { return }
             self.facing = 1
             withAnimation(.easeInOut(duration: 0.2)) {
                 self.bowlX = nil
@@ -524,7 +524,20 @@ final class PetRoomModel: ObservableObject {
         withAnimation(.easeInOut(duration: 0.2)) { prop = .steam }
         guard await pause(3.8) else { return }
         withAnimation(.easeInOut(duration: 0.2)) { prop = .none }
-        status = "在发呆"
+        status = "端到餐桌"
+        guard await walk(to: 0.755, fast: false) else { return }
+        facing = 1
+        status = "在吃饭"
+        withAnimation(.easeInOut(duration: 0.2)) {
+            moodOverride = .eating
+            prop = .bowl
+        }
+        guard await pause(2.8) else { return }
+        withAnimation(.easeInOut(duration: 0.2)) {
+            prop = .none
+            moodOverride = .happy
+        }
+        status = "吃饱啦"
     }
 
     /// 自己去洗漱台洗把脸
@@ -751,8 +764,23 @@ final class PetRoomModel: ObservableObject {
                 self.moodOverride = nil
             }
             self.status = "做好啦"
-            self.say("闻起来还不错。")
-            _ = await self.pause(1.1)
+            self.say("闻起来还不错，端过去吃。")
+            guard await self.walk(to: 0.755, fast: false) else { return }
+            self.facing = 1
+            self.status = "在吃饭"
+            withAnimation(.easeInOut(duration: 0.2)) {
+                self.moodOverride = .eating
+                self.prop = .bowl
+            }
+            self.burst("🍚")
+            guard await self.pause(3.2) else { return }
+            withAnimation(.easeInOut(duration: 0.2)) {
+                self.prop = .none
+                self.moodOverride = .happy
+            }
+            self.status = "吃饱啦"
+            self.say("自己做的，还行。")
+            _ = await self.pause(1.2)
         }
     }
 
@@ -1316,17 +1344,24 @@ struct PetRoomView: View {
         }
         .frame(width: layout.w, height: layout.h, alignment: .topLeading)
         .overlay {
-            if model.isEvening {
-                LinearGradient(
-                    colors: [
-                        Color(red: 1.0, green: 0.66, blue: 0.38).opacity(0.13),
-                        Color(red: 0.62, green: 0.40, blue: 0.52).opacity(0.07)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                .allowsHitTesting(false)
-                .transition(.opacity)
+            ZStack {
+                if model.isEvening {
+                    LinearGradient(
+                        colors: [
+                            Color(red: 1.0, green: 0.66, blue: 0.38).opacity(0.13),
+                            Color(red: 0.62, green: 0.40, blue: 0.52).opacity(0.07)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+                }
+                if model.sleeping {
+                    Color.black.opacity(model.isNight ? 0.26 : 0.15)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
             }
         }
         .contentShape(Rectangle())
@@ -1506,7 +1541,7 @@ struct PetRoomView: View {
                 .blur(radius: 1.5)
             PetPropView(kind: .bowl, frame: 0, scale: 1.5)
         }
-        .position(x: l.centerX(unit), y: l.standY + 6)
+        .position(x: l.centerX(unit), y: l.standY - 10)
     }
 
     private func ball(_ l: RoomLayout, at unit: CGFloat) -> some View {
