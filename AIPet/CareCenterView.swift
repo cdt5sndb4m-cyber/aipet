@@ -236,6 +236,7 @@ struct CareCenterView: View {
             }
 
             chatQuestCard
+            chatMilestoneCard
 
             dailyClearCard
 
@@ -308,6 +309,92 @@ struct CareCenterView: View {
             }
             .buttonStyle(.plain)
             .disabled(!done || claimed)
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(.white.opacity(0.6))
+        )
+    }
+
+    private var chatMilestoneCard: some View {
+        let total = ChatBondStore.total()
+
+        return VStack(spacing: 0) {
+            if let milestone = ChatMilestoneStore.next() {
+                let done = total >= milestone.target
+                let gap = max(0, milestone.target - total)
+
+                HStack(spacing: 12) {
+                    Text("🏅")
+                        .font(.system(size: 23))
+                        .frame(width: 42, height: 42)
+                        .background(Circle().fill(.white.opacity(0.9)))
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 5) {
+                            Text("聊天里程碑 · \(milestone.title)")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(PetTheme.deep)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                            chip("长期", .orange)
+                            Spacer(minLength: 2)
+                            Text("\(min(total, milestone.target))/\(milestone.target)")
+                                .font(.system(size: 10))
+                                .monospacedDigit()
+                                .foregroundStyle(PetTheme.deep.opacity(0.45))
+                        }
+                        Text(done
+                             ? "已经聊到了，领 \(milestone.coins) 金币 + \(milestone.exp) 经验"
+                             : "再聊 \(gap) 句，领 \(milestone.coins) 金币 + \(milestone.exp) 经验")
+                            .font(.system(size: 10))
+                            .foregroundStyle(PetTheme.deep.opacity(0.45))
+                            .lineLimit(2)
+                        ProgressView(value: Double(min(total, milestone.target)),
+                                     total: Double(milestone.target))
+                            .tint(done ? PetTheme.mid : PetTheme.deep.opacity(0.25))
+                            .scaleEffect(x: 1, y: 0.7, anchor: .center)
+                    }
+
+                    Button {
+                        claimChatMilestone(milestone)
+                    } label: {
+                        Text(done ? "领取" : "🔒")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(done ? .white : PetTheme.deep.opacity(0.35))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(
+                                Capsule().fill(done ? PetTheme.mid : Color.white.opacity(0.8))
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!done)
+                }
+            } else {
+                HStack(spacing: 12) {
+                    Text("🏅")
+                        .font(.system(size: 23))
+                        .frame(width: 42, height: 42)
+                        .background(Circle().fill(.white.opacity(0.9)))
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("聊天里程碑全部达成")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(PetTheme.deep)
+                        Text("累计 \(total) 句 · 你们已经无话不谈")
+                            .font(.system(size: 10))
+                            .foregroundStyle(PetTheme.deep.opacity(0.45))
+                    }
+
+                    Spacer(minLength: 4)
+
+                    Text("✓")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(PetTheme.mid)
+                }
+            }
         }
         .padding(12)
         .background(
@@ -1204,6 +1291,20 @@ struct CareCenterView: View {
         progress.coins += ChatQuestStore.reward
         progress.addDiary("完成聊天小目标，领 \(ChatQuestStore.reward) 金币")
         show("聊天小目标 +\(ChatQuestStore.reward) 金币")
+        finish()
+    }
+
+    private func claimChatMilestone(_ milestone: ChatMilestone) {
+        guard ChatMilestoneStore.claim(milestone) else { return }
+        let hero = pet.selectedID
+        progress.coins += milestone.coins
+        withAnimation {
+            pet = PetStore.update { current in
+                current.gainExp(milestone.exp, id: hero)
+            }
+        }
+        progress.addDiary("聊天里程碑「\(milestone.title)」达成，领 \(milestone.coins) 金币 +\(milestone.exp) 经验")
+        show("聊天里程碑 +\(milestone.coins) 金币")
         finish()
     }
 

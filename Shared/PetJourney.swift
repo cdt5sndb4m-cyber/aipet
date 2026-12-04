@@ -291,6 +291,46 @@ enum ChatQuestStore {
     }
 }
 
+/// 累计聊天里程碑：聊得越久，一次性奖励越厚。
+struct ChatMilestone: Identifiable {
+    let id: String
+    let title: String
+    let target: Int
+    let coins: Int
+    let exp: Int
+}
+
+enum ChatMilestoneCatalog {
+    static let all: [ChatMilestone] = [
+        ChatMilestone(id: "chat30", title: "聊开了", target: 30, coins: 20, exp: 10),
+        ChatMilestone(id: "chat100", title: "话匣子", target: 100, coins: 50, exp: 25),
+        ChatMilestone(id: "chat300", title: "无话不谈", target: 300, coins: 120, exp: 60),
+        ChatMilestone(id: "chat1000", title: "聊天成习惯", target: 1000, coins: 250, exp: 120),
+        ChatMilestone(id: "chat3000", title: "聊天是日常", target: 3000, coins: 500, exp: 300)
+    ]
+}
+
+enum ChatMilestoneStore {
+    private static let prefix = "pet.chatmilestone."
+
+    static func hasClaimed(_ id: String) -> Bool {
+        UserDefaults.standard.bool(forKey: prefix + id)
+    }
+
+    /// 按顺序返回下一个还没领的里程碑，全部领完返回 nil。
+    static func next() -> ChatMilestone? {
+        ChatMilestoneCatalog.all.first { !hasClaimed($0.id) }
+    }
+
+    @discardableResult
+    static func claim(_ milestone: ChatMilestone) -> Bool {
+        guard ChatBondStore.total() >= milestone.target,
+              !hasClaimed(milestone.id) else { return false }
+        UserDefaults.standard.set(true, forKey: prefix + milestone.id)
+        return true
+    }
+}
+
 // MARK: - 养成存档（本地轻量记录）
 
 enum JourneyStore {
