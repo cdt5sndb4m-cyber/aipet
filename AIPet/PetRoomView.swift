@@ -328,17 +328,21 @@ final class PetRoomModel: ObservableObject {
             updateNight()
 
             let roll = Int.random(in: 0..<100)
-            if roll < 38 {
+            if roll < 32 {
                 await wander(fast: false)
-            } else if roll < 52 {
+            } else if roll < 44 {
                 let ok = await hop(times: 1)
                 if ok { status = "在发呆" }
-            } else if roll < 64 {
+            } else if roll < 54 {
                 await lookAround()
-            } else if roll < 76 {
+            } else if roll < 64 {
                 await dozeOff()
-            } else if roll < 90 {
+            } else if roll < 74 {
                 await greet()
+            } else if roll < 84 {
+                await readAlone()
+            } else if roll < 92 {
+                await watchView()
             } else {
                 await wander(fast: true)
             }
@@ -391,6 +395,28 @@ final class PetRoomModel: ObservableObject {
             moodOverride = nil
             prop = .none
         }
+        status = "在发呆"
+    }
+
+    /// 自己去书架翻书：走到书架边站定，冒一本书
+    private func readAlone() async {
+        status = "去书架翻翻书"
+        guard await walk(to: 0.88, fast: false) else { return }
+        facing = 1
+        status = "在看书"
+        burst("📖")
+        guard await pause(5.0) else { return }
+        status = "在发呆"
+    }
+
+    /// 自己溜达到窗边看外面
+    private func watchView() async {
+        status = "溜达到窗边"
+        guard await walk(to: 0.20, fast: false) else { return }
+        facing = -1
+        status = "在看窗外"
+        burst("🌤")
+        guard await pause(4.0) else { return }
         status = "在发呆"
     }
 
@@ -560,6 +586,10 @@ final class PetRoomModel: ObservableObject {
             try? await Task.sleep(nanoseconds: UInt64(duration * 1_000_000_000))
             partnerMoving.remove(id)
         } else {
+            // 闲下来会转头看一眼主位，不是永远盯着一个方向
+            if Bool.random() {
+                partnerFacing[id] = x > from ? 1 : -1
+            }
             withAnimation(.easeInOut(duration: 0.2)) {
                 partnerMood[id] = Bool.random() ? .happy : .dizzy
             }
@@ -787,6 +817,8 @@ struct PetRoomView: View {
     var onTapHero: () -> Void = {}
     var onTapPartner: (String) -> Void = { _ in }
     var onTapFloor: (CGFloat) -> Void = { _ in }
+    /// 房间家具互动（小窝/窗户/书架/挂钟），用于每日陪伴任务
+    var onRoomMoment: (String) -> Void = { _ in }
 
     @State private var dragging = false
     @State private var breathing = false
@@ -871,7 +903,7 @@ struct PetRoomView: View {
         return Color.clear
             .frame(width: width * 0.86, height: 52)
             .contentShape(Rectangle())
-            .onTapGesture { model.sleep() }
+            .onTapGesture { model.sleep(); onRoomMoment("小窝") }
             .position(x: l.centerX(model.cushionX), y: l.standY - 26)
     }
 
@@ -889,6 +921,7 @@ struct PetRoomView: View {
                     return "\(low)° ~ \(high)°"
                 }()
                 model.lookOutside(weather: state.briefing.weatherEmoji, temperature: temp)
+                onRoomMoment("窗户")
             }
             .position(x: -2 + winW / 2, y: top + winH / 2)
     }
@@ -898,7 +931,7 @@ struct PetRoomView: View {
         Color.clear
             .frame(width: 76, height: 136)
             .contentShape(Rectangle())
-            .onTapGesture { model.readBook() }
+            .onTapGesture { model.readBook(); onRoomMoment("书架") }
             .position(x: l.w - 47, y: l.floorY - 63)
     }
 
@@ -907,7 +940,7 @@ struct PetRoomView: View {
         Color.clear
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
-            .onTapGesture { model.chime() }
+            .onTapGesture { model.chime(); onRoomMoment("挂钟") }
             .position(x: l.w - 45.5, y: l.floorY - 158.5)
     }
 
