@@ -524,41 +524,6 @@ enum WorldCatalog {
     }
 }
 
-/// 白天偶尔出门：每天轮两位去别的镇街，17:00 前回家。
-/// 不写 UserDefaults，纯按日期和小时算，所以不会破坏玩家手动设置的位置。
-enum CharacterOuting {
-    static let startHour = 10
-    static let endHour = 17
-
-    static func townID(for characterID: String, at date: Date = .now) -> String? {
-        let hour = Calendar.current.component(.hour, from: date)
-        guard hour >= startHour, hour < endHour else { return nil }
-
-        let ids = CharacterCatalog.all.filter { !$0.locked }.map(\.id).sorted()
-        guard !ids.isEmpty else { return nil }
-
-        let day = Calendar.current.ordinality(of: .day, in: .year, for: date) ?? 1
-        let count = min(2, ids.count)
-        let start = (day * count) % ids.count
-        let selected = (0..<count).map { ids[(start + $0) % ids.count] }
-        guard let index = selected.firstIndex(of: characterID) else { return nil }
-
-        let towns = WorldCatalog.all
-            .filter { $0.level == .town && $0.id != WorldCatalog.bayTownID }
-            .sorted { $0.id < $1.id }
-        guard !towns.isEmpty else { return nil }
-        let pick = (day * 17 + index * 23 + characterID.count) % towns.count
-        return towns[pick].id
-    }
-
-    static func outings(at date: Date = .now) -> [(id: String, townID: String)] {
-        let ids = CharacterCatalog.all.filter { !$0.locked }.map(\.id).sorted()
-        return ids.compactMap { id in
-            townID(for: id, at: date).map { (id, $0) }
-        }
-    }
-}
-
 /// 九位 AI 娘当前所在镇街。默认都住在海湾小镇。
 enum CharacterPresenceStore {
     private static let key = "world.presence.v1"
@@ -566,11 +531,6 @@ enum CharacterPresenceStore {
 
     static func regionID(for characterID: String) -> String {
         let saved = UserDefaults.standard.dictionary(forKey: key) as? [String: String]
-        // 玩家没有手动指定位置时，白天会有两位按日期轮换出门。
-        if saved?[characterID] == nil,
-           let outing = CharacterOuting.townID(for: characterID) {
-            return outing
-        }
         return saved?[characterID] ?? WorldCatalog.bayTownID
     }
 

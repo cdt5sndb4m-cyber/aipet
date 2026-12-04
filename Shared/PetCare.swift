@@ -60,10 +60,6 @@ enum CareCatalog {
         Achievement(id: "aff500", title: "亲近的人", detail: "亲密度到 500", icon: "🌸", goal: 500) { _, s in s.hero.affection },
         Achievement(id: "aff1400", title: "离不开你", detail: "亲密度到 1400", icon: "🧸", goal: 1400) { _, s in s.hero.affection },
         Achievement(id: "aff3500", title: "灵魂伴侣", detail: "亲密度到 3500", icon: "💫", goal: 3500) { _, s in s.hero.affection },
-        Achievement(id: "aff4400", title: "灵魂共鸣", detail: "亲密度到 4400", icon: "🎶", goal: 4400) { _, s in s.hero.affection },
-        Achievement(id: "aff6500", title: "长久陪伴", detail: "亲密度到 6500", icon: "🕰️", goal: 6500) { _, s in s.hero.affection },
-        Achievement(id: "aff10000", title: "刻进日常", detail: "亲密度到 10000", icon: "🏡", goal: 10000) { _, s in s.hero.affection },
-        Achievement(id: "aff20000", title: "来日方长", detail: "亲密度到 20000", icon: "🌌", goal: 20000) { _, s in s.hero.affection },
         Achievement(id: "lv10", title: "养成有成", detail: "等级到 10 级", icon: "⭐", goal: 10) { _, s in s.hero.level },
         Achievement(id: "rich", title: "小富婆", detail: "一次攒到 500 金币", icon: "🪙", goal: 500) { p, _ in p.coins }
     ]
@@ -229,7 +225,7 @@ enum AffectionBudget {
     private static let dayKey = "pet.affection.day"
     private static let usedKey = "pet.affection.used"
 
-    /// 初见每天 6 点，之后每升一阶 +6 点；不然后期升级太慢。
+    /// 初见每天 6 点，之后每升一阶 +6 点；不然 3500 点要按 6 点攒两年。
     static func dailyLimit(for affection: Int) -> Int {
         let stage = PetStage.stage(for: affection)
         return baseDailyLimit * max(1, stage.id + 1)

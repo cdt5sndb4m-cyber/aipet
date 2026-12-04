@@ -29,7 +29,6 @@ enum PhoneApp: String, CaseIterable, Identifiable, Equatable {
     case shortcuts
     case stocks
     case tips
-    case journal
 
     var id: String { rawValue }
 
@@ -38,8 +37,7 @@ enum PhoneApp: String, CaseIterable, Identifiable, Equatable {
         .music, .notes, .maps, .settings,
         .camera, .clock, .store, .health,
         .calculator, .voiceMemos, .books, .podcasts,
-        .translate, .shortcuts, .stocks, .tips,
-        .journal
+        .translate, .shortcuts, .stocks, .tips
     ]
 
     static let dock: [PhoneApp] = [.phone, .safari, .wallet, .files]
@@ -70,7 +68,6 @@ enum PhoneApp: String, CaseIterable, Identifiable, Equatable {
         case .shortcuts: return "快捷指令"
         case .stocks: return "股市"
         case .tips: return "提示"
-        case .journal: return "小镇日报"
         }
     }
 
@@ -100,7 +97,6 @@ enum PhoneApp: String, CaseIterable, Identifiable, Equatable {
         case .shortcuts: return "bolt.fill"
         case .stocks: return "chart.line.uptrend.xyaxis"
         case .tips: return "lightbulb.fill"
-        case .journal: return "newspaper.fill"
         }
     }
 
@@ -154,8 +150,6 @@ enum PhoneApp: String, CaseIterable, Identifiable, Equatable {
             return [Color(red: 0.20, green: 0.22, blue: 0.25), Color(red: 0.06, green: 0.07, blue: 0.09)]
         case .tips:
             return [Color(red: 1.00, green: 0.78, blue: 0.28), Color(red: 0.98, green: 0.56, blue: 0.16)]
-        case .journal:
-            return [Color(red: 0.93, green: 0.80, blue: 0.54), Color(red: 0.78, green: 0.58, blue: 0.30)]
         }
     }
 }
@@ -176,7 +170,6 @@ struct PhoneView: View {
         case chats
         case friends
         case me
-        case moments
         case app(PhoneApp)
     }
 
@@ -303,12 +296,6 @@ struct PhoneView: View {
                     friendScreen
                 case .me:
                     meScreen
-                case .moments:
-                    SocialFeedView {
-                        withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
-                            screen = .chats
-                        }
-                    }
                 case .app(let app):
                     appScreen(app)
                 }
@@ -628,19 +615,6 @@ struct PhoneView: View {
             }
 
             Spacer()
-
-            Button {
-                withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
-                    screen = .moments
-                }
-            } label: {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(PetTheme.mid)
-                    .frame(width: 32, height: 32)
-                    .background(Circle().fill(.white.opacity(0.9)))
-            }
-            .buttonStyle(.plain)
 
             Button {
                 withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
@@ -1252,23 +1226,12 @@ struct PhoneView: View {
             weatherScreen
         case .settings:
             settingsScreen
-        case .journal:
-            journalScreen
         default:
             VStack(spacing: 0) {
                 statusBar
                 appNavBar(app)
                 placeholderScreen(app)
             }
-        }
-    }
-
-    private var journalScreen: some View {
-        VStack(spacing: 0) {
-            statusBar
-            appNavBar(.journal)
-            TownReportFeed(days: TownSimEngine.recentDays(TownSimStore.load(), count: 7))
-            Spacer(minLength: 0)
         }
     }
 

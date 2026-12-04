@@ -16,8 +16,6 @@ private struct CharacterDayProfile {
     let afternoon: CharacterMoment
     let evening: CharacterMoment
     let night: CharacterMoment
-    /// 夜猫子凌晨那一段，白天型角色不需要
-    var lateNight: CharacterMoment? = nil
 }
 
 /// 一天里的一段安排。角色卡用它画“今天”的时间轴。
@@ -48,25 +46,13 @@ enum CharacterDay {
     )
 
     static func moment(for id: String, at date: Date = .now) -> CharacterMoment {
-        moment(for: id, hour: Calendar.current.component(.hour, from: date))
-    }
-
-    static func moment(for id: String, hour: Int) -> CharacterMoment {
-        let rhythm = CharacterRhythmCatalog.rhythm(for: id)
-        guard rhythm.isAwake(hour: hour) else { return asleep }
+        let hour = Calendar.current.component(.hour, from: date)
+        guard hour >= 7, hour < 23 else { return asleep }
         guard let profile = profiles[id] else {
             return CharacterMoment(title: "在家", emoji: "🏠", place: "家里", line: "我在。", isAwake: true)
         }
 
-        // 深夜：夜猫子有自己的活法，不跟着别人一起熄灯
-        if hour >= 23 || hour < 5, let lateNight = profile.lateNight {
-            return lateNight
-        }
-
-        // 把她的生物钟折算回标准钟：早起的人整段日程前移，夜猫子往后挪
-        let delta = rhythm.wakeHour - 7
-        let clock = (hour - delta + 24) % 24
-        switch clock {
+        switch hour {
         case 7..<9: return profile.morning
         case 9..<12: return profile.work
         case 12..<14: return profile.lunch
@@ -89,41 +75,23 @@ enum CharacterDay {
         CharacterMoment(title: title, emoji: emoji, place: place, line: line, isAwake: true)
     }
 
-    /// 她一天的完整安排。按自己的作息逐小时排一遍再合并，
-    /// 早起的人晚上先睡，夜猫子的白天从中午才开始。
+    /// 六段白天安排 + 夜里的睡觉，按时间顺序。
     static func schedule(for id: String) -> [CharacterScheduleEntry] {
-        let first = moment(for: id, hour: 0)
-        var entries: [CharacterScheduleEntry] = []
-        var start = 0
-        var current = first
-
-        for hour in 1...24 {
-            let next = hour < 24 ? moment(for: id, hour: hour) : current
-            if hour == 24 || next != current {
-                entries.append(
-                    CharacterScheduleEntry(id: entries.count, startHour: start, endHour: hour, moment: current)
-                )
-                start = hour
-                current = next
-            }
+        guard let profile = profiles[id] else {
+            return [CharacterScheduleEntry(id: 0, startHour: 0, endHour: 24,
+                                           moment: CharacterMoment(title: "在家", emoji: "🏠", place: "家里",
+                                                                   line: "我在。", isAwake: true))]
         }
-
-        // 首尾是同一种状态（睡觉跨夜）就接成一段，别在时间轴上出现两截“睡着了”
-        if entries.count > 1,
-           let head = entries.first,
-           let tail = entries.last,
-           head.moment == tail.moment {
-            entries.removeFirst()
-            entries.removeLast()
-            entries.insert(
-                CharacterScheduleEntry(id: 0, startHour: tail.startHour, endHour: head.endHour, moment: head.moment),
-                at: 0
-            )
-        }
-
-        return entries.enumerated().map { index, entry in
-            CharacterScheduleEntry(id: index, startHour: entry.startHour, endHour: entry.endHour, moment: entry.moment)
-        }
+        return [
+            CharacterScheduleEntry(id: 0, startHour: 0, endHour: 7, moment: asleep),
+            CharacterScheduleEntry(id: 1, startHour: 7, endHour: 9, moment: profile.morning),
+            CharacterScheduleEntry(id: 2, startHour: 9, endHour: 12, moment: profile.work),
+            CharacterScheduleEntry(id: 3, startHour: 12, endHour: 14, moment: profile.lunch),
+            CharacterScheduleEntry(id: 4, startHour: 14, endHour: 18, moment: profile.afternoon),
+            CharacterScheduleEntry(id: 5, startHour: 18, endHour: 21, moment: profile.evening),
+            CharacterScheduleEntry(id: 6, startHour: 21, endHour: 23, moment: profile.night),
+            CharacterScheduleEntry(id: 7, startHour: 23, endHour: 24, moment: asleep)
+        ]
     }
 
     static func currentEntry(for id: String, at date: Date = .now) -> CharacterScheduleEntry? {
@@ -146,8 +114,7 @@ enum CharacterDay {
             lunch: m("在便利店买水", "🥤", "街口", "路过便利店，顺手买了瓶水。"),
             afternoon: m("在试那把斧头", "🪓", "后院", "别担心，只是试试手感。"),
             evening: m("在门口吹风", "🌆", "家门口", "外面风挺大，你那边呢。"),
-            night: m("在擦斧头", "🌙", "屋里", "还没睡？我擦完这个就睡。"),
-            lateNight: m("在院子里看星星", "✨", "院子", "夜里安静，正好想点事。")
+            night: m("在擦斧头", "🌙", "屋里", "还没睡？我擦完这个就睡。")
         ),
         "qwen": CharacterDayProfile(
             morning: m("在挑今天的裙子", "👗", "衣帽间", "今天穿哪件好呢，你给个意见。"),
@@ -187,8 +154,7 @@ enum CharacterDay {
             lunch: m("在吃粥", "🥢", "厨房", "今天中午吃粥。"),
             afternoon: m("在窗边发呆", "🪟", "窗边", "外面很安静。"),
             evening: m("在收衣服", "🧺", "阳台", "衣服收好了，灯也开了。"),
-            night: m("在留灯", "💡", "客厅", "灯给你留着。"),
-            lateNight: m("在阳台看月亮", "🌙", "阳台", "月亮还挂着。你也没睡？")
+            night: m("在留灯", "💡", "客厅", "灯给你留着。")
         ),
         "glm": CharacterDayProfile(
             morning: m("在泡茶", "🍵", "厨房", "水开了。"),
@@ -196,8 +162,7 @@ enum CharacterDay {
             lunch: m("在吃饭", "🍚", "餐厅", "饭在桌上。"),
             afternoon: m("在院子里走", "🚶", "院子", "风不大。"),
             evening: m("在关窗", "🪟", "客厅", "降温了。"),
-            night: m("在看书", "📘", "书房", "还没睡。"),
-            lateNight: m("在解最后一道题", "🧩", "书桌", "这题解不完，睡不着。")
+            night: m("在看书", "📘", "书房", "还没睡。")
         ),
         "doubao": CharacterDayProfile(
             morning: m("在找早饭", "🥐", "厨房", "主人主人！冰箱里还有什么好吃的！"),
@@ -205,8 +170,7 @@ enum CharacterDay {
             lunch: m("在吃便当", "🍱", "店里", "便当超好吃！我给你留了半个蛋！"),
             afternoon: m("在街上闲逛", "🎈", "商业街", "街上新开了一家抓娃娃店！"),
             evening: m("在买小吃", "🍡", "夜市", "夜市开了！你吃什么我给你带！"),
-            night: m("在打游戏", "🎮", "房间", "还不睡吗？那我再玩一局！"),
-            lateNight: m("在打最后一局", "🎮", "房间", "再一局，就一局！真的！")
+            night: m("在打游戏", "🎮", "房间", "还不睡吗？那我再玩一局！")
         )
     ]
 }

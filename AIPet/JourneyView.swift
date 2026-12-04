@@ -279,11 +279,6 @@ struct StageUpView: View {
                     .font(.system(size: 30, weight: .black))
                     .foregroundStyle(PetTheme.deep)
 
-                Text("亲密 Lv.\(stage.id + 1)")
-                    .font(.system(size: 11, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(PetTheme.mid)
-
                 Text("\(name)\(stage.caption)")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(PetTheme.deep.opacity(0.6))
