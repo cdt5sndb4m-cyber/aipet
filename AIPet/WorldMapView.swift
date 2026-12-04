@@ -531,14 +531,14 @@ private struct WorldHeadSheet: View {
                             .fill(Color(red: 0.98, green: 0.98, blue: 1.0))
                     )
 
-                    if region.id == WorldCatalog.bayTownID {
+                    if region.id == WorldCatalog.bayTownID || region.id == WorldCatalog.bayDistrictID {
                         Button {
                             onEnter()
                             dismiss()
                         } label: {
                             HStack(spacing: 7) {
                                 Image(systemName: "figure.walk")
-                                Text("进小镇看看")
+                                Text(region.id == WorldCatalog.bayTownID ? "进小镇看看" : "进入\(region.name)")
                             }
                             .font(.system(size: 14, weight: .bold))
                             .foregroundStyle(.white)
@@ -677,7 +677,7 @@ private struct WorldTownPreviewSheet: View {
 
                     HStack(spacing: 7) {
                         Image(systemName: "hammer.fill")
-                        Text("下一轮会用街区模板把这里铺开，先保留介绍卡。")
+                        Text("下一轮会用街区模板把这里铺开，也会开放买地和开店。")
                     }
                     .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(PetTheme.deep.opacity(0.46))

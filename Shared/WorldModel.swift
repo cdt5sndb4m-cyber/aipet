@@ -102,7 +102,7 @@ enum WorldCatalog {
         pins: [
             WorldPin(id: "bay_town", x: 0.555, y: 0.520),
             WorldPin(id: "old_street", x: 0.380, y: 0.380),
-            WorldPin(id: "binhai", x: 0.680, y: 0.800),
+            WorldPin(id: "binhai", x: 0.600, y: 0.840),
             WorldPin(id: "lighthouse", x: 0.780, y: 0.140)
         ],
         available: false
@@ -124,7 +124,7 @@ enum WorldCatalog {
         pins: [
             WorldPin(id: "yunling_town", x: 0.400, y: 0.550),
             WorldPin(id: "songfeng", x: 0.650, y: 0.380),
-            WorldPin(id: "beishan", x: 0.150, y: 0.680)
+            WorldPin(id: "beishan", x: 0.160, y: 0.725)
         ],
         available: false
     )
@@ -143,7 +143,7 @@ enum WorldCatalog {
         specialties: ["深水港", "集装箱码头", "沙屿沙滩", "海鲜排档"],
         accent: "#C8643C",
         pins: [
-            WorldPin(id: "donggang_street", x: 0.600, y: 0.520),
+            WorldPin(id: "donggang_street", x: 0.620, y: 0.500),
             WorldPin(id: "lingang", x: 0.550, y: 0.150),
             WorldPin(id: "shayu", x: 0.720, y: 0.780)
         ],
@@ -185,7 +185,7 @@ enum WorldCatalog {
         specialties: ["露天温泉", "森林瀑布", "湖鱼", "环湖茶园"],
         accent: "#B5793F",
         pins: [
-            WorldPin(id: "beilu_town", x: 0.300, y: 0.770),
+            WorldPin(id: "beilu_town", x: 0.190, y: 0.765),
             WorldPin(id: "wentang", x: 0.550, y: 0.420)
         ],
         available: false
