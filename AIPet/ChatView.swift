@@ -1,0 +1,384 @@
+import SwiftUI
+
+// MARK: - 聊天状态
+
+final class ChatViewModel: ObservableObject {
+    let characterID: String
+
+    @Published var messages: [ChatMessage] = []
+    @Published var draft: String = ""
+    @Published var streamingText: String = ""
+    @Published var isStreaming: Bool = false
+    @Published var errorMessage: String?
+
+    private var streamTask: Task<Void, Never>?
+    private let store = ChatStore.shared
+
+    init(characterID: String) {
+        self.characterID = characterID
+        self.messages = ChatStore.shared.messages(for: characterID)
+    }
+
+    var profile: CharacterProfile? { CharacterCatalog.profile(characterID) }
+
+    func send(name: String, owner: String) {
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !isStreaming else { return }
+        guard LLMConfigStore.shared.isReady else {
+            errorMessage = "还没配置模型，点右上角「模型设置」填一下"
+            return
+        }
+
+        draft = ""
+        errorMessage = nil
+
+        let user = ChatMessage(role: "user", text: text)
+        store.append(user, for: characterID)
+        messages = store.messages(for: characterID)
+
+        streamingText = ""
+        isStreaming = true
+
+        var turns: [LLMTurn] = [
+            LLMTurn(
+                role: "system",
+                content: PersonaCatalog.systemPrompt(id: characterID, name: name, owner: owner)
+            )
+        ]
+        for message in messages.suffix(20) {
+            turns.append(LLMTurn(role: message.role, content: message.text))
+        }
+
+        let settings = LLMConfigStore.shared.settings
+        let key = LLMConfigStore.shared.apiKey
+
+        streamTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                var reply = ""
+                for try await piece in LLMClient.shared.stream(turns: turns, settings: settings, apiKey: key) {
+                    reply += piece
+                    await MainActor.run { self.streamingText = reply }
+                }
+                let trimmed = reply.trimmingCharacters(in: .whitespacesAndNewlines)
+                if trimmed.isEmpty {
+                    await MainActor.run {
+                        self.errorMessage = "模型没有返回内容"
+                        self.finishStreaming()
+                    }
+                } else {
+                    let assistant = ChatMessage(role: "assistant", text: trimmed)
+                    await MainActor.run {
+                        self.store.append(assistant, for: self.characterID)
+                        self.messages = self.store.messages(for: self.characterID)
+                        self.finishStreaming()
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    self.errorMessage = (error as? LocalizedError)?.errorDescription
+                        ?? error.localizedDescription
+                    self.finishStreaming()
+                }
+            }
+        }
+    }
+
+    func stop() {
+        streamTask?.cancel()
+        streamTask = nil
+        isStreaming = false
+        streamingText = ""
+    }
+
+    func clear() {
+        store.clear(characterID)
+        messages = []
+    }
+
+    private func finishStreaming() {
+        streamingText = ""
+        isStreaming = false
+        streamTask = nil
+    }
+}
+
+// MARK: - 聊天页
+
+struct ChatView: View {
+    let characterID: String
+
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var vm: ChatViewModel
+    @ObservedObject private var config = LLMConfigStore.shared
+    @State private var showSettings = false
+    @State private var showClearConfirm = false
+    @State private var petState = PetStore.load()
+
+    init(characterID: String) {
+        self.characterID = characterID
+        _vm = StateObject(wrappedValue: ChatViewModel(characterID: characterID))
+    }
+
+    private var profile: CharacterProfile? { CharacterCatalog.profile(characterID) }
+    private var heroName: String { petState.name(of: characterID) }
+    private var ownerName: String { petState.ownerName }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                messageList
+                if let error = vm.errorMessage {
+                    errorBar(error)
+                }
+                inputBar
+            }
+            .background(PetTheme.background.ignoresSafeArea())
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { toolbarContent }
+            .sheet(isPresented: $showSettings) {
+                ModelSettingsView()
+            }
+            .confirmationDialog(
+                "清空和\(heroName)的聊天记录？",
+                isPresented: $showClearConfirm,
+                titleVisibility: .visible
+            ) {
+                Button("清空", role: .destructive) { vm.clear() }
+                Button("取消", role: .cancel) {}
+            }
+        }
+    }
+
+    // MARK: 顶栏
+
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button { dismiss() } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 15, weight: .semibold))
+            }
+        }
+
+        ToolbarItem(placement: .principal) {
+            HStack(spacing: 7) {
+                if let profile {
+                    Image(profile.asset(for: .happy))
+                        .resizable()
+                        .scaledToFit()
+                        .frame(height: 24)
+                }
+                VStack(spacing: 0) {
+                    Text(heroName)
+                        .font(.subheadline.bold())
+                        .foregroundStyle(PetTheme.deep)
+                    Text(profile?.subtitle ?? "")
+                        .font(.system(size: 9))
+                        .foregroundStyle(PetTheme.deep.opacity(0.5))
+                }
+            }
+        }
+
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+                Button { showSettings = true } label: {
+                    Label("模型设置", systemImage: "gearshape")
+                }
+                Button(role: .destructive) { showClearConfirm = true } label: {
+                    Label("清空对话", systemImage: "trash")
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.system(size: 15, weight: .semibold))
+            }
+        }
+    }
+
+    // MARK: 消息列表
+
+    private var messageList: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 10) {
+                    if vm.messages.isEmpty && vm.streamingText.isEmpty {
+                        emptyState
+                            .padding(.top, 24)
+                    }
+
+                    ForEach(vm.messages) { message in
+                        bubble(message.text, isUser: message.isUser)
+                            .id(message.id)
+                    }
+
+                    if !vm.streamingText.isEmpty {
+                        bubble(vm.streamingText, isUser: false)
+                            .id("streaming")
+                    } else if vm.isStreaming {
+                        typingBubble
+                            .id("typing")
+                    }
+
+                    Color.clear
+                        .frame(height: 1)
+                        .id("bottom")
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: vm.messages.count) { _, _ in scrollDown(proxy) }
+            .onChange(of: vm.streamingText) { _, _ in scrollDown(proxy) }
+            .onAppear { scrollDown(proxy, animated: false) }
+        }
+    }
+
+    private func scrollDown(_ proxy: ScrollViewProxy, animated: Bool = true) {
+        if animated {
+            withAnimation(.easeOut(duration: 0.18)) {
+                proxy.scrollTo("bottom", anchor: .bottom)
+            }
+        } else {
+            proxy.scrollTo("bottom", anchor: .bottom)
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 12) {
+            if let profile {
+                Image(profile.asset(for: .idle))
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 150)
+            }
+
+            Text("和\(heroName)说点什么吧")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(PetTheme.deep.opacity(0.7))
+
+            Text(openingLine)
+                .font(.system(size: 13))
+                .foregroundStyle(PetTheme.deep.opacity(0.5))
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 28)
+
+            if !config.isReady {
+                Button { showSettings = true } label: {
+                    Label("先设置模型", systemImage: "gearshape.fill")
+                        .font(.system(size: 13, weight: .medium))
+                        .padding(.horizontal, 15)
+                        .padding(.vertical, 8)
+                        .background(Capsule().fill(PetTheme.mid))
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 4)
+            }
+        }
+    }
+
+    private var openingLine: String {
+        guard let profile else { return "" }
+        return profile.line(for: .happy, owner: ownerName)
+    }
+
+    private func bubble(_ text: String, isUser: Bool) -> some View {
+        HStack(alignment: .bottom, spacing: 6) {
+            if isUser { Spacer(minLength: 46) }
+
+            Text(text)
+                .font(.system(size: 15))
+                .lineSpacing(2)
+                .foregroundStyle(isUser ? .white : PetTheme.deep.opacity(0.92))
+                .padding(.horizontal, 13)
+                .padding(.vertical, 9)
+                .background(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(isUser ? PetTheme.mid : Color.white.opacity(0.92))
+                )
+                .textSelection(.enabled)
+
+            if !isUser { Spacer(minLength: 46) }
+        }
+    }
+
+    private var typingBubble: some View {
+        HStack {
+            Text("…")
+                .font(.system(size: 15))
+                .foregroundStyle(PetTheme.deep.opacity(0.6))
+                .padding(.horizontal, 15)
+                .padding(.vertical, 9)
+                .background(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(Color.white.opacity(0.92))
+                )
+            Spacer(minLength: 46)
+        }
+    }
+
+    private func errorBar(_ text: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 10))
+            Text(text)
+                .font(.system(size: 11))
+                .lineLimit(2)
+            Spacer(minLength: 0)
+            Button {
+                vm.errorMessage = nil
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .bold))
+            }
+            .buttonStyle(.plain)
+        }
+        .foregroundStyle(.red.opacity(0.85))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+        .background(.red.opacity(0.06))
+    }
+
+    // MARK: 输入栏
+
+    private var inputBar: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            TextField("和\(heroName)说点什么…", text: $vm.draft, axis: .vertical)
+                .lineLimit(1...4)
+                .font(.system(size: 15))
+                .padding(.horizontal, 13)
+                .padding(.vertical, 9)
+                .background(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(Color.white.opacity(0.95))
+                )
+
+            Button {
+                if vm.isStreaming {
+                    vm.stop()
+                } else {
+                    send()
+                }
+            } label: {
+                Image(systemName: vm.isStreaming ? "stop.circle.fill" : "arrow.up.circle.fill")
+                    .font(.system(size: 31))
+                    .foregroundStyle(canSend || vm.isStreaming ? PetTheme.mid : PetTheme.mid.opacity(0.28))
+            }
+            .buttonStyle(.plain)
+            .disabled(!vm.isStreaming && !canSend)
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 8)
+        .padding(.bottom, 8)
+        .background(.ultraThinMaterial)
+    }
+
+    private var canSend: Bool {
+        !vm.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func send() {
+        petState = PetStore.load()
+        vm.send(name: heroName, owner: ownerName)
+    }
+}

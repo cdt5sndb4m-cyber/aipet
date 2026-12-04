@@ -15,6 +15,7 @@ struct ContentView: View {
     @StateObject private var room = PetRoomModel()
     @State private var care = CareStore.load()
     @State private var showCare = false
+    @State private var showChat = false
     @State private var activeEvent: PetEvent?
     @State private var eventDoneToday = JourneyStore.hasEventToday()
     @State private var newStage: PetStage?
@@ -103,6 +104,9 @@ struct ContentView: View {
             DailyEventSheet(event: event, heroName: state.heroName) { choice in
                 resolveEvent(event, choice)
             }
+        }
+        .fullScreenCover(isPresented: $showChat) {
+            ChatView(characterID: state.selectedID)
         }
         .onReceive(NotificationCenter.default.publisher(for: .petDidChange)) { _ in
             state = PetStore.load()
@@ -209,6 +213,19 @@ struct ContentView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(state.pixelMode ? "换回精细立绘" : "切换像素小人"))
+
+            Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                showChat = true
+            } label: {
+                Image(systemName: "bubble.left.and.bubble.right.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(PetTheme.mid.opacity(0.8))
+                    .padding(7)
+                    .background(Circle().fill(.white.opacity(0.78)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("和她聊天"))
 
             Button {
                 soundOn.toggle()
