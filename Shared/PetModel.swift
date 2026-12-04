@@ -137,8 +137,6 @@ struct CharacterState: Codable, Equatable, Sendable {
     }
 
     func mood(at date: Date = .now) -> PetMood {
-        let hour = Calendar.current.component(.hour, from: date)
-        if hour >= 23 || hour < 7 { return .sleeping }
         if fullness < 30 { return .sleepy }
         if date.timeIntervalSince(lastInteraction) < 30 * 60 { return .happy }
         return .idle
@@ -185,7 +183,10 @@ struct PetState: Codable, Equatable, Sendable {
     }
 
     func mood(_ id: String, at date: Date = .now) -> PetMood {
-        state(id).mood(at: date)
+        // 睡不睡按角色自己的作息算，不再全队统一 23:00–7:00
+        let hour = Calendar.current.component(.hour, from: date)
+        guard CharacterRhythmCatalog.rhythm(for: id).isAwake(hour: hour) else { return .sleeping }
+        return state(id).mood(at: date)
     }
 
     func name(of id: String) -> String {

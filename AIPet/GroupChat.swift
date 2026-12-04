@@ -426,7 +426,7 @@ final class GroupChatViewModel: ObservableObject {
             : "\(owner)刚在群里说了一句，现在轮到你在群里接话。"
 
         let system = """
-        你们是\(owner)手机里的 AI娘，现在在一个临时群里聊天。大家各自住在自己家，平时不一定认识；这个群只是临时凑到一起。群里的人：\(rosterLine)。
+        你们是\(owner)手机里的 AI娘，现在在一个临时群里聊天。大家各自住在自己家，有的熟、有的只是点头之交；这个群是临时凑起来的。群里的人：\(rosterLine)。
         \(PersonaCatalog.persona(speaker))
         你是\(speakerName)，现在轮到你在群里说话。
         \(activityLine)

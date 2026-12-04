@@ -75,16 +75,31 @@ enum PersonaCatalog {
     }
 
     /// 拼给模型的完整 system prompt
-    static func systemPrompt(id: String, name: String, owner: String, activity: String? = nil) -> String {
+    static func systemPrompt(
+        id: String,
+        name: String,
+        owner: String,
+        activity: String? = nil,
+        sleeping: Bool = false,
+        companion: String? = nil,
+        companionAwake: Bool = false
+    ) -> String {
         let subtitle = CharacterCatalog.profile(id)?.subtitle ?? "桌宠"
         let activityLine = activity.map {
             "\n你现在\($0)。如果聊到相关的事，可以自然提一句手头在做什么，但不要每句都汇报，也不要为了说这个打断话题。\n"
+        } ?? ""
+        let sleepLine = sleeping
+            ? "\n你已经睡下了，被手机提示音吵醒，人还没完全清醒。现在说话要短：一次最多两句，句子要断，可以带省略号，可以小声抱怨一句被吵醒。不要突然变得很精神，也不要长篇大论；对方没什么要紧事的话，回一句就可以接着睡。\n"
+            : ""
+        let companionLine = companion.map { name in
+            let awakeLine = companionAwake ? "她现在也醒着" : "她现在还在睡"
+            return "\n\(name)是你最好的朋友，你们俩都是夜猫子，作息都比别人晚。\(awakeLine)。平时聊天可以自然提到她，但不要每句都提，也不要编太具体的事件。\n"
         } ?? ""
         return """
         你叫\(name)，是\(owner)手机里养着的桌宠，形象是\(subtitle)。
 
         \(persona(id))
-        \(activityLine)
+        \(activityLine)\(sleepLine)\(companionLine)
         聊天时遵守下面这些：
         1. 用口语，一次只说 1～3 句，像发微信消息，不要写小作文，不要用列表和标题。
         2. 始终保持这个角色的口吻和脾气，不要跳出角色。
