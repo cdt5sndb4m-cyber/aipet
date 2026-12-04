@@ -20,6 +20,7 @@ struct CareCenterView: View {
     @State private var selectedKeepsake: BondKeepsake?
     @State private var calendarMonth = Date()
     @State private var garden = GardenStore.load()
+    @State private var hobby = HobbyStore.load(characterID: PetStore.load().selectedID)
 
     private let moods = ["✊", "✌️", "✋"]
 
@@ -516,6 +517,7 @@ struct CareCenterView: View {
 
             memoryCard
             gardenCard
+            hobbyCard
             bathCard
             cleanSummary
         }
@@ -878,6 +880,188 @@ struct CareCenterView: View {
             message += " · 第 \(after) 只花盆开了"
         }
         toast = message
+    }
+
+    private var hobbyCard: some View {
+        let chosen = HobbyCatalog.hobby(hobby.hobbyID)
+        let practicedToday = hobby.lastPracticedDay == CareProgress.dayKey()
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("她的小课桌")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(PetTheme.deep)
+                    Text("每天陪她练一次，慢慢攒成作品")
+                        .font(.system(size: 10))
+                        .foregroundStyle(PetTheme.deep.opacity(0.45))
+                }
+                Spacer()
+                if let chosen {
+                    Text("\(chosen.name) · \(hobby.sessions) 天")
+                        .font(.system(size: 9, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(PetTheme.mid)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(PetTheme.mid.opacity(0.1)))
+                }
+            }
+
+            if let chosen {
+                if let next = HobbyCatalog.nextWork(chosen, sessions: hobby.sessions) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack {
+                            Text("下一件：\(next.title)")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(PetTheme.deep.opacity(0.65))
+                            Spacer()
+                            Text("\(hobby.sessions)/\(next.sessions) 天")
+                                .font(.system(size: 9))
+                                .monospacedDigit()
+                                .foregroundStyle(PetTheme.deep.opacity(0.4))
+                        }
+                        ProgressView(value: Double(min(hobby.sessions, next.sessions)),
+                                     total: Double(next.sessions))
+                            .tint(PetTheme.mid)
+                            .scaleEffect(x: 1, y: 0.6, anchor: .center)
+                    }
+                } else {
+                    Text("这一门已经学完了，作品都收在下面。")
+                        .font(.system(size: 10))
+                        .foregroundStyle(PetTheme.deep.opacity(0.45))
+                }
+
+                HStack(spacing: 8) {
+                    ForEach(chosen.works) { work in
+                        let unlocked = hobby.unlockedWorks.contains(work.id)
+                        VStack(spacing: 3) {
+                            Text(unlocked ? work.icon : "❔")
+                                .font(.system(size: 20))
+                            Text(unlocked ? work.title : "第 \(work.sessions) 天")
+                                .font(.system(size: 8, weight: .medium))
+                                .lineLimit(2)
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(PetTheme.deep.opacity(unlocked ? 0.6 : 0.28))
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                        .padding(.vertical, 5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                .fill(unlocked ? PetTheme.mid.opacity(0.08) : .white.opacity(0.45))
+                        )
+                    }
+                }
+
+                if let latest = chosen.works.last(where: { hobby.unlockedWorks.contains($0.id) }) {
+                    Text("最近的作品：\(latest.title)。\(latest.line)")
+                        .font(.system(size: 10))
+                        .foregroundStyle(PetTheme.deep.opacity(0.5))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                if practicedToday {
+                    Text("今天已经练过了，明天再来。")
+                        .font(.system(size: 9))
+                        .foregroundStyle(PetTheme.deep.opacity(0.35))
+                } else {
+                    Button {
+                        practiceHobby()
+                    } label: {
+                        Text("陪她练一会儿")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 9)
+                            .background(Capsule().fill(PetTheme.mid))
+                    }
+                    .buttonStyle(.plain)
+                }
+            } else {
+                Text("她最近想学点什么？选一门，之后每天都能陪她练。")
+                    .font(.system(size: 11))
+                    .foregroundStyle(PetTheme.deep.opacity(0.5))
+
+                HStack(spacing: 8) {
+                    ForEach(HobbyCatalog.all) { item in
+                        Button {
+                            chooseHobby(item)
+                        } label: {
+                            VStack(spacing: 4) {
+                                Text(item.icon)
+                                    .font(.system(size: 24))
+                                Text(item.name)
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(PetTheme.deep.opacity(0.75))
+                                Text(item.blurb)
+                                    .font(.system(size: 8))
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.center)
+                                    .foregroundStyle(PetTheme.deep.opacity(0.4))
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 75)
+                            .padding(.vertical, 8)
+                            .background(
+                                RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                    .fill(.white.opacity(0.8))
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(.white.opacity(0.6))
+        )
+    }
+
+    private func chooseHobby(_ item: Hobby) {
+        guard hobby.hobbyID == nil else { return }
+        hobby = HobbyProgress(hobbyID: item.id)
+        HobbyStore.save(hobby, characterID: pet.selectedID)
+        toast = "她决定试试\(item.name)"
+    }
+
+    private func practiceHobby() {
+        guard let chosen = HobbyCatalog.hobby(hobby.hobbyID) else { return }
+        let today = CareProgress.dayKey()
+        guard hobby.lastPracticedDay != today else { return }
+
+        let heroID = pet.selectedID
+        hobby.sessions += 1
+        hobby.lastPracticedDay = today
+
+        var unlocked: [HobbyWork] = []
+        for work in chosen.works
+        where hobby.sessions >= work.sessions && !hobby.unlockedWorks.contains(work.id) {
+            hobby.unlockedWorks.append(work.id)
+            unlocked.append(work)
+        }
+
+        var next = CareStore.load()
+        for work in unlocked {
+            next.coins += work.coins
+        }
+        if let last = unlocked.last {
+            next.addDiary("\(pet.heroName)：\(last.line)")
+        }
+        CareStore.save(next)
+        progress = next
+
+        let bonusExp = unlocked.reduce(0) { $0 + $1.exp }
+        pet = PetStore.update { state in
+            state.apply(exp: 6 + bonusExp, id: heroID)
+        }
+        HobbyStore.save(hobby, characterID: heroID)
+
+        if let last = unlocked.last {
+            toast = "完成「\(last.title)」：🪙 +\(last.coins) · ✨ +\(last.exp + 6)"
+        } else {
+            toast = "陪她练了一会儿：✨ +6"
+        }
     }
 
     private var bathCard: some View {
