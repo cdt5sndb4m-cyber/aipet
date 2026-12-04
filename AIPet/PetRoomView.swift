@@ -376,7 +376,7 @@ final class PetRoomModel: ObservableObject {
         moodOverride = nil
         prop = .none
         walking = true
-        startStepping()
+        startStepping(fast: fast)
 
         let duration = max(0.16, Double(distance / (fast ? runSpeed : walkSpeed)))
         withAnimation(.linear(duration: duration)) { x = destination }
@@ -400,8 +400,9 @@ final class PetRoomModel: ObservableObject {
         withAnimation(.easeOut(duration: 0.15)) { lift = 0 }
     }
 
-    private func startStepping() {
+    private func startStepping(fast: Bool) {
         stepTask?.cancel()
+        let interval: UInt64 = fast ? 150_000_000 : 210_000_000
         stepTask = Task { @MainActor [weak self] in
             var phase = 0
             var frame = 0
@@ -410,7 +411,7 @@ final class PetRoomModel: ObservableObject {
                 self?.walkFrame = frame
                 phase = (phase + 1) % 2
                 frame = (frame + 1) % 6
-                try? await Task.sleep(nanoseconds: 110_000_000)
+                try? await Task.sleep(nanoseconds: interval)
             }
         }
     }
@@ -730,8 +731,8 @@ struct PetRoomView: View {
 
     private func hero(_ l: RoomLayout) -> some View {
         let asset = assetName(id: state.selectedID, mood: model.moodOverride ?? heroMood)
-        let lean: Double = model.walking ? (model.stepPhase == 0 ? -1.6 : 1.6) : 0
-        let bob: CGFloat = model.walking ? (model.stepPhase == 0 ? 0 : -5) : 0
+        let lean: Double = model.walking ? (model.stepPhase == 0 ? -0.6 : 0.6) : 0
+        let bob: CGFloat = model.walking ? (model.stepPhase == 0 ? 0 : -2.5) : 0
         let centerY = l.floorY - l.petH / 2 + 12
 
         return ZStack {
@@ -755,7 +756,7 @@ struct PetRoomView: View {
                 .scaleEffect(x: model.facing >= 0 ? 1 : -1, y: 1)
                 .rotationEffect(.degrees(lean))
                 .offset(y: -(model.lift + bob))
-                .animation(.easeInOut(duration: 0.14), value: model.stepPhase)
+                .animation(.easeInOut(duration: 0.20), value: model.stepPhase)
                 .animation(.easeInOut(duration: 0.16), value: model.facing)
                 .contentShape(Rectangle())
                 .onTapGesture { onTapHero() }
