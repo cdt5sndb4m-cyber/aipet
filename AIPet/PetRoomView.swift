@@ -19,6 +19,7 @@ final class PetRoomModel: ObservableObject {
     @Published var moodOverride: PetMood?
     @Published var walking = false
     @Published var stepPhase = 0
+    @Published var walkFrame = 0
     @Published var prop: PetProp = .none
     /// 碗 / 球的位置（nil 表示场上没有）
     @Published var bowlX: CGFloat?
@@ -403,10 +404,13 @@ final class PetRoomModel: ObservableObject {
         stepTask?.cancel()
         stepTask = Task { @MainActor [weak self] in
             var phase = 0
+            var frame = 0
             while !Task.isCancelled {
                 self?.stepPhase = phase
+                self?.walkFrame = frame
                 phase = (phase + 1) % 2
-                try? await Task.sleep(nanoseconds: 140_000_000)
+                frame = (frame + 1) % 6
+                try? await Task.sleep(nanoseconds: 110_000_000)
             }
         }
     }
@@ -416,6 +420,7 @@ final class PetRoomModel: ObservableObject {
         stepTask = nil
         walking = false
         stepPhase = 0
+        walkFrame = 0
     }
 
     /// 一次可被打断的暂停。返回 false 表示被取消
@@ -735,11 +740,18 @@ struct PetRoomView: View {
                 .frame(width: l.petW * 0.62, height: 10)
                 .position(x: l.centerX(model.x), y: l.floorY + 9)
 
-            Image(asset)
-                .resizable()
-                .interpolation(pixel ? .none : .medium)
-                .scaledToFit()
-                .frame(width: l.petW, height: l.petH)
+            Group {
+                if model.walking, !pixel, UIImage(named: "\(state.selectedID)_walk") != nil {
+                    WalkStripView(name: "\(state.selectedID)_walk", frame: model.walkFrame, height: l.petH)
+                        .frame(width: l.petW, height: l.petH)
+                } else {
+                    Image(asset)
+                        .resizable()
+                        .interpolation(pixel ? .none : .medium)
+                        .scaledToFit()
+                        .frame(width: l.petW, height: l.petH)
+                }
+            }
                 .scaleEffect(x: model.facing >= 0 ? 1 : -1, y: 1)
                 .rotationEffect(.degrees(lean))
                 .offset(y: -(model.lift + bob))
@@ -895,8 +907,6 @@ struct PetRoomView: View {
 
     private func assetName(id: String, mood: PetMood) -> String {
         guard pixel else {
-            // 走路仍用当前姿态，靠 leaning + 上下浮动表现步伐；
-            // walk 素材是 6 帧横条，直接塞进单图位置会被压扁，不能在这里用。
             return CharacterCatalog.profile(id)?.asset(for: mood) ?? "\(id)_idle"
         }
         switch mood {
@@ -926,4 +936,46 @@ private struct RoomLayout {
 
     func left(_ unit: CGFloat) -> CGFloat { margin + unit * travel }
     func centerX(_ unit: CGFloat) -> CGFloat { left(unit) + petW / 2 }
+}
+
+/// 把 6 格横向动作条在内存里裁成单帧，避免整张条被当成一个小人、也避免偏移裁切在真机上错位
+final class WalkSpriteCache {
+    static let shared = WalkSpriteCache()
+    private var cache: [String: [UIImage]] = [:]
+
+    func frames(_ name: String, count: Int = 6) -> [UIImage] {
+        if let hit = cache[name] { return hit }
+        guard let image = UIImage(named: name), let cg = image.cgImage, cg.width >= count else { return [] }
+        let frameW = cg.width / count
+        let frameH = cg.height
+        var out: [UIImage] = []
+        for index in 0..<count {
+            let rect = CGRect(x: index * frameW, y: 0, width: frameW, height: frameH)
+            if let part = cg.cropping(to: rect) {
+                out.append(UIImage(cgImage: part, scale: image.scale, orientation: .up))
+            }
+        }
+        cache[name] = out
+        return out
+    }
+}
+
+struct WalkStripView: View {
+    let name: String
+    let frame: Int
+    let height: CGFloat
+
+    var body: some View {
+        let frames = WalkSpriteCache.shared.frames(name)
+        if frames.isEmpty {
+            Color.clear
+        } else {
+            Image(uiImage: frames[frame % frames.count])
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                .frame(height: height)
+                .clipped()
+        }
+    }
 }
