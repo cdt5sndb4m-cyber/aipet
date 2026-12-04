@@ -173,6 +173,12 @@ struct ChatView: View {
             .sheet(isPresented: $showSettings) {
                 ModelSettingsView()
             }
+            .onAppear {
+                ChatStore.shared.markRead(characterID)
+            }
+            .onChange(of: vm.messages.count) { _, _ in
+                ChatStore.shared.markRead(characterID)
+            }
             .fullScreenCover(isPresented: $showGroup) {
                 GroupChatView()
             }
