@@ -27,7 +27,6 @@ struct ContentView: View {
     @State private var activeEvent: PetEvent?
     @State private var eventDoneToday = JourneyStore.hasEventToday()
     @State private var newStage: PetStage?
-    @State private var stageReward: String?
     @State private var anniversary: Int?
     @State private var didOfferEvent = false
     @Environment(\.scenePhase) private var scenePhase
@@ -231,11 +230,8 @@ struct ContentView: View {
         }
         .overlay {
             if let stage = newStage {
-                StageUpView(stage: stage, name: state.heroName, reward: stageReward) {
-                    withAnimation(.easeOut(duration: 0.2)) {
-                        newStage = nil
-                        stageReward = nil
-                    }
+                StageUpView(stage: stage, name: state.heroName) {
+                    withAnimation(.easeOut(duration: 0.2)) { newStage = nil }
                 }
             }
         }
@@ -391,7 +387,7 @@ struct ContentView: View {
 
                 HStack(spacing: 5) {
                     Image(systemName: "hand.draw.fill")
-                    Text("往右滑，点门出门")
+                    Text("向左滑，点门出门")
                 }
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(PetTheme.deep.opacity(0.48))
@@ -1000,25 +996,14 @@ struct ContentView: View {
     /// 亲密度跨过阶段线时，给她一个正式的进阶
     private func syncStage(celebrate: Bool = true) {
         let id = state.selectedID
-        let stage = PetStage.stage(for: state.hero.affection)
-        let index = stage.id
+        let index = PetStage.stage(for: state.hero.affection).id
         let seen = JourneyStore.seenStage(id)
         JourneyStore.markStage(id, index)
         guard celebrate, let seen, index > seen else { return }
-
-        var reward: String?
-        if !JourneyStore.hasStageReward(id, index) {
-            JourneyStore.markStageReward(id, index)
-            let coins = 30 + min(index, 30) * 10
-            care = CareStore.update { $0.coins += coins }
-            reward = "🪙 +\(coins) 金币"
-        }
-
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         SoundPlayer.shared.play("pop")
         withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
-            stageReward = reward
-            newStage = stage
+            newStage = PetStage.stage(for: state.hero.affection)
         }
     }
 
