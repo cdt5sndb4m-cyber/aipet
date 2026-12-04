@@ -181,6 +181,8 @@ struct SocialEvent: Identifiable, Codable, Hashable {
     /// 这条动态发生在哪个镇街；旧存档没有这两个字段，读出来是 nil。
     var townID: String? = nil
     var townName: String? = nil
+    /// 评论里约好的下一次，真的成行时标一下；旧存档没有这个字段。
+    var planned: Bool? = nil
 
     var participantIDs: [String] { [posterID, partnerID] }
 
@@ -514,6 +516,51 @@ final class SocialFeedStore: ObservableObject {
 
     // MARK: - 生成细节
 
+    /// 评论里说了“下次一起”之后，真的把这次出门补上。
+    @discardableResult
+    func generatePlanned(
+        poster: String,
+        partner: String,
+        kind: SocialEventKind,
+        at date: Date = .now
+    ) -> SocialEvent? {
+        guard poster != partner else { return nil }
+        let lineup = townCast
+        guard lineup.contains(poster), lineup.contains(partner) else { return nil }
+        guard CharacterDay.isAwake(poster, at: date), CharacterDay.isAwake(partner, at: date) else {
+            return nil
+        }
+
+        let pair = CharacterBondStore.pairKey(poster, partner)
+        let recentlyTogether = events.contains { event in
+            let age = date.timeIntervalSince(event.date)
+            guard age >= 0, age < 3 * 3_600 else { return false }
+            return CharacterBondStore.pairKey(event.posterID, event.partnerID) == pair
+        }
+        guard !recentlyTogether else { return nil }
+
+        let event = makeEvent(
+            poster: poster,
+            partner: partner,
+            kind: kind,
+            date: date,
+            lineup: lineup,
+            planned: true
+        )
+
+        events.insert(event, at: 0)
+        if events.count > limit {
+            events.removeLast(events.count - limit)
+        }
+        bonds.bump(poster, partner, by: kind.bondGain)
+        for comment in event.comments {
+            bonds.bump(poster, comment.authorID, by: 0.6)
+            bonds.bump(partner, comment.authorID, by: 0.4)
+        }
+        save()
+        return event
+    }
+
     private func pickPoster(from awake: [String]) -> String {
         let weights = awake.map { id -> Double in
             let close = bonds.closeFriends(of: id)
@@ -546,14 +593,21 @@ final class SocialFeedStore: ObservableObject {
         kind: SocialEventKind,
         date: Date,
         lineup: [String],
-        town: TownBlueprint? = nil
+        town: TownBlueprint? = nil,
+        planned: Bool = false
     ) -> SocialEvent {
         let store = PetStore.load()
         let town = town ?? pickTown(for: kind)
         let posterName = store.name(of: poster)
         let partnerName = store.name(of: partner)
-        let text = kind.posterLine(poster: posterName, partner: partnerName)
-        let partnerText = kind.partnerLine(poster: posterName, partner: partnerName)
+        let basePosterText = kind.posterLine(poster: posterName, partner: partnerName)
+        let basePartnerText = kind.partnerLine(poster: posterName, partner: partnerName)
+        let text = planned
+            ? "说好的下次一起，今天真的成行了。" + basePosterText
+            : basePosterText
+        let partnerText = planned
+            ? "之前说下次一起，今天真的出来了。" + basePartnerText
+            : basePartnerText
 
         let commentPool = lineup.filter { $0 != poster && $0 != partner }
         let commentWeights = commentPool.map { candidate -> Double in
@@ -596,7 +650,8 @@ final class SocialFeedStore: ObservableObject {
             comments: comments,
             likes: likes,
             townID: town.regionID,
-            townName: town.name
+            townName: town.name,
+            planned: planned ? true : nil
         )
     }
 
@@ -1323,12 +1378,15 @@ final class SocialCommentLife {
             ?? event.comments.filter { $0.authorID != "me" }.randomElement()
         if let target, Double.random(in: 0...1) < 0.78 {
             let text = SocialCommentScript.organicReply(to: target, speaker: speaker, event: event)
-            store.appendOrganicComment(
+            let added = store.appendOrganicComment(
                 eventID: event.id,
                 authorID: speaker,
                 text: text,
                 replyToID: target.id
             )
+            if added {
+                maybePlan(from: speaker, to: target.authorID, event: event, text: text)
+            }
         } else {
             let text = SocialCommentScript.line(
                 for: speaker,
@@ -1336,7 +1394,39 @@ final class SocialCommentLife {
                 poster: event.posterID,
                 partner: event.partnerID
             )
-            store.appendOrganicComment(eventID: event.id, authorID: speaker, text: text)
+            let added = store.appendOrganicComment(
+                eventID: event.id,
+                authorID: speaker,
+                text: text
+            )
+            if added {
+                maybePlan(from: speaker, to: event.posterID, event: event, text: text)
+            }
+        }
+    }
+
+    /// 评论里出现“下次一起”这类话时，过一会儿真的补一场出门。
+    private func maybePlan(from speaker: String, to targetID: String?, event: SocialEvent, text: String) {
+        let invites = ["下次", "一起", "叫我", "带我", "约"].contains { text.contains($0) }
+        guard invites, Double.random(in: 0...1) < 0.45 else { return }
+
+        let partner: String
+        if let targetID = targetID, targetID != "me", targetID != speaker {
+            partner = targetID
+        } else {
+            partner = event.posterID
+        }
+        guard partner != speaker else { return }
+
+        let delay = UInt64(Double.random(in: 18.0...40.0) * 60 * 1_000_000_000)
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: delay)
+            guard !Task.isCancelled else { return }
+            SocialFeedStore.shared.generatePlanned(
+                poster: speaker,
+                partner: partner,
+                kind: event.kind
+            )
         }
     }
 }

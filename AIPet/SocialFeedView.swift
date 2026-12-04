@@ -233,6 +233,11 @@ struct SocialFeedView: View {
                                 .fontWeight(.semibold)
                                 .foregroundStyle(Color(red: 0.20, green: 0.55, blue: 0.45))
                         }
+                        if event.planned == true {
+                            Text("约好的")
+                                .fontWeight(.semibold)
+                                .foregroundStyle(Color(red: 0.78, green: 0.45, blue: 0.24))
+                        }
                         Image(systemName: "arrow.up.right")
                             .font(.system(size: 6.5, weight: .bold))
                     }
