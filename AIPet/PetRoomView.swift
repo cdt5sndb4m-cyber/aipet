@@ -1093,7 +1093,9 @@ struct PetRoomView: View {
 
     private func hero(_ l: RoomLayout) -> some View {
         let asset = assetName(id: state.selectedID, mood: model.moodOverride ?? heroMood)
-        let imageMaxW = l.petW
+        // 不同姿势的立绘画布宽度不一样（挥手、困倦会宽很多）。统一按高度缩放，
+        // 再给宽度留 1.35 倍余量，换姿势时人才不会突然缩一圈。
+        let imageMaxW = l.petW * 1.35
         let imageMaxH = l.petH * 0.94
         let centerY = l.standY - imageMaxH / 2
         let heroImage = UIImage(named: asset)
