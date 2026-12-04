@@ -51,18 +51,63 @@ struct TownHomePin: Identifiable {
     let y: Double
 }
 
+/// 一个活动圈。带稳定 id，方便以后按块引用、按块同步给服务器。
+struct TownZoneBox: Identifiable {
+    let id: String
+    let name: String
+    let rect: CGRect
+}
+
 /// 一个镇街的完整街区配置：底图、活动圈、地块、标签、来访居民。
 struct TownBlueprint {
     let regionID: String
     let name: String
     let template: TownTemplate
     let plots: [TownPlot]
-    let zones: [CGRect]
-    let zoneNames: [String]
+    let zoneList: [TownZoneBox]
     let areas: [TownAreaLabel]
     let pins: [TownPinLabel]
     let homePins: [TownHomePin]
     let visitorIDs: [String]
+
+    /// 旧接口：很多地方按顺序取矩形和名字，这里从 zoneList 派生，行为不变。
+    var zones: [CGRect] { zoneList.map(\.rect) }
+    var zoneNames: [String] { zoneList.map(\.name) }
+
+    init(regionID: String, name: String, template: TownTemplate, plots: [TownPlot],
+         zoneList: [TownZoneBox], areas: [TownAreaLabel], pins: [TownPinLabel],
+         homePins: [TownHomePin], visitorIDs: [String]) {
+        self.regionID = regionID
+        self.name = name
+        self.template = template
+        self.plots = plots
+        self.zoneList = zoneList
+        self.areas = areas
+        self.pins = pins
+        self.homePins = homePins
+        self.visitorIDs = visitorIDs
+    }
+
+    /// 模板用：还没有 id 的旧式数组，按顺序补一个稳定的占位 id。
+    init(regionID: String, name: String, template: TownTemplate, plots: [TownPlot],
+         zones: [CGRect], zoneNames: [String], areas: [TownAreaLabel], pins: [TownPinLabel],
+         homePins: [TownHomePin], visitorIDs: [String]) {
+        self.init(
+            regionID: regionID,
+            name: name,
+            template: template,
+            plots: plots,
+            zoneList: zones.enumerated().map { index, rect in
+                TownZoneBox(id: "zone_\(index + 1)",
+                         name: index < zoneNames.count ? zoneNames[index] : "街区 \(index + 1)",
+                         rect: rect)
+            },
+            areas: areas,
+            pins: pins,
+            homePins: homePins,
+            visitorIDs: visitorIDs
+        )
+    }
 
     var isBay: Bool { regionID == WorldCatalog.bayTownID }
     var mapAsset: String { template.mapAsset }
@@ -81,9 +126,28 @@ struct TownBlueprint {
 }
 
 enum TownBlueprintCatalog {
-    // MARK: - 海湾小镇（原有地图与地块，存档沿用 town.plots.v1）
+    // MARK: - 海湾小镇（内容来自 TownMapBay.json，读不到时退回旧代码表）
 
-    static let bayTown = TownBlueprint(
+    static let bayTown: TownBlueprint = {
+        guard let doc = TownMapStore.bay else { return fallbackBayTown }
+        return TownBlueprint(
+            regionID: doc.id,
+            name: doc.name,
+            template: .bay,
+            plots: TownPlotCatalog.defaults,
+            zoneList: doc.zones.map { TownZoneBox(id: $0.id, name: $0.name, rect: $0.rect) },
+            areas: doc.areas.map {
+                TownAreaLabel(id: $0.id, text: $0.text, color: $0.color, x: $0.x, y: $0.y)
+            },
+            pins: doc.pins.map {
+                TownPinLabel(id: $0.id, emoji: $0.emoji, text: $0.text, x: $0.x, y: $0.y)
+            },
+            homePins: doc.homes.map { TownHomePin(id: $0.id, x: $0.x, y: $0.y) },
+            visitorIDs: []
+        )
+    }()
+
+    private static let fallbackBayTown = TownBlueprint(
         regionID: "bay_town",
         name: "海湾小镇",
         template: .bay,
@@ -369,3 +433,4 @@ enum TownBlueprintCatalog {
         }
     }
 }
+
