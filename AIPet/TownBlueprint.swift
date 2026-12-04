@@ -166,12 +166,12 @@ enum TownBlueprintCatalog {
     ])
 
     private static let coastZones = [
-        CGRect(x: 0.30, y: 0.32, width: 0.16, height: 0.08),
-        CGRect(x: 0.18, y: 0.38, width: 0.14, height: 0.07),
-        CGRect(x: 0.50, y: 0.58, width: 0.16, height: 0.12),
-        CGRect(x: 0.68, y: 0.52, width: 0.10, height: 0.14),
-        CGRect(x: 0.28, y: 0.37, width: 0.14, height: 0.07),
-        CGRect(x: 0.18, y: 0.80, width: 0.15, height: 0.09)
+        CGRect(x: 0.305, y: 0.402, width: 0.105, height: 0.065),
+        CGRect(x: 0.110, y: 0.435, width: 0.160, height: 0.065),
+        CGRect(x: 0.630, y: 0.715, width: 0.110, height: 0.080),
+        CGRect(x: 0.690, y: 0.505, width: 0.110, height: 0.070),
+        CGRect(x: 0.500, y: 0.398, width: 0.095, height: 0.062),
+        CGRect(x: 0.205, y: 0.875, width: 0.145, height: 0.075)
     ]
     private static let coastZoneNames = ["村口小广场", "渔港码头", "月牙沙滩", "木栈道", "海鲜排档", "下村菜园"]
     private static let coastAreas = [
@@ -182,9 +182,9 @@ enum TownBlueprintCatalog {
         TownAreaLabel(id: "lower", text: "下村", color: Color(red: 0.55, green: 0.58, blue: 0.38), x: 0.28, y: 0.860)
     ]
     private static let coastPins = [
-        TownPinLabel(id: "lighthouse", emoji: "🗼", text: "灯塔", x: 0.820, y: 0.480),
-        TownPinLabel(id: "harbor", emoji: "⛵️", text: "码头", x: 0.250, y: 0.520),
-        TownPinLabel(id: "food", emoji: "🦐", text: "排档", x: 0.380, y: 0.400),
+        TownPinLabel(id: "lighthouse", emoji: "🗼", text: "灯塔", x: 0.866, y: 0.548),
+        TownPinLabel(id: "harbor", emoji: "⛵️", text: "码头", x: 0.302, y: 0.546),
+        TownPinLabel(id: "food", emoji: "🦐", text: "排档", x: 0.545, y: 0.415),
         TownPinLabel(id: "boardwalk", emoji: "🪵", text: "栈道", x: 0.750, y: 0.600),
         TownPinLabel(id: "beach", emoji: "🏖", text: "沙滩", x: 0.580, y: 0.750)
     ]
