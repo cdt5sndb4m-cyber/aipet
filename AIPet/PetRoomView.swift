@@ -15,6 +15,8 @@ final class PetRoomModel: ObservableObject {
     @Published var facing: Int = 1
     /// 被拎起来的高度
     @Published var lift: CGFloat = 0
+    /// 纵向压缩/拉伸，1 为原样；起跳前压扁、空中拉长、落地回弹
+    @Published var stretch: CGFloat = 1
     /// 临时表情；nil 表示用角色自己的心情
     @Published var moodOverride: PetMood?
     @Published var walking = false
@@ -36,8 +38,8 @@ final class PetRoomModel: ObservableObject {
     private var stepTask: Task<Void, Never>?
     private var burstStamp = Date.distantPast
 
-    private let walkSpeed: CGFloat = 0.16
-    private let runSpeed: CGFloat = 0.38
+    private let walkSpeed: CGFloat = 0.30
+    private let runSpeed: CGFloat = 0.62
 
     // MARK: 生命周期
 
@@ -58,6 +60,7 @@ final class PetRoomModel: ObservableObject {
         ballX = nil
         prop = .none
         sleeping = false
+        stretch = 1
     }
 
     /// 换主位时用：清掉上一只留下的动作，重新开始巡游
@@ -69,6 +72,7 @@ final class PetRoomModel: ObservableObject {
         bowlX = nil
         ballX = nil
         sleeping = false
+        stretch = 1
         status = "在发呆"
         updateNight()
         loop = Task { @MainActor [weak self] in
@@ -262,6 +266,7 @@ final class PetRoomModel: ObservableObject {
         withAnimation(.easeInOut(duration: 0.16)) {
             moodOverride = .dizzy
             prop = .none
+            stretch = 1.05
         }
         status = "被拎起来了"
     }
@@ -269,6 +274,7 @@ final class PetRoomModel: ObservableObject {
     func dragChanged(dx: CGFloat, dy: CGFloat) {
         x = min(0.92, max(0.08, x + dx))
         lift = max(0, -dy)
+        stretch = 1 + min(0.06, lift / 500)
     }
 
     func endDrag() {
@@ -288,7 +294,7 @@ final class PetRoomModel: ObservableObject {
 
     private func ambient() async {
         updateNight()
-        guard await pause(1.1) else { return }
+        guard await pause(0.6) else { return }
 
         while !Task.isCancelled {
             if sleeping {
@@ -314,7 +320,7 @@ final class PetRoomModel: ObservableObject {
             }
 
             guard !Task.isCancelled else { return }
-            let rest = Double.random(in: 0.9...2.4)
+            let rest = Double.random(in: 0.55...1.6)
             guard await pause(rest) else { return }
         }
     }
@@ -372,37 +378,79 @@ final class PetRoomModel: ObservableObject {
         let distance = abs(destination - x)
         guard distance > 0.015 else { return !Task.isCancelled }
 
-        facing = destination > x ? 1 : -1
+        let nextFacing = destination > x ? 1 : -1
+        if nextFacing != facing {
+            // 先转身、压一下重心，再迈步；比原地瞬间镜像自然
+            withAnimation(.spring(response: 0.18, dampingFraction: 0.72)) {
+                facing = nextFacing
+                stretch = 0.965
+            }
+            guard await pause(0.10) else { return false }
+            withAnimation(.spring(response: 0.2, dampingFraction: 0.7)) { stretch = 1 }
+            guard await pause(0.06) else { return false }
+        } else {
+            facing = nextFacing
+        }
+
         moodOverride = nil
         prop = .none
         walking = true
         startStepping(fast: fast)
 
-        let duration = max(0.16, Double(distance / (fast ? runSpeed : walkSpeed)))
-        withAnimation(.linear(duration: duration)) { x = destination }
+        let duration = max(0.20, Double(distance / (fast ? runSpeed : walkSpeed)))
+        // 起步和收步都有一点加速/减速，不再是匀速滑过去
+        withAnimation(.easeInOut(duration: duration)) { x = destination }
         let finished = await pause(duration)
-        if finished { stopStepping() }
+        if finished {
+            stopStepping()
+            withAnimation(.spring(response: 0.18, dampingFraction: 0.6)) { stretch = 0.96 }
+            _ = await pause(0.08)
+            withAnimation(.spring(response: 0.24, dampingFraction: 0.68)) { stretch = 1 }
+        }
         return finished
     }
 
     private func hop(times: Int) async -> Bool {
         for _ in 0..<max(1, times) {
             guard !Task.isCancelled else { return false }
-            withAnimation(.spring(response: 0.24, dampingFraction: 0.5)) { lift = 26 }
-            guard await pause(0.23) else { resetLift(); return false }
-            withAnimation(.easeIn(duration: 0.18)) { lift = 0 }
-            guard await pause(0.23) else { resetLift(); return false }
+
+            // 蓄力：先压扁一点
+            withAnimation(.easeOut(duration: 0.07)) { stretch = 0.90 }
+            guard await pause(0.07) else { resetPose(); return false }
+
+            // 起跳：拉长、离地
+            withAnimation(.spring(response: 0.20, dampingFraction: 0.62)) {
+                lift = 34
+                stretch = 1.07
+            }
+            guard await pause(0.21) else { resetPose(); return false }
+
+            // 下落
+            withAnimation(.easeIn(duration: 0.17)) {
+                lift = 0
+                stretch = 1.0
+            }
+            guard await pause(0.17) else { resetPose(); return false }
+
+            // 落地压一下再回弹
+            withAnimation(.spring(response: 0.16, dampingFraction: 0.55)) { stretch = 0.93 }
+            guard await pause(0.10) else { resetPose(); return false }
+            withAnimation(.spring(response: 0.22, dampingFraction: 0.66)) { stretch = 1.0 }
+            guard await pause(0.14) else { resetPose(); return false }
         }
         return !Task.isCancelled
     }
 
-    private func resetLift() {
-        withAnimation(.easeOut(duration: 0.15)) { lift = 0 }
+    private func resetPose() {
+        withAnimation(.spring(response: 0.2, dampingFraction: 0.7)) {
+            lift = 0
+            stretch = 1
+        }
     }
 
     private func startStepping(fast: Bool) {
         stepTask?.cancel()
-        let interval: UInt64 = fast ? 150_000_000 : 210_000_000
+        let interval: UInt64 = fast ? 95_000_000 : 135_000_000
         stepTask = Task { @MainActor [weak self] in
             var phase = 0
             var frame = 0
@@ -442,11 +490,12 @@ final class PetRoomModel: ObservableObject {
         moodOverride = nil
         prop = .none
         sleeping = false
+        withAnimation(.spring(response: 0.2, dampingFraction: 0.72)) { stretch = 1 }
 
         loop = Task { @MainActor [weak self] in
             await body()
             guard let self, !Task.isCancelled else { return }
-            guard await self.pause(0.7) else { return }
+            guard await self.pause(0.45) else { return }
             self.moodOverride = nil
             self.prop = .none
             self.sleeping = false
@@ -723,37 +772,64 @@ struct PetRoomView: View {
 
     private func hero(_ l: RoomLayout) -> some View {
         let asset = assetName(id: state.selectedID, mood: model.moodOverride ?? heroMood)
-        let lean: Double = model.walking ? (model.stepPhase == 0 ? -0.6 : 0.6) : 0
-        let bob: CGFloat = model.walking ? (model.stepPhase == 0 ? 0 : -2.5) : 0
+        let walkName = pixel ? "\(state.selectedID)_px_walk" : "\(state.selectedID)_walk"
         let centerY = l.floorY - l.petH / 2 + 12
         let heroImage: UIImage? = {
-            if model.walking, !pixel {
-                let frames = WalkSpriteCache.shared.frames("\(state.selectedID)_walk")
+            if model.walking {
+                let frames = WalkSpriteCache.shared.frames(walkName)
                 if !frames.isEmpty { return frames[model.walkFrame % frames.count] }
             }
             return UIImage(named: asset)
         }()
 
-        return ZStack {
-            Ellipse()
-                .fill(Color.black.opacity(model.isNight ? 0.22 : 0.13))
-                .frame(width: l.petW * 0.62, height: 10)
-                .position(x: l.centerX(model.x), y: l.floorY + 9)
+        return TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            // 站着的时候也有呼吸和轻微重心摆动，不是一张完全静止的图
+            let idling: CGFloat = model.walking ? 0 : 1
+            let breath = CGFloat(sin(t * 2.0)) * 0.012 * idling
+            let sway = sin(t * 0.75) * 0.9 * Double(idling)
 
-            Group {
-                if let heroImage {
-                    Image(uiImage: heroImage)
-                        .resizable()
-                        .interpolation(pixel ? .none : .high)
-                        .scaledToFit()
-                        .frame(width: l.petW, height: l.petH)
-                } else {
-                    Color.clear.frame(width: l.petW, height: l.petH)
+            let stepBob: CGFloat = model.walking ? (model.stepPhase == 0 ? 0 : -3.2) : 0
+            let stepSquash: CGFloat = model.walking ? (model.stepPhase == 0 ? 1.014 : 0.988) : 1
+            let squash = model.stretch * stepSquash
+            let scaleY = squash * (1 + breath)
+            let scaleX = 1 / max(0.82, squash)
+            let lean = model.walking
+                ? Double(model.facing) * 2.4 + (model.stepPhase == 0 ? -1.1 : 1.1)
+                : sway
+
+            // 离地越高，影子越小越淡
+            let liftRatio = min(1, model.lift / 120)
+            let shadowW = l.petW * 0.62 * (1 - 0.38 * liftRatio)
+            let shadowH = 10 * (1 - 0.28 * liftRatio)
+            let shadowOpacity = Double(model.isNight ? 0.22 : 0.13) * Double(1 - 0.55 * liftRatio)
+
+            ZStack {
+                Ellipse()
+                    .fill(Color.black.opacity(shadowOpacity))
+                    .frame(width: shadowW, height: shadowH)
+                    .position(x: l.centerX(model.x), y: l.floorY + 9)
+
+                Group {
+                    if let heroImage {
+                        Image(uiImage: heroImage)
+                            .resizable()
+                            .interpolation(pixel ? .none : .high)
+                            .scaledToFit()
+                            .frame(width: l.petW, height: l.petH)
+                    } else {
+                        Color.clear.frame(width: l.petW, height: l.petH)
+                    }
                 }
-            }
-                .scaleEffect(x: model.facing >= 0 ? 1 : -1, y: 1)
-                .rotationEffect(.degrees(lean))
-                .offset(y: -(model.lift + bob))
+                .scaleEffect(
+                    x: (model.facing >= 0 ? 1 : -1) * scaleX,
+                    y: scaleY,
+                    anchor: .bottom
+                )
+                .rotationEffect(.degrees(lean), anchor: .bottom)
+                .offset(y: -(model.lift + stepBob))
+                .animation(.easeInOut(duration: 0.12), value: model.stepPhase)
+                .animation(.easeInOut(duration: 0.16), value: model.facing)
                 .contentShape(Rectangle())
                 .onTapGesture { onTapHero() }
                 .highPriorityGesture(
@@ -774,6 +850,7 @@ struct PetRoomView: View {
                         }
                 )
                 .position(x: l.centerX(model.x), y: centerY)
+            }
         }
     }
 
@@ -961,6 +1038,7 @@ struct WalkStripView: View {
     let name: String
     let frame: Int
     let height: CGFloat
+    var pixel: Bool = false
 
     var body: some View {
         let frames = WalkSpriteCache.shared.frames(name)
@@ -969,7 +1047,7 @@ struct WalkStripView: View {
         } else {
             Image(uiImage: frames[frame % frames.count])
                 .resizable()
-                .interpolation(.high)
+                .interpolation(pixel ? .none : .high)
                 .scaledToFit()
                 .frame(height: height)
                 .clipped()
