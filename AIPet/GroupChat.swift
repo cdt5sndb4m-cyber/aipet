@@ -20,6 +20,10 @@ final class GroupChatStore: ObservableObject {
     @Published private(set) var memberIDs: [String] = []
     @Published private(set) var lastRead: Date = .distantPast
 
+    /// 群聊页是否正开着。开着时由页面里的 ViewModel 负责接话；
+    /// 关掉后交给后台生活引擎，让群里继续有人说话。
+    var isGroupVisible = false
+
     private let fileURL: URL
     private let limit = 80
     private let membersKey = "pet.group.members"
@@ -139,7 +143,7 @@ final class GroupChatViewModel: ObservableObject {
         }
     }
 
-    private static let autoKey = "pet.group.autoChat"
+    static let autoKey = "pet.group.autoChat"
 
     private let store = GroupChatStore.shared
     private var task: Task<Void, Never>?
@@ -426,7 +430,7 @@ final class GroupChatViewModel: ObservableObject {
             : "\(owner)刚在群里说了一句，现在轮到你在群里接话。"
 
         let system = """
-        你们是\(owner)手机里的 AI娘，现在在一个临时群里聊天。大家各自住在自己家，有的熟、有的只是点头之交；这个群是临时凑起来的。群里的人：\(rosterLine)。
+        你们是\(owner)手机里的 AI娘，现在在一个临时群里聊天。大家各自住在自己家，平时不一定认识；这个群只是临时凑到一起。群里的人：\(rosterLine)。
         \(PersonaCatalog.persona(speaker))
         你是\(speakerName)，现在轮到你在群里说话。
         \(activityLine)
@@ -454,7 +458,7 @@ final class GroupChatViewModel: ObservableObject {
 }
 
 /// 没配模型时的本地群聊台词。只负责让群里有生活气，不替代模型。
-private enum GroupAmbientScript {
+enum GroupAmbientScript {
     private static let openers: [String: [String]] = [
         "shen": [
             "海边的风把窗吹得响，你们那边也这样吗？",
@@ -544,5 +548,110 @@ private enum GroupAmbientScript {
             return "\(who)，\(line)"
         }
         return "\(who)，我在听。"
+    }
+
+    /// 关掉群聊页以后，她们自己接话时用。关系越近，语气越不客气。
+    static func backgroundReply(to starter: String, speaker: String, bond: Double) -> String {
+        let who = CharacterCatalog.profile(starter)?.name ?? "她"
+        let pool: [String]
+        if bond >= 78 {
+            pool = [
+                "\(who)，你又开始了。",
+                "\(who)，我在呢，你说。",
+                "\(who)，这事你上次也提过。",
+                "\(who)，行，听你的。"
+            ]
+        } else if bond >= 58 {
+            pool = [
+                "\(who)，我也这么觉得。",
+                "\(who)，真的假的？",
+                "\(who)，然后呢？",
+                "\(who)，我也刚想说。"
+            ]
+        } else {
+            pool = [
+                "\(who)，嗯，我看到了。",
+                "\(who)，是吗。",
+                "\(who)，我在听。",
+                "\(who)，先看看。"
+            ]
+        }
+        return pool.randomElement() ?? "\(who)，我在。"
+    }
+}
+
+/// 群聊的后台生活：不用打开群，她们也会在群里自己聊两句。
+/// 只生成短句，不调用模型，避免在后台偷偷花钱。
+@MainActor
+final class GroupBackgroundLife {
+    static let shared = GroupBackgroundLife()
+
+    private var task: Task<Void, Never>?
+
+    private init() {}
+
+    func start() {
+        guard task == nil else { return }
+        task = Task { [weak self] in
+            guard let self else { return }
+            // 给 App 一点启动时间，别一进来就弹群消息。
+            try? await Task.sleep(nanoseconds: 8_000_000_000)
+            while !Task.isCancelled {
+                if self.shouldSpeak {
+                    await self.postExchange()
+                }
+                let delay = UInt64(Double.random(in: 45...90) * 1_000_000_000)
+                do {
+                    try await Task.sleep(nanoseconds: delay)
+                } catch {
+                    return
+                }
+            }
+        }
+    }
+
+    private var shouldSpeak: Bool {
+        let store = GroupChatStore.shared
+        guard store.memberIDs.count >= 2 else { return false }
+        guard UserDefaults.standard.object(forKey: GroupChatViewModel.autoKey) as? Bool ?? true else {
+            return false
+        }
+        guard !store.isGroupVisible else { return false }
+        guard store.memberIDs.filter({ CharacterDay.isAwake($0) }).count >= 2 else { return false }
+        if let last = store.messages.last,
+           Date().timeIntervalSince(last.date) < 120 {
+            return false
+        }
+        return true
+    }
+
+    private func postExchange() async {
+        let store = GroupChatStore.shared
+        let awake = store.memberIDs.filter { CharacterDay.isAwake($0) }
+        guard awake.count >= 2, let starter = awake.randomElement() else { return }
+
+        let friends = awake
+            .filter { $0 != starter }
+            .map { (id: $0, score: CharacterBondStore.shared.score(starter, $0)) }
+            .sorted { $0.score > $1.score }
+        guard let responder = Array(friends.prefix(3)).randomElement()?.id else { return }
+
+        let owner = PetStore.load().ownerName
+        store.append(GroupMessage(
+            speakerID: starter,
+            text: GroupAmbientScript.opener(for: starter, owner: owner)
+        ))
+
+        // 多数时候另一个人会接一句，像真的在群里聊起来。
+        guard Double.random(in: 0...1) < 0.8 else { return }
+        let wait = UInt64(Double.random(in: 2...5) * 1_000_000_000)
+        try? await Task.sleep(nanoseconds: wait)
+        guard !Task.isCancelled, !store.isGroupVisible else { return }
+
+        let bond = CharacterBondStore.shared.score(starter, responder)
+        store.append(GroupMessage(
+            speakerID: responder,
+            text: GroupAmbientScript.backgroundReply(to: starter, speaker: responder, bond: bond)
+        ))
     }
 }

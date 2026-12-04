@@ -36,10 +36,12 @@ struct GroupChatView: View {
                     .presentationDragIndicator(.visible)
             }
             .onAppear {
+                groups.isGroupVisible = true
                 groups.markRead()
                 vm.startAmbient()
             }
             .onDisappear {
+                groups.isGroupVisible = false
                 vm.stopAmbient()
             }
             .onChange(of: vm.messages.count) { _, _ in
@@ -170,6 +172,10 @@ struct GroupChatView: View {
             Text("她们各自在家，这个群是临时凑的。")
                 .font(.system(size: 12))
                 .foregroundStyle(PetTheme.deep.opacity(0.45))
+            Text("你不看手机的时候，她们也会在群里自己聊两句。")
+                .font(.system(size: 11))
+                .foregroundStyle(PetTheme.deep.opacity(0.35))
+                .multilineTextAlignment(.center)
 
             Button {
                 showMembers = true
