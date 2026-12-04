@@ -1,5 +1,6 @@
 import WidgetKit
 import SwiftUI
+import Foundation
 
 /// 灵动岛 + 锁屏实时活动
 struct PetLiveActivity: Widget {
@@ -155,8 +156,15 @@ struct PetGreetingBanner: View {
         profile?.roleTag ?? "AI 桌宠"
     }
 
+    private static let dayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M月d日 EEE"
+        return formatter
+    }()
+
     private var dateText: String {
-        Date.now.formatted(.dateTime.month().day())
+        Self.dayFormatter.string(from: .now)
     }
 
     private var line: String {
@@ -192,19 +200,34 @@ struct PetGreetingBanner: View {
                     Text(name)
                         .font(.system(size: 15, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .layoutPriority(1)
 
                     Text(roleTag)
                         .font(.system(size: 8, weight: .medium))
                         .foregroundStyle(tint)
+                        .lineLimit(1)
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1.5)
                         .background(Capsule().fill(tint.opacity(0.16)))
 
                     Spacer(minLength: 2)
 
-                    Text(dateText)
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.38))
+                    // 日期 + 周几，做成小徽章，别被挤掉
+                    HStack(spacing: 3) {
+                        Image(systemName: "calendar")
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(tint)
+                        Text(dateText)
+                            .font(.system(size: 9.5, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.8))
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(.white.opacity(0.08)))
+                    .fixedSize()
+                    .layoutPriority(2)
                 }
 
                 Text(line)
