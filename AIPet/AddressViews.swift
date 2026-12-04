@@ -27,6 +27,7 @@ struct AddressView: View {
                 header
                 if let address { addressCard(address) }
                 if let road { roadCard(road) }
+                dayCard
                 if !neighbors.isEmpty { neighborCard }
                 buildingCard
                 actions
@@ -224,8 +225,76 @@ struct AddressView: View {
         )
     }
 
-    private var neighborCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
+    @ViewBuilder
+    private var dayCard: some View {
+        let plan = AddressBook.todayPlan(of: characterID)
+        if !plan.isEmpty {
+            let hour = Calendar.current.component(.hour, from: .now)
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 5) {
+                    Image(systemName: "clock.badge.checkmark")
+                        .font(.system(size: 10, weight: .semibold))
+                    Text("\(name)的一天")
+                        .font(.system(size: 11, weight: .semibold))
+                    Spacer(minLength: 0)
+                    Text(dayNowLine(plan, hour))
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(PetTheme.mid)
+                }
+                .foregroundStyle(PetTheme.deep.opacity(0.8))
+
+                ForEach(Array(plan.enumerated()), id: \.offset) { _, item in
+                    let active = hour >= item.stop.fromHour && hour < item.stop.toHour
+                    HStack(spacing: 9) {
+                        Text(item.stop.timeText)
+                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                            .foregroundStyle(active ? PetTheme.mid : PetTheme.deep.opacity(0.38))
+                            .frame(width: 38, alignment: .leading)
+
+                        Circle()
+                            .fill(active ? PetTheme.mid : PetTheme.deep.opacity(0.14))
+                            .frame(width: 5, height: 5)
+
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("\(item.road.name) \(item.spot.number) 号 · \(item.spot.name.isEmpty ? "\(name)家" : item.spot.name)")
+                                .font(.system(size: 11, weight: active ? .bold : .medium))
+                                .foregroundStyle(PetTheme.deep.opacity(active ? 0.95 : 0.7))
+                                .lineLimit(1)
+                            Text(item.stop.activity)
+                                .font(.system(size: 9))
+                                .foregroundStyle(PetTheme.deep.opacity(active ? 0.62 : 0.42))
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 3)
+                    .padding(.horizontal, 6)
+                    .background(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(active ? PetTheme.mid.opacity(0.09) : Color.clear)
+                    )
+                }
+
+                Text("其余时间在家 · \(AddressBook.address(of: characterID)?.short ?? "")")
+                    .font(.system(size: 9))
+                    .foregroundStyle(PetTheme.deep.opacity(0.4))
+            }
+            .padding(12)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(.white.opacity(0.86))
+            )
+        }
+    }
+
+    private func dayNowLine(_ plan: [(stop: DayStop, road: TownRoad, spot: RoadSpot)], _ hour: Int) -> String {
+        if let hit = plan.first(where: { hour >= $0.stop.fromHour && hour < $0.stop.toHour }) {
+            return "此刻在 \(hit.road.name) \(hit.spot.number) 号"
+        }
+        return "此刻在家"
+    }
+
+    private var neighborCard: some View {        VStack(alignment: .leading, spacing: 8) {
             Text("同一栋楼")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(PetTheme.deep.opacity(0.8))

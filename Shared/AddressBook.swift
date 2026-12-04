@@ -605,3 +605,100 @@ struct Building: Identifiable, Hashable {
         units.filter { $0.floor == floor }.sorted { $0.door < $1.door }
     }
 }
+
+// MARK: - 一天的行程
+
+/// 一天里的一段去处：几点到几点在哪个门牌，做什么
+struct DayStop: Hashable {
+    let fromHour: Int
+    let toHour: Int
+    let roadID: String
+    let number: Int
+    let activity: String
+
+    var timeText: String {
+        String(format: "%02d:00", fromHour)
+    }
+}
+
+extension AddressBook {
+    /// 九位 AI 娘一天会去的真实门牌。没写到的时段都在自己家。
+    static let dayPlans: [String: [DayStop]] = [
+        "shen": [
+            DayStop(fromHour: 6, toHour: 13, roadID: "chaoxi", number: 3, activity: "在鱼丸铺喝第一锅汤，不要葱"),
+            DayStop(fromHour: 13, toHour: 18, roadID: "chaoxi", number: 11, activity: "在书屋翻海图，看看柜台底下那枚贝壳"),
+            DayStop(fromHour: 18, toHour: 21, roadID: "chaoxi", number: 15, activity: "在观潮台吹风，等退潮")
+        ],
+        "grok": [
+            DayStop(fromHour: 8, toHour: 12, roadID: "heishi", number: 2, activity: "在铁匠铺帮着拉风箱"),
+            DayStop(fromHour: 12, toHour: 14, roadID: "heishi", number: 8, activity: "在旧货铺翻东西，顺便躲个午饭"),
+            DayStop(fromHour: 14, toHour: 18, roadID: "heishi", number: 8, activity: "在旧货铺翻旧地图"),
+            DayStop(fromHour: 18, toHour: 20, roadID: "zhonglou", number: 17, activity: "在老街面馆吃黄鱼面")
+        ],
+        "qwen": [
+            DayStop(fromHour: 9, toHour: 14, roadID: "zhonglou", number: 9, activity: "在服装店试新改的裙子"),
+            DayStop(fromHour: 14, toHour: 18, roadID: "zhonglou", number: 1, activity: "在钟楼底下看整点的钟"),
+            DayStop(fromHour: 18, toHour: 21, roadID: "zhonglou", number: 17, activity: "在老街面馆吃雪菜黄鱼面")
+        ],
+        "gemini": [
+            DayStop(fromHour: 8, toHour: 13, roadID: "beike", number: 6, activity: "在冲浪板店借板下水"),
+            DayStop(fromHour: 13, toHour: 17, roadID: "beike", number: 30, activity: "在救生站旁边晒板晒太阳"),
+            DayStop(fromHour: 17, toHour: 21, roadID: "beike", number: 26, activity: "在海边排档吃椒盐皮皮虾")
+        ],
+        "claude": [
+            DayStop(fromHour: 8, toHour: 12, roadID: "tushu", number: 1, activity: "在大学图书馆六层靠窗的位置"),
+            DayStop(fromHour: 12, toHour: 14, roadID: "tushu", number: 20, activity: "在学生食堂三楼吃面"),
+            DayStop(fromHour: 14, toHour: 18, roadID: "tushu", number: 16, activity: "在通宵自习室第二排靠墙"),
+            DayStop(fromHour: 18, toHour: 22, roadID: "tushu", number: 20, activity: "在学生食堂吃晚饭")
+        ],
+        "gpt": [
+            DayStop(fromHour: 9, toHour: 14, roadID: "boli", number: 92, activity: "在云端咖啡最靠窗那桌"),
+            DayStop(fromHour: 14, toHour: 18, roadID: "boli", number: 100, activity: "在新城物业窗口问装修进度"),
+            DayStop(fromHour: 18, toHour: 22, roadID: "boli", number: 66, activity: "在便利店买关东煮")
+        ],
+        "kimi": [
+            DayStop(fromHour: 7, toHour: 12, roadID: "dengshou", number: 2, activity: "在灯塔值班室帮守塔人记天气"),
+            DayStop(fromHour: 12, toHour: 17, roadID: "dengshou", number: 5, activity: "在礁石茶摊喝咸茶，加炒米"),
+            DayStop(fromHour: 17, toHour: 21, roadID: "dengshou", number: 9, activity: "在观岛平台看南屿县的岛影")
+        ],
+        "glm": [
+            DayStop(fromHour: 8, toHour: 12, roadID: "yunshang", number: 12, activity: "在梯田观景台看云散"),
+            DayStop(fromHour: 12, toHour: 18, roadID: "yunshang", number: 9, activity: "在茶铺喝一碗当季的云雾茶"),
+            DayStop(fromHour: 18, toHour: 20, roadID: "yunshang", number: 6, activity: "在茶农家院子里帮忙晒茶")
+        ],
+        "doubao": [
+            DayStop(fromHour: 5, toHour: 14, roadID: "xingang", number: 55, activity: "在工地食堂吃十块一份，米饭管够"),
+            DayStop(fromHour: 14, toHour: 18, roadID: "xingang", number: 74, activity: "在塔吊指挥室听对讲机"),
+            DayStop(fromHour: 18, toHour: 20, roadID: "xingang", number: 55, activity: "在工地食堂吃晚饭")
+        ]
+    ]
+
+    /// 某人在某个整点该在哪个门牌；返回 nil 表示这时候在家
+    static func dayStop(of id: String, hour: Int) -> (road: TownRoad, spot: RoadSpot, activity: String)? {
+        guard let plan = dayPlans[id] else { return nil }
+        let h = ((hour % 24) + 24) % 24
+        for stop in plan where h >= stop.fromHour && h < stop.toHour {
+            guard let road = road(stop.roadID),
+                  let spot = road.spots.first(where: { $0.number == stop.number }) else { continue }
+            return (road, spot, stop.activity)
+        }
+        return nil
+    }
+
+    /// 门牌沿路铺开的坐标
+    static func point(of road: TownRoad, number: Int) -> RoadPathPoint? {
+        let sorted = road.sortedSpots
+        guard let index = sorted.firstIndex(where: { $0.number == number }) else { return nil }
+        return point(of: road, index: index, count: sorted.count)
+    }
+
+    /// 某人今天接下来的行程，用来在门牌页排时间轴
+    static func todayPlan(of id: String) -> [(stop: DayStop, road: TownRoad, spot: RoadSpot)] {
+        guard let plan = dayPlans[id] else { return [] }
+        return plan.compactMap { stop in
+            guard let road = road(stop.roadID),
+                  let spot = road.spots.first(where: { $0.number == stop.number }) else { return nil }
+            return (stop, road, spot)
+        }
+    }
+}

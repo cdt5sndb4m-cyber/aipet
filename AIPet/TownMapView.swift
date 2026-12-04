@@ -554,6 +554,34 @@ final class TownMapModel: ObservableObject {
             }
             return
         }
+        // 海湾小镇：日程落到真实门牌上，人真的走到那条街那个号
+        if blueprint.isBay {
+            let hour = Calendar.current.component(.hour, from: .now)
+            if let stop = AddressBook.dayStop(of: id, hour: hour),
+               let point = AddressBook.point(of: stop.road, number: stop.spot.number) {
+                residents[index].atHome = false
+                let atSpot = hypot(residents[index].x - point.x, residents[index].y - point.y) < 0.024
+                if atSpot {
+                    residents[index].activity = stop.activity
+                } else {
+                    let jitterX = (Double(index).truncatingRemainder(dividingBy: 3) - 1) * 0.008
+                    move(index, to: CGPoint(x: point.x + jitterX, y: point.y - 0.012))
+                    residents[index].activity = "在路上了"
+                }
+                return
+            }
+            // 行程之外的时间都在自己家
+            if homePoint(of: id) != nil {
+                if residents[index].atHome {
+                    residents[index].activity = "在家"
+                } else {
+                    goHome(index)
+                    residents[index].activity = residents[index].moving ? "回家了" : "在家"
+                }
+                return
+            }
+        }
+
         let block = TownSchedule.block(for: id, at: .now, weather: weather)
         let home = homePoint(of: id)
         residents[index].activity = block.zone == nil && home == nil ? "在住处" : block.activity
