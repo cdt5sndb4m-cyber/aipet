@@ -484,6 +484,11 @@ final class TownMapModel: ObservableObject {
         sim.shopDays[plotID]?.visitors ?? 0
     }
 
+    /// 今天走进过这家店的人（按到店先后，已去重）
+    func shopCustomersToday(_ plotID: String) -> [String] {
+        sim.shopDays[plotID]?.customerIDs ?? []
+    }
+
     func shopRevenueToday(_ plotID: String) -> Int {
         sim.shopDays[plotID]?.revenue ?? 0
     }
@@ -2742,6 +2747,7 @@ private struct TownPlotPanel: View {
         let today = town.shopVisitorsToday(plot.id)
         let revenue = town.shopRevenueToday(plot.id)
         let inside = town.shopVisitorsNow(plot.id)
+        let guests = town.shopCustomersToday(plot.id)
         let pending = town.pendingRevenue
 
         return VStack(alignment: .leading, spacing: 12) {
@@ -2776,6 +2782,26 @@ private struct TownPlotPanel: View {
                 stat("今日预计", "\(revenue) 金币")
                 stat("累计接待", "\(lifetime) 位")
             }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("今天来过")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+                if guests.isEmpty {
+                    Text("还没人进门，等她们路过。")
+                        .font(.system(size: 12))
+                        .foregroundStyle(PetTheme.deep.opacity(0.55))
+                } else {
+                    Text(guests.prefix(8).map { town.displayName($0) }.joined(separator: "、")
+                         + (guests.count > 8 ? " 等 \(guests.count) 位" : ""))
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(PetTheme.deep.opacity(0.72))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.72)))
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("现在在店里")
