@@ -37,6 +37,7 @@ struct ContentView: View {
                 VStack(spacing: 16) {
                     header
                     groupAvatars
+                    interactionBar
                     bubble
                     briefingCard
                     crewPicker
@@ -221,16 +222,21 @@ struct ContentView: View {
         .offset(dragOffset)
         .contentShape(Rectangle())
         .gesture(
-            DragGesture()
+            DragGesture(minimumDistance: 8)
                 .onChanged { value in
                     dragOffset = CGSize(
                         width: value.translation.width * 0.35,
                         height: value.translation.height * 0.22
                     )
                 }
-                .onEnded { _ in
+                .onEnded { value in
+                    let dx = value.translation.width
+                    let dy = value.translation.height
                     withAnimation(.spring(response: 0.45, dampingFraction: 0.55)) {
                         dragOffset = .zero
+                    }
+                    if abs(dy) > 55, abs(dy) > abs(dx) {
+                        if dy < 0 { liftHero() } else { sootheHero() }
                     }
                 }
         )
@@ -618,6 +624,99 @@ struct ContentView: View {
         PetDirector.shared.react(.wave, prop: .heart, ticks: 4)
         PetDirector.shared.sync(state)
         showToast("摸摸头，亲密 +6")
+    }
+
+    /// 举高高：上滑
+    private func liftHero() {
+        UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+        SoundPlayer.shared.play("whoosh")
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.5)) {
+            petScale = 1.12
+        }
+        reaction = "🎈 举高高"
+        state = PetStore.update { current in
+            current.pat(current.selectedID)
+        }
+        setTempMood(.happy, for: 2.0)
+        PetDirector.shared.react(.wave, prop: .spark, ticks: 4)
+        PetDirector.shared.sync(state)
+        Task {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { petScale = 1 }
+        }
+    }
+
+    /// 哄睡：下滑
+    private func sootheHero() {
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        setTempMood(.sleeping, for: 4.0)
+        SoundPlayer.shared.play("pop")
+        reaction = "💤 哄睡中"
+        PetDirector.shared.react(.sleep, prop: .zzz, ticks: 10)
+        PetDirector.shared.sync(state)
+        showToast("小声一点，她睡着了")
+    }
+
+    /// 逗她：随机台词
+    private func teaseHero() {
+        let lines = ["诶嘿～", "别戳啦！", "你在干嘛呀", "再闹我要生气了", "哼，才不理你"]
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        SoundPlayer.shared.play("pop")
+        reaction = lines.randomElement()
+        setTempMood(.angry, for: 1.6)
+        PetDirector.shared.react(.dizzy, prop: .sweat, ticks: 3)
+        PetDirector.shared.sync(state)
+    }
+
+    /// 抱抱
+    private func hugHero() {
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) {
+            petScale = 1.06
+        }
+        reaction = "🫂 抱抱"
+        state = PetStore.update { current in
+            current.pat(current.selectedID)
+            current.pat(current.selectedID)
+        }
+        setTempMood(.happy, for: 2.6)
+        PetDirector.shared.react(.wave, prop: .heart, ticks: 6)
+        PetDirector.shared.sync(state)
+        Task {
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { petScale = 1 }
+        }
+    }
+
+    /// 一排明牌互动，不用猜手势
+    private var interactionBar: some View {
+        HStack(spacing: 8) {
+            interactionButton("摸摸", icon: "hand.raised.fill") { patHero() }
+            interactionButton("投喂", icon: "fork.knife") { feedHero() }
+            interactionButton("逗她", icon: "sparkles") { teaseHero() }
+            interactionButton("抱抱", icon: "heart.fill") { hugHero() }
+        }
+    }
+
+    private func interactionButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 11, weight: .medium))
+            }
+            .foregroundStyle(PetTheme.mid)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 9)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(.white.opacity(0.72))
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     /// 组件的深链接统一在这里分发

@@ -135,7 +135,13 @@ struct PetState: Codable, Equatable, Sendable {
     /// 最近一次播报
     var briefing: Briefing = Briefing()
 
-    static let initial = PetState()
+    static var initial: PetState {
+        var fresh = PetState()
+        for profile in CharacterCatalog.all {
+            fresh.characters[profile.id] = CharacterState()
+        }
+        return fresh
+    }
     static let maxLineup = 3
 
     // MARK: 查询
@@ -263,12 +269,20 @@ extension PetState {
             }
         }
 
+        // 关键：每个角色的养成数据都要有独立条目，
+        // 否则换了别人再存档时会被判成"角色不存在"，一下跳回小鲸。
+        for profile in CharacterCatalog.all where characters[profile.id] == nil {
+            characters[profile.id] = CharacterState()
+        }
         if characters[selectedID] == nil {
-            selectedID = characters.keys.sorted().first ?? CharacterCatalog.defaultID
+            selectedID = CharacterCatalog.defaultID
         }
         lineup = lineup.filter { characters[$0] != nil }
         if lineup.isEmpty { lineup = [selectedID] }
         if !lineup.contains(selectedID) { lineup.insert(selectedID, at: 0) }
+        if lineup.count > PetState.maxLineup {
+            lineup.removeLast(lineup.count - PetState.maxLineup)
+        }
     }
 
     func encode(to encoder: Encoder) throws {
