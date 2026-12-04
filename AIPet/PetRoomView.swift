@@ -1232,7 +1232,7 @@ struct PetRoomView: View {
     }
 
     private var hint: some View {
-        Text("点地板走过来 · 小窝睡觉 · 窗户看天气 · 书架看书 · 挂钟报时")
+        Text("点地板走过来 · 点小窝/窗户/书架/挂钟 · 把她拖到家具上也会触发")
             .font(.system(size: 8))
             .foregroundStyle(model.isNight ? Color.white.opacity(0.45) : PetTheme.deep.opacity(0.35))
             .padding(10)
