@@ -74,3 +74,65 @@ jobs:
           body: |
             自动构建的未签名安装包。用 Sideloadly / AltStore 以自己的 Apple ID 重签后安装。
           files: AIPet-unsigned.ipa
+
+  # 没有手机在手上时的“云真机”：在 macOS 模拟器里把 App 跑起来，
+  # 截图 + 录一小段视频，跟着每次构建一起上传，直接在手机上看效果。
+  preview:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
+
+      - name: 生成 Xcode 工程
+        run: xcodegen generate
+
+      - name: 编译模拟器版本
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project AIPet.xcodeproj \
+            -scheme AIPet \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath simbuild \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee sim-build.log
+
+      - name: 启动模拟器、截图、录屏
+        run: |
+          set -e
+          sudo systemsetup -settimezone Asia/Shanghai || true
+          DEVICE=$(xcrun simctl list devices available | grep -m1 -E "iPhone 1[6-9]" | grep -oE "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}")
+          echo "使用模拟器：$DEVICE"
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          APP="simbuild/Build/Products/Debug-iphonesimulator/AIPet.app"
+          test -d "$APP" || { echo "没找到 $APP"; find simbuild/Build/Products -maxdepth 2 -name "*.app"; exit 1; }
+          xcrun simctl install "$DEVICE" "$APP"
+          mkdir -p preview
+          xcrun simctl launch "$DEVICE" com.example.aipet || true
+          sleep 6
+          xcrun simctl io "$DEVICE" screenshot preview/01-启动.png
+          sleep 5
+          xcrun simctl io "$DEVICE" screenshot preview/02-五秒后.png
+          xcrun simctl io "$DEVICE" recordVideo --codec=h264 preview/预览.mp4 &
+          REC=$!
+          sleep 10
+          kill -INT $REC || true
+          sleep 2
+          ls -la preview
+
+      - name: 上传预览
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: AIPet-preview
+          path: preview
+          retention-days: 14
