@@ -117,8 +117,6 @@ jobs:
           test -d "$APP" || { echo "没找到 $APP"; find simbuild/Build/Products -maxdepth 2 -name "*.app"; exit 1; }
           xcrun simctl install "$DEVICE" "$APP"
           xcrun simctl privacy "$DEVICE" grant all com.example.aipet || true
-          xcrun simctl privacy "$DEVICE" grant reminders com.example.aipet || true
-          xcrun simctl privacy "$DEVICE" grant calendar com.example.aipet || true
           mkdir -p preview
           xcrun simctl launch "$DEVICE" com.example.aipet -AIPetPreviewTown || true
           sleep 8

@@ -320,6 +320,8 @@ enum BriefingService {
     // MARK: - 提醒事项
 
     static func fetchTodos() async -> TodoFacts? {
+        // 预览/截图时不弹系统权限框，免得挡住小镇
+        if ProcessInfo.processInfo.arguments.contains("-AIPetPreviewTown") { return nil }
         let store = EKEventStore()
         do {
             let granted = try await store.requestFullAccessToReminders()
