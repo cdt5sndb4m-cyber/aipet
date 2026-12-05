@@ -347,6 +347,8 @@ struct TownSimState: Codable {
     var bonds: [String: Int] = [:]
     /// 最近一次见面/结算时间；久不见会慢慢变淡（旧存档没有这一项也能读）
     var bondSeen: [String: Date]? = nil
+    /// "a|b" → 闹别扭那天的 dayKey；第二天再碰上就和好
+    var quarrels: [String: String]? = nil
     var events: [TownEvent] = []
     var pendingRevenue: Int = 0
     var shopDays: [String: TownShopDay] = [:]
@@ -667,10 +669,44 @@ enum TownSimEngine {
                 for j in (i + 1)..<people.count {
                     var random = TownRandom(seed: "\(dayKey(date))-\(zone.rawValue)-\(people[i])-\(people[j])-\(hourBucket(date))")
                     guard random.chance(0.12) else { continue }
+                    let a = names[people[i]] ?? "有人"
+                    let b = names[people[j]] ?? "有人"
+                    let key = bondKey(people[i], people[j])
+                    let current = state.bonds[key] ?? 0
+                    let today = dayKey(date)
+
+                    // 昨天闹过别扭，今天再碰上就顺台阶和好
+                    if let quarrels = state.quarrels, let quarrelDay = quarrels[key], quarrelDay != today {
+                        var next = state.quarrels ?? [:]
+                        next.removeValue(forKey: key)
+                        state.quarrels = next
+                        bumpBond(&state, people[i], people[j], by: 3, at: date)
+                        if dayEventCount < 6 {
+                            append(&state, kind: .meet, at: date,
+                                   text: "\(a)给\(b)递了杯热茶，两个人又像以前一样了",
+                                   participants: [people[i], people[j]])
+                            dayMeetCount += 1
+                            dayEventCount += 1
+                        }
+                        continue
+                    }
+                    if let quarrels = state.quarrels, quarrels[key] == today { continue }
+
+                    // 关系已经很淡的人，偶尔会为点小事别扭一下
+                    if current > 0, current <= 20, random.chance(0.22), dayEventCount < 6 {
+                        var next = state.quarrels ?? [:]
+                        next[key] = today
+                        state.quarrels = next
+                        append(&state, kind: .meet, at: date,
+                               text: "\(a)和\(b)在\(zone.name)碰上，话不投机，各自走开了",
+                               participants: [people[i], people[j]])
+                        dayMeetCount += 1
+                        dayEventCount += 1
+                        continue
+                    }
+
                     bumpBond(&state, people[i], people[j], by: 1, at: date)
                     if dayMeetCount < 2, dayEventCount < 6, random.chance(0.5) {
-                        let a = names[people[i]] ?? "有人"
-                        let b = names[people[j]] ?? "有人"
                         append(&state, kind: .meet, at: date,
                                text: "\(a)和\(b)在\(zone.name)碰上了，站着聊了一会儿",
                                participants: [people[i], people[j]])
@@ -781,8 +817,12 @@ enum TownSimEngine {
         calendar.component(.hour, from: date) * 3 + calendar.component(.minute, from: date) / stepMinutes
     }
 
+    private static func bondKey(_ a: String, _ b: String) -> String {
+        [a, b].sorted().joined(separator: "|")
+    }
+
     private static func bumpBond(_ state: inout TownSimState, _ a: String, _ b: String, by amount: Int, at date: Date) {
-        let key = [a, b].sorted().joined(separator: "|")
+        let key = bondKey(a, b)
         let current = state.bonds[key] ?? 0
         state.bonds[key] = min(100, current + amount)
         var seen = state.bondSeen ?? [:]
@@ -815,7 +855,7 @@ enum TownSimEngine {
     }
 
     static func bond(_ state: TownSimState, _ a: String, _ b: String) -> Int {
-        state.bonds[[a, b].sorted().joined(separator: "|")] ?? 0
+        state.bonds[bondKey(a, b)] ?? 0
     }
 
     private static func append(_ state: inout TownSimState, kind: TownEventKind, at date: Date, text: String, participants: [String]) {
