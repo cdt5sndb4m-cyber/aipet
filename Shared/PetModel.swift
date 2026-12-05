@@ -66,8 +66,8 @@ struct CharacterState: Codable, Equatable, Sendable {
     /// 亲密度，不设上限
     var affection: Int = 30
     /// 上次结算时间，用来做离线衰减
-    var lastTick: Date = .now
-    var lastInteraction: Date = .now
+    var lastTick: Date = AppClock.now
+    var lastInteraction: Date = AppClock.now
 
     var expToNext: Int { 100 + (level - 1) * 40 }
 
@@ -79,7 +79,7 @@ struct CharacterState: Codable, Equatable, Sendable {
     var affectionBarTotal: Int { affectionProgress.barTotal }
 
     @discardableResult
-    mutating func tick(to date: Date = .now) -> Int {
+    mutating func tick(to date: Date = AppClock.now) -> Int {
         let previousTick = lastTick
         let hours = date.timeIntervalSince(previousTick) / 3600
         guard hours > 0 else { return 0 }
@@ -136,7 +136,7 @@ struct CharacterState: Codable, Equatable, Sendable {
         }
     }
 
-    func mood(at date: Date = .now) -> PetMood {
+    func mood(at date: Date = AppClock.now) -> PetMood {
         if fullness < 30 { return .sleepy }
         if date.timeIntervalSince(lastInteraction) < 30 * 60 { return .happy }
         return .idle
@@ -182,7 +182,7 @@ struct PetState: Codable, Equatable, Sendable {
         characters[id] ?? CharacterState()
     }
 
-    func mood(_ id: String, at date: Date = .now) -> PetMood {
+    func mood(_ id: String, at date: Date = AppClock.now) -> PetMood {
         // 睡不睡按角色自己的作息算，不再全队统一 23:00–7:00
         let hour = Calendar.current.component(.hour, from: date)
         guard CharacterRhythmCatalog.rhythm(for: id).isAwake(hour: hour) else { return .sleeping }
@@ -212,7 +212,7 @@ struct PetState: Codable, Equatable, Sendable {
 
     /// 结算所有角色的离线状态，返回 C 位因为太久没互动掉掉的亲密度。
     @discardableResult
-    mutating func tick(to date: Date = .now) -> Int {
+    mutating func tick(to date: Date = AppClock.now) -> Int {
         let keys = Array(characters.keys)
         var focusLoss = 0
         for key in keys {

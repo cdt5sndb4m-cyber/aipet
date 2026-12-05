@@ -285,7 +285,7 @@ struct ContentView: View {
     // MARK: - 我家
 
     private var homeIsNight: Bool {
-        let hour = Calendar.current.component(.hour, from: .now)
+        let hour = Calendar.current.component(.hour, from: AppClock.now)
         return hour >= 22 || hour < 6
     }
 
@@ -1397,7 +1397,7 @@ struct ContentView: View {
                 moodRaw: heroMood.rawValue,
                 message: state.briefing.isFresh ? String(state.briefing.text.prefix(40)) : "陪你专注中",
                 focusMinutes: minutes,
-                startedAt: .now,
+                startedAt: AppClock.now,
                 level: state.hero.level,
                 place: state.briefing.place ?? "上海",
                 weatherEmoji: state.briefing.weatherEmoji ?? "☀️",

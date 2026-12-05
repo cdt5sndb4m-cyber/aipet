@@ -956,7 +956,7 @@ struct CareCenterView: View {
 
         garden.plots[index] = GardenPlot(
             seedID: seed.id,
-            plantedAt: .now,
+            plantedAt: AppClock.now,
             growthDays: 1,
             lastWateredDay: CareProgress.dayKey()
         )
@@ -2202,14 +2202,14 @@ private enum MemoryGameStore {
         "pet.memory.\(suffix)"
     }
 
-    static func playsToday(now: Date = .now) -> Int {
+    static func playsToday(now: Date = AppClock.now) -> Int {
         guard UserDefaults.standard.string(forKey: key("day")) == CareProgress.dayKey(now) else {
             return 0
         }
         return UserDefaults.standard.integer(forKey: key("plays"))
     }
 
-    static func recordPlay(now: Date = .now) {
+    static func recordPlay(now: Date = AppClock.now) {
         let day = CareProgress.dayKey(now)
         if UserDefaults.standard.string(forKey: key("day")) != day {
             UserDefaults.standard.set(day, forKey: key("day"))

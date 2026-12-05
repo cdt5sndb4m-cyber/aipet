@@ -87,7 +87,7 @@ final class ChatViewModel: ObservableObject {
             guard let self else { return }
             await MainActor.run {
                 guard self.messages.isEmpty else { return }
-                let text = ChatLifeScript.opener(for: self.characterID, name: name, owner: owner, at: .now)
+                let text = ChatLifeScript.opener(for: self.characterID, name: name, owner: owner, at: AppClock.now)
                 self.store.append(ChatMessage(role: "assistant", text: text), for: self.characterID)
                 self.messages = self.store.messages(for: self.characterID)
             }

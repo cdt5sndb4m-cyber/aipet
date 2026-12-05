@@ -52,7 +52,7 @@ struct CommissionState: Codable {
 enum CommissionStore {
     private static let key = "pet.commission.v1"
 
-    static func loadForToday(date: Date = .now) -> CommissionState {
+    static func loadForToday(date: Date = AppClock.now) -> CommissionState {
         var state = load()
         let today = CareProgress.dayKey(date)
         if state.day != today {

@@ -160,7 +160,7 @@ final class PetRoomModel: ObservableObject {
                 : ["外面下雨了，我回来啦。", "雨有点大，我跑回来的。", "门口的地垫被我踩湿了。"]
             return lines.randomElement() ?? "我回来啦。"
         }
-        let hour = Calendar.current.component(.hour, from: .now)
+        let hour = Calendar.current.component(.hour, from: AppClock.now)
         switch hour {
         case 5..<11:
             return ["早呀。", "今天也一起。", "我刚醒。"].randomElement() ?? "早呀。"
@@ -1308,7 +1308,7 @@ final class PetRoomModel: ObservableObject {
     }
 
     private func updateNight() {
-        let hour = Calendar.current.component(.hour, from: .now)
+        let hour = Calendar.current.component(.hour, from: AppClock.now)
         isNight = hour >= 22 || hour < 6
         isEvening = hour >= 17 && hour < 22
     }
@@ -1389,7 +1389,7 @@ struct PetRoomView: View {
     /// 1180 宽的房间内容。屏幕只截取中间一屏，左右滑动看浴室、卧室、阳台、餐厨和玄关。
     /// 今天小镇里与她有关的一条事；没有就不说话
     private var todayTownEvent: TownEvent? {
-        let today = TownSimEngine.dayKey(.now)
+        let today = TownSimEngine.dayKey(AppClock.now)
         return TownSimStore.load().events.last {
             $0.participants.contains(state.selectedID) && TownSimEngine.dayKey($0.date) == today
         }

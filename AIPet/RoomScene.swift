@@ -1414,7 +1414,7 @@ private struct RoomClock: View {
     let palette: RoomPalette
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 20)) { context in
+        TimelineView(.periodic(from: AppClock.now, by: 20)) { context in
             let comps = Calendar.current.dateComponents([.hour, .minute], from: context.date)
             let hourAngle = Double((comps.hour ?? 0) % 12) * 30 + Double(comps.minute ?? 0) * 0.5
             let minuteAngle = Double(comps.minute ?? 0) * 6

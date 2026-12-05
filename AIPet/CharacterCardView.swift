@@ -377,7 +377,7 @@ struct CharacterCardView: View {
 
     private var todayCard: some View {
         section("今天") {
-            TimelineView(.periodic(from: .now, by: 60)) { context in
+            TimelineView(.periodic(from: AppClock.now, by: 60)) { context in
                 let hour = Calendar.current.component(.hour, from: context.date)
                 let schedule = CharacterDay.schedule(for: id)
                 VStack(spacing: 0) {

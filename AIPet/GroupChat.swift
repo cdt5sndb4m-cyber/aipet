@@ -5,7 +5,7 @@ struct GroupMessage: Codable, Identifiable, Equatable {
     var id: UUID = UUID()
     var speakerID: String?
     var text: String
-    var date: Date = .now
+    var date: Date = AppClock.now
 
     var isUser: Bool { speakerID == nil }
 }
@@ -487,7 +487,7 @@ enum GroupTopicScript {
         for speaker: String,
         roster: [String],
         recent: [GroupMessage],
-        at date: Date = .now
+        at date: Date = AppClock.now
     ) -> GroupTopic? {
         let bonds = CharacterBondStore.shared
         let recentText = recent.suffix(10).map(\.text).joined(separator: "\n")

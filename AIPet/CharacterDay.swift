@@ -47,7 +47,7 @@ enum CharacterDay {
         isAwake: false
     )
 
-    static func moment(for id: String, at date: Date = .now) -> CharacterMoment {
+    static func moment(for id: String, at date: Date = AppClock.now) -> CharacterMoment {
         moment(for: id, hour: Calendar.current.component(.hour, from: date))
     }
 
@@ -79,7 +79,7 @@ enum CharacterDay {
         }
     }
 
-    static func isAwake(_ id: String, at date: Date = .now) -> Bool {
+    static func isAwake(_ id: String, at date: Date = AppClock.now) -> Bool {
         moment(for: id, at: date).isAwake
     }
 
@@ -129,7 +129,7 @@ enum CharacterDay {
         }
     }
 
-    static func currentEntry(for id: String, at date: Date = .now) -> CharacterScheduleEntry? {
+    static func currentEntry(for id: String, at date: Date = AppClock.now) -> CharacterScheduleEntry? {
         let hour = Calendar.current.component(.hour, from: date)
         return schedule(for: id).first { $0.contains(hour: hour) }
     }

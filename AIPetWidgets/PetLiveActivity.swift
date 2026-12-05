@@ -164,7 +164,7 @@ struct PetGreetingBanner: View {
     }()
 
     private var dateText: String {
-        Self.dayFormatter.string(from: .now)
+        Self.dayFormatter.string(from: AppClock.now)
     }
 
     private var line: String {

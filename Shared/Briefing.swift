@@ -89,7 +89,7 @@ enum BriefingService {
         useAI: Bool = false,
         owner: String = "主人"
     ) async -> Briefing {
-        let hour = Calendar.current.component(.hour, from: .now)
+        let hour = Calendar.current.component(.hour, from: AppClock.now)
         let segments = segments(for: mode, hour: hour)
 
         var weatherFacts: WeatherFacts?
@@ -135,7 +135,7 @@ enum BriefingService {
         return Briefing(
             text: text,
             speakerID: speaker,
-            updatedAt: .now,
+            updatedAt: AppClock.now,
             place: weatherFacts?.place,
             weatherEmoji: weatherFacts?.emoji,
             tempLow: weatherFacts?.low,

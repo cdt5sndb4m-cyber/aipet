@@ -120,14 +120,21 @@ jobs:
           mkdir -p preview
           xcrun simctl launch "$DEVICE" com.example.aipet -AIPetPreviewTown || true
           sleep 8
-          xcrun simctl io "$DEVICE" screenshot preview/01-小镇地图.png
-          sleep 6
-          xcrun simctl io "$DEVICE" screenshot preview/02-小镇地图-稍后.png
-          xcrun simctl io "$DEVICE" recordVideo --codec=h264 preview/预览.mp4 &
+          xcrun simctl io "$DEVICE" screenshot preview/01-白天-小镇地图.png
+          xcrun simctl io "$DEVICE" recordVideo --codec=h264 preview/白天-预览.mp4 &
           REC=$!
-          sleep 10
+          sleep 8
           kill -INT $REC || true
           sleep 2
+          # 把时钟拨到 23:50，再看一眼深夜的小镇
+          xcrun simctl terminate "$DEVICE" com.example.aipet || true
+          sleep 1
+          SIMCTL_CHILD_AIPET_FAKE_NOW="2026-12-05T23:50:00+08:00" \
+            xcrun simctl launch "$DEVICE" com.example.aipet -AIPetPreviewTown || true
+          sleep 8
+          xcrun simctl io "$DEVICE" screenshot preview/02-深夜-小镇地图.png
+          sleep 4
+          xcrun simctl io "$DEVICE" screenshot preview/03-深夜-稍后.png
           ls -la preview
 
       - name: 上传预览

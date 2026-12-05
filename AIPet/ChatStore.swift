@@ -4,7 +4,7 @@ struct ChatMessage: Codable, Identifiable, Equatable {
     var id: UUID = UUID()
     var role: String
     var text: String
-    var date: Date = .now
+    var date: Date = AppClock.now
 
     var isUser: Bool { role == "user" }
 }

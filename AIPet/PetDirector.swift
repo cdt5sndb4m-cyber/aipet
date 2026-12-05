@@ -128,7 +128,7 @@ final class PetDirector {
     }
 
     private func nextBehavior(forced: PetPose? = nil) {
-        let hour = Calendar.current.component(.hour, from: .now)
+        let hour = Calendar.current.component(.hour, from: AppClock.now)
         let isNight = hour >= 23 || hour < 7
         let isDawn = hour >= 7 && hour < 9
 

@@ -349,7 +349,7 @@ struct PhoneView: View {
     }
 
     private var homeWidget: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { context in
+        TimelineView(.periodic(from: AppClock.now, by: 60)) { context in
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(context.date, format: .dateTime.month(.wide).day())
@@ -482,7 +482,7 @@ struct PhoneView: View {
     }
 
     private var greeting: String {
-        let hour = Calendar.current.component(.hour, from: .now)
+        let hour = Calendar.current.component(.hour, from: AppClock.now)
         if hour < 6 { return "凌晨了" }
         if hour < 11 { return "早上好" }
         if hour < 14 { return "中午好" }
@@ -544,7 +544,7 @@ struct PhoneView: View {
     // MARK: - 状态栏
 
     private var statusBar: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { context in
+        TimelineView(.periodic(from: AppClock.now, by: 30)) { context in
             HStack {
                 Text(context.date, format: .dateTime.hour().minute())
                     .font(.system(size: 11, weight: .semibold))
@@ -956,7 +956,7 @@ struct PhoneView: View {
                         }
                         .foregroundStyle(PetTheme.mid.opacity(0.75))
                     }
-                    if let stop = DayPlanner.stop(for: profile.id, at: .now) {
+                    if let stop = DayPlanner.stop(for: profile.id, at: AppClock.now) {
                         HStack(spacing: 3) {
                             Image(systemName: "location.fill")
                                 .font(.system(size: 7, weight: .semibold))
@@ -1513,8 +1513,8 @@ private struct PhoneAppIcon: View {
     }
 
     private var calendarGlyph: some View {
-        let day = Calendar.current.component(.day, from: .now)
-        let month = Calendar.current.component(.month, from: .now)
+        let day = Calendar.current.component(.day, from: AppClock.now)
+        let month = Calendar.current.component(.month, from: AppClock.now)
         return VStack(spacing: 0) {
             Text("\(month)月")
                 .font(.system(size: size * 0.115, weight: .bold))
@@ -1546,7 +1546,7 @@ private struct PhoneAppIcon: View {
     private static var clockText: String {
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm"
-        return formatter.string(from: .now)
+        return formatter.string(from: AppClock.now)
     }
 }
 

@@ -18,7 +18,7 @@ enum PetTogetherStore {
         return start
     }
 
-    static func days(fallback: Date? = nil, now: Date = .now) -> Int {
+    static func days(fallback: Date? = nil, now: Date = AppClock.now) -> Int {
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: since(fallback: fallback))
         let today = calendar.startOfDay(for: now)

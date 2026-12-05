@@ -530,7 +530,7 @@ enum CharacterOuting {
     static let startHour = 10
     static let endHour = 17
 
-    static func townID(for characterID: String, at date: Date = .now) -> String? {
+    static func townID(for characterID: String, at date: Date = AppClock.now) -> String? {
         let hour = Calendar.current.component(.hour, from: date)
         guard hour >= startHour, hour < endHour else { return nil }
 
@@ -551,7 +551,7 @@ enum CharacterOuting {
         return towns[pick].id
     }
 
-    static func outings(at date: Date = .now) -> [(id: String, townID: String)] {
+    static func outings(at date: Date = AppClock.now) -> [(id: String, townID: String)] {
         let ids = CharacterCatalog.all.filter { !$0.locked }.map(\.id).sorted()
         return ids.compactMap { id in
             townID(for: id, at: date).map { (id, $0) }

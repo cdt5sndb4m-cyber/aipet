@@ -259,7 +259,7 @@ enum GroupGossipScript {
         let text: String
     }
 
-    static func line(for id: String, recent: [ChatMessage], at date: Date = .now) -> String? {
+    static func line(for id: String, recent: [ChatMessage], at date: Date = AppClock.now) -> String? {
         let recentText = recent.map(\.text).joined(separator: "\n")
         let bonds = CharacterBondStore.shared
         let candidates: [Mention] = GroupChatStore.shared.messages.suffix(36).compactMap { message in

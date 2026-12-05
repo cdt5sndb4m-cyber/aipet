@@ -145,7 +145,7 @@ struct TownBlock {
 
 enum TownSchedule {
     /// 按每个角色自己的作息排一天：睡觉时一定在家，夜猫子中午才起床。
-    static func blocks(for id: String, date: Date = .now, weather: TownWeather, calendar: Calendar = .current) -> [TownBlock] {
+    static func blocks(for id: String, date: Date = AppClock.now, weather: TownWeather, calendar: Calendar = .current) -> [TownBlock] {
         let trait = TownTraits.trait(id)
         let rhythm = CharacterRhythmCatalog.rhythm(for: id)
         let weekday = calendar.component(.weekday, from: date)
@@ -223,7 +223,7 @@ enum TownSchedule {
         return blocks
     }
 
-    static func block(for id: String, at date: Date = .now, weather: TownWeather, calendar: Calendar = .current) -> TownBlock {
+    static func block(for id: String, at date: Date = AppClock.now, weather: TownWeather, calendar: Calendar = .current) -> TownBlock {
         let hour = calendar.component(.hour, from: date)
         let all = blocks(for: id, date: date, weather: weather, calendar: calendar)
         if let hit = all.first(where: { hour >= $0.fromHour && hour < $0.toHour }) {
@@ -339,7 +339,7 @@ struct TownShopDay: Codable {
 
 struct TownSimState: Codable {
     var version: Int = 1
-    var firstDay: Date = .now
+    var firstDay: Date = AppClock.now
     var lastTick: Date? = nil
     var dayIndex: Int = 1
     var residents: [String: TownResidentState] = [:]
@@ -357,7 +357,7 @@ struct TownSimState: Codable {
     var lastReportDay: String? = nil
 
     var todayRevenue: Int {
-        dayRevenue[TownSimEngine.dayKey(.now)] ?? 0
+        dayRevenue[TownSimEngine.dayKey(AppClock.now)] ?? 0
     }
 }
 
@@ -463,7 +463,7 @@ enum TownSimEngine {
     }
 
     /// 朴素的“最近 7 天”列表，最新的在前
-    static func recentDays(_ state: TownSimState, count: Int = 7, now: Date = .now) -> [TownReportDay] {
+    static func recentDays(_ state: TownSimState, count: Int = 7, now: Date = AppClock.now) -> [TownReportDay] {
         var days: [TownReportDay] = []
         for offset in 0..<max(1, count) {
             guard let date = calendar.date(byAdding: .day, value: -offset, to: now) else { continue }
@@ -476,7 +476,7 @@ enum TownSimEngine {
 
     /// 补算离开期间的世界。返回是否有新的日报内容。
     @discardableResult
-    static func catchUp(_ state: inout TownSimState, now: Date = .now, weather: TownWeather, names: [String: String], shops: [TownShopSpec] = [], birthdays: [String: String] = [:]) -> Bool {
+    static func catchUp(_ state: inout TownSimState, now: Date = AppClock.now, weather: TownWeather, names: [String: String], shops: [TownShopSpec] = [], birthdays: [String: String] = [:]) -> Bool {
         let residents = ids()
         guard !residents.isEmpty else { return false }
 

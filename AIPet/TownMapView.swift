@@ -247,7 +247,7 @@ final class TownMapModel: ObservableObject {
             return live
         }
         guard let resident = residents.first(where: { $0.id == id }) else { return "在\(blueprint.name)" }
-        if blueprint.isBay, let plan = DayPlanner.stop(for: id, at: .now) {
+        if blueprint.isBay, let plan = DayPlanner.stop(for: id, at: AppClock.now) {
             if resident.atHome { return "在家 · \(resident.activity)" }
             return "\(plan.road.name) \(plan.spot.number) 号 · \(resident.activity)"
         }
@@ -284,7 +284,7 @@ final class TownMapModel: ObservableObject {
         })
         TownSimEngine.catchUp(&sim, weather: self.weather, names: simNames, shops: shops, birthdays: birthdays)
         if firstOpen {
-            sim.lastReportDay = TownSimEngine.dayKey(.now)
+            sim.lastReportDay = TownSimEngine.dayKey(AppClock.now)
             TownSimStore.save(sim)
         }
         syncResidents(ids: ids)
@@ -294,7 +294,7 @@ final class TownMapModel: ObservableObject {
             news = "\(blueprint.name)的日常，街上偶尔有人经过"
         }
         if blueprint.isBay, !residents.isEmpty, residents.allSatisfy({ $0.atHome }) {
-            let hour = Calendar.current.component(.hour, from: .now)
+            let hour = Calendar.current.component(.hour, from: AppClock.now)
             if hour >= 22 || hour < 5 {
                 news = "夜深了，大家都回家了，镇上只剩路灯亮着"
             } else if hour < 8 {
@@ -338,13 +338,13 @@ final class TownMapModel: ObservableObject {
     }
 
     /// 现在的日程；生日傍晚会覆盖成“去寿星家”
-    private func scheduledBlock(for id: String, at date: Date = .now) -> TownBlock {
+    private func scheduledBlock(for id: String, at date: Date = AppClock.now) -> TownBlock {
         TownSimEngine.scheduledBlock(for: id, at: date, weather: weather,
                                      birthdays: birthdays, names: names)
     }
 
     private var currentBirthdayHost: String? {
-        TownSimEngine.birthdayHost(at: .now, birthdays: birthdays)
+        TownSimEngine.birthdayHost(at: AppClock.now, birthdays: birthdays)
     }
 
     /// 生日傍晚把大家放到寿星家门口，稍微错开一点
@@ -440,7 +440,7 @@ final class TownMapModel: ObservableObject {
     }
 
     private func prepareReport() {
-        let today = TownSimEngine.dayKey(.now)
+        let today = TownSimEngine.dayKey(AppClock.now)
         let day = TownSimEngine.recentDays(sim, count: 1).first
         reportDay = day
         // 日报说的是海湾小镇的事，去别的镇街不弹
@@ -448,7 +448,7 @@ final class TownMapModel: ObservableObject {
     }
 
     func markReportSeen() {
-        sim.lastReportDay = TownSimEngine.dayKey(.now)
+        sim.lastReportDay = TownSimEngine.dayKey(AppClock.now)
         TownSimStore.save(sim)
         showReport = false
     }
@@ -618,7 +618,7 @@ final class TownMapModel: ObservableObject {
         }
         // 海湾小镇：日程落到真实门牌上，人真的走到那条街那个号
         if blueprint.isBay {
-            if let stop = DayPlanner.stop(for: id, at: .now),
+            if let stop = DayPlanner.stop(for: id, at: AppClock.now),
                let point = AddressBook.point(of: stop.road, number: stop.spot.number) {
                 residents[index].atHome = false
                 let atSpot = hypot(residents[index].x - point.x, residents[index].y - point.y) < 0.024
@@ -773,7 +773,7 @@ final class TownMapModel: ObservableObject {
             .filter { $0.id != resident.id && hypot($0.x - resident.x, $0.y - resident.y) < 0.14 }
             .compactMap { names[$0.id] }
 
-        let hour = Calendar.current.component(.hour, from: .now)
+        let hour = Calendar.current.component(.hour, from: AppClock.now)
         let scene = nearby.isEmpty
             ? "你一个人站在\(blueprint.name)的街上"
             : "你旁边有\(nearby.joined(separator: "、"))"
@@ -2190,7 +2190,7 @@ private struct TownAreaPanel: View {
     @State private var buildingUnitWord = "户"
 
     private var localResidents: [AreaLocalResident] {
-        let hour = Calendar.current.component(.hour, from: .now)
+        let hour = Calendar.current.component(.hour, from: AppClock.now)
         var result: [AreaLocalResident] = []
         for item in buildings where isResidential(item) {
             guard let house = house(for: item) else { continue }
@@ -2204,7 +2204,7 @@ private struct TownAreaPanel: View {
                     id: "\(item.id)-\(unit.door)",
                     name: characterID.map { state.name(of: $0) } ?? spot.name,
                     address: "\(item.name) · \(unit.floor) 楼 \(unit.door) 室",
-                    isHome: characterID.map { CharacterRhythmCatalog.isAtHome($0, at: .now) }
+                    isHome: characterID.map { CharacterRhythmCatalog.isAtHome($0, at: AppClock.now) }
                         ?? BuildingRoster.isHome(name: spot.name, at: hour),
                     characterID: characterID,
                     building: house,

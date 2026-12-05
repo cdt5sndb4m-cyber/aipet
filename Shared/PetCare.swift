@@ -141,7 +141,7 @@ enum WeeklyQuestCatalog {
 
 /// 周目标按 ISO 周存进度，周一 0 点自动换一页；不碰旧存档。
 enum WeeklyQuestStore {
-    static func weekKey(_ date: Date = .now) -> String {
+    static func weekKey(_ date: Date = AppClock.now) -> String {
         var calendar = Calendar(identifier: .iso8601)
         calendar.firstWeekday = 2
         let parts = calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)
@@ -189,11 +189,11 @@ enum DailyClearStore {
     private static let dayKey = "pet.clear.day"
     private static let streakKey = "pet.clear.streak"
 
-    static func isClaimedToday(now: Date = .now) -> Bool {
+    static func isClaimedToday(now: Date = AppClock.now) -> Bool {
         UserDefaults.standard.string(forKey: dayKey) == CareProgress.dayKey(now)
     }
 
-    static func currentStreak(now: Date = .now) -> Int {
+    static func currentStreak(now: Date = AppClock.now) -> Int {
         guard let last = UserDefaults.standard.string(forKey: dayKey) else { return 0 }
         let today = CareProgress.dayKey(now)
         if last == today { return UserDefaults.standard.integer(forKey: streakKey) }
@@ -205,7 +205,7 @@ enum DailyClearStore {
     }
 
     /// 今天第一次开，返回新的连续天数；今天已经开过返回 0
-    static func claim(now: Date = .now) -> Int {
+    static func claim(now: Date = AppClock.now) -> Int {
         let today = CareProgress.dayKey(now)
         guard UserDefaults.standard.string(forKey: dayKey) != today else { return 0 }
         let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: now) ?? now
@@ -234,7 +234,7 @@ enum PetPresenceStore {
         Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
     }
 
-    static func mark(_ date: Date = .now) {
+    static func mark(_ date: Date = AppClock.now) {
         let day = CareProgress.dayKey(date)
         var values = days()
         guard !values.contains(day) else { return }
@@ -265,17 +265,17 @@ enum AffectionBudget {
         return baseDailyLimit * max(1, stage.id + 1)
     }
 
-    static func usedToday(for affection: Int, now: Date = .now) -> Int {
+    static func usedToday(for affection: Int, now: Date = AppClock.now) -> Int {
         guard UserDefaults.standard.string(forKey: dayKey) == CareProgress.dayKey(now) else { return 0 }
         return min(dailyLimit(for: affection), UserDefaults.standard.integer(forKey: usedKey))
     }
 
-    static func remaining(for affection: Int, now: Date = .now) -> Int {
+    static func remaining(for affection: Int, now: Date = AppClock.now) -> Int {
         max(0, dailyLimit(for: affection) - usedToday(for: affection, now: now))
     }
 
     /// 返回真正发出去的心意值
-    static func grant(_ amount: Int, for affection: Int, now: Date = .now) -> Int {
+    static func grant(_ amount: Int, for affection: Int, now: Date = AppClock.now) -> Int {
         guard amount > 0 else { return 0 }
         let day = CareProgress.dayKey(now)
         var used = UserDefaults.standard.string(forKey: dayKey) == day
@@ -304,7 +304,7 @@ struct CareProgress: Codable {
     /// 每个角色的清洁度
     var care: [String: Int] = [:]
     /// 清洁度上次结算时间
-    var careTick: Date = .now
+    var careTick: Date = AppClock.now
     /// 上次签到日期（当天 0 点）
     var lastCheckIn: Date? = nil
     var streak: Int = 0
@@ -343,7 +343,7 @@ struct CareProgress: Codable {
 
     // MARK: 每日任务
 
-    static func dayKey(_ date: Date = .now) -> String {
+    static func dayKey(_ date: Date = AppClock.now) -> String {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd"
         return f.string(from: date)
@@ -512,7 +512,7 @@ enum CareWishStore {
         item.kind == .food ? "今天想吃\(item.name)" : "今天想玩\(item.name)"
     }
 
-    static func wish(for id: String, now: Date = .now) -> CareItem {
+    static func wish(for id: String, now: Date = AppClock.now) -> CareItem {
         let day = CareProgress.dayKey(now)
         let dayKey = key("day", id)
         let itemKey = key("item", id)
@@ -533,7 +533,7 @@ enum CareWishStore {
         return item
     }
 
-    static func isDone(for id: String, now: Date = .now) -> Bool {
+    static func isDone(for id: String, now: Date = AppClock.now) -> Bool {
         guard UserDefaults.standard.string(forKey: key("day", id)) == CareProgress.dayKey(now) else {
             return false
         }
@@ -542,7 +542,7 @@ enum CareWishStore {
 
     /// 用掉的正是一直想要的那件，才结算；返回是否刚达成
     @discardableResult
-    static func complete(itemID: String, for id: String, now: Date = .now) -> Bool {
+    static func complete(itemID: String, for id: String, now: Date = AppClock.now) -> Bool {
         let item = wish(for: id, now: now)
         guard item.id == itemID, !isDone(for: id, now: now) else { return false }
         UserDefaults.standard.set(true, forKey: key("done", id))

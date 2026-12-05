@@ -158,7 +158,7 @@ struct AddressView: View {
     @ViewBuilder
     private var nowPill: some View {
         let plan = DayPlanner.plan(for: characterID)
-        let hour = Calendar.current.component(.hour, from: .now)
+        let hour = Calendar.current.component(.hour, from: AppClock.now)
         if let hit = plan.first(where: { hour >= $0.fromHour && hour < $0.toHour }) {
             HStack(spacing: 7) {
                 Circle()
@@ -290,7 +290,7 @@ struct AddressView: View {
     @ViewBuilder
     private var dayCard: some View {
         let plan = DayPlanner.plan(for: characterID)
-        let hour = Calendar.current.component(.hour, from: .now)
+        let hour = Calendar.current.component(.hour, from: AppClock.now)
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 5) {
                 Image(systemName: "clock.badge.checkmark")

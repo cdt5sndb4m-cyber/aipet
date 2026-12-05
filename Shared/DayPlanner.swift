@@ -260,13 +260,13 @@ enum DayPlanner {
         return list
     }()
 
-    static func dayKey(_ date: Date = .now) -> String {
+    static func dayKey(_ date: Date = AppClock.now) -> String {
         let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
         return "\(parts.year ?? 0)-\(parts.month ?? 0)-\(parts.day ?? 0)"
     }
 
     /// 今天这份行程。返回空数组表示今天不出门。
-    static func plan(for id: String, on date: Date = .now) -> [PlannedStop] {
+    static func plan(for id: String, on date: Date = AppClock.now) -> [PlannedStop] {
         guard let taste = tastes[id] else { return [] }
         let calendar = Calendar(identifier: .gregorian)
         let weekday = calendar.component(.weekday, from: date)
@@ -315,7 +315,7 @@ enum DayPlanner {
     }
 
     /// 此刻她在哪；nil 表示在家
-    static func stop(for id: String, at date: Date = .now) -> (road: TownRoad, spot: RoadSpot, activity: String)? {
+    static func stop(for id: String, at date: Date = AppClock.now) -> (road: TownRoad, spot: RoadSpot, activity: String)? {
         let hour = Calendar(identifier: .gregorian).component(.hour, from: date)
         for item in plan(for: id, on: date) where hour >= item.fromHour && hour < item.toHour {
             guard let road = AddressBook.road(item.roadID),
@@ -325,7 +325,7 @@ enum DayPlanner {
         return nil
     }
 
-    static func headline(for id: String, on date: Date = .now) -> String {
+    static func headline(for id: String, on date: Date = AppClock.now) -> String {
         if plan(for: id, on: date).isEmpty { return "今天不出门" }
         let weekday = Calendar(identifier: .gregorian).component(.weekday, from: date)
         if weekday == 1 || weekday == 7 { return "周末，出去转转" }
@@ -333,7 +333,7 @@ enum DayPlanner {
     }
 
     /// 此刻在这个门牌的人
-    static func visitors(roadID: String, number: Int, at date: Date = .now) -> [DayVisitor] {
+    static func visitors(roadID: String, number: Int, at date: Date = AppClock.now) -> [DayVisitor] {
         AddressBook.WorldCatalogUnlockedIDs().compactMap { id in
             guard let stop = stop(for: id, at: date),
                   stop.road.id == roadID,
@@ -393,7 +393,7 @@ enum TownGreeting {
         ]
     ]
 
-    static func line(for id: String, at date: Date = .now) -> String {
+    static func line(for id: String, at date: Date = AppClock.now) -> String {
         let pool = lines[id] ?? ["你来啦。"]
         let hour = Calendar(identifier: .gregorian).component(.hour, from: date)
         return pool[hour % pool.count]

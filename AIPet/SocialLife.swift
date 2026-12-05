@@ -158,7 +158,7 @@ struct SocialComment: Identifiable, Codable, Hashable {
         id: UUID = UUID(),
         authorID: String,
         text: String,
-        date: Date = .now,
+        date: Date = AppClock.now,
         replyToID: UUID? = nil,
         likedBy: [String]? = nil
     ) {
@@ -350,7 +350,7 @@ final class SocialFeedStore: ObservableObject {
         }
     }
 
-    func latest(for id: String, within seconds: TimeInterval, at date: Date = .now) -> SocialEvent? {
+    func latest(for id: String, within seconds: TimeInterval, at date: Date = AppClock.now) -> SocialEvent? {
         events.first {
             $0.contains(id)
                 && $0.date <= date
@@ -359,7 +359,7 @@ final class SocialFeedStore: ObservableObject {
     }
 
     /// 这条动态此刻还算“正在发生”：参加者会留在动态里的镇街。
-    func activeEvent(for id: String, at date: Date = .now, within seconds: TimeInterval = 60 * 60) -> SocialEvent? {
+    func activeEvent(for id: String, at date: Date = AppClock.now, within seconds: TimeInterval = 60 * 60) -> SocialEvent? {
         events.first {
             $0.contains(id)
                 && $0.townID != nil
@@ -368,7 +368,7 @@ final class SocialFeedStore: ObservableObject {
         }
     }
 
-    func activeTown(for id: String, at date: Date = .now) -> String? {
+    func activeTown(for id: String, at date: Date = AppClock.now) -> String? {
         activeEvent(for: id, at: date)?.townID
     }
 
@@ -521,13 +521,13 @@ final class SocialFeedStore: ObservableObject {
         }
     }
 
-    func generateIfDue(at date: Date = .now) {
+    func generateIfDue(at date: Date = AppClock.now) {
         if let last = events.first, date.timeIntervalSince(last.date) < 600 { return }
         _ = generate(at: date)
     }
 
     @discardableResult
-    func generate(at date: Date = .now) -> SocialEvent? {
+    func generate(at date: Date = AppClock.now) -> SocialEvent? {
         let lineup = townCast
         let awake = lineup.filter { CharacterDay.isAwake($0, at: date) }
         guard awake.count >= 2 else { return nil }
@@ -572,7 +572,7 @@ final class SocialFeedStore: ObservableObject {
         poster: String,
         partner: String,
         kind: SocialEventKind,
-        at date: Date = .now
+        at date: Date = AppClock.now
     ) -> SocialEvent? {
         guard poster != partner else { return nil }
         let lineup = townCast
@@ -1343,7 +1343,7 @@ private struct SeededGenerator: RandomNumberGenerator {
 
 /// 她们不是只围着用户转，也会在私聊里提到自己的朋友今天在干嘛。
 enum SocialGossipScript {
-    static func line(for id: String, at date: Date = .now) -> String? {
+    static func line(for id: String, at date: Date = AppClock.now) -> String? {
         let friends = CharacterBondStore.shared.closeFriends(of: id, minScore: 55)
         guard !friends.isEmpty else { return nil }
         let pool = Array(friends.prefix(4))
@@ -1388,7 +1388,7 @@ enum SocialGossipScript {
     }
 
     /// 朋友发了动态、但没叫她时，她会在私聊里顺口酸一句。
-    static func feedReaction(for id: String, at date: Date = .now) -> String? {
+    static func feedReaction(for id: String, at date: Date = AppClock.now) -> String? {
         let bonds = CharacterBondStore.shared
         let candidates = SocialFeedStore.shared.events.filter { event in
             let age = date.timeIntervalSince(event.date)
@@ -1433,7 +1433,7 @@ enum SocialGossipScript {
     }
 
     /// 朋友在别人动态下面接了句话，她会在私聊里顺口提一句。
-    static func commentReaction(for id: String, at date: Date = .now) -> String? {
+    static func commentReaction(for id: String, at date: Date = AppClock.now) -> String? {
         let bonds = CharacterBondStore.shared
         let candidates: [(event: SocialEvent, comment: SocialComment, score: Double)] =
             SocialFeedStore.shared.events.flatMap { event -> [(event: SocialEvent, comment: SocialComment, score: Double)] in

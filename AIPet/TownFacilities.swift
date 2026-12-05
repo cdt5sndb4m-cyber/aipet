@@ -100,7 +100,7 @@ struct TownFacility: Identifiable, Hashable {
     }
 
     var isOpenNow: Bool {
-        let hour = Calendar.current.component(.hour, from: .now)
+        let hour = Calendar.current.component(.hour, from: AppClock.now)
         if openHour == 0 && closeHour == 24 { return true }
         if closeHour > openHour { return hour >= openHour && hour < closeHour }
         return hour >= openHour || hour < closeHour

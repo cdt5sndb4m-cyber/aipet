@@ -25,7 +25,7 @@ struct TellPetIntent: AppIntent {
         let state = PetStore.update { current in
             let speaker = Self.resolve(character, in: current)
             spoken = BriefingVoice.custom(speaker, text: line)
-            current.briefing = Briefing(text: spoken, speakerID: speaker, updatedAt: .now)
+            current.briefing = Briefing(text: spoken, speakerID: speaker, updatedAt: AppClock.now)
         }
 
         if let activity = Activity<PetActivityAttributes>.activities.first {

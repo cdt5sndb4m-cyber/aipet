@@ -294,7 +294,7 @@ enum ChatBondStore {
     private static let countKey = "pet.chat.count"
     private static let totalKey = "pet.chat.total"
 
-    static func count(now: Date = .now) -> Int {
+    static func count(now: Date = AppClock.now) -> Int {
         guard UserDefaults.standard.string(forKey: dayKey) == CareProgress.dayKey(now) else { return 0 }
         return min(dailyLimit, UserDefaults.standard.integer(forKey: countKey))
     }
@@ -303,13 +303,13 @@ enum ChatBondStore {
         max(0, UserDefaults.standard.integer(forKey: totalKey))
     }
 
-    static func remaining(now: Date = .now) -> Int {
+    static func remaining(now: Date = AppClock.now) -> Int {
         max(0, dailyLimit - count(now: now))
     }
 
     /// 记录一条发出的消息，返回今天累计发了几条。
     @discardableResult
-    static func record(now: Date = .now) -> Int {
+    static func record(now: Date = AppClock.now) -> Int {
         let day = CareProgress.dayKey(now)
         var count = UserDefaults.standard.string(forKey: dayKey) == day
             ? UserDefaults.standard.integer(forKey: countKey)
@@ -329,16 +329,16 @@ enum ChatQuestStore {
     static let reward = 25
     private static let claimedDayKey = "pet.chatquest.day"
 
-    static func isClaimed(now: Date = .now) -> Bool {
+    static func isClaimed(now: Date = AppClock.now) -> Bool {
         UserDefaults.standard.string(forKey: claimedDayKey) == CareProgress.dayKey(now)
     }
 
-    static func canClaim(now: Date = .now) -> Bool {
+    static func canClaim(now: Date = AppClock.now) -> Bool {
         !isClaimed(now: now) && ChatBondStore.count(now: now) >= target
     }
 
     @discardableResult
-    static func claim(now: Date = .now) -> Bool {
+    static func claim(now: Date = AppClock.now) -> Bool {
         guard canClaim(now: now) else { return false }
         UserDefaults.standard.set(CareProgress.dayKey(now), forKey: claimedDayKey)
         return true
@@ -407,7 +407,7 @@ enum JourneyStore {
     }
 
     /// 按日期固定地挑一件今天的小事，同一天不会变
-    static func todaysEvent(now: Date = .now) -> PetEvent {
+    static func todaysEvent(now: Date = AppClock.now) -> PetEvent {
         let calendar = Calendar.current
         let day = calendar.ordinality(of: .day, in: .year, for: now) ?? 1
         let month = calendar.component(.month, from: now)
