@@ -103,14 +103,23 @@ struct TownPlot: Codable, Identifiable {
 }
 
 enum TownPlotCatalog {
-    static let defaults: [TownPlot] = [
-        TownPlot(id: "plot_north", title: "北山梯田", area: "北山脊·梯田边", x: 0.085, y: 0.225, price: 40),
-        TownPlot(id: "plot_west", title: "西山脚下", area: "住宅区·西坡", x: 0.080, y: 0.640, price: 50),
-        TownPlot(id: "plot_south", title: "南山坡地", area: "南山脊·林间", x: 0.500, y: 0.690, price: 60),
-        TownPlot(id: "plot_campus", title: "大学城旁", area: "大学城·操场东", x: 0.400, y: 0.840, price: 70),
-        TownPlot(id: "plot_newtown", title: "新城工地", area: "海滨新城·路口", x: 0.660, y: 0.920, price: 80),
-        TownPlot(id: "plot_beach", title: "沙滩边", area: "滨海区·沙滩入口", x: 0.400, y: 0.530, price: 90)
-    ]
+    /// 海湾小镇的地块也走 JSON；读不到时用旧表兜底。
+    static let defaults: [TownPlot] = {
+        if let doc = TownMapStore.bay {
+            return doc.plots.map {
+                TownPlot(id: $0.id, title: $0.title, area: $0.area,
+                         x: $0.x, y: $0.y, price: $0.price)
+            }
+        }
+        return [
+            TownPlot(id: "plot_north", title: "北山梯田", area: "北山脊·梯田边", x: 0.085, y: 0.225, price: 40),
+            TownPlot(id: "plot_west", title: "西山脚下", area: "住宅区·西坡", x: 0.080, y: 0.640, price: 50),
+            TownPlot(id: "plot_south", title: "南山坡地", area: "南山脊·林间", x: 0.500, y: 0.690, price: 60),
+            TownPlot(id: "plot_campus", title: "大学城旁", area: "大学城·操场东", x: 0.400, y: 0.840, price: 70),
+            TownPlot(id: "plot_newtown", title: "新城工地", area: "海滨新城·路口", x: 0.660, y: 0.920, price: 80),
+            TownPlot(id: "plot_beach", title: "沙滩边", area: "滨海区·沙滩入口", x: 0.400, y: 0.530, price: 90)
+        ]
+    }()
 }
 
 enum TownPlotStore {
