@@ -120,6 +120,10 @@ final class PetRoomModel: ObservableObject {
             self.status = "刚回到家"
             guard await self.pause(0.38) else { return }
             self.say(self.homeGreeting, duration: 2.6)
+            guard await self.walk(to: 0.90, fast: false) else { return }
+            self.status = self.isWetWeather ? "把伞放回伞桶" : "在玄关换鞋"
+            self.burst(self.isWetWeather ? "☂️" : "👟")
+            guard await self.pause(0.9) else { return }
             guard await self.walk(to: 0.62, fast: false) else { return }
             withAnimation(.easeIn(duration: 0.22)) { self.doorOpen = false }
             self.facing = 1
@@ -138,6 +142,10 @@ final class PetRoomModel: ObservableObject {
             guard let self else { return }
             self.status = "去门口"
             self.say("我出门啦。", duration: 1.2)
+            guard await self.walk(to: 0.90, fast: false) else { return }
+            self.status = self.isWetWeather ? "拿上伞" : "在玄关换鞋"
+            self.burst(self.isWetWeather ? "☂️" : "👟")
+            guard await self.pause(0.75) else { return }
             guard await self.walk(to: 0.945, fast: false) else { return }
             self.facing = 1
             guard await self.pause(0.35) else { return }
