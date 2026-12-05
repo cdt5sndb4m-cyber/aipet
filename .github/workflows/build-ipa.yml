@@ -116,12 +116,13 @@ jobs:
           APP="simbuild/Build/Products/Debug-iphonesimulator/AIPet.app"
           test -d "$APP" || { echo "没找到 $APP"; find simbuild/Build/Products -maxdepth 2 -name "*.app"; exit 1; }
           xcrun simctl install "$DEVICE" "$APP"
+          xcrun simctl privacy "$DEVICE" grant all com.example.aipet || true
           mkdir -p preview
-          xcrun simctl launch "$DEVICE" com.example.aipet || true
+          xcrun simctl launch "$DEVICE" com.example.aipet -AIPetPreviewTown || true
+          sleep 8
+          xcrun simctl io "$DEVICE" screenshot preview/01-小镇地图.png
           sleep 6
-          xcrun simctl io "$DEVICE" screenshot preview/01-启动.png
-          sleep 5
-          xcrun simctl io "$DEVICE" screenshot preview/02-五秒后.png
+          xcrun simctl io "$DEVICE" screenshot preview/02-小镇地图-稍后.png
           xcrun simctl io "$DEVICE" recordVideo --codec=h264 preview/预览.mp4 &
           REC=$!
           sleep 10

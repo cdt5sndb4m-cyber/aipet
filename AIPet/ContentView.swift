@@ -128,6 +128,13 @@ struct ContentView: View {
         }
         .task {
             await bootstrap()
+            #if DEBUG
+            // 预览用：模拟器截图时直接打开小镇地图，省得手点
+            if ProcessInfo.processInfo.arguments.contains("-AIPetPreviewTown") {
+                try? await Task.sleep(nanoseconds: 900_000_000)
+                showLocalMap = true
+            }
+            #endif
             eventDoneToday = JourneyStore.hasEventToday()
             if !state.briefing.isFresh {
                 // 打开 App 先安静取一条，不打扰

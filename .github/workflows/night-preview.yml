@@ -1,0 +1,65 @@
+name: Night preview
+
+# 深夜 23:50（北京时间）在模拟器里跑一次，专门看“睡着的人有没有还在街上”。
+# GitHub 的定时任务可能晚几分钟到半小时，仍在深夜范围内。
+on:
+  schedule:
+    - cron: '50 15 * * *'
+  workflow_dispatch:
+
+jobs:
+  night:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 XcodeGen
+        run: brew install xcodegen
+
+      - name: 生成 Xcode 工程
+        run: xcodegen generate
+
+      - name: 编译模拟器版本
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project AIPet.xcodeproj \
+            -scheme AIPet \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath simbuild \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee sim-build.log
+
+      - name: 深夜小镇截图
+        run: |
+          set -e
+          sudo systemsetup -settimezone Asia/Shanghai || true
+          DEVICE=$(xcrun simctl list devices available | grep -m1 -E "iPhone 1[6-9]" | grep -oE "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}")
+          echo "使用模拟器：$DEVICE"
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          APP="simbuild/Build/Products/Debug-iphonesimulator/AIPet.app"
+          test -d "$APP" || { echo "没找到 $APP"; exit 1; }
+          xcrun simctl install "$DEVICE" "$APP"
+          xcrun simctl privacy "$DEVICE" grant all com.example.aipet || true
+          mkdir -p preview
+          xcrun simctl launch "$DEVICE" com.example.aipet -AIPetPreviewTown || true
+          sleep 10
+          xcrun simctl io "$DEVICE" screenshot preview/深夜-小镇地图.png
+          sleep 6
+          xcrun simctl io "$DEVICE" screenshot preview/深夜-小镇地图-稍后.png
+          ls -la preview
+
+      - name: 上传深夜预览
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: AIPet-night-preview
+          path: preview
+          retention-days: 14
