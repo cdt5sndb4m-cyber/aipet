@@ -635,12 +635,19 @@ final class TownMapModel: ObservableObject {
             if let stop = DayPlanner.stop(for: id, at: AppClock.now),
                let point = AddressBook.point(of: stop.road, number: stop.spot.number) {
                 residents[index].atHome = false
-                let atSpot = hypot(residents[index].x - point.x, residents[index].y - point.y) < 0.024
+                // 两个人站同一个门牌时左右错开，别叠成一团
+                let offset: CGPoint
+                if CharacterRhythmCatalog.nightCompanion(of: id) != nil {
+                    offset = CGPoint(x: id == "kimi" ? -0.022 : 0.022, y: 0.004)
+                } else {
+                    offset = CGPoint(x: (Double(index % 3) - 1) * 0.008, y: -0.012)
+                }
+                let target = CGPoint(x: point.x + offset.x, y: point.y + offset.y)
+                let atSpot = hypot(residents[index].x - target.x, residents[index].y - target.y) < 0.012
                 if atSpot {
                     residents[index].activity = stop.activity
                 } else {
-                    let jitterX = (Double(index).truncatingRemainder(dividingBy: 3) - 1) * 0.008
-                    move(index, to: CGPoint(x: point.x + jitterX, y: point.y - 0.012))
+                    move(index, to: target)
                     residents[index].activity = "在路上了"
                 }
                 return
