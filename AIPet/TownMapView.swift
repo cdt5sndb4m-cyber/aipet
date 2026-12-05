@@ -356,6 +356,12 @@ final class TownMapModel: ObservableObject {
         return CGPoint(x: home.x + dx, y: home.y + dy)
     }
 
+    /// 生日傍晚寿星家的位置；没有生日就返回 nil
+    func birthdayHomePoint() -> CGPoint? {
+        guard let host = currentBirthdayHost, let home = homePoint(of: host) else { return nil }
+        return home
+    }
+
     /// 按现在的日程把居民摆到该在的地方；在家的人先显示在家里
     private func syncResidents(ids: [String]) {
         let existing = Dictionary(uniqueKeysWithValues: residents.map { ($0.id, $0) })
@@ -1535,6 +1541,7 @@ struct TownMapView: View {
             areaLabels(width: width, height: height)
             roadLayer(width: width, height: height)
             homeLayer(width: width, height: height)
+            birthdayDecorLayer(width: width, height: height)
             if blueprint.isBay {
                 myHomeLayer(width: width, height: height)
             }
@@ -1547,6 +1554,58 @@ struct TownMapView: View {
         .frame(width: width, height: height, alignment: .topLeading)
         .onTapGesture(coordinateSpace: .local) { location in
             moveMe(to: location, size: CGSize(width: width, height: height))
+        }
+    }
+
+    /// 生日傍晚，寿星家门口真的亮起来：灯串、蛋糕、气球
+    @ViewBuilder
+    private func birthdayDecorLayer(width: CGFloat, height: CGFloat) -> some View {
+        if let home = town.birthdayHomePoint() {
+            let x = home.x * width
+            let y = home.y * height
+            let s = min(1.6, max(0.75, width / 390))
+            ZStack {
+                Text("生日快乐")
+                    .font(.system(size: 6.5 * s, weight: .bold))
+                    .foregroundStyle(Color(red: 0.55, green: 0.28, blue: 0.20))
+                    .padding(.horizontal, 6 * s)
+                    .padding(.vertical, 2.5 * s)
+                    .background(Capsule().fill(Color(red: 1.0, green: 0.96, blue: 0.86)))
+                    .overlay(Capsule().strokeBorder(Color(red: 0.90, green: 0.70, blue: 0.35), lineWidth: 0.7))
+                    .shadow(color: .black.opacity(0.10), radius: 2 * s, y: 1)
+                    .position(x: x, y: y - 31 * s)
+
+                ForEach(0..<6, id: \.self) { index in
+                    Circle()
+                        .fill(Color(red: 1.0, green: 0.84, blue: 0.42))
+                        .frame(width: 3.6 * s, height: 3.6 * s)
+                        .overlay(Circle().strokeBorder(.white.opacity(0.8), lineWidth: 0.5 * s))
+                        .shadow(color: Color(red: 1.0, green: 0.78, blue: 0.30).opacity(0.55), radius: 1.6 * s)
+                        .position(x: x + CGFloat(index - 2) * 9 * s,
+                                  y: y - 21 * s + CGFloat(abs(index - 2)) * 1.6 * s)
+                }
+
+                VStack(spacing: 0) {
+                    Text("🎂")
+                        .font(.system(size: 15 * s))
+                    Capsule()
+                        .fill(Color(red: 0.56, green: 0.37, blue: 0.25))
+                        .frame(width: 24 * s, height: 3 * s)
+                    Rectangle()
+                        .fill(Color(red: 0.56, green: 0.37, blue: 0.25).opacity(0.55))
+                        .frame(width: 1.5 * s, height: 5 * s)
+                }
+                .position(x: x + 29 * s, y: y + 7 * s)
+
+                Text("🎈")
+                    .font(.system(size: 10 * s))
+                    .position(x: x - 30 * s, y: y - 2 * s)
+                Text("🎈")
+                    .font(.system(size: 8 * s))
+                    .position(x: x - 38 * s, y: y - 11 * s)
+            }
+            .allowsHitTesting(false)
+            .zIndex(6)
         }
     }
 
