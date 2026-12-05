@@ -293,14 +293,28 @@ final class TownMapModel: ObservableObject {
         } else {
             news = "\(blueprint.name)的日常，街上偶尔有人经过"
         }
-        if blueprint.isBay, !residents.isEmpty, residents.allSatisfy({ $0.atHome }) {
+        if blueprint.isBay, !residents.isEmpty {
             let hour = Calendar.current.component(.hour, from: AppClock.now)
+            let lateOut = CharacterCatalog.all
+                .filter { CharacterRhythmCatalog.isLateOuting($0.id, at: AppClock.now) }
+                .map { names[$0.id] ?? $0.name }
+            let awakeNames = CharacterCatalog.all
+                .filter { CharacterDay.isAwake($0.id, at: AppClock.now) }
+                .map { names[$0.id] ?? $0.name }
             if hour >= 22 || hour < 5 {
-                news = "夜深了，大家都回家了，镇上只剩路灯亮着"
-            } else if hour < 8 {
-                news = "天刚亮，镇上还没什么人，海面上一层薄雾"
-            } else {
-                news = "这个点大家都待在家里，窗户透出一点光"
+                if !lateOut.isEmpty {
+                    news = "夜深了，\(lateOut.prefix(2).joined(separator: "和"))还在新港便利店，店里的灯亮着"
+                } else if !awakeNames.isEmpty {
+                    news = "夜深了，\(awakeNames.prefix(2).joined(separator: "和"))屋里还亮着灯"
+                } else {
+                    news = "夜深了，大家都回家了，镇上只剩路灯亮着"
+                }
+            } else if residents.allSatisfy({ $0.atHome }) {
+                if hour < 8 {
+                    news = "天刚亮，镇上还没什么人，海面上一层薄雾"
+                } else {
+                    news = "这个点大家都待在家里，窗户透出一点光"
+                }
             }
         }
         prepareReport()

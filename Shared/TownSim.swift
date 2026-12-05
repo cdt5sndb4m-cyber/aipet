@@ -160,8 +160,11 @@ enum TownSchedule {
             guard rhythm.isAwake(hour: hour) else {
                 return TownBlock(fromHour: hour, toHour: hour + 1, zone: nil, activity: "睡觉")
             }
-            // 深夜还醒着的夜猫子也留在家里，不上街晃
+            // 深夜还醒着的夜猫子：小月和小谱会去 24 小时便利店坐一会儿，其余人留在屋里
             if hour >= 22 || hour < 5 {
+                if rhythm.nightOwl, hour >= 23 || hour < 2 {
+                    return TownBlock(fromHour: hour, toHour: hour + 1, zone: .newtown, activity: "在24小时便利店")
+                }
                 return TownBlock(fromHour: hour, toHour: hour + 1, zone: nil, activity: "还没睡")
             }
             let clock = (hour - shift + 24) % 24
