@@ -995,11 +995,22 @@ struct TownMapView: View {
     }
 
     private var weatherLine: String {
-        let emoji = state.briefing.weatherEmoji ?? "🌤"
+        let hour = Calendar.current.component(.hour, from: AppClock.now)
+        let night = hour >= 19 || hour < 5
+        let emoji = night ? "🌙" : (state.briefing.weatherEmoji ?? "🌤")
         if let low = state.briefing.tempLow, let high = state.briefing.tempHigh {
             return "\(emoji) \(low)°~\(high)°"
         }
         return emoji
+    }
+
+    /// 夜里给插画蒙一层冷色，白天不挡；只盖地图，不盖顶栏和底栏。
+    private var nightVeil: Double {
+        let hour = Calendar.current.component(.hour, from: AppClock.now)
+        if hour >= 22 || hour < 5 { return 0.32 }
+        if hour >= 19 { return 0.14 }
+        if hour < 7 { return 0.10 }
+        return 0
     }
 
     var body: some View {
@@ -1028,6 +1039,13 @@ struct TownMapView: View {
                 .scrollBounceBehavior(.basedOnSize)
                 .ignoresSafeArea(edges: .bottom)
                 .simultaneousGesture(magnifyGesture)
+
+                if nightVeil > 0 {
+                    Color(red: 0.04, green: 0.07, blue: 0.19)
+                        .opacity(nightVeil)
+                        .allowsHitTesting(false)
+                        .ignoresSafeArea()
+                }
 
                 VStack(spacing: 0) {
                     topBar
