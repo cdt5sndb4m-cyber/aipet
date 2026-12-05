@@ -317,6 +317,13 @@ enum DayPlanner {
     /// 此刻她在哪；nil 表示在家
     static func stop(for id: String, at date: Date = AppClock.now) -> (road: TownRoad, spot: RoadSpot, activity: String)? {
         let hour = Calendar(identifier: .gregorian).component(.hour, from: date)
+        // 夜猫子的深夜行程：新港便利店 24 小时开着
+        if CharacterRhythmCatalog.isLateOuting(id, at: date),
+           let road = AddressBook.road("boli"),
+           let spot = road.spots.first(where: { $0.number == 66 }) {
+            let activity = (hour >= 0 && hour < 2) ? "在便利店吃关东煮" : "在24小时便利店"
+            return (road, spot, activity)
+        }
         for item in plan(for: id, on: date) where hour >= item.fromHour && hour < item.toHour {
             guard let road = AddressBook.road(item.roadID),
                   let spot = road.spots.first(where: { $0.number == item.number }) else { continue }

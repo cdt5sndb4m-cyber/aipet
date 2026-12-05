@@ -39,10 +39,20 @@ enum CharacterRhythmCatalog {
         }
     }
 
+    /// 夜猫子的深夜行程：23:00–02:00 去新港便利店坐一会儿。
+    /// 这段时间她们不算“在家”，地图上能真的看到人。
+    static func isLateOuting(_ id: String, at date: Date = AppClock.now, calendar: Calendar = .current) -> Bool {
+        guard rhythm(for: id).nightOwl else { return false }
+        let hour = calendar.component(.hour, from: date)
+        return hour >= 23 || hour < 2
+    }
+
     /// 夜里算不算“在家”：睡着的人当然在家；22:00–05:00 就算还醒着，
     /// 也留在屋里（夜猫子只是屋里亮着灯），不参与镇上的出门和偶遇。
+    /// 唯一的例外是夜猫子的深夜便利店时段。
     static func isAtHome(_ id: String, at date: Date = AppClock.now, calendar: Calendar = .current) -> Bool {
         let hour = calendar.component(.hour, from: date)
+        if isLateOuting(id, at: date, calendar: calendar) { return false }
         if hour >= 22 || hour < 5 { return true }
         return !rhythm(for: id).isAwake(hour: hour)
     }
