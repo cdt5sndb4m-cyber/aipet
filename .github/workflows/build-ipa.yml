@@ -127,14 +127,15 @@ jobs:
           kill -INT $REC || true
           sleep 2
           # 把时钟拨到 23:50，再看一眼深夜的小镇
-          xcrun simctl terminate "$DEVICE" com.example.aipet || true
-          sleep 1
           SIMCTL_CHILD_AIPET_FAKE_NOW="2026-12-05T23:50:00+08:00" \
-            xcrun simctl launch "$DEVICE" com.example.aipet -AIPetPreviewTown || true
-          sleep 8
+            xcrun simctl launch --terminate-running-process "$DEVICE" com.example.aipet -AIPetPreviewTown || true
+          sleep 15
           xcrun simctl io "$DEVICE" screenshot preview/02-深夜-小镇地图.png
-          sleep 4
+          sleep 8
           xcrun simctl io "$DEVICE" screenshot preview/03-深夜-稍后.png
+          xcrun simctl spawn "$DEVICE" log show --last 2m --style compact \
+            --predicate 'process == "AIPet" AND messageType == error' > preview/AIPet-日志.txt 2>&1 || true
+          cp ~/Library/Logs/DiagnosticReports/*.ips preview/ 2>/dev/null || true
           ls -la preview
 
       - name: 上传预览
