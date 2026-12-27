@@ -59,6 +59,30 @@
       </details>
     </section>`
   }
+  function card(z,v,t,online=false){
+    const clock=root.BayWorld.clock
+    const {a,b,host,guest,at,leave,fire,end,back,talks,meals}=v
+    const dinner=host!==-1
+    if(![a,b,host,at,talks,meals,t].every(Number.isSafeInteger)||!z.locals[a]||!z.locals[b]||
+      dinner&&(![a,b].includes(host)||![a,b].includes(guest)||![leave,fire,end,back].every(Number.isSafeInteger)))return ''
+    const h=z.locals[dinner?host:a],p=z.locals[dinner?guest:b]
+    const tag=online?'div':'button'
+    const live=dinner?t>=leave&&t<back:t<at+3
+    const note=!dinner?t<at+3?'在集市聊天':'在集市碰了面':
+      t<leave?'约好晚饭':t<fire?'正在赴约':t<fire+9?'在炒菜':t<fire+10?'上菜了':
+      t<end?'同桌吃饭':t<back?'饭后回家':'吃过晚饭'
+    const why=dinner?(v.gift?h.name+'请客':'各带一篮')+' · 同桌 '+meals+' 次':'见面 '+talks+' 次'
+    const link=!dinner&&live?'data-site="'+z.market+'"':'data-room="'+h.room+'"'
+    const face=p=>BayFaces.draw(C.appearance(p.ix),true)
+    return `<${tag} class="visitCard" ${online?'':link} ${live?'data-live':''}>
+      <span class="twoFaces">${face(h)}${face(p)}</span>
+      <span><b>${h.name} · ${p.name}</b><small>${z.name}　${clock(dinner?fire:at)}<i> · </i><span>${why}</span></small></span>
+      <strong>${note}</strong></${tag}>`
+  }
+  function recent(rows,t){
+    const active=v=>v.host<0?t<v.at+3:t>=v.leave&&t<v.back
+    return rows.sort((a,b)=>Number(active(b))-Number(active(a))||Number(b.host>=0)-Number(a.host>=0)||b.at-a.at)
+  }
   function fair(q,here,cash,online=false,held=0,walk=null){
     const z=C.zones[q.n]
     if(!z?.n||!Number.isInteger(q.stock)||q.stock<0||q.stock>46||![1,2,3].includes(q.price))throw Error('集市报价无效')
@@ -72,18 +96,20 @@
       return `<small><time>${time(e.at)}</time>${who}${e.who===-1?'送来':('花 '+esc(e.cost)+' 枚买走')} ${esc(e.units)} 篮</small>`
     }).join('')
     const disabled=!q.stock||cash<q.price||held>=3
+    const now=q.now,visits=Array.isArray(q.visits)?recent(q.visits.slice(0,13),now):[]
     return `<section class="baySupply fair" data-fair="${z.n}">
       <div class="supplyTitle"><b>${C.sites[z.market].title}</b><span>自助结账</span></div>
       <div class="fairPrice"><div><strong>时蔬篮</strong><small>${price}${q.stock?' · '+q.price+' 枚':''}</small></div><b>${q.stock} <small>篮</small></b></div>
       <small class="fairRoute">${info}</small>
       ${q.short?'<small>缺货 '+esc(q.short)+' 户 · 下一趟增配</small>':''}
       <div class="supplyNotes">${entries||'<small>等今天的第一车菜。</small>'}</div>
-      <div class="fairTotals"><span>售出 ${esc(q.sold)} 篮</span><span>街坊开火 ${esc(q.cooked)} 次</span></div>
+      <div class="fairTotals"><span>售出 ${esc(q.sold)} 篮</span><span>街坊备餐 ${esc(q.cooked)} 份</span></div>
       <div class="fairLinks"><button ${link}="${z.orchard}">看果蔬站</button>
         ${walk?`<button class="primary" data-depart="${z.market}">步行 ${walk} 分钟</button>`:here?`<button class="primary" ${online?'data-trade="buy"':'data-greens="'+z.market+'"'} data-expected="时蔬篮/${q.price}" ${disabled?'disabled':''}>${!q.stock?'等补货':held>=3?'菜篮已满':cash<q.price?'零钱不足':'买一篮 · '+q.price+' 枚'}</button>`:
           `<button ${link}="${z.market}">集市路线</button>`}</div>
       ${online?'':held?`<button class="bayDepot" data-room="boli88_2102">随身 ${held} / 3 篮 · 回家做饭 <b>›</b></button>`:'<small>买菜后可以回海湾公寓 2102 室做饭</small>'}
+      ${visits.length?card(z,visits[0],now,online):''}
     </section>`
   }
-  root.BayMarket={fair,board,tag,crew,local}
+  root.BayMarket={fair,board,tag,crew,local,card,recent}
 })(globalThis)

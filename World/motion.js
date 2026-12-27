@@ -66,7 +66,7 @@
   const group=(cls,art)=>`<g class="${cls}">${art}</g>`
   const box=(x,y,w,h,c,r=1)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`
   // 手与道具一起运动。锚点采用捏脸人偶的 100 × 122 坐标。
-  function tools(action,{skin,coat,ink,paper,dot,line,path},atStove=false){
+  function tools(action,{skin,coat,ink,paper,dot,line,path},atStove=false,shared=false){
     const hand=(x,y)=>dot(x,y,6,skin)
     const arm=d=>line(d,coat,12)
     const steam=group('bay-steam',line('M44 76q-5-4 0-9t0-8M54 76q-4-5 1-9','#fffce6',2.8))
@@ -76,7 +76,9 @@
       const bowl=path('M28 78H72Q68 99 50 98Q32 99 28 78',shadow)+
         path('M31 80H69Q62 102 39 92Z',rim)+dot(50,78,22,rim,5)+dot(50,78,18,full?'#df8d3c':'#937953',3)+
         (full?steam+dot(48,76,13,'#ffeec0',5)+dot(50,75,6,gold,4)+dot(39,76,5,'#559963',3):'')
-      return arm('M31 76L19 96M69 76L81 96')+bowl+box(12,94,76,6,'#7f3b2a',3)+
+      const plates=shared?'<g data-portions="2"><g transform="translate(-7 26) scale(.72)">'+bowl+
+        '</g><g transform="translate(35 26) scale(.72)">'+bowl+'</g></g>':bowl
+      return arm('M31 76L19 96M69 76L81 96')+plates+box(12,94,76,6,'#7f3b2a',3)+
         box(10,93,80,3,gold)+hand(21,97)+hand(79,97)
     }
     if(action==='wipe')return arm('M35 76L23 92M65 76L77 88')+hand(24,92)+
@@ -143,13 +145,14 @@
     const mouth=['eat','talk'].includes(action)?group('bay-mouth',dot(50,58,5,ink,4)+dot(50,60,3,'#f37870',1.8)):''
     const eyes=group('bay-head',head+mouth)
     const prop=p.basket?'basket':p.task==='carry'?'lift':p.task==='serveDish'?'tray':p.task==='clear'?'clear':action
-    const body=group('bay-body',group('bay-head',hairBack)+torso+eyes+tools(prop,art,p.indoors))
+    const body=group('bay-body',group('bay-head',hairBack)+torso+eyes+tools(prop,art,p.indoors,p.shared))
     const feet=leg(40,-1,'bay-leg-a')+leg(60,1,'bay-leg-b')
     return `<g data-motion="${action}" data-task="${p.task||''}" style="${phase(p)}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${seat+feet+body}</g></g>`
   }
   function draw(person,state){
     const p=pose(state,person.id)
     p.basket=!!state.basket
+    p.shared=!!state.shared
     return faces.draw(person,false,art=>rig(p,art))
   }
   // 像素居民保留原画与六帧步态。把活动道具绘在相同动作坐标上。

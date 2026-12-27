@@ -103,7 +103,7 @@
   }
   function table(x,teal){
     const cloth=teal?'#247074':'#ae4240'
-    return oval(x,233,84,6,'#34162a55')+box(x-69,212,10,22,wood)+box(x+59,212,10,22,wood)+
+    return box(x-69,212,10,14,wood)+box(x+59,212,10,14,wood)+
       box(x-84,200,168,17,wood,5)+box(x-84,198,168,10,gold,4)+box(x-78,201,156,4,'#e39156')+
       box(x-23,198,46,23,cloth,2)+box(x-23,215,46,2,cream)+
       oval(x,200,15,3,'#692a38')+box(x-7,188,14,12,'#7dd0b6',4)+box(x-5,184,10,5,slate)+
@@ -123,9 +123,15 @@
     }
     if(seated){
       for(let i=0;i<F.tables(b.id)*2;i++)back+=chair(marks['seat'+i][0],i)
+      for(const x of F.tables(b.id)>1?[106,373]:[106])back+=oval(x,233,84,6,'#34162a55')
       front=table(106,false)+(F.tables(b.id)>1?table(373,true):'')
       for(let i=0;i<F.tables(b.id)*2;i++){
         const x=marks['seat'+i][0]
+        if(home&&cast.some(p=>p.state.spot==='seat'+i&&p.state.task==='chat')){
+          front+='<g data-dish="'+i+'">'+oval(x,202,21,5,'#6e3428')+oval(x,199,19,5,cream)+
+            box(x-14,189,28,11,'#22807c',5)+oval(x,189,15,5,cream)+oval(x,189,12,3,'#d4823a')+
+            oval(x-5,187,5,3,'#74a745')+oval(x+4,186,5,3,'#ffcf59')+'</g>'
+        }
         if(dirty.includes(i)){
           front+=`<g data-dirty="${i}">`+oval(x,202,21,4,'#673a36')+
             oval(x,199,18,4,cream)+box(x-12,190,24,10,slate,5)+oval(x,190,13,4,cream)+
@@ -145,7 +151,7 @@
       const [x,y]=marks[spot],walking=typeof from==='string'&&Object.hasOwn(marks,from)
       const [u]=walking?marks[from]:marks[spot]
       const chair=spot.startsWith('seat')||spot.startsWith('stall')
-      const left=walking?u>x:chair?spot==='seat1'||spot==='seat3':spot==='stove'||spot==='brew'
+      const left=walking?u>x:spot.startsWith('stall')&&state.partner?state.left:chair?spot==='seat1'||spot==='seat3':spot==='stove'||spot==='brew'
       let style=`--x:${x/4.8}%;--y:${y/2.56}%;--age:-${age}ms`
       if(walking){
         const line=path(from,spot,blocks)

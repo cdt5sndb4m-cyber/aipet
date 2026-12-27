@@ -120,7 +120,7 @@
       local.push(st)
     }
     const workers=C.staff.map(n=>({n,st:{...E.daily.status(s,n,minute),id:n.id}})).filter(w=>w.st.mode!=='home'&&C.area(w.st.point||C.sites[w.st.site])===area)
-    const freight=BayMarket.local(s).concat(E.groceries.local(s,area,rain).filter(p=>p.site!==p.home))
+    const freight=BayMarket.local(s).concat(E.groceries.local(s,area,rain).filter(p=>p.site!==p.home&&!p.visiting))
     const seats=BayMotion.slots([...local,...workers.map(w=>w.st),...freight],new Map(),55)
     const pos=(pt,id)=>{
       pt=C.project(pt,area)
@@ -141,7 +141,7 @@
       const position=()=>t?C.point(C.route(t.from,t.to),(now()-t.since)/(t.until-t.since)):C.sites[p.site]
       if(C.area(position())!==area)continue
       const label=p.name+' · '+p.role
-      out+=`<button class="pin worker" title="${label}" aria-label="${label}" ${t?track(position):''} data-site="${t?t.to:p.site}" style="${pos(position(),p.id)}">${walker(p,p)}<b>${p.ix===undefined?label:p.name}</b></button>`
+      out+=`<button class="pin worker" title="${label}" aria-label="${label}" ${t?track(position):''} ${p.visitRoom?`data-room="${p.visitRoom}"`:`data-site="${t?t.to:p.site}"`} style="${pos(position(),p.id)}">${walker(p,p)}<b>${p.ix===undefined?label:p.name}</b></button>`
     }
     const playerTrack=trip?()=>C.point(C.route(trip.from,trip.to),(now()-trip.since)/(trip.until-trip.since)):null
     if(s.player.look&&C.area(me)===area)out+=`<button ${trip?'data-action="outside"':'data-site="'+s.player.site+'"'} ${trip?track(playerTrack):''} class="pin walker ${trip?'traveling':''}" style="${pos(me,'player')}">${walker({...s.player,id:"player"},E.presence.locate(s))}<b>我${trip?' · 步行中':s.player.busy?.kind==='sketch'?' · 写生中':''}</b></button>`

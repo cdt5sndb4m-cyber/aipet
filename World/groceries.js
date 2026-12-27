@@ -2,6 +2,7 @@
 (function(root){
   'use strict'
   const C=typeof module==='object'?require('./city'):root.BayCity
+  const S=typeof module==='object'?require('./supper'):root.BaySupper
   const day=1440,capacity=46,opening=81,item='时蔬篮'
   const districts=C.zones.slice(1),departures=[660,1010]
   const transport=(z,rain)=>C.duration(C.route(z.orchard,z.market),rain)
@@ -34,7 +35,7 @@
     for(const list of slots)list.sort((a,b)=>order[a.kind]-order[b.kind]||a.index-b.index)
     return tables[key]=slots
   }
-  function fresh(t,rainAt){
+  function fresh(t,rainAt,socialAt=0){
     const g={at:Math.floor(t/day)*day-1,rows:[null]}
     for(const z of districts)g.rows.push({
       pool:opening,stock:0,returned:-1,run:null,harvested:0,exported:0,receipts:0,sales:0,
@@ -42,6 +43,7 @@
       homes:z.locals.map(()=>({cash:4,carry:0,pantry:0,wages:0,rent:0,spent:0,bought:0,meals:0,hungry:0,
         lastBuy:-1,lastTry:-1,lastMeal:-1}))
     })
+    S.enable(g,socialAt)
     advance(g,t,rainAt)
     return g
   }
@@ -77,7 +79,7 @@
     }else if(kind==='buy'){
       const unit=price(r)
       // 余粮只够一餐时再买一篮。缺货或付不起就带家中存粮做饭。
-      const want=2-p.pantry
+      const want=2-p.pantry-p.parcel
       const count=Math.min(want,r.stock,Math.floor(p.cash/unit))
       p.lastTry=t
       if(!count){r.missed++;if(!r.stock)r.short++;return}
@@ -87,22 +89,29 @@
       r.stock-=count;r.pool+=cost;r.sold+=count;r.sales+=cost
       remember(r,t,i,count,cost)
     }else if(kind==='unpack'){
-      p.pantry+=p.carry;p.carry=0
+      p.pantry+=p.carry+p.parcel;p.carry=p.parcel=0
     }else if(kind==='cook'){
+      if(S.paired(r,i)?.host>=0)return
       if(!p.pantry){p.hungry++;return}
       p.pantry--;p.lastMeal=t;p.meals++;r.cooked++
     }
   }
   function advance(g,t,rainAt=()=>false){
     if(!Number.isSafeInteger(t)||t<g.at)throw Error('集市结算时间无效')
+    const q=S.pending(g)
     let dirty=false
     for(let start=g.at+1;start<=t;){
       const base=Math.floor(start/day)*day,end=Math.min(t+1,base+day)
       const rain=rainAt(base+720),slots=agenda(rain)
+      if(start===base)for(const r of g.rows)if(r?.visits.length){r.visits=[];dirty=true}
       for(let at=start;at<end;at++){
         const events=slots[at-base]
         if(events.length)dirty=true
-        for(const e of events)step(g,e,at,rain)
+        for(const e of events){
+          step(g,e,at,rain)
+          if(e.kind==='buy'&&at>=g.socialAt)S.meet(q,g.rows[e.n],e.n,e.index,at,rain)
+        }
+        if(S.settle(q,g,at))dirty=true
       }
       start=end
     }
@@ -129,7 +138,23 @@
     if(!n||!g)return null
     const r=g.rows[n]
     return {n,price:price(r),stock:r.stock,run:r.run&&{...r.run},cooked:r.cooked,
+      now:g.at,visits:S.details(r,C.zones[n],g.at),
       sold:r.sold+r.exported,short:r.short,missed:r.missed,history:r.history.slice(-3).map(e=>({...e}))}
+  }
+  function accepts(g,n,i){
+    const p=g.rows[n]?.homes[i]
+    return !!p&&g.at%day<C.zones[n].locals[i].end&&!p.pantry&&!p.parcel
+  }
+  function leave(s,site,room){
+    const g=s.groceries,n=C.sites[site]?.zone,z=C.zones[n]
+    const i=z?.locals.findIndex(q=>q.room===room&&q.home===site)??-1
+    if(!g||i<0||s.player.site!==site)throw Error('请先走到这位街坊家楼下')
+    if(!s.player.greens)throw Error('请先到集市买一篮菜')
+    if(!accepts(g,n,i))throw Error('这家已有存粮或已经下班')
+    const h=g.rows[n].homes[i]
+    s.player.greens--
+    h.parcel=1;h.presents++
+    return '给'+z.locals[i].name+'留了一篮菜，回家后就能收到。'
   }
   // 联机只广播当日提菜、落空和开火的标志，以及当前配送量。无需发送 1,701 份私人账本。
   function flags(r,t){
@@ -141,7 +166,7 @@
       else if(p.lastTry>=base)empty|=1<<i
       if(p.lastMeal>=base)cooking|=1<<i
     }
-    return [bags,empty,cooking,r.run?.units||0,r.returned>=base?r.returned-base:-1]
+    return [bags,empty,cooking,r.run?.units||0,r.returned>=base?r.returned-base:-1,S.flags(r,t)]
   }
   function people(n,t,rain,mask){
     const cast=C.locals(n,t,rain)
@@ -183,6 +208,7 @@
         else if(since<22)Object.assign(p,{mode:'meal',task:'dine',spot:'seat0',label:'坐下吃晚饭'})
       }
     }
+    S.pose(cast,z,t,rain,mask[5])
     return cast
   }
   function local(s,n,rain){
@@ -191,7 +217,7 @@
   }
   function valid(g,t,rainOnly){
     const nat=x=>Number.isSafeInteger(x)&&x>=0
-    if(!g||g.at!==t||!Array.isArray(g.rows)||g.rows.length!==64||g.rows[0]!==null)return false
+    if(!g||g.at!==t||!nat(g.socialAt)||g.socialAt>t+1||!Array.isArray(g.rows)||g.rows.length!==64||g.rows[0]!==null)return false
     return districts.every(z=>{
       const r=g.rows[z.n]
       if(!r||!Number.isSafeInteger(r.returned)||r.returned>t||r.returned!==-1&&!departures.includes(r.returned%day)||![r.pool,r.stock,r.short,r.sold,r.exported,r.receipts,r.sales,r.missed,r.cooked,r.harvested].every(nat)||
@@ -202,17 +228,18 @@
         run.since>t||run.until<=t||!(rainOnly===undefined?[false,true]:[rainOnly]).some(rain=>run.until===run.since+transport(z,rain)+2)))return false
       let cash=r.pool,sold=0,meals=0,sales=0
       for(const p of r.homes){
-        if(!p||![p.cash,p.carry,p.pantry,p.wages,p.rent,p.spent,p.bought,p.meals,p.hungry].every(nat)||
+        if(!p||![p.cash,p.carry,p.pantry,p.wages,p.rent,p.spent,p.bought,p.meals,p.hungry,p.given,p.received,p.presents].every(nat)||
           ![p.lastTry,p.lastBuy,p.lastMeal].every(v=>Number.isSafeInteger(v)&&v>=-1&&v<=t)||
-          (p.carry&&(p.lastBuy<0||t-p.lastBuy>=60))||p.lastBuy>p.lastTry||p.cash>6||p.carry+p.pantry>2||p.cash!==4+p.wages-p.rent-p.spent||
-          p.bought!==p.meals+p.pantry+p.carry||p.spent<p.bought||p.spent>3*p.bought)return false
+          p.lastBuy>p.lastTry||p.cash>6||!nat(p.parcel)||p.parcel>1||p.parcel>p.presents||rainOnly===false&&p.presents||
+          p.carry+p.pantry+p.parcel>2||p.cash!==4+p.wages-p.rent-p.spent||
+          p.bought+p.received+p.presents!==p.meals+p.pantry+p.carry+p.given+p.parcel||p.spent<p.bought||p.spent>3*p.bought)return false
         sold+=p.bought;meals+=p.meals;sales+=p.spent;cash+=p.cash
       }
-      return r.stock+(run?.units||0)<=capacity&&r.harvested===r.stock+(run?.units||0)+sold+r.exported&&
+      return S.valid(r,z,t,g.socialAt,rainOnly)&&r.stock+(run?.units||0)<=capacity&&r.harvested===r.stock+(run?.units||0)+sold+r.exported&&
         r.receipts>=r.exported&&r.receipts<=3*r.exported&&r.cooked===meals&&r.sold===sold&&r.sales===sales&&cash===opening+27*4
     })
   }
-  const api={fresh,advance,market,buy,price,report,people,local,flags,valid,item}
+  const api={fresh,advance,market,buy,price,report,people,local,flags,valid,item,supper:S,accepts,leave}
   if(typeof module==='object')module.exports=api
   else root.BayGroceries=api
 })(globalThis)

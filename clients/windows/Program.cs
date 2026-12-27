@@ -307,6 +307,12 @@ internal sealed class TownWindow : Form
                     await MotionCheck.Capture(core);
                     await SupplyCheck.Capture(core);
                     await BasketCheck.Capture(core);
+                    await DinnerCheck.Capture(core);
+                    ClientSize=new Size(390,780);
+                    await Task.Delay(240);
+                    await DinnerCheck.Phone(core);
+                    await CaptureStreet("bay-dinner-phone.png");
+                    await core.ExecuteScriptAsync("document.querySelector('#dialog').close();BayView.preview(0)");
                     ClientSize=savedSize;
                     await Task.Delay(180);
                     if (File.Exists("bay-check-town.json"))

@@ -53,7 +53,7 @@ function portions(s){
   },0)
 }
 function valid(s){
-  return s?.version===3&&G.valid(s.groceries,s.minute,false)&&Number.isSafeInteger(s.minute)&&Number.isSafeInteger(s.opened)&&s.opened<=s.minute&&
+  return s?.version===4&&G.valid(s.groceries,s.minute,false)&&Number.isSafeInteger(s.minute)&&Number.isSafeInteger(s.opened)&&s.opened<=s.minute&&
     natural(s.credit)&&natural(s.fund)&&Array.isArray(s.news)&&s.news.length<=64&&
     s.people?.length===C.staff.length&&C.staff.every(({id},i)=>{
       const p=s.people[i]
@@ -99,8 +99,13 @@ function openWorld(file,now){
     state.today={sourcing:0,rent:0,...state.today}
   }
   if(state?.version===2&&state.groceries===undefined&&Number.isSafeInteger(state.minute)){
-    state.groceries=G.fresh(state.minute)
-    state.version=3
+    state.groceries=G.fresh(state.minute,undefined,state.minute+1)
+    state.version=4
+    upgrade=true
+  }
+  if(state?.version===3&&state.groceries?.socialAt===undefined&&Array.isArray(state.groceries?.rows)){
+    try{G.supper.enable(state.groceries,state.minute+1)}catch{throw Error('联机世界记录无效，停止以保护原文件')}
+    state.version=4
     upgrade=true
   }
   if(!valid(state))throw Error('联机世界记录无效，停止以保护原文件')
