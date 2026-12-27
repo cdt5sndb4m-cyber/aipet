@@ -3,21 +3,24 @@
   'use strict'
   const C=BayCity,E=BayWorld, $=id=>document.getElementById(id)
   const svg=(w,h,body)=>`<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">${body}</svg>`
-  function walker(p){
+  function walker(p,state){
+    if(state)return '<span class="clerk">'+BayMotion.draw(p,state)+'</span>'
     return '<span class="clerk">'+BayFaces.draw(p.look?p:{...p,look:BayFaces.defaults})+'</span>'
   }
-  function citizen(n){
+  function citizen(n,state){
     const i=Number(n.id.slice(3))
-    return walker({coat:i%4,look:{...BayFaces.defaults,shape:i%3,hair:(i+1)%4,skin:i%4,color:i*5%6,extra:i%4,eye:(i+1)%3}})
+    return walker({id:n.id,coat:i%4,look:{...BayFaces.defaults,shape:i%3,hair:(i+1)%4,skin:i%4,color:i*5%6,extra:i%4,eye:(i+1)%3}},state)
   }
   const frameWidths={claude:136,gemini:172,glm:176,gpt:148,grok:196,kimi:180,qwen:176,shen:184}
-  function sprite(p,mode,left=false){
-    if(p.picture)return '<span class="body-sprite"><img alt="" src="'+p.picture+'"></span>'
+  function sprite(p,mode,left=false,site=null){
+    const action=BayMotion.pose({mode,site},p.id)
+    if(action.action==='talk')action.left=left
     const name=p.model||p.id
     const pose=mode==='sleep'?'_sleep':mode==='eat'?'_eat':''
-    const img=mode==='walk'&&frameWidths[name]?`<span class="walking" style="--frame:${Math.round(frameWidths[name]*65/224)}px;background-image:url('${name}_px_walk.png')"></span>`:
+    const img=p.picture?'<img alt="" src="'+p.picture+'">':mode==='walk'&&frameWidths[name]?`<span class="walking" style="--frame:${Math.round(frameWidths[name]*65/224)}px;background-image:url('${name}_px_walk.png')"></span>`:
       `<img alt="" src="${name}_px${pose}.png">`
-    return `<span class="body-sprite" style="filter:hue-rotate(${p.tint||0}deg);transform:scaleX(${left?-1:1})">${img}</span>`
+    const stroll=mode==='walk'&&(p.picture||!frameWidths[name])
+    return `<span class="body-sprite${stroll?' stroll':''}" style="filter:hue-rotate(${p.tint||0}deg);transform:scaleX(${left?-1:1})">${img}${BayMotion.overlay(action)}</span>`
   }
   let z=0,x=0,y=0,lastId=null,dragged=false,pan=null
   const view=$('viewport'),town=$('town')
@@ -77,34 +80,43 @@
     if(!z||lastId!==selected)focus(target,true)
     else if(trip||a?.travel)focus(trip?me:target)
     lastId=selected
-    let out='',coords={},route=''
+    let out='',route=''
     if(trip||a?.travel){
       const path=trip?C.route(trip.from,trip.to):C.trip(s,a,a.place,a.travel.dest)
       route=svg(C.width,C.height,`<polyline points="${path.points.map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="#ffe78a" stroke-width="8" stroke-linecap="round" stroke-dasharray="11 11"/>`)
     }
-    const pos=(pt,standing)=>{
-      const n=coords[pt.id]||0
-      if(standing)coords[pt.id]=n+1
-      const dx=standing?[0,-42,42,-23,23][n%5]:0
-      return `left:${pt.x+dx}px;top:${pt.y+(standing?64+Math.floor(n/3)*38:0)}px`
-    }
-    if(s.player.look&&!trip)coords[me.id]=1
+    const tracks=[],minute=s.now,wall=E.real.wall(s)
+    const now=()=>minute+Math.max(0,Math.min(.99999,(Date.now()-wall)/60000))
+    const track=fn=>{tracks.push(fn);return 'data-route'}
+    const local=[]
+    if(s.player.look&&!trip)local.push({id:'player',site:me.id})
+    const residents=[]
     for(const id of [selected,...s.ids.filter(id=>id!==selected)].filter(Boolean)){
-      const actor=s.actors[id],p=s.roster[id],pt=C.position(s,actor)
-      const known=E.presence.known(s,id)
+      const actor=s.actors[id],pt=C.position(s,actor),known=E.presence.known(s,id)
       if(!known&&actor.place==='home'&&!actor.travel)continue
+      const st={...BayMotion.local(s,actor),id,site:pt.id}
+      residents.push({id,actor,pt,known,st})
+      local.push(st)
+    }
+    const workers=C.staff.map(n=>({n,st:{...C.status(n,minute,rain),id:n.id}})).filter(w=>w.st.mode!=='home')
+    const seats=BayMotion.slots([...local,...workers.map(w=>w.st)],new Map(),55)
+    const pos=(pt,id)=>{
+      const seat=seats.get(id)
+      return `left:${pt.x+(seat?.dx||0)}px;top:${pt.y+(seat?64+seat.dy:0)}px`
+    }
+    for(const {id,actor,pt,known,st} of residents){
+      const p=s.roster[id]
       const link=known?'data-person="'+id+'"':actor.travel?'data-action="outside"':'data-site="'+C.venues[actor.place]+'"'
-      out+=`<button class="pin resident" ${link} style="${pos(pt,!actor.travel)}" aria-pressed="${id===selected}">${sprite(p,actor.mode,pt.left)}<b>${known?p.name:'路人'}</b></button>`
+      out+=`<button class="pin resident" ${actor.travel?track(()=>C.position(s,actor,now())):''} ${link} style="${pos(pt,id)}" aria-pressed="${id===selected}">${sprite(p,st.mode,st.partner?id>st.partner:pt.left,pt.id)}<b>${known?p.name:'路人'}</b></button>`
     }
-    for(const n of C.staff){
-      const st=C.status(n,s.now,rain)
-      if(st.mode==='home')continue
+    for(const {n,st} of workers){
       const pt=st.point||C.sites[st.site]
-      out+=`<button class="pin worker" data-npc="${n.id}" style="${pos(pt,!st.point)}">${citizen(n)}<b>${n.name}</b></button>`
+      out+=`<button class="pin worker" ${st.point?track(()=>C.status(n,now(),rain).point):''} data-npc="${n.id}" style="${pos(pt,n.id)}">${citizen(n,st)}<b>${n.name}</b></button>`
     }
-    if(!trip)coords[me.id]=0
-    if(s.player.look)out+=`<button ${trip?'data-action="outside"':'data-site="'+s.player.site+'"'} class="pin walker ${trip?'traveling':''}" style="${pos(me,!trip)}">${walker(s.player)}<b>我${trip?' · 步行中':s.player.busy?.kind==='sketch'?' · 写生中':''}</b></button>`
+    const playerTrack=trip?()=>C.point(C.route(trip.from,trip.to),(now()-trip.since)/(trip.until-trip.since)):null
+    if(s.player.look)out+=`<button ${trip?'data-action="outside"':'data-site="'+s.player.site+'"'} ${trip?track(playerTrack):''} class="pin walker ${trip?'traveling':''}" style="${pos(me,'player')}">${walker({...s.player,id:"player"},E.presence.locate(s))}<b>我${trip?' · 步行中':s.player.busy?.kind==='sketch'?' · 写生中':''}</b></button>`
     $('pins').innerHTML=route+out
+    BayMotion.follow($('pins'),tracks)
     camera()
   }
   let lastW=0,lastH=0

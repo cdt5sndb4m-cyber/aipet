@@ -1,0 +1,92 @@
+/* SVG 关节坐标属于人偶自身，缩放镜头不会改变旋转中心。 */
+[data-motion]{pointer-events:none}
+[data-motion] .bay-head{transform-origin:50px 66px;animation:bay-look 3.6s ease-in-out infinite}
+[data-motion] .bay-eyes{transform-origin:50px 44px;animation:bay-blink 3.6s linear infinite}
+.bay-leg-a{transform-origin:40px 95px}
+.bay-leg-b{transform-origin:60px 95px}
+.bay-arm-a{transform-origin:34px 75px}
+.bay-arm-b{transform-origin:66px 75px}
+[data-motion=walk] .bay-body{animation:bay-step .45s ease-in-out infinite}
+[data-motion=walk] .bay-head{transform:translateX(4px) rotate(4deg);animation:none}
+[data-motion=walk] :is(.bay-leg-a,.bay-leg-b){animation:bay-stride .9s linear infinite}
+[data-motion=walk] :is(.bay-arm-a,.bay-arm-b){animation:bay-swing .9s ease-in-out infinite}
+[data-motion=walk] :is(.bay-leg-b,.bay-arm-b){animation-delay:calc(var(--beat) - 450ms)!important}
+[data-motion=eat] .bay-body{transform:translateY(5px)}
+[data-motion=eat] .bay-head{animation:bay-bite 3.6s ease-in-out infinite}
+[data-motion=eat] .bay-mouth{animation:bay-chew 3.6s linear infinite}
+.bay-mouth{transform-origin:50px 58px}
+.bay-spoon{transform-origin:57px 80px;animation:bay-feed 3.6s ease-in-out infinite}
+.bay-steam{animation:bay-steam 1.8s linear infinite}
+.bay-wave{transform-origin:76px 85px;animation:bay-wave 3.6s ease-in-out infinite}
+.bay-say{transform-origin:78px 26px;animation:bay-say 3.6s ease-out infinite}
+[data-motion=talk] .bay-head{animation:bay-nod 3.6s ease-in-out infinite}
+[data-motion=talk] .bay-mouth{animation:bay-speak 3.6s linear infinite}
+.bay-crate{transform-origin:50px 88px;animation:bay-lift 3.6s ease-in-out infinite}
+.bay-wok{transform-origin:28px 89px;animation:bay-flip 1.8s ease-in-out infinite}
+.bay-toss{transform-origin:63px 83px;animation:bay-toss 1.8s ease-in-out infinite}
+.bay-pot{transform-origin:24px 86px;animation:bay-pour 3.6s ease-in-out infinite}
+.bay-flow{transform-origin:62px 83px;animation:bay-flow 3.6s linear infinite}
+.bay-pencil{animation:bay-write 1.8s ease-in-out infinite}
+[data-motion] g{animation-delay:var(--beat)!important}
+@keyframes bay-look{0%,100%{transform:translateY(1px)}45%{transform:translateY(-1px) rotate(-3deg)}75%{transform:rotate(2deg)}}
+@keyframes bay-blink{0%,37%,42%,100%{transform:scaleY(1)}39%,40%{transform:scaleY(.08)}}
+@keyframes bay-step{50%{transform:translateY(-4px) rotate(1deg)}}
+@keyframes bay-stride{
+  0%,100%{transform:translateY(-6px) rotate(0)}
+  25%{transform:translateY(1px) rotate(-24deg)}
+  50%{transform:translateY(0) rotate(0)}
+  75%{transform:translateY(0) rotate(25deg)}
+}
+@keyframes bay-swing{25%{transform:rotate(46deg)}75%{transform:rotate(-37deg)}}
+@keyframes bay-bite{0%,100%{transform:rotate(6deg)}36%,48%{transform:translateY(2px) rotate(-2deg)}62%,80%{transform:translateY(-3px)}70%,88%{transform:translateY(0)}}
+@keyframes bay-feed{0%,12%,93%,100%{transform:translateY(2px)}24%{transform:translate(5px,-11px) rotate(12deg)}38%,48%{transform:translate(-6px,-19px) rotate(26deg)}63%,74%{transform:translate(13px,-8px) rotate(6deg)}}
+@keyframes bay-chew{0%,28%,52%,65%,80%,100%{transform:scale(0)}36%,48%{transform:scale(1)}60%,75%{transform:scale(.5,.35)}}
+@keyframes bay-steam{0%{transform:translate(0,0);opacity:0}25%{opacity:.86}100%{transform:translate(6px,-17px);opacity:0}}
+@keyframes bay-wave{0%,44%,100%{transform:rotate(53deg)}10%,28%{transform:rotate(-22deg)}18%,37%{transform:rotate(22deg)}}
+@keyframes bay-nod{0%,46%,100%{transform:translate(4px,0) rotate(4deg)}12%,30%{transform:translate(6px,-2px) rotate(-5deg)}64%,86%{transform:translate(5px,4px) rotate(8deg)}74%{transform:translate(4px,-1px)}}
+@keyframes bay-say{0%,49%,100%{transform:scale(0)}7%,36%{transform:scale(1)}21%{transform:translateY(2px) scale(.94)}}
+@keyframes bay-speak{0%,14%,26%,38%,48%,100%{transform:scaleY(0)}8%,19%,33%,43%{transform:scaleY(1)}}
+@keyframes bay-lift{0%,100%{transform:translate(-6px,9px) rotate(-8deg)}22%,44%{transform:translate(-1px,-7px)}60%,78%{transform:translate(8px,8px) rotate(6deg)}92%{transform:translateY(-4px)}}
+@keyframes bay-flip{0%,100%{transform:rotate(5deg)}20%{transform:rotate(13deg)}34%{transform:rotate(-15deg)}66%{transform:rotate(6deg)}}
+@keyframes bay-toss{0%,27%,73%,100%{transform:translateY(5px)}49%{transform:translate(3px,-27px) rotate(24deg)}}
+@keyframes bay-pour{0%,15%,85%,100%{transform:translateY(0) rotate(-6deg)}33%,66%{transform:translate(3px,-11px) rotate(17deg)}}
+@keyframes bay-flow{0%,31%,70%,100%{transform:scaleY(0)}37%,66%{transform:scaleY(1)}}
+@keyframes bay-write{0%,100%{transform:translate(-13px,-7px)}20%{transform:translate(-10px,-3px)}40%{transform:translate(-7px,-7px)}65%{transform:translate(-3px,-3px)}80%{transform:translate(3px,-10px)}}
+#pins [data-route]{transition:none}
+.body-sprite{position:relative}
+.body-sprite>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.body-sprite:has([data-motion])>img{animation:bay-breathe 1.8s ease-in-out infinite;transform-origin:center bottom}
+@keyframes bay-breathe{50%{transform:scaleY(.97)}}
+@media(prefers-reduced-motion:no-preference){
+  .body-sprite.stroll>img{animation:bay-step .45s ease-in-out infinite}
+}
+.room .present{padding:5px 8px 0;gap:1px;scrollbar-width:thin}
+.room .present :is(button,div){display:grid;justify-items:center;flex:none}
+.room .present .clerk{width:clamp(65px,20vw,96px);height:auto;aspect-ratio:100/122}
+.clerk svg,#districtMap svg:has(>[data-motion]){overflow:visible}
+.present .clerk svg{filter:drop-shadow(0 2px 1px #4c233966)}
+/* 来回搬货时整个点击区域、影子和名字随脚步移动。多人同处时缩短步幅。 */
+.room .present .bay-hauler{--reach:7px;animation:bay-aisle 10.8s linear infinite var(--beat)}
+.room .present .bay-hauler:only-child{--reach:clamp(26px,9vw,58px)}
+.room .present [data-motion=lift] :is(.bay-leg-a,.bay-leg-b){animation:bay-haul 10.8s ease-in-out infinite}
+.room .present [data-motion=lift] .bay-leg-a{--stride:33deg;--toe:-4px;--heel:0}
+.room .present [data-motion=lift] .bay-leg-b{--stride:-33deg;--toe:0;--heel:-4px}
+@keyframes bay-aisle{
+  0%,34%,100%{transform:translateX(calc(-1 * var(--reach)))}
+  42%,92%{transform:translateY(-3px)}
+  50%,84%{transform:translateX(var(--reach))}
+}
+@keyframes bay-haul{
+  0%,34%,42%,50%,84%,92%,100%{transform:none}
+  36%,44%,86%,94%{transform:translateY(var(--toe)) rotate(var(--stride))}
+  40%,48%,90%,98%{transform:translateY(var(--heel)) rotate(calc(-1 * var(--stride)))}
+}
+.present b{white-space:nowrap;color:#503443}
+#atDoor summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0}
+@media(prefers-reduced-motion:reduce){
+  [data-motion],[data-motion] g,.bay-hauler,.body-sprite:has([data-motion])>img{animation:none!important}
+  [data-motion=walk] .bay-leg-a{transform:rotate(25deg)}
+  [data-motion=walk] .bay-leg-b{transform:rotate(-25deg)}
+  .bay-flow{opacity:0}
+  .bay-spoon{transform:translate(-2px,-10px)}
+}

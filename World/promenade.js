@@ -67,7 +67,14 @@
       select.value=site;all=true;focusId=null;draw(last)
       if(matchMedia('(max-width:784px)').matches)map.scrollIntoView({block:'center'})
     })
-    function scene(r,path){
+    let received=0
+    function scene(r,path,guests){
+      const tracks=[]
+      // 两次快照之间只平滑位置。断线不继续推演，抵达与业务状态始终等下一次服务端确认。
+      const track=position=>{
+        tracks.push(()=>position(r.now+Math.min(4000,performance.now()-received)))
+        return 'data-route'
+      }
       const target=r.members.find(m=>m.id===focusId)||here
       const p=D.point(target,r.now)
       const x=clamp(p.x-475,0,C.width-950),y=clamp(p.y-297,0,C.height-494)
@@ -81,23 +88,28 @@
       let ink=route?`<polyline points="${route}" stroke="#fef6c4" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
         <polyline points="${route}" stroke="#d46334" stroke-width="6" stroke-dasharray="10 12" fill="none"/>`:''
       const counts=new Map()
-      const visitors=[here,...r.members.filter(m=>m.id!==here.id)]
+      const visitors=[guests.find(m=>m.id===here.id),...guests.filter(m=>m.id!==here.id)]
       for(const m of visitors){
         const q=D.point(m,r.now),key=m.site||[Math.round(q.x/50),Math.round(q.y/50)].join('/')
         const n=counts.get(key)||0
         counts.set(key,n+1)
         const me=m.id===here.id,fill=me?'#b9492c':m.role==='agent'?'#34587c':'#195b51'
-        if(n>2)continue
-        const offset=[0,64,-64][n]
+        if(n>2&&!m.trip)continue
+        const offset=[0,64,-64][n%3]
+        const position=at=>{
+          const pt=D.point(m,at)
+          return {...pt,x:pt.x+offset,y:pt.y+12}
+        }
         const label=me?'我':m.name.length>5?m.name.slice(0,4)+'…':m.name
         const width=Math.max(48,label.length*19+18)
-        ink+=`<g transform="translate(${q.x+offset} ${q.y+(m.trip?12:65)})">
+        ink+=`<g ${m.trip?track(position):''} transform="translate(${q.x+offset} ${q.y+(m.trip?12:65)})">
           <ellipse cx="0" cy="0" rx="22" ry="7" fill="#152a394d"/>
-          ${face(m).replace('<svg ','<svg x="-37" y="-89" width="74" height="90" ')}
+          ${BayMotion.draw(m,m).replace('<svg ','<svg x="-37" y="-89" width="74" height="90" ')}
           <rect x="${-width/2}" y="1" width="${width}" height="27" rx="10" fill="${fill}"/>
           <text x="0" y="21" fill="white" font-weight="bold" font-size="19" text-anchor="middle">${label}</text></g>`
       }
-      layer.innerHTML=ink+BayCommons.markers(r.town,r.now,counts)
+      layer.innerHTML=ink+BayCommons.markers(r.town,r.now,counts,track)
+      BayMotion.follow(layer,tracks)
     }
     function draw(r){
       if(!r)return
@@ -105,6 +117,7 @@
       const me=r.members.find(m=>m.id===r.self)
       if(!me)throw Error('在线角色不存在')
       if(me.site!==here?.site){focusId=null;$('publicText').value=''}
+      if(last!==r)received=performance.now()
       last=r;here=me
       commons(r.town,me)
       const walking=!!me.trip,site=me.site
@@ -129,13 +142,19 @@
       $('pose').textContent=mine?'合影等候中 · '+clock(r.pose.until)+' 截止':owner?'和'+owner.name+'合影':'邀请合影'
       $('visitors').innerHTML=r.members.map((m,i)=>`<button type="button" data-visitor="${i}" title="定位${m.name}">
         ${face(m)}<b>${m.name}</b><small>${m.id===me.id?'我':m.role==='agent'?'智能体':'玩家'} · ${m.trip?'路上':m.site===site?'身边':spot(m.site)}</small></button>`).join('')
-      scene(r,path.route)
+      const guests=r.members.map(m=>{
+        const spoke=m.site&&m.site===me.site&&r.events.some(e=>e.by===m.id&&e.kind==='say'&&e.at<=r.now&&r.now-e.at<7000)
+        return {...m,mode:spoke?'talk':'idle',partner:null}
+      })
+      BayCommons.closeup(r,me,guests)
+      scene(r,path.route,guests)
     }
     return draw
   }
   const html=`<div id="district">
     <div class="detail"><strong id="myStreet"></strong><button type="button" id="districtView">查看全镇</button></div>
     <div id="districtMap"></div>
+    <details id="atDoor" open><summary>近看</summary><div id="doorStage" class="room"></div></details>
     <div id="chooseRoad"><label>目的地<select id="destination"></select></label>
     <div class="actions"><button type="button" id="walkAlone">独自出发</button><button class="primary" type="button" id="inviteWalk">出发并邀请同行</button></div></div>
     <small id="eta"></small><div id="companions"></div>
