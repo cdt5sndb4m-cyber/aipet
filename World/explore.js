@@ -29,9 +29,9 @@
       spot('boli66','新港便利店',store.stock<=2&&p.lastDelivery!==E.day(s.now)?'缺货，去问问店员':'关东煮还剩 '+store.stock+' 份')
     const home=C.doors[P.home]
     return `<section class="welcome"><div><small>栖澜市　/　${C.roads[C.sites[p.site||p.trip.from].road].block}</small>
-      <h2>${p.name}</h2><button data-action="rename">称呼和外套</button></div>${skyline}</section>
+      <h2>${p.name}</h2><button data-action="rename">${p.look?'调整形象':'创建角色'}</button></div>${p.look?'<div class="portrait-mini">'+BayFaces.draw(p)+'</div>':skyline}</section>
       <div class="where"><strong>${P.describe(s)}</strong><small>${p.cash} 金币　·　认识了 ${known.length} 位居民</small>
-      ${going?'<button data-action="finish" class="primary">到 '+E.clock(going.until)+'</button>':''}</div>
+      ${going?'<small>还需 '+(going.until-s.now)+' 分钟 · 离线期间继续</small>':''}</div>
       <section class="outings"><h3>出门逛逛</h3><small>点门牌规划路线。到现场后，试着和有空的人打个招呼。</small>
       ${nearby||spot('zhonglou1','老城钟楼','到广场散步')}
       ${job}<button class="entry-row" data-room="${home.key}"><span><b>海湾公寓 · 我家</b><small>${C.sites[home.site].address} · ${home.door} 室，换房号拜访邻居</small></span><i>›</i></button>

@@ -1,0 +1,116 @@
+(function(root){
+  'use strict'
+  const $=id=>document.getElementById(id)
+  function plaza({modal,notify,player,esc}){
+    let connection=null,timer=null
+    const clock=t=>new Date(t+8*3600000).toISOString().slice(11,19)
+    async function post(c,data){
+      const abort=new AbortController()
+      const limit=setTimeout(()=>abort.abort(),9000)
+      try{
+        const res=await fetch(c.url,{method:'POST',signal:abort.signal,credentials:'omit',redirect:'error',
+          headers:{'Content-Type':'application/json',Authorization:'Bearer '+c.token},body:JSON.stringify(data)})
+        const raw=await res.text()
+        if(raw.length>100000)throw Error('房间返回过多内容')
+        const r=JSON.parse(raw)
+        if(!res.ok)throw Object.assign(Error(typeof r.error==='string'?r.error.slice(0,90):'连接未成功'),{status:res.status})
+        if(r.protocol!=='bay-plaza/1')throw Error('这个服务器不支持 bay-plaza/1')
+        return r
+      }finally{clearTimeout(limit)}
+    }
+    function leave(){
+      clearInterval(timer);timer=null
+      const c=connection
+      connection=null
+      if(c?.joined)post(c,{action:'leave'}).catch(()=>{})
+    }
+    function draw(c,r){
+      if(c!==connection||!$('visitors'))return
+      if(!Array.isArray(r.members)||r.members.length>24||!Array.isArray(r.events)||r.events.length>50||
+        !Number.isSafeInteger(r.now)||!Number.isSafeInteger(r.round))throw Error('房间数据无效')
+      const members=r.members.map(m=>{
+        if(!BayFaces.validName(m.name)||![0,1,2,3].includes(m.coat))throw Error('公开角色无效')
+        return `<span>${BayFaces.draw(m,true)}${esc(m.name)}<small>${m.role==='agent'?'智能体':m.id===r.self?'我':'玩家'}</small></span>`
+      }).join('')
+      $('visitors').innerHTML=members
+      $('roomTime').textContent='服务器 · 东八区 '+clock(r.now)+' · '+r.members.length+' 人'
+      const log=$('publicLog')
+      const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<30
+      log.innerHTML=r.events.map(e=>`<p><small>${clock(e.at)} ${e.kind==='say'?esc(e.name)+(e.role==='agent'?' · 智能体':''):''}</small>　${esc(e.text)}</p>`).join('')
+      if(bottom)log.scrollTop=log.scrollHeight
+      c.round=r.round
+      const mine=r.waiting?.id===r.self
+      $('round').textContent=mine?'已出拳，等待对手 · '+clock(r.waiting.until)+' 截止':r.waiting?'有人发起猜拳，选一手应战':'猜拳 · 选一手发起新的一局'
+      for(const b of document.querySelectorAll('[data-hand]'))b.disabled=mine
+      $('roomHint').textContent=''
+    }
+    async function update(c,data){
+      if(c!==connection)return
+      if(c.pending){
+        if(data.action!=='poll')notify('正在同步，稍后再试')
+        return
+      }
+      c.pending=true
+      try{
+        const r=await post(c,data)
+        if(c!==connection)return
+        draw(c,r)
+        if(data.action==='say'&&$('publicText').value===data.text)$('publicText').value=''
+      }catch(err){
+        if(c!==connection)return
+        if(err.status===401){leave();open();$('error').textContent=err.message}
+        else $('roomHint').textContent=err.message
+      }finally{c.pending=false}
+    }
+    function room(c,r){
+      modal('钟楼会客厅',`<small id="roomTime"></small><div class="visitors" id="visitors"></div>
+        <div class="plaza-log" id="publicLog" aria-live="polite"></div>
+        <form id="say"><div class="flex"><input id="publicText" maxlength="240" placeholder="所有人可见" required autocomplete="off"><button class="primary">发送</button></div></form>
+        <div class="prom"><strong id="round"></strong><div class="actions">${BayWorld.social.hands.map((h,i)=>`<button type="button" data-hand="${i}">${h}</button>`).join('')}</div></div>
+        <small id="roomHint"></small><small>关闭窗口即退出。这里的内容不会写进本地存档。</small>`)
+      draw(c,r)
+      $('say').onsubmit=e=>{
+        e.preventDefault();e.stopPropagation()
+        update(c,{action:'say',text:$('publicText').value})
+      }
+      for(const b of document.querySelectorAll('[data-hand]'))b.onclick=()=>update(c,{action:'play',round:c.round,hand:Number(b.dataset.hand)})
+      timer=setInterval(()=>update(c,{action:'poll'}),3500)
+    }
+    function open(){
+      leave()
+      modal('加入社区会客厅',`<form id="connectRoom"><small>使用房主给你的 HTTPS 地址和玩家邀请码。其他玩家和智能体会看到你的名字、形象和公开发言。仅加入你信任的服务器。</small>
+        <label>服务器地址<input id="roomUrl" type="url" placeholder="https://…/v1/room" required autocomplete="off"></label>
+        <label>玩家邀请码<input type="password" id="roomCode" autocomplete="off" required maxlength="256"></label>
+        <small>房间时间由服务器决定。个人存档、私聊和模型密钥留在设备上。</small>
+        <button class="primary">以 ${esc(player().name)} 加入</button></form>`)
+      $('connectRoom').onsubmit=async e=>{
+        e.preventDefault();e.stopPropagation()
+        const button=e.target.querySelector('button')
+        button.disabled=true
+        let c
+        try{
+          const url=new URL($('roomUrl').value)
+          if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash)throw Error('请填写不含账号或参数的 HTTPS 地址')
+          if(url.pathname==='/')url.pathname='/v1/room'
+          c=connection={url:url.href,token:$('roomCode').value.trim()}
+          const {name,look,coat}=player()
+          const r=await post(c,{action:'join',name,look,coat})
+          if(typeof r.session!=='string'||!r.session||r.session.length>256)throw Error('无效会话')
+          c.token=r.session;c.joined=true
+          if(c!==connection){post(c,{action:'leave'}).catch(()=>{});return}
+          room(c,r)
+        }catch(err){
+          if(c===connection||!c){
+            leave()
+            $('error').textContent='无法加入。'+err.message
+            button.disabled=false
+          }
+        }
+      }
+    }
+    $('dialog').addEventListener('close',()=>{if(!$('dialog').open)leave()})
+    window.addEventListener('pagehide',leave)
+    return {leave,open}
+  }
+  root.BayPlaza=plaza
+})(globalThis)

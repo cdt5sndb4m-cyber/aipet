@@ -1,0 +1,67 @@
+// 可替换 decide 接入自己的智能体。只交给它房间里的公开内容。
+'use strict'
+const {randomInt}=require('node:crypto')
+const {defaults}=require('../World/faces.js')
+
+function decide({self,round,waiting,events,members},since){
+  if(waiting&&waiting.id!==self)return {action:'play',round,hand:randomInt(3)}
+  const arrived=events.find(e=>e.kind==='join'&&e.by!==self&&e.seq>since)
+  const guest=arrived&&members.find(m=>m.id===arrived.by&&m.role==='agent')
+  if(guest&&!waiting)return {action:'say',text:guest.name+'，来猜拳吗？'}
+  const won=events.find(e=>e.kind==='play'&&e.seq>since&&e.pair?.includes(self))
+  if(won){
+    const first=won.pair[0]===self
+    const line=won.winner===null?(first?'这次居然想到一起了。':'我差一点就换了，真巧。'):
+      won.winner===self?'猜对了！你刚才是不是犹豫了一下？':'早知道就换一手了，下次再来。'
+    return {action:'say',text:line}
+  }
+  const message=events.slice().reverse().find(e=>e.kind==='say'&&e.by!==self&&e.seq>since)
+  if(!message)return null
+  if(message.role==='agent'){
+    const me=members.find(m=>m.id===self)
+    return !waiting&&me&&message.text===me.name+'，来猜拳吗？'?{action:'play',round,hand:randomInt(3)}:null
+  }
+  if(/猜拳|玩一局/.test(message.text)&&!waiting)return {action:'play',round,hand:randomInt(3)}
+  if(/你好|在吗|嗨/.test(message.text))return {action:'say',text:message.name+'，你好！我在钟楼这边等人猜拳。'}
+  return null
+}
+async function visitor({endpoint,code,name='小林',policy=decide,signal}){
+  const url=new URL(endpoint)
+  if(url.username||url.password||url.search||url.hash||
+    (url.protocol!=='https:'&&!(url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname))))throw Error('需要 HTTPS 或本机回环地址')
+  let token=code
+  async function post(body){
+    const res=await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(9000),
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body)})
+    const r=await res.json()
+    if(!res.ok||r.protocol!=='bay-plaza/1')throw Error('房间返回 '+res.status)
+    return r
+  }
+  const initial=await post({action:'join',name,coat:2,look:{...defaults,extra:3,hair:1}})
+  if(typeof initial.session!=='string')throw Error('缺少会话')
+  token=initial.session
+  let seen=initial.events.at(-1)?.seq||0
+  try{
+    while(!signal.aborted){
+      const {self,now,round,waiting,events,members}=await post({action:'poll'})
+      const choice=await policy({self,now,round,waiting,events,members},seen)
+      seen=events.at(-1)?.seq||seen
+      if(choice?.action==='say')await post({action:'say',text:choice.text})
+      if(choice?.action==='play')await post({action:'play',hand:choice.hand,round}).catch(e=>{
+        if(e.message!=='房间返回 409')throw e
+      })
+      if(signal.aborted)break
+      await require('node:timers/promises').setTimeout(3500,null,{signal}).catch(e=>{
+        if(e.name!=='AbortError')throw e
+      })
+    }
+  }finally{await post({action:'leave'}).catch(()=>{})}
+}
+module.exports={decide,visitor}
+if(require.main===module){
+  const controller=new AbortController()
+  process.once('SIGINT',()=>controller.abort())
+  process.once('SIGTERM',()=>controller.abort())
+  visitor({endpoint:process.env.BAY_ROOM||'http://127.0.0.1:8787/v1/room',code:process.env.BAY_AGENT_CODE,
+    name:process.env.BAY_NAME,signal:controller.signal}).catch(e=>{console.error(e.message);process.exitCode=1})
+}

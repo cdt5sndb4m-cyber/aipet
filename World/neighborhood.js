@@ -79,6 +79,7 @@
     return svg(w,h,g)
   }
   function walker(p){
+    if(p.look)return '<span class="clerk">'+BayFaces.draw(p)+'</span>'
     const jacket=['#d96140','#338778','#5365aa','#a45584'][p.coat]
     return `<span class="clerk">${svg(46,66,
       rect(10,46,9,19,ink,3)+rect(27,46,9,19,ink,3)+rect(2,28,42,24,jacket,6)+
@@ -144,7 +145,7 @@
     const me=E.presence.locate(s).point,trip=s.player.trip
     const target=a?C.position(s,a):me
     if(!z||lastId!==selected)focus(target,true)
-    else if(trip||a?.travel && $('pace').getAttribute('aria-pressed')==='true')focus(trip?me:target)
+    else if(trip||a?.travel)focus(trip?me:target)
     lastId=selected
     let out='',coords={},route=''
     if(trip||a?.travel){
@@ -170,7 +171,7 @@
       const pt=st.point||C.sites[st.site]
       out+=`<button class="pin worker" data-npc="${n.id}" style="${pos(pt,!st.point)}">${citizen(n)}<b>${n.name}</b></button>`
     }
-    out+=`<button ${trip?'data-action="outside"':'data-site="'+s.player.site+'"'} class="pin walker ${trip?'traveling':''}" style="${pos(me,!trip)}">${walker(s.player)}<b>我${trip?' · 步行中':s.player.busy?.kind==='sketch'?' · 写生中':''}</b></button>`
+    if(s.player.look)out+=`<button ${trip?'data-action="outside"':'data-site="'+s.player.site+'"'} class="pin walker ${trip?'traveling':''}" style="${pos(me,!trip)}">${walker(s.player)}<b>我${trip?' · 步行中':s.player.busy?.kind==='sketch'?' · 写生中':''}</b></button>`
     $('pins').innerHTML=route+out
     camera()
   }

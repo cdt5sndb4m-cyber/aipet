@@ -4,6 +4,7 @@
   const api=node?require('./engine.js'):root.BayWorld
   const base=node?require('./catalog.js'):root.BayCatalog
   const C=api.city, P=api.presence
+  const faces=node?require('./faces.js'):root.BayFaces
   const {places,shops}=node?require('./catalog.js'):root.BayCatalog
   const {clock,day,stamp,location,needs,weather,advance,log,message,buy,set,DAY}=api
   const redacted='（旧备忘已移除）'
@@ -57,6 +58,12 @@
   }
   function reply(s,a,text) {
     const f=context(s,a.id)
+    if(s.timeline&&/猜拳|和谁玩|谁赢|玩了什么/.test(text)){
+      const game=a.memory.slice().reverse().find(e=>e.kind==='play')
+      if(!game)return '最近还没碰上一起玩的人。'
+      const me=game.who.indexOf(a.id),other=s.roster[game.who[1-me]].name
+      return '我和'+other+'在'+places[game.place].name+'猜拳。我出'+api.social.hands[game.hands[me]]+'，'+(game.winner===a.id?'我赢了！':game.winner?other+'赢了。':'打了个平手。')
+    }
     if(/速写|我画|初次见|怎么认识|第一次见/.test(text)){
       const page=s.player.pages.find(x=>x.who.includes(a.id))
       const met=s.player.contacts[a.id]
@@ -201,10 +208,12 @@
   function apply(s,c,legacy) {
     if(c.type==='sketch')return api.sketches.start(s,c.site)
     if(c.type==='publish')return api.sketches.submit(s)
-    if(c.type==='name'){
+    if(c.type==='avatar'||c.type==='name'){
+      if(c.type==='avatar')c.look=faces.validate(c.look)
       if(typeof c.name!=='string'||!/^[\p{L}\p{N}·]{1,10}$/u.test(c.name))throw Error('请用 1 到 10 个汉字、字母或数字取名')
       if(s.ids.some(id=>s.roster[id].name===c.name)||C.staff.some(n=>n.name===c.name))throw Error('镇上已经有人用这个名字了')
       if(![0,1,2,3].includes(c.coat))throw Error('请选择外套')
+      if(c.type==='avatar')s.player.look={...c.look}
       s.player.coat=c.coat
       s.player.name=c.name
       return '大家会叫你'+c.name
@@ -295,14 +304,21 @@
   // 只接受有限的玩家输入。跨端导入时由相同版本的规则重算，存档不能直接写余额或事件。
   function record(s,input,legacy=false) {
     if (!input || typeof input.type!=='string') throw Error('角色或操作无效')
-    const town=['sketch','publish','name','depart','go','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
+    if(s.timeline){
+      if(['name','go','clock'].includes(input.type))throw Error('实时小镇不支持这项操作')
+      if(!s.player.look&&input.type!=='avatar')throw Error('请先创建你的角色')
+    }else if(input.type==='avatar')throw Error('此存档尚未切换到实时模式')
+    const town=['avatar','sketch','publish','name','depart','go','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
     if(!town && !s.ids.includes(input.id)) throw Error('角色或操作无效')
     const c={time:s.now,id:town?'player':input.id,type:input.type}
     if(c.type==='moveIn'){
       c.id='guest'+(s.ids.length-base.ids.length+1)
       for(const field of ['name','model','tint','job','template','home','bio'])c[field]=input[field]
       if(input.picture!==undefined)c.picture=input.picture
-    }else if(c.type==='name'){c.name=input.name;c.coat=input.coat??s.player.coat}
+    }else if(c.type==='name'||c.type==='avatar'){
+      c.name=input.name;c.coat=input.coat??s.player.coat
+      if(c.type==='avatar')c.look=input.look
+    }
     else if(town&&c.type!=='publish')c.site=input.site
     if (privateTypes.includes(c.type)) {
       if (typeof input.text!=='string' || input.text.length>(c.type==='note'?200:1500)) throw Error('文字过长')
@@ -327,9 +343,17 @@
     s.commands.push(c)
     return result
   }
-  const command=(s,input)=>record(s,input)
+  api.real=(node?require('./time.js'):root.createBayTime)(api,advance)
+  api.advance=(s,until)=>{
+    if(s.timeline)throw Error('实时小镇不支持调节时间')
+    return advance(s,until)
+  }
+  const command=(s,input)=>{
+    if(s.timeline)api.real.sync(s)
+    return record(s,input)
+  }
   Object.assign(api,{context,reply,command,counter,upcoming,availability,slots,safePlace,lessonConflict,lessonMinutes})
   api.agents=(node?require('./agents.js'):root.createBayAgents)(api,base)
-  Object.assign(api,(node?require('./archive.js'):root.createBayArchive)(api,record,privateTypes))
+  Object.assign(api,(node?require('./archive.js'):root.createBayArchive)(api,record,privateTypes,advance))
   if (node) module.exports=api
 })(globalThis)

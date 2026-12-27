@@ -130,168 +130,107 @@ internal sealed class TownWindow : Form
                     testCompanion.UpdateCharacter("glm", "测试");
                     if (testCompanion.BackgroundImage is null) throw new Exception("Missing pet sprite");
                     await Task.Delay(480);
-                    using (var pic = File.Create("bay-desktop.png"))
+                    using (var pic = File.Create("bay-creator.png"))
                         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, pic);
-                    var townCheck = await core.ExecuteScriptAsync("""
-                      (() => {
-                        const click = q => document.querySelector(q).click()
-                        try {
-                          const save=localStorage.getItem('aipet.bay.v1')
-                          window.sample=save
-                          click('#directory')
-                          click('#roadIndex [data-site="boli66"]')
-                          click('[data-go]')
-                          click('[data-job="acceptJob"]')
-                          click('#dialog [data-site="xingang70"]')
-                          click('[data-go]')
-                          click('[data-job="collect"]')
-                          click('#dialog [data-site="boli66"]')
-                          click('[data-go]')
-                          click('[data-job="deliver"]')
-                          click('[data-buy="boli66"]')
-                          if(!document.getElementById('dialog').textContent.includes('余 2 份')) throw Error('delivery')
-                          click('#dialog [data-action="close"]')
-                          click('[data-action="newcomer"]')
-                          document.getElementById('fullName').value='小禾'
-                          document.getElementById('homeKey').value='boli88_2105'
-                          document.getElementById('tint').value='180'
-                          const canvas=document.createElement('canvas')
-                          canvas.width=128;canvas.height=144
-                          canvas.getContext('2d').fillStyle='#3d6964'
-                          canvas.getContext('2d').fillRect(4,6,118,122)
-                          canvas.toBlob(blob=>{
-                            const dt=new DataTransfer()
-                            dt.items.add(new File([blob],'sample.png',{type:'image/png'}))
-                            const field=document.getElementById('portrait')
-                            field.files=dt.files
-                            field.dispatchEvent(new Event('change'))
-                          })
-                          return 'ok'
-                        } catch(e) { return e.stack || String(e) }
-                      })()
-                      """);
-                    if(townCheck!="\"ok\"") throw new Exception(townCheck);
-                    for(int i=0;i<40;i++){
-                        if(await core.ExecuteScriptAsync("!!document.getElementById('portrait')?.dataset.url")=="true") break;
-                        await Task.Delay(100);
-                    }
-                    townCheck = await core.ExecuteScriptAsync("""
-                      (() => {
-                        const click = q => document.querySelector(q).click()
-                        try {
-                          click('#settle .primary')
-                          if(document.querySelector('[data-person="guest1"]')||!document.querySelector('[data-go="boli88"]')) throw Error('guest should be a stranger')
-                          click('[data-go="boli88"]')
-                          if(!document.querySelector('#door').value.endsWith('2105')) throw Error('wrong door')
-                          const game=BayWorld.load(localStorage.getItem('aipet.bay.v1')).state
-                          if(game.ids.length!==10 || game.player.cash!==61 || !game.roster.guest1.picture) throw Error('replay')
-                          return 'ok'
-                        } catch(e) { return e.stack || String(e) }
-                      })()
-                      """);
-                    if(townCheck!="\"ok\"") throw new Exception(townCheck);
-                    await Task.Delay(300);
-                    using(var pic=File.Create("bay-house.png"))
-                        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,pic);
-                    await core.ExecuteScriptAsync("bayImport(window.sample);document.querySelector('#accept').click()");
                     var result = await core.ExecuteScriptAsync("""
                       (() => {
-                        const click = q => document.querySelector(q).click()
+                        const $ = q => document.querySelector(q)
+                        const click=q=>$(q).click()
+                        const read=()=>BayWorld.load(localStorage.getItem('aipet.bay.v1')).state
                         try {
-                          if(document.querySelector('[data-person]') || document.querySelectorAll('.front').length!==41) throw Error('map')
-                          click('[data-action="rename"]')
-                          document.querySelector('#nick').value='远舟'
-                          click('#rename .primary')
-                          click('#panel [data-site="zhonglou1"]')
-                          if(document.querySelector('[data-meet]')) throw Error('remote greeting')
-                          click('#dialog [data-depart]')
-                          if(!document.querySelector('.traveling')) throw Error('walking')
-                          click('#jump')
-                          click('#panel [data-site="zhonglou1"]')
-                          click('#dialog [data-sketch="zhonglou1"]')
-                          click('#panel [data-action="finish"]')
-                          click('#panel [data-action="sketchbook"]')
-                          click('#dialog [data-site="zhonglou1"]')
-                          click('#dialog [data-meet="kimi"]')
-                          if(document.querySelectorAll('#people [data-person]').length!==1) throw Error('contact')
-                          click('[data-tab="week"]')
-                          click('[data-route="1"]')
-                          click('[data-choose="1"]')
-                          if(!document.querySelector('.project').textContent.includes('窗边的月历')) throw Error('project')
-                          click('[data-tab="life"]')
-                          click('[data-action="coach"]')
-                          click('[data-action="beginLesson"]')
-                          if(!document.getElementById('panel').textContent.includes('一起练过了')) throw Error('lesson')
-                          click('[data-tab="chat"]')
-                          click('[data-action="model"]')
-                          document.querySelector('#endpoint').value='https://example.invalid/agent'
-                          click('#model .primary')
-                          // 隔离档用内存回包验证真实表单和提议。没有外部请求。
-                          const send=window.fetch
-                          window.fetch=async (_,init)=>{
-                            window.fetch=send
-                            const {protocol,actorId,requestId,offers}=JSON.parse(init.body)
-                            const proposal=offers.find(o=>o.place==='store'&&o.minute===1410)
-                            return {ok:true,json:async()=>({protocol,actorId,requestId,text:'晚上一起去便利店吗？',proposal})}
-                          }
-                          document.querySelector('#draft').value='今晚有什么安排？'
-                          click('#compose button')
-                          return 'ok'
-                        } catch(e) { return e.stack || String(e) }
-                      })()
-                      """);
-                    if (result != "\"ok\"") throw new Exception(result);
-                    for (int i=0;i<20;i++){
-                        if(await core.ExecuteScriptAsync("!!document.querySelector('[data-action=proposal]')")=="true") break;
-                        await Task.Delay(90);
-                    }
-                    result = await core.ExecuteScriptAsync("""
-                      (() => {
-                        const click = q => document.querySelector(q).click()
-                        try {
-                          const before=BayWorld.load(localStorage.getItem('aipet.bay.v1')).state
-                          if(before.actors.kimi.date)throw Error('agent booked without consent')
-                          click('[data-action="proposal"]')
-                          if(document.getElementById('when').value!=='1410'||document.getElementById('where').value!=='store')throw Error('proposal')
-                          click('#invite .primary')
-                          click('#jump')
-                          if(BayWorld.load(localStorage.getItem('aipet.bay.v1')).state.now!==1410)throw Error('rendezvous')
-                          click('[data-action="attend"]')
-                          click('#jump')
-                          click('[data-action="share"]')
-                          click('[data-tab="chat"]')
-                          if (!document.querySelector('#messages').textContent.includes('多做了一份')) throw Error('follow-up')
-                          const save = localStorage.getItem('aipet.bay.v1')
-                          const world=BayWorld.load(save).state
-                          if (world.actors.kimi.kept !== 1 || world.player.name!=='远舟' || world.player.busy?.kind!=='share' ||
-                            world.player.pages[0]?.who[0]!=='kimi' || world.player.room!==BayCity.homes.kimi) throw Error('persistence')
+                          if(!$('#avatar') || $('[data-step],#pace,#jump,[data-go]')) throw Error('creation or live time')
+                          click('#shuffle')
+                          $('#nick').value='远舟'
+                          for(const [k,n] of Object.entries({...BayFaces.defaults,hair:2,color:1,extra:1,coat:1}))
+                            $('#avatar').elements.namedItem(k).value=String(n)
+                          $('#nick').dispatchEvent(new Event('input',{bubbles:true}))
+                          if(!$('#facePreview svg')) throw Error('face preview')
+                          click('#avatar .primary')
+                          const game=read()
+                          if(game.player.look?.hair!==2 || game.player.coat!==1 || game.player.name!=='远舟')throw Error('avatar')
+                          if(!$('.walker svg')||!$('.portrait-mini svg')||!$('#sync').textContent.includes('东八区'))throw Error('player')
+                          if(Math.abs(Date.now()-BayWorld.real.wall(game))>61000) throw Error('UTC+8')
+                          click('[data-action="gather"]')
+                          if(!$('#dialog').textContent.includes('公共场所'))throw Error('gather')
+                          click('#dialog [data-action="close"]')
+                          click('[data-action="newcomer"]')
+                          $('#fullName').value='小禾'
+                          $('#homeKey').value='boli88_2105'
+                          click('#settle .primary')
+                          if(read().ids.length!==10||read().player.contacts.guest1)throw Error('resident')
+                          click('#dialog [data-action="close"]')
+                          const save=localStorage.getItem('aipet.bay.v1')
                           window.bayImport(save)
                           click('#accept')
-                          click('[data-tab="market"]')
-                          if (!document.getElementById('panel').textContent.includes('新港便利店')) throw Error('shop')
-                          click('[data-person="kimi"]')
+                          if(read().player.look.extra!==1||read().ids.length!==10)throw Error('migration')
                           return 'ok'
-                        } catch (e) { return String(e) }
+                        }catch(e){return e.stack || String(e)}
                       })()
                       """);
-                    if (result != "\"ok\"") throw new Exception(result);
-                    ClientSize = new Size(400, 850);
-                    // 等文件恢复提示自动消失，截图不会挡住角色和周记。
+                    if (result!="\"ok\"") throw new Exception(result);
                     await Task.Delay(3500);
-                    using (var pic = File.Create("bay-compact.png"))
+                    using (var pic = File.Create("bay-desktop.png"))
                         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, pic);
-                    ClientSize = new Size(1200, 920);
-                    var journal = await core.ExecuteScriptAsync("""
+                    result = await core.ExecuteScriptAsync("""
                       (() => {
-                        for(let i=0;i<3;i++) document.querySelector('#jump').click()
-                        document.querySelector('[data-tab="week"]').click()
-                        document.querySelector('[data-day="1"]').click()
-                        return document.querySelector('.album')?.textContent.includes('窗边的月历')
+                        const $=q=>document.querySelector(q)
+                        const click=q=>$(q).click()
+                        try{
+                          click('[data-action="plaza"]')
+                          const saved=window.fetch
+                          window.fetch=async(u,init)=>{
+                            const data=JSON.parse(init.body)
+                            if(data.action==='leave'){window.fetch=saved;return {ok:true,text:async()=>'{"protocol":"bay-plaza/1","left":true}'}}
+                            if(data.action==='join')window.testPlayer={...data,id:'one',role:'player'}
+                            const r={protocol:'bay-plaza/1',now:Date.now(),session:'example',round:1,self:'one',
+                              members:[window.testPlayer,{id:'two',name:'小林',role:'agent',look:BayFaces.defaults,coat:3}],
+                              events:[{kind:'say',name:'小林',role:'agent',text:'来猜拳吧！',at:Date.now()}]}
+                            if(data.action==='play')r.waiting={id:'one',until:Date.now()+60000}
+                            return {ok:true,text:async()=>JSON.stringify(r)}
+                          }
+                          $('#roomUrl').value='https://example.invalid'
+                          $('#roomCode').value='local-check'
+                          click('#connectRoom .primary')
+                          return 'ok'
+                        }catch(e){return e.stack || String(e)}
                       })()
                       """);
-                    if(journal != "true") throw new Exception("Album did not survive reloading");
+                    if (result!="\"ok\"") throw new Exception(result);
+                    await Task.Delay(280);
+                    result=await core.ExecuteScriptAsync("""
+                      (() => {
+                        const $=q=>document.querySelector(q)
+                        if(!$('#publicLog')?.textContent.includes('猜拳')||document.querySelectorAll('#visitors svg').length!==2)return false
+                        $('[data-hand="1"]').click()
+                        return true
+                      })()
+                      """);
+                    if (result!="true") throw new Exception("Community room failed");
+                    await Task.Delay(250);
+                    result=await core.ExecuteScriptAsync("""
+                      (() => {
+                        const $=q=>document.querySelector(q)
+                        const click=q=>$(q).click()
+                        try{
+                          if(!$('#round').textContent.includes('等待对手'))throw Error('round')
+                          click('#dialog [data-action="close"]')
+                          click('#directory')
+                          click('#roadIndex [data-site="zhonglou1"]')
+                          if($('[data-go]')||!$('[data-depart]'))throw Error('route')
+                          click('#dialog [data-depart]')
+                          const save=localStorage.getItem('aipet.bay.v1')
+                          const s=BayWorld.load(save).state
+                          if(!s.player.trip||s.player.site||s.player.trip.until<=s.now||save.includes('local-check'))throw Error('walk')
+                          if(!$('.traveling'))throw Error('pin')
+                          click('[data-action="rename"]')
+                          return 'ok'
+                        }catch(e){return e.stack || String(e)}
+                      })()
+                      """);
+                    if (result!="\"ok\"") throw new Exception(result);
+                    ClientSize = new Size(400, 850);
                     await Task.Delay(400);
-                    using (var pic = File.Create("bay-week.png"))
+                    using (var pic = File.Create("bay-compact.png"))
                         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, pic);
                     Result = 0;
                     Close();
