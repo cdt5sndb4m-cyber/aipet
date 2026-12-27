@@ -69,7 +69,12 @@
     render()
     BayView.control('focus',state,id)
   }
-  const card=(p,pose)=>p.picture?'<img alt="" src="'+p.picture+'">':`<img alt="" style="filter:hue-rotate(${p.tint||0}deg)" src="${p.model||p.id}_${pose}.png">`
+  const card=(p,pose)=>{
+    if(p.picture)return '<img alt="" src="'+p.picture+'">'
+    const model=p.model||p.id,full=BayIdentity.native(model)
+    if(full&&pose==='px_head')return BayFaces.draw(BayIdentity.local(p),true)
+    return `<img alt="" style="filter:hue-rotate(${p.tint||0}deg)" src="${model}_${full?'idle':pose}.png">`
+  }
   function image(id) {return '<span class="avatar">'+card(state.roster[id],'px_head')+'</span>'}
   function drawMap() {
     const hour=Math.floor(state.now%1440/60), rain=E.weather(state)==='雨'
@@ -124,9 +129,9 @@
     const w=E.week.summary(state,a)
     const bar=(label,v)=>'<div class="meter"><span>'+label+'</span><meter min="0" max="100" value="'+v+'"></meter><span>'+v+'</span></div>'
     const friends=state.ids.filter(k=>P.known(state,k)&&k!==selected && state.bonds[E.pair(k,selected)]).sort((x,y)=>state.bonds[E.pair(y,selected)]-state.bonds[E.pair(x,selected)]).slice(0,3)
-    return '<div class="hero"><div><span class="label">'+p.job+'</span><h2>'+p.name+'</h2><p>'+E.location(state,a.id)+'</p></div>'+card(p,'idle')+'</div>'+
+    return '<div class="hero"><div><span class="label">'+p.job+'</span><h2>'+p.name+'</h2><p>'+E.location(state,a.id)+'</p></div><button type="button" class="heroArt" data-zoom-art aria-label="查看居民全身立绘">'+card(p,'idle')+'</button></div>'+
       '<button data-room="'+E.city.roomFor(state,a.id,'home').key+'" class="home-line">'+E.city.address(E.city.roomFor(state,a.id,'home'))+'　›</button>'+
-      (p.custom && p.bio?'<small>'+esc(p.bio)+'</small>':'')+
+      (p.bio?'<small>'+esc(p.bio)+'</small>':'')+
       booking(a)+'<div class="actions">'+button('chat','聊一聊',true)+(!a.date?button('invite','约她见面'):'')+
       (a.mode==='holding'?button('share',walkLabel(a,'一起吃饭')):'')+'</div>'+
       '<div>'+bar('精力',n.energy)+bar('饱腹',100-n.hunger)+'</div>'+
@@ -214,7 +219,7 @@
     modal('本地存档','<small>东八区 · '+E.real.label(state)+'。离线时小镇照常运转，行程和活动按实际时间结束。旧版存档首次打开时会向前对齐到当前时刻。</small>'+
       (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':'')+
       '<label class="check"><input type="checkbox" id="history"> 同时导出私聊和私人记忆</label>'+
-      '<small>可读 v1 至 v12。导出 v12，含公交换乘、排队行程、街坊往来和自定义角色，请用 0.16.0 或更新版本打开。</small>'+
+      '<small>可读 v1 至 v13。导出 v13，含新邻居入住时间、公交行程和自定义角色，请用 0.17.0 或更新版本打开。</small>'+
       '<small>导出文件为明文，包含自定义立绘与设定、约定及游戏经历。模型密钥不会导出。</small>'+
       '<div class="actions">'+button('export','导出存档',true)+button('import','导入存档')+'</div><hr>'+
       '<div class="actions">'+(selected?button('model','智能体设置'):'')+button('new','另开新档')+'</div>'+

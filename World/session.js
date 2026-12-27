@@ -51,6 +51,8 @@
     return {speaker:s.roster[id].name, player:s.player.name, acquaintance:s.player.contacts[id]?.since??null, time:stamp(s.now), weather:weather(s), where:location(s,id),
       personalGoal:s.roster[id].goal, practice:a.skill, kept:a.kept,
       week:api.week.summary(s,a),
+      ...(s.arrivals&&!s.roster[id].custom&&s.roster[id].intro?{onShift:api.daily.shifts.activity(s,a)?.label||null,
+        fieldNote:api.daily.shifts.note(s,a)}:{}),
       address:a.travel?C.position(s,a).street:C.address(C.roomFor(s,id,a.place)),
       lesson:a.guided?{method:s.roster[id].lesson,usedAlone:a.learned}:null,
       date:a.date ? {when:stamp(a.date.at),where:places[a.date.place].name,confirm:a.date.needsConfirmation}:null,
@@ -73,7 +75,19 @@
     }
     if (s.now>=s.cityAt && /住哪|你家|门牌|几楼/.test(text)) return '我家在'+C.address(C.roomFor(s,a.id,'home'))+'。'
     if (s.now>=s.cityAt && /哪条街|地址|哪一栋/.test(text)) return '我现在在'+f.address+'。'
-    if (s.roster[a.id].custom && /自我介绍|你是谁/.test(text)) return '我是'+f.speaker+'，平时'+s.roster[a.id].job+'，有空喜欢'+f.personalGoal+'。'
+    const profile=s.roster[a.id]
+    if(!profile.custom&&profile.intro){
+      if(/自我介绍|你是谁|怎么称呼|你好|初次见面/.test(text))return profile.intro
+      if(/刚才|现在|水位|几级|出炉|什么时候烤|闪了几下|灯亮|值班记录/.test(text)){
+        const recent=f.fieldNote
+        if(f.onShift&&/现在|在忙/.test(text))return '我在'+f.onShift+'。'
+        if(recent)return recent.when+'，'+recent.text
+        if(f.onShift)return '我在'+f.onShift+'，等我记好再告诉你。'
+        return '还没轮到我值班，得等我到岗看看。'
+      }
+      if(new RegExp(profile.topic).test(text))return profile.answer
+    }
+    if (profile.custom && /自我介绍|你是谁/.test(text)) return '我是'+f.speaker+'，平时'+profile.job+'，有空喜欢'+f.personalGoal+'。'
     if(f.week) {
       const w=f.week
       if (/哪天休|轮休|放假|休息日/.test(text)) return w.nextOff===day(s.now)+1?'我今天轮休，没排班。':'我第'+w.nextOff+'天休息。'
@@ -138,7 +152,7 @@
     set(a,!legacy||kind==='shared'?'together':'empty',place,s.now+15,'和你一起坐一会儿')
   }
   function newcomer(s,c) {
-    const validId=k=>base.ids.includes(k)
+    const validId=k=>typeof k==='string'&&Object.hasOwn(base.profiles,k)&&(base.ids.includes(k)||!!s.arrivals)
     if(typeof c.name!=='string'||!/^[\p{L}\p{N}·]{1,10}$/u.test(c.name))throw Error('名字请用 1 到 10 个汉字、字母或数字')
     if(s.player.name===c.name||s.ids.some(k=>s.roster[k].name===c.name)||C.staff.some(n=>n.name===c.name)||s.floor?.supply&&X.roles.some(([name])=>name===c.name))throw Error('镇上已经有人用这个名字了')
     if(!validId(c.model)||!validId(c.job)||!validId(c.template)||![0,45,105,180,250,310].includes(c.tint)) throw Error('请选择外观、工作和爱好')
@@ -150,7 +164,7 @@
       const header=new DataView(Uint8Array.from(png.slice(0,24),v=>v.charCodeAt(0)).buffer)
       if(png.slice(12,16)!=='IHDR'||[header.getUint32(16),header.getUint32(20)].some(n=>!n||n>256))throw Error('立绘尺寸无效')
     }
-    const job=base.roster[c.job], art=base.roster[c.template]
+    const job=base.profiles[c.job], art=base.profiles[c.template]
     const profile={...job,custom:true,id:c.id,name:c.name,model:c.model,tint:c.tint,home:c.home,bio:c.bio,picture:c.picture,
       template:c.template,goal:art.goal,hobby:art.hobby,lesson:art.lesson,followup:art.followup}
     api.moveIn(s,profile)
@@ -365,7 +379,7 @@
     if(!town && !s.ids.includes(input.id)) throw Error('角色或操作无效')
     const c={time:s.now,id:town?'player':input.id,type:input.type}
     if(c.type==='moveIn'){
-      c.id='guest'+(s.ids.length-base.ids.length+1)
+      c.id='guest'+(s.ids.filter(id=>s.roster[id].custom).length+1)
       for(const field of ['name','model','tint','job','template','home','bio'])c[field]=input[field]
       if(input.picture!==undefined)c.picture=input.picture
     }else if(c.type==='name'||c.type==='avatar'){

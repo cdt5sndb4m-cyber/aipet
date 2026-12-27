@@ -140,7 +140,15 @@
   }
   // 读取某一街区的班表，不把几千个路人写入个人存档或挤占联机会话。
   function appearance(i){
-    return {coat:i%4,look:{shape:i%3,hair:i%4,skin:(i>>2)%4,eye:i%3,brow:0,mouth:0,color:i%6,extra:(i>>3)%4,gap:3,height:3}}
+    // 原有脸型、发色、发型、肤色每 48 人循环。用区间序号错开服装与表情，
+    // 让同一条街有不同搭配，公交、合影、住宅都能从居民编号还原同一形象。
+    const face=i%48,group=Math.floor(i/48)
+    const style=(face*31+Math.floor(face/4)*11+group*17)%144
+    return {coat:Math.floor(style/9)%4,look:{
+      shape:i%3,hair:i%4,skin:(i>>2)%4,eye:i%3,color:i%6,
+      extra:Math.floor(style/36),brow:Math.floor(style/3)%3,mouth:style%3,
+      gap:2+Math.floor(i/5)%3,height:2+Math.floor(i/7)%3
+    }}
   }
   function locals(n,t,rain=false,delays){
     const z=zones[n],m=t%1440,rows=[]

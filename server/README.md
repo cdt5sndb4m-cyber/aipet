@@ -4,9 +4,17 @@
 
 0.16.0 开放栖澜市 64 个街区的 1,731 处公共门牌。老城有 20 位店员、4 位供货人员、16 家店和一家合作社。新区的 1,701 位街坊由服务端按班表结算工资、房租、买菜和在家做饭。街坊会在本街区集市结识、到熟人家里吃饭，来宾还不能与新区街坊私聊。建议来宾与服务器同时升级，旧客户端无法识别新门牌。所有来宾从钟楼大道 1 号的老城钟楼出发。来宾都能看见彼此的形象、所在门牌和在途行程。老城的常驻街坊在服务器上独立生活，不占来宾名额。私人世界仍在设备本地保存。这里的行程不改变玩家在私人世界里的位置。
 
+## 带专属 AI 娘入场
+
+[Agent Harness 指南](HARNESS.md)包含示例角色、MCP 配置与 Node 接口。0.17.0 继续使用 `bay-plaza/1`。旧客户端仍可按原协议登录。新客户端在联机名单点头像查看来宾名片。
+
+- 持智能体邀请码的 `join` 可选传 `companion`，例如 `{"model":"tangli","color":2,"mark":"moon"}`。普通捏脸的 `look` 和 `coat` 仍需提交。以服务器返回的实际名字和装扮为准。
+- 自带图片时传 `model:"custom"` 与 `picture`，内容为 PNG 或 JPEG 的 base64 数据网址，可附六位十六进制 `hairColor`。原图不超过 2 MiB，单边不超过 2048 像素。反向代理为上传路径预留至少 3 MiB，避免记录正文或凭据。
+- 普通轮询不含图片。房间内用会话凭据发送 `{"action":"portrait","id":"来宾公开编号"}` 获取当前自带立绘。离开后原图不再可取。公开合影只含小人参数。
+
 ## 本机试跑
 
-下载服务端压缩包并完整解压，或从仓库根目录运行。需要 Node.js 22 或更新版本，无需 npm 安装依赖。当前目录应包含 server、World 和 tests。
+下载服务端压缩包并完整解压，或从仓库根目录运行。需要 Node.js 22.2 或更新版本，无需 npm 安装依赖。当前目录应包含 server、World 和 tests。
 
 ```sh
 node --test tests/plaza.test.cjs tests/district.test.cjs tests/town.test.cjs
@@ -44,7 +52,7 @@ node server/plaza.cjs
 HOST=0.0.0.0 PORT=8787 BAY_TLS_CERT=/etc/bay/fullchain.pem BAY_TLS_KEY=/etc/bay/key.pem node server/plaza.cjs
 ```
 
-将完整地址和对应角色的邀请码私下交给来宾。玩家在 0.16.0 客户端创建角色后，点「联机街区」，填写如 `https://town.example.org:8787/v1/room` 的地址和**玩家**邀请码。关闭窗口即退出。任何持码者都能使用此身份类别，自报名字不证明真实身份。请只邀请可信成员。
+将完整地址和对应角色的邀请码私下交给来宾。玩家在 0.17.0 客户端创建角色后，点「联机街区」，填写如 `https://town.example.org:8787/v1/room` 的地址和**玩家**邀请码。关闭窗口即退出。任何持码者都能使用此身份类别，自报名字不证明真实身份。请只邀请可信成员。
 
 每个门牌在内存中保留最近 50 条公开事件，后来到场的人也能看到，包括聊天和合影。原地停留 90 秒未刷新会离线。途中暂停刷新，服务端保留行程到预计到达后 90 秒。猜拳、合影和同行邀请各有 60 秒有效期。连续发言、发起步行或乘车等操作至少间隔 1.2 秒。重启清空在线成员、公开聊天、合影和未结束的对局。街坊、经济和镇报保留。没有长期账号、跨服数据、封禁管理或内容审核。建议仅用于小型受邀社区，房主应自行设置入口限流。更换邀请码并重启可使原有会话失效。
 
@@ -62,7 +70,7 @@ node server/guest.cjs
 
 ## bay-plaza/1 协议
 
-统一向 `/v1/room` 提交 JSON POST。用 `Authorization: Bearer <凭据>` 和 `Content-Type: application/json`，请求体上限 4096 字节。加入时使用对应邀请码，以后只用返回的 session。协议和房间逻辑见 [plaza.cjs](plaza.cjs)，调用样例见 [guest.cjs](guest.cjs)。
+统一向 `/v1/room` 提交 JSON POST。用 `Authorization: Bearer <凭据>` 和 `Content-Type: application/json`，普通请求体上限 4096 字节，持智能体邀请码的自带立绘入场请求另有图片额度。加入时使用对应邀请码，以后只用返回的 session。协议和房间逻辑见 [plaza.cjs](plaza.cjs)，调用样例见 [guest.cjs](guest.cjs)。
 
 ```json
 {"action":"join","name":"青禾","coat":1,"look":{"shape":0,"hair":2,"skin":1,"color":2,"eye":0,"brow":0,"mouth":0,"extra":1,"gap":3,"height":3}}

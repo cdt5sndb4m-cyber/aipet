@@ -1,9 +1,35 @@
-"""Validate the two native test bundles against source and assemble the Windows zip."""
+"""Validate shared native assets. Assemble Windows, community and Agent Harness archives."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZIP_DEFLATED
 
 from pack_world import ROOT, package
+
+
+def package_tools(tmp, build):
+    shared = (
+        "World/faces.js", "World/identity.js", "World/catalog.js", "World/addresses.js",
+        "World/city.js", "World/routes.js", "World/transit.js", "World/district.js",
+        "server/harness.cjs", "server/mcp.cjs", "server/portrait.cjs", "server/HARNESS.md",
+        "server/harness.example.json", "server/examples/qizhi.png",
+    )
+    server = (
+        "server/plaza.cjs", "server/guest.cjs", "server/README.md", "server/wardrobe.cjs",
+        "server/town.cjs", "server/world-store.cjs", "World/social.js", "World/fixtures.js",
+        "World/supply.js", "World/supper.js", "World/groceries.js",
+        "tests/plaza.test.cjs", "tests/district.test.cjs", "tests/town.test.cjs",
+        "tests/ride.test.cjs", "tests/routes.test.cjs", "tests/harness.test.cjs",
+    )
+    for title, files in (("Agent-Harness", shared), ("Community-Server", shared + server)):
+        path = tmp / f"BayTown-{title}.zip"
+        with ZipFile(path, "w", ZIP_DEFLATED) as bundle:
+            for name in files:
+                bundle.write(ROOT / name, name)
+        with ZipFile(path) as check:
+            if check.testzip() or len(set(check.namelist())) != len(files):
+                raise ValueError(f"Corrupted {title} archive")
+        path.replace(build / path.name)
+        print(f"Created {build / path.name} ({len(files)} files)")
 
 
 def verify_trial():
@@ -35,16 +61,7 @@ def verify_trial():
             if check.testzip():
                 raise ValueError("Corrupted Windows zip")
         temp.replace(output)
-        host = build / "BayTown-Community-Server.zip"
-        with ZipFile(Path(tmp) / host.name, "w", ZIP_DEFLATED) as bundle:
-            for name in ("server/plaza.cjs", "server/guest.cjs", "server/README.md",
-                         "World/faces.js", "World/social.js", "World/addresses.js", "World/city.js", "World/fixtures.js", "World/supply.js", "World/routes.js", "World/transit.js", "World/supper.js", "World/groceries.js",
-                         "World/district.js", "tests/plaza.test.cjs", "tests/district.test.cjs",
-                         "server/town.cjs", "server/world-store.cjs", "tests/town.test.cjs",
-                         "tests/ride.test.cjs", "tests/routes.test.cjs"):
-                bundle.write(ROOT / name, name)
-        (Path(tmp) / host.name).replace(host)
-        print(f"Created {host}")
+        package_tools(Path(tmp), build)
         print(f"{len(files)} matching resources in both clients. Created {output}")
 
 

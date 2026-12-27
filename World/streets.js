@@ -128,7 +128,7 @@
           art:p=>V.sprite(s.roster[id],p.mode,p.left??(st.partner?id>st.partner:!!s.player.busy),b.id,p)})
       }
       const stock=b.bazaar?s.groceries?.rows[b.zone].stock||0:b.kind==='shop'?E.counter(s,b.id).stock:null
-      const scene=BayVenue.render(b,s.now%1440,rain(),stock,cast,Date.now(),true,BayFixtures.dirty(s.floor?.orders||[],b.id,s.now))
+      const scene=BayVenue.render(b,s.now%1440,rain(),stock,cast,s.timeline?E.real.wall(s)+Date.now()%60000:Date.now(),true,BayFixtures.dirty(s.floor?.orders||[],b.id,s.now))
       const desc=live.map(id=>P.known(s,id)?s.roster[id].name+' · '+(E.daily.actor(s,s.actors[id]).label||s.actors[id].reason):'一位还没认识的居民').concat(crew.map(n=>n.name+' · '+E.daily.status(s,n).label))
       for(const p of freight){
         if(p.partner&&p.id>p.partner&&freight.some(q=>q.id===p.partner&&q.partner===p.id))continue
@@ -214,7 +214,8 @@
       const h=i>=0&&s.groceries?.rows[b.zone].homes[i]
       const today=h&&S.details(s.groceries.rows[z.n],z,s.now,i)[0]
       const link=h&&BayTransit.links.find(l=>l.worker.room===room.key)
-      const family=h?`${today?BayMarket.card(z,today,s.now):''}<section class="bayRecipe"><b>${z.locals[i].name}家的厨房 · 余 ${h.pantry} 篮${h.carry?' · 在途 '+h.carry+' 篮':''}</b>
+      const family=h?`${today?BayMarket.card(z,today,s.now):''}<section class="bayRecipe"><button type="button" class="hostArt" aria-label="查看住户全身立绘" data-zoom-art>${BayFaces.draw(C.appearance(z.locals[i].ix))}</button>
+        <b>${z.locals[i].name}家的厨房 · 余 ${h.pantry} 篮${h.carry?' · 在途 '+h.carry+' 篮':''}</b>
         <small>下班 ${E.clock(z.locals[i].end)} · 已买 ${h.bought} 篮 · 已吃 ${h.meals} 餐</small>
         <small>现金 ${h.cash} 枚 · 工资 ${h.wages} 枚 · 菜钱 ${h.spent} 枚 · 房租 ${h.rent} 枚</small>
         <small>请客 ${h.given} 次 · 受邀吃饭 ${h.received} 次 · 你送来 ${h.presents} 篮</small>
@@ -237,13 +238,35 @@
         <div class="actions"><button data-action="directory">其他街道</button><button data-action="bag">我的口袋</button></div>`)
       $('door').onchange=e=>visit(ref,e.target.value)
     }
+    function letters(){
+      const s=state()
+      const copy={
+        chengxi:['码头观测员','今早的潮水退到第几级台阶了？我留了半页纸，等你来画。'],
+        tangli:['面包试烤师','我在试做辫子面包。先吃脆边，还是先揪软心？'],
+        wandeng:['夜航灯巡检员','黄围巾，圆眼镜。看见星灯晃两下，就是我在打招呼。']
+      }
+      const rows=B.arrivals.filter(p=>s.actors[p.id]).map(({id})=>{
+        const p=s.roster[id],a=s.actors[id],here=P.locate(s,id)
+        const [title,note]=copy[id]
+        const onSite=here.site&&a.place!=='home'&&['rest','practice','work','eat'].includes(a.mode)&&E.open(a.place,s.now)
+        const ref=onSite?here.site:C.venues[p.work]
+        const known=P.known(s,id)
+        const status=onSite?'现在在这里':E.week.isOff(s,id,E.day(s.now))?'今日轮休':'平日'
+        return `<button class="letterCard" data-letter="${id}" data-site="${ref}">
+          <span class="letterArt"><img src="${id}_idle.png" alt="${title}"></span>
+          <span class="letterCopy"><small>${E.clock(p.start)} – ${E.clock(p.end)}　${known?'已认识':'值班时段'}</small>
+          <b>${known?p.name+' · ':''}${title}</b><span>${note}</span>
+          <strong>${C.sites[ref].title}　›</strong><small>${status} · ${C.sites[ref].address}</small></span></button>`
+      })
+      modal('街角留言板',`<section class="letterBoard"><small>点纸条看路线，见面后再打招呼。</small>${rows.join('')}</section>`)
+    }
     function neighbors(){
       const s=state()
       const list=C.staff.map(n=>{
         const st=E.daily.status(s,n)
         return `<button data-npc="${n.id}" class="entry-row">${V.citizen(n,st)}<span>${n.name} · ${C.sites[n.site].title}<small>${st.label}　${E.clock(n.start)}–${E.clock(n.end)}</small></span></button>`
       })
-      modal('街坊与店员','<small>选一位街坊，看看当班、回家和约饭时都在做什么。</small><div id="crewList" class="street-index">'+list.join('')+'</div>')
+      modal('街坊与店员',(s.arrivals?'<button data-letters>街角留言板 · 新邻居的纸条　›</button>':'')+'<small>选一位街坊，看看当班、回家和约饭时都在做什么。</small><div id="crewList" class="street-index">'+list.join('')+'</div>')
     }
     function npc(id){
       const s=state(),n=C.staff.find(n=>n.id===id),st=E.daily.status(s,n),ref=n.site
@@ -260,8 +283,13 @@
         st.mode==='home'&&st.spot?'没等到位子，我回来自己做点吃的。':
         st.mode==='home'?'我下班了。想找我可以等到 '+E.clock(n.start)+' 再来店里。':'我在'+st.point.street+'，还在路上。'
       V.focus(st.point||C.sites[st.site],true)
-      modal(n.name,`<div class="entry-row">${V.citizen(n,st)}<span>${st.site?C.sites[st.site].title:st.point.street} · ${st.label}<small>${E.clock(n.start)}–${E.clock(n.end)} · ${b.title}</small></span></div>
-        <p data-crew="${id}">“${line}”</p>
+      const figure=BayFaces.draw(BayFaces.staffLook(C.staff.indexOf(n)))
+      modal(n.name,`<section class="clerkPortrait">
+        <button type="button" data-zoom-art aria-label="查看店员全身立绘">${figure}</button>
+        <div><strong>${st.site?C.sites[st.site].title:st.point.street} · ${st.label}</strong>
+          <small>${E.clock(n.start)}–${E.clock(n.end)} · ${b.title}</small>
+          <p data-crew="${id}">“${line}”</p></div>
+        </section>
         ${s.floor?.wallets?'<small>随身 '+s.floor.wallets[id]+' 枚 · 交班结算工钱与食宿</small>':''}
         ${table}
         ${st.partner||st.mode==='meal'||st.mode==='queue'?`<button data-site="${st.site}" class="primary">看看现场 · ${C.sites[st.site].title}</button>`:
@@ -278,7 +306,7 @@
     function newcomer(key){
       const s=state(),zone=k=>C.sites[C.doors[k].site].zone
       const free=C.vacancies.filter(k=>!C.occupied(s,k)).sort((a,b)=>Number(zone(b)===V.area())-Number(zone(a)===V.area()))
-      const options=fn=>B.ids.map(k=>`<option value="${k}">${fn(B.roster[k])}</option>`).join('')
+      const options=fn=>Object.keys(B.profiles).map(k=>`<option value="${k}">${fn(B.profiles[k])}</option>`).join('')
       if(!free.length)return modal('新居民','<p>现有公寓都住满了。</p>')
       modal('新居民入住',`<form id="settle" class="guest">
         <div class="guest-preview"><img alt="形象预览" id="preview"><label>名字<input id="fullName" required maxlength="10" placeholder="例如 小禾"></label></div>
@@ -366,6 +394,7 @@
       else if(d.watch){$('dialog').close();V.watchBus(d.watch)}
       else if(d.unfollow!==undefined)V.unwatch()
       else if(d.dinners!==undefined)dinners()
+      else if(d.letters!==undefined)letters()
       else if(d.give){
         const site=C.doors[d.give].site
         const line=act('leaveGreens',{site,room:d.give})
@@ -400,7 +429,8 @@
       const r=C.doors[$('door')?.value]
       if(!$('dialog').open)return
       const stationPage=$('dialog').querySelector('[data-station]'),roster=$('dialog').querySelector('[data-roster]')
-      if(stationPage)station(Number(stationPage.dataset.station))
+      if($('dialog').querySelector('.letterBoard'))letters()
+      else if(stationPage)station(Number(stationPage.dataset.station))
       else if(roster)modal('通勤与串门',BayBusView.detail(state(),BayTransit.riders[Number(roster.dataset.roster)]))
       else if(r)visit(r.site,r.key)
       else if($('visitList')){

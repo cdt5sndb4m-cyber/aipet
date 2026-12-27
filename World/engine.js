@@ -184,6 +184,7 @@
     a.missedFood=false
     if (task==='work') {
       set(a,'work',p.work,a.finish,p.job)
+      if(s.arrivals)api.daily.shifts.start(s,a)
       return
     }
     if (task==='home') {
@@ -417,7 +418,24 @@
       set(a,'rest','home',s.now+1,'刚搬进来，收拾行李')
     }
     log(s,'move',[id],p.name+'入住了'+city.address(city.doors[p.home]))
-    message(a,s.now,'你好，我是'+p.name+'。刚搬到'+city.sites[city.doors[p.home].site].address+'，以后多关照。')
+    if(p.custom)message(a,s.now,'你好，我是'+p.name+'。刚搬到'+city.sites[city.doors[p.home].site].address+'，以后多关照。')
+  }
+  function welcome(s){
+    if(s.arrivals)return
+    const taken=new Set([s.player.name,...s.ids.map(id=>s.roster[id].name)])
+    for(const p of catalog.arrivals){
+      let name=p.name
+      for(let n=2;taken.has(name);n++)name=p.name+'·'+n
+      // 不占用其他新邻居的原定门牌。同楼已满，优先在原街区另找近处。
+      const room=city.doors[p.home]
+      const nearby=city.vacancies.filter(k=>city.doors[k].site===room.site)
+      const spare=city.vacancies.filter(k=>!catalog.arrivals.some(r=>r.home===k))
+      const home=[p.home,...nearby,...spare].find(k=>!city.occupied(s,k))
+      if(!home)continue
+      taken.add(name)
+      moveIn(s,{...p,home,name,intro:p.intro.replaceAll(p.name,name)})
+    }
+    s.arrivals={start:s.now,count:s.commands.length}
   }
   function create(seed=77,weekStart=0,cityAt=0,startAt=1300) {
     if (!Number.isInteger(seed) || seed<1 || seed>0x7fffffff) throw Error('世界种子无效')
@@ -431,8 +449,8 @@
     return advance(s,startAt)
   }
   const groceries=node?require('./groceries.js'):root.BayGroceries
-  const api={groceries,create,city,moveIn,advance,needs,weather,clock,stamp,day,location,open,minutes,freeAt,log,message,encounter,buy,set,pair,own,DAY}
-  api.daily=(node?require('./daily.js'):root.createBayDaily)({...api,roll,places})
+  const api={groceries,create,city,moveIn,welcome,advance,needs,weather,clock,stamp,day,location,open,minutes,freeAt,log,message,encounter,buy,set,pair,own,DAY}
+  api.daily=(node?require('./daily.js'):root.createBayDaily)({...api,roll,places,off:(s,id,d)=>week.isOff(s,id,d)})
   api.social=(node?require('./social.js'):root.createBaySocial)({...api,roll},catalog)
   api.presence=(node?require('./presence.js'):root.createBayPresence)(api)
   api.sketches=(node?require('./sketches.js'):root.createBaySketches)(api)

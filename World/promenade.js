@@ -15,7 +15,7 @@
     return `<figure class="souvenir"><div>${view}<div class="sitters">${e.sitters.map(face).join('')}</div></div>
       <figcaption>${C.sites[e.site].address} · ${clock(e.at)}<br>${e.sitters.map(m=>m.name).join(' & ')} · ${C.sites[e.site].title}</figcaption></figure>`
   }
-  function mount(send,clock,esc){
+  function mount(send,clock,esc,portrait){
     const map=$('districtMap')
     let area=-1,svg,layer
     const base=document.createElement('canvas'),crop=document.createElement('canvas')
@@ -23,6 +23,55 @@
     map.append(crop)
     const select=$('destination')
     let all=false,last=null,focusId=null,here=null
+    const card=$('visitorDetail'),W=BayIdentity
+    let active
+    function showVisitor(m){
+      if(!card)return
+      const c=m?.companion
+      if(!W.valid(c)){
+        card.hidden=true;card.replaceChildren();active=null
+        return
+      }
+      const key=m.id+'/'+c.model+'/'+W.signature(c)
+      if(active===key)return
+      active=key
+      const custom=c.model==='custom'
+      const source=custom?'自带立绘':'借用'+BayCatalog.profiles[c.model].name+'款'
+      card.hidden=false
+      card.style.setProperty('--uniform',W.colors[c.color])
+      card.innerHTML=`<button class="guestArt" type="button" aria-label="放大${esc(m.name)}的立绘" disabled>${BayMotion.draw(m,{mode:'idle'})}</button>
+        <div class="guestInfo"><small>来访的 AI 娘</small><h3>${esc(m.name)}</h3>
+          <strong>${W.title(c)}</strong><small class="origin">${source}</small>
+          <button type="button">回到身边</button></div>`
+      card.querySelector('.guestInfo button').onclick=()=>{focusId=null;draw(last)}
+      const frame=card.querySelector('.guestArt'),img=new Image()
+      img.alt=m.name+'的立绘'
+      const failed=()=>{if(active===key)card.querySelector('.origin').textContent='立绘暂不可用'}
+      img.onerror=failed
+      img.onload=()=>{
+        if(active!==key||!card.isConnected||!img.naturalWidth||!img.naturalHeight)return
+        if(custom&&(img.naturalWidth>2048||img.naturalHeight>2048)){failed();return}
+        frame.replaceChildren(img)
+        frame.insertAdjacentHTML('beforeend','<svg viewBox="0 0 36 36" class="guestPin">'+W.pin(c,18,18,15)+'</svg>')
+        frame.disabled=false
+        frame.onclick=()=>{
+          if(!card.isConnected||active!==key)return
+          const viewer=document.createElement('dialog')
+          viewer.className='guestViewer'
+          viewer.setAttribute('aria-label',img.alt)
+          viewer.style.setProperty('--uniform',W.colors[c.color])
+          viewer.innerHTML=`<button type="button" aria-label="收起立绘"><span>${esc(m.name)}　${W.title(c)} · ${source}　×</span></button>`
+          viewer.querySelector('button').prepend(img.cloneNode(),frame.querySelector('svg').cloneNode(true))
+          document.body.append(viewer)
+          viewer.addEventListener('close',()=>viewer.remove(),{once:true})
+          viewer.onclick=()=>viewer.close()
+          viewer.showModal()
+        }
+      }
+      if(!custom)img.src=c.model+'_idle.png'
+      else if(portrait)portrait(m.id).then(url=>{if(active===key)img.src=url}).catch(failed)
+      else failed()
+    }
     function mountArea(n){
       if(area===n)return
       area=n
@@ -151,6 +200,7 @@
       focusId=m.id===here.id?null:m.id
       if(here.site&&m.site&&m.site!==here.site)select.value=m.site
       all=false;draw(last)
+      if(!card?.hidden&&m.companion)card?.scrollIntoView({block:'nearest'})
     }
     const commons=BayCommons.mount(send,clock,esc,site=>{
       if(!here.site||site===here.site||!D.valid(site))return
@@ -197,7 +247,9 @@
         <polyline points="${route}" stroke="#d46334" stroke-width="6" stroke-dasharray="10 12" fill="none"/>`:''
       if(target.trip?.bus)ink=outline(target.trip.bus,area)
       const counts=new Map()
-      const visitors=[guests.find(m=>m.id===here.id),...guests.filter(m=>m.id!==here.id)]
+      // 同一扇门前优先显示自己和当前关注的那位，点第四个以后的来宾也能在图上找到她。
+      const visitors=[guests.find(m=>m.id===here.id),...guests.filter(m=>m.id!==here.id)
+        .sort((a,b)=>Number(b.id===focusId)-Number(a.id===focusId))]
       for(const m of visitors){
         if(m.trip?.bus)continue
         const global=D.point(m,r.now)
@@ -205,14 +257,14 @@
         const q=C.project(global,area),key=m.site||[Math.round(q.x/50),Math.round(q.y/50)].join('/')
         const n=counts.get(key)||0
         counts.set(key,n+1)
-        const me=m.id===here.id,fill=me?'#b9492c':m.role==='agent'?'#34587c':'#195b51'
+        const me=m.id===here.id,fill=me?'#b9492c':W.valid(m.companion)?W.colors[m.companion.color]:m.role==='agent'?'#34587c':'#195b51'
         if(n>2&&!m.trip)continue
         const offset=[0,64,-64][n%3]
         const position=at=>{
           const pt=C.project(D.point(m,at),area)
           return {...pt,x:pt.x+offset,y:pt.y+12}
         }
-        const label=me?'我':m.name.length>5?m.name.slice(0,4)+'…':m.name
+        const label=me?'我':Array.from(m.name).length>5?Array.from(m.name).slice(0,4).join('')+'…':m.name
         const width=Math.max(48,label.length*19+18)
         ink+=`<g ${m.trip?track(position):''} transform="translate(${q.x+offset} ${q.y+(m.trip?12:65)})">
           <ellipse cx="0" cy="0" rx="22" ry="7" fill="#152a394d"/>
@@ -240,6 +292,8 @@
         focusId=null;$('publicText').value=''}
       if(last!==r)received=performance.now()
       last=r;here=me
+      if(!r.members.some(m=>m.id===focusId))focusId=null
+      showVisitor(r.members.find(m=>m.id===focusId))
       commons(r.town,me,r.members)
       const walking=!!me.trip,site=me.site
       if(!walking&&select.value===site)select.value=site===D.start?'zhonglou9':D.start
@@ -268,8 +322,9 @@
       $('pose').disabled=mine||me.seat!=null
       const owner=r.members.find(m=>m.id===r.pose?.id)
       $('pose').textContent=mine?'合影等候中 · '+clock(r.pose.until)+' 截止':owner?'和'+owner.name+'合影':'邀请合影'
-      $('visitors').innerHTML=r.members.map((m,i)=>`<button type="button" data-visitor="${i}" title="定位${m.name}">
-        ${face(m)}<b>${m.name}</b><small>${m.id===me.id?'我':m.role==='agent'?'智能体':'玩家'} · ${m.trip?.bus?'公交行程':m.trip?'路上':m.site===site?'身边':spot(m.site)}</small></button>`).join('')
+      $('visitors').innerHTML=r.members.map((m,i)=>`<button type="button" data-visitor="${i}" aria-pressed="${focusId===m.id}" title="定位${m.name}"
+        ${W.valid(m.companion)?'class="guestLook" style="--uniform:'+W.colors[m.companion.color]+'"':''}>
+        ${W.valid(m.companion)?BayMotion.draw(m,{mode:'idle'}):face(m)}<b>${m.name}</b><small>${m.id===me.id?'我':m.companion?'AI 娘':m.role==='agent'?'智能体':'玩家'} · ${m.trip?.bus?'公交行程':m.trip?'路上':m.site===site?'身边':spot(m.site)}</small></button>`).join('')
       const guests=r.members.map(m=>{
         const spoke=m.site&&m.site===me.site&&r.events.some(e=>e.by===m.id&&e.kind==='say'&&e.at<=r.now&&r.now-e.at<7000)
         if(m.trip?.bus)return {...m,me:m.id===me.id}
@@ -283,12 +338,14 @@
   const html=`<div id="district">
     <div class="detail"><strong id="myStreet"></strong><button type="button" id="districtView">查看街区</button></div>
     <div id="districtMap"></div><div id="currentBus" hidden></div>
+    <div class="detail"><strong id="hereCount"></strong><small>点头像定位、看名片</small></div>
+    <div class="visitors" id="visitors"></div>
+    <div id="visitorDetail" hidden></div>
     <details id="atDoor" open><summary>近看</summary><div id="doorStage" class="room"></div></details>
     <div id="chooseRoad"><input id="stopSearch" type="search" placeholder="搜索全市公共门牌" aria-label="搜索全市公共门牌"><label>目的地<select id="destination"></select></label>
     <div class="actions"><button type="button" id="walkAlone">步行出发</button><button class="primary" type="button" id="inviteWalk">邀请步行同行</button></div>
     <div id="busProposal"></div></div>
     <small id="eta"></small><div id="companions"></div>
-    <div class="detail"><strong id="hereCount"></strong><small>点头像定位</small></div>
   </div>`
   root.BayPromenade={mount,html,photo}
 })(globalThis)

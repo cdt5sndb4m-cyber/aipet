@@ -30,9 +30,12 @@
       spot('boli66','新港便利店',store.stock<=2&&p.lastDelivery!==E.day(s.now)?'缺货，去问问店员':store.item+'还剩 '+store.stock+' 份')
     const home=C.doors[P.home]
     return `<section class="welcome"><div><small>栖澜市　/　${C.roads[C.sites[p.site||p.trip.from].road].block}</small>
-      <h2>${p.name}</h2><button data-action="rename">${p.look?'调整形象':'创建角色'}</button></div>${p.look?'<div class="portrait-mini">'+BayFaces.draw(p)+'</div>':skyline}</section>
+      <h2>${p.name}</h2><button data-action="rename">${p.look?'调整形象':'创建角色'}</button></div>${p.look?'<button type="button" class="portrait-mini" data-zoom-art aria-label="查看我的全身立绘">'+BayFaces.draw(p)+'</button>':skyline}</section>
       <div class="where"><strong>${P.describe(s)}</strong><small>${p.cash} 金币　·　认识了 ${known.length} 位居民</small>
       ${going?'<small>还需 '+(going.until-s.now)+' 分钟 · 离线期间继续</small>':''}</div>
+      ${s.arrivals?`<button class="letterLink" data-letters>
+        <span><b>街角留言板</b><small>去哪里能遇见新邻居？</small></span>
+        <span class="letterPeek">${BayCatalog.arrivals.map(p=>'<img src="'+p.id+'_idle.png" alt="">').join('')}</span>›</button>`:''}
       <section class="outings"><h3>出门逛逛</h3><small>点门牌查看步行、直达和换乘路线。</small>
       ${nearby||spot('zhonglou1','老城钟楼','到广场散步')}
       ${job}<button class="entry-row" data-room="${home.key}">${thumb(home.site)}<span><b>海湾公寓 · 我家</b><small>${C.sites[home.site].address} · ${home.door} 室，换房号拜访邻居</small></span><i>›</i></button>

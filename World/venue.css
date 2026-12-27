@@ -7,6 +7,17 @@
 .room .tenant.diner{width:17.6%;z-index:3}
 .room .tenant b{position:absolute;left:50%;top:100%;transform:translateX(-50%);background:#412839ed;color:#fff3cf;font:bold 11px/1.35 "Microsoft YaHei",sans-serif;font-size:clamp(9px,2.7cqw,14px);white-space:nowrap;max-width:135%;overflow:hidden;text-overflow:ellipsis;border-radius:10px;padding:1px 6px;pointer-events:none}
 .room .tenant.diner b{top:106%}
+.room .tenant.staffer:is([data-spot=rail],[data-spot=lantern]){width:22%;z-index:3}
+.room .tenant.staffer:not(.crossing):is([data-spot=rail],[data-spot=lantern]) :is(.bay-leg-a,.bay-leg-b){visibility:visible}
+.room:has(.wharf) .present{left:37%;right:1%}
+.room:has(.beacon) .present{left:1%;right:40%}
+.room .coast .optic{animation:coast-flash 3.6s ease-in-out infinite}
+.room .coast .swell{animation:coast-ripple 6.2s ease-in-out infinite}
+.room .coast .ferry{animation:coast-float 4s ease-in-out infinite;transform-origin:258px 132px}
+@keyframes coast-flash{0%,8%,18%,28%,100%{opacity:.62}4%,23%{opacity:1}}
+@keyframes coast-ripple{0%,100%{opacity:.95}50%{transform:translate(6px,2px);opacity:.55}}
+@keyframes coast-float{0%,100%{transform:translateY(0) rotate(-.4deg)}50%{transform:translateY(-1.7px) rotate(.6deg)}}
+@media(prefers-reduced-motion:reduce){.room .coast g{animation:none!important}}
 .room .tenant.staffer{width:14.5%}
 .room .tenant.staffer:not(.crossing) :is(.bay-leg-a,.bay-leg-b){visibility:hidden}
 .room .tenant.staffer b{top:auto;bottom:100%;background:#193746ed}

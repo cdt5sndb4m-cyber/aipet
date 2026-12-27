@@ -9,7 +9,7 @@
   }
   function citizen(n,state){
     const i=Number(n.id.slice(3))
-    return walker({id:n.id,coat:i%4,look:{...BayFaces.defaults,shape:i%3,hair:(i+1)%4,skin:i%4,color:i*5%6,extra:i%4,eye:(i+1)%3}},state)
+    return walker({id:n.id,...BayFaces.staffLook(i)},state)
   }
   const frameWidths={claude:136,gemini:172,glm:176,gpt:148,grok:196,kimi:180,qwen:176,shen:184}
   function sprite(p,mode,left=false,site=null,st={}){
@@ -18,6 +18,11 @@
     if(action.action==='talk')action.left=left
     if(action.task==='wait')mode='idle'
     const name=p.model||p.id
+    const resident=BayIdentity.local(p)
+    if(resident){
+      const state={site,mode,...st,left:!!left}
+      return '<span class="clerk signatureActor'+(mode==='sleep'?' asleep':'')+'">'+BayMotion.draw(resident,state)+'</span>'
+    }
     const pose=mode==='sleep'?'_sleep':mode==='eat'?'_eat':''
     const img=p.picture?'<img alt="" src="'+p.picture+'">':mode==='walk'&&frameWidths[name]?`<span class="walking" style="--frame:${Math.round(frameWidths[name]*65/224)}px;background-image:url('${name}_px_walk.png')"></span>`:
       `<img alt="" src="${name}_px${pose}.png">`

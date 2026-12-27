@@ -120,7 +120,8 @@
       s.player.contacts[id]={since:s.now,site,source:event.id}
       const page=s.player.pages.find(x=>x.who.includes(id))
       const greeting=page?'我看过你画《'+page.title+'》，还记得吗？':atHome?'原来你也住这附近。':mode==='work'?'我还在忙，收工后再聊。':'很高兴碰到你。'
-      message(a,s.now,s.player.name+'，你好，我是'+resident.name+'。'+greeting)
+      const first=!resident.custom&&resident.intro
+        message(a,s.now,first?s.player.name+'，'+first+(page?' '+greeting:''):s.player.name+'，你好，我是'+resident.name+'。'+greeting)
       return '认识了'+resident.name
     }
     function engage(s,a,kind){
