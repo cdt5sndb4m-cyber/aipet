@@ -49,7 +49,7 @@
       const here=s.player
       const who=witnesses.filter(id=>P.locate(s,id).room===here.room)
       const [title,detail]=views[site]
-      const local=C.locals(C.sites[site].zone,s.now,sky==='雨').find(p=>p.site===site&&p.mode==='work')
+      const local=E.groceries.local(s,C.sites[site].zone,sky==='雨').find(p=>p.site===site&&p.mode==='work')
       const line=local?'画完时，'+local.name+'还在'+C.sites[site].title+'当班。':''
       const light=sky==='雨'?'躲在檐下，纸边还是沾到了雨点。':since%1440<360||since%1440>=1140?'借着路灯，铅笔的影子落在纸上。':'这张从最亮的地方开始留白。'
       const event=log(s,'sketch',who,here.name+'在'+C.sites[site].title+'画了《'+title+'》'+(who.length?'，有人停下来看了会儿':''),{site})

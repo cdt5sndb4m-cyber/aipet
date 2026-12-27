@@ -493,6 +493,19 @@
     ground()
     C.streets.forEach(block)
     harbor()
+    // 相邻街区在路口拼接，纵线跨过沿河步道，再接到下一街区。
+    const asphalt=tint('#273456','#68778a','#594c69')
+    if(n<56){
+      box(756,1130,88,H-1130,ink)
+      box(764,1110,72,H-1110,asphalt)
+      for(let j=1120;j<H;j+=30)box(799,j,2,15,'#f5d39a99')
+      for(let j=1134;j<H;j+=24){
+        box(757,j,6,12,gold);box(837,j,6,12,gold)
+      }
+    }
+    if(n>=8)box(764,0,72,33,asphalt)
+    if(n%8!==0)box(0,676,55,68,asphalt)
+    if(n%8!==7)box(W-55,676,55,68,asphalt)
     if(!sun&&!night)grad(0,0,W,H,'#f7825752','#f5a84716','#70307433')
     if(rain){
       box(0,0,W,H,'#24456442')
@@ -546,6 +559,37 @@
     const g=canvas.getContext('2d')
     g.drawImage(source,x,y,w,h,0,0,canvas.width,canvas.height)
   }
+  // 跟车时以世界坐标裁图。两侧严格按街区边界截断，不重复绘制交叉口。
+  function panels(n,x,y,w,h){
+    const list=[],z=C.zones[n]
+    const wide=C.zones[1].x,tall=C.zones[8].y
+    for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
+      const col=n%8+i,row=Math.floor(n/8)+j
+      if(col<0||col>7||row<0||row>7)continue
+      const id=col+row*8,dx=C.zones[id].x-z.x,dy=C.zones[id].y-z.y
+      const x0=Math.max(x,dx+(col?90:0)),y0=Math.max(y,dy+(row?100:0))
+      const x1=Math.min(x+w,dx+(col<7?wide+90:W)),y1=Math.min(y+h,dy+(row<7?tall+100:H))
+      if(x1>x0&&y1>y0)list.push({id,sx:x0-dx,sy:y0-dy,u:x0-x,v:y0-y,w:x1-x0,h:y1-y0})
+    }
+    return list
+  }
+  const adjoining=new Map()
+  function releasePanels(){adjoining.clear()}
+  function panorama(canvas,source,x,y,w,h,t,rain){
+    const ctx=canvas.getContext('2d'),n=Number(source.dataset.zone)
+    const tiles=panels(n,x,y,w,h)
+    for(const [id] of adjoining)if(!tiles.some(p=>p.id===id))adjoining.delete(id)
+    for(const p of tiles){
+      let image=source
+      if(p.id!==n){
+        if(!adjoining.has(p.id))adjoining.set(p.id,document.createElement('canvas'))
+        image=adjoining.get(p.id)
+        paint(image,t,rain,p.id)
+      }
+      const a=Math.round(p.u*canvas.width/w),b=Math.round(p.v*canvas.height/h)
+      ctx.drawImage(image,p.sx,p.sy,p.w,p.h,a,b,Math.round((p.u+p.w)*canvas.width/w)-a,Math.round((p.v+p.h)*canvas.height/h)-b)
+    }
+  }
   // 照片截取门牌前的场景，不复用人物或本地地图的天气。
   const prints=new Map()
   let photoBase
@@ -579,5 +623,5 @@
     prints.set(stamp,url)
     return url
   }
-  root.BayScenery={clock,paint,signs,water,view,print,phase,key}
+  root.BayScenery={clock,paint,signs,water,view,print,phase,key,panels,panorama,releasePanels}
 })(globalThis)

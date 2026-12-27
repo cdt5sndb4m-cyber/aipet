@@ -34,7 +34,7 @@ function note(s,site,kind,text){
 }
 function fresh(now){
   const base=Math.floor(minute(now)/day)*day
-  const s={version:4,groceries:G.fresh(base),minute:base,opened:base,supply:{...X.fresh(base),opening:2*food.length},fund:480,credit:0,people:[],stores:{},orders:[],bonds:{},news:[],today:stats()}
+  const s={version:5,groceries:G.fresh(base),minute:base,opened:base,supply:{...X.fresh(base),opening:2*food.length},fund:480,credit:0,people:[],stores:{},orders:[],bonds:{},news:[],today:stats()}
   for(const id of venues)s.stores[id]={stock:2,sold:0}
   for(const n of staff){
     const p={id:n.id,site:n.home,cash:10,shifts:0,meals:0,last:null}
@@ -336,6 +336,21 @@ function person(s,p){
     coat:i%4,look:{...defaults,shape:i%3,hair:(i+1)%4,skin:i%4,color:(i*5)%6,extra:i%4,eye:(i+1)%3},
     interest:hobby(p)[1],friends:friends(s,p).map(b=>b.id),memory:p.memory,last:p.last,shifts:p.shifts}
 }
+// 只发布来宾当前街区的班次、车辆和车内常驻乘客。私人门牌及家庭账本不在这张表里。
+function transitBoard(s,zone){
+  const bus=G.transit,t=s.minute,data=bus.snapshot(s.groceries)
+  if(zone===undefined)return data
+  data.zone=zone
+  data.arrivals=bus.upcoming(zone,t).map(({stop,end,run,depart,line})=>({
+    line:line.id,station:stop.title,direction:end.title,run:run?.id||null,depart
+  }))
+  const people=bus.movement(t,false,data)
+  data.vehicles=bus.buses(t,zone).map(p=>({
+    run:p.run.id,vehicle:p.run.vehicle,x:p.x,y:p.y,open:p.open,next:p.target.title,
+    passengers:people.filter(a=>a.point.run===p.run.id).map(a=>a.who.id)
+  }))
+  return data
+}
 function snapshot(s,m){
   const shops=venues.map(site=>{
     const worker=clerk(s,site)
@@ -346,7 +361,7 @@ function snapshot(s,m){
   })
   const zone=C.sites[m.site]?.zone
   const baskets=s.groceries.rows.map(r=>r&&G.flags(r,s.minute))
-  return {baskets,bazaar:G.report(s.groceries,zone),since:wall(s.opened),supply:X.report(s.supply,s.minute,wall),fund:s.fund,today:{...s.today},shops,people:s.people.map(p=>person(s,p)),
+  return {baskets,transit:transitBoard(s,zone),bazaar:G.report(s.groceries,zone),since:wall(s.opened),supply:X.report(s.supply,s.minute,wall),fund:s.fund,today:{...s.today},shops,people:s.people.map(p=>person(s,p)),
     friendships:Object.values(s.bonds).filter(b=>b.count>=2).length,news:s.news.slice(-24),
     purse:{cash:m.cash,cargo:m.cargo,goods:m.goods.slice()}}
 }

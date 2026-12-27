@@ -33,6 +33,23 @@
         <div id="visitList" class="street-index">${cards||'<small>还没人碰面。午后开始，街坊陆续下班赶集。</small>'}</div>
         <button data-action="directory">回到城市地图</button>`)
     }
+    function station(n){
+      if(!C.zones[n])return
+      modal('城市公交',BayBusView.board(state(),n))
+    }
+    function lineInfo(id,n){
+      const l=BayTransit.line(id)
+      const stops=l.stops.map(p=>{
+        const z=C.zones[p.zone],ref=z.market||'zhonglou1'
+        return `<button class="busPair" data-site="${ref}"><b>${z.region} · ${p.title}</b>
+          <small>${z.n===n?'所选站点 · ':''}${C.sites[ref].title}　路线 ›</small></button>`
+      }).join('')
+      modal(l.id+' 路',`<div class="busSchedule"><div class="busHead"><b>${l.stops[0].title} ⇄ ${l.stops[7].title}</b>
+        <small>两端 05:10 首发 · 22:46 末发 · 站间 ${l.step-1} 分钟</small></div>
+        <button data-platform="${l.axis+n}">看${C.stops[l.axis+n].title}街景</button>
+        <small>点门牌查看路线。与当前位置同线、能赶上车时可以选乘公交。</small>${stops}
+        <button data-bus="${n}">返回站牌</button></div>`)
+    }
     function directory(){
       const s=state(),here=C.area(P.locate(s).point)
       let n=V.area()
@@ -65,6 +82,7 @@
           <div class="atlasZones">${C.zones.filter(q=>q.ward===z.ward).map(q=>`<button data-zone="${q.n}" aria-pressed="${q.n===n}">${q.name}</button>`).join('')}</div>
           <div class="atlasTrip"><div><b>${C.sites[entry].title}</b><small>${s.player.trip?'抵达后 · ':''}${path.meters?path.meters+' 米 · 步行 '+C.duration(path,rain())+' 分钟':'你就在这里'}</small></div>
           <button data-preview="${n}">看街景</button><button class="primary" data-site="${entry}">路线</button></div>
+          <button class="busEnter" data-bus="${n}">城市公交　${z.name}<span>时刻表与跟车 ›</span></button>
           ${s.groceries?'<button class="dinnerLink" data-dinners>街坊晚饭　<span>看全市今天的约饭 ›</span></button>':''}
           <button class="atlasSketch" data-site="${z.source||entry}">写生 · ${C.sites[z.source||entry].title}　《${E.sketches.views[z.source||entry][0]}》 ›</button>`
         index.innerHTML=roadIndex('',n)
@@ -155,6 +173,7 @@
         const occupant=C.occupied(s,r.key)
         return occupant?(P.known(s,occupant)?s.roster[occupant].name+'家':'邻居'):r.title
       }
+      V.unwatch()
       V.focus(b,true)
       const busy=s.player.trip||s.player.busy
       const offer=E.counter(s,ref), path=C.route(s.player.site||s.player.trip.to,ref)
@@ -191,10 +210,12 @@
       const z=C.zones[b.zone],i=z.locals.findIndex(p=>p.room===room.key)
       const h=i>=0&&s.groceries?.rows[b.zone].homes[i]
       const today=h&&S.details(s.groceries.rows[z.n],z,s.now,i)[0]
+      const link=h&&BayTransit.links.find(l=>l.worker.room===room.key)
       const family=h?`${today?BayMarket.card(z,today,s.now):''}<section class="bayRecipe"><b>${z.locals[i].name}家的厨房 · 余 ${h.pantry} 篮${h.carry?' · 在途 '+h.carry+' 篮':''}</b>
         <small>下班 ${E.clock(z.locals[i].end)} · 已买 ${h.bought} 篮 · 已吃 ${h.meals} 餐</small>
         <small>现金 ${h.cash} 枚 · 工资 ${h.wages} 枚 · 菜钱 ${h.spent} 枚 · 房租 ${h.rent} 枚</small>
         <small>请客 ${h.given} 次 · 受邀吃饭 ${h.received} 次 · 你送来 ${h.presents} 篮</small>
+        ${link?`<button data-commuter="${link.id}">查看跨区通勤表</button>`:''}
         ${friends(s,z,i,minutes)}
         <button data-site="${z.market}">看看附近的集市</button> <button data-dinners>街坊晚饭</button></section>`:''
       const kitchen=room.key===P.home&&s.groceries?`<div class="bayRecipe"><b>我的厨房 · 时蔬 ${s.player.greens||0} 篮</b>
@@ -209,7 +230,7 @@
       modal(b.title,`<small>${C.roads[b.road].block} · ${b.address}</small>
         <select id="door" ${fair?'hidden':''} aria-label="楼层和房号">${list}</select>${inside(b,room.key)}
         <p ${fair||h?'hidden':''}>${person&&!P.known(s,person)?'这里住着一位邻居。08:00 到 22:00 可以来敲门。':person && room.kind==='vacant'?esc(s.roster[person].bio)||'新搬来的邻居。':ref==='boli66'?'全天营业，三班店员轮流照看货架。':room.detail}</p>
-        ${receipt?'<strong>'+receipt+'</strong>':''}${family}${fair}${fair&&b.bazaar&&!busy?nextDoor(s,z):''}${fair&&b.bazaar&&!busy&&minutes?'<small>'+route+' · 约 '+path.meters+' 米</small>':travel}${kitchen}${draw}${submit}${request}${depot}${checkout}${personInfo}${!request?task(s.player):""}
+        ${receipt?'<strong>'+receipt+'</strong>':''}${family}${BayBusView.option(s,ref)}${fair}${fair&&b.bazaar&&!busy?nextDoor(s,z):''}${fair&&b.bazaar&&!busy&&minutes?'<small>'+route+' · 约 '+path.meters+' 米</small>':travel}${kitchen}${draw}${submit}${request}${depot}${checkout}${personInfo}${!request?task(s.player):""}
         <div class="actions"><button data-action="directory">其他街道</button><button data-action="bag">我的口袋</button></div>`)
       $('door').onchange=e=>visit(ref,e.target.value)
     }
@@ -331,6 +352,16 @@
         const line=act('depart',{site:d.depart})
         choose(null);afterTravel();notice(line)
       }
+      else if(d.bus!==undefined)station(Number(d.bus))
+      else if(d.commuter!==undefined)modal('通勤与串门',BayBusView.detail(state(),BayTransit.links[Number(d.commuter)]))
+      else if(d.line)lineInfo(Number(d.line),Number(d.zone))
+      else if(d.platform){$('dialog').close();V.unwatch();V.focus(C.stops[d.platform],true)}
+      else if(d.ride){
+        const line=act('ride',{site:d.ride,run:d.run})
+        choose(null);afterTravel();V.watchBus('me');notice(line)
+      }
+      else if(d.watch){$('dialog').close();V.watchBus(d.watch)}
+      else if(d.unfollow!==undefined)V.unwatch()
       else if(d.dinners!==undefined)dinners()
       else if(d.give){
         const site=C.doors[d.give].site
@@ -365,7 +396,10 @@
     function refresh(){
       const r=C.doors[$('door')?.value]
       if(!$('dialog').open)return
-      if(r)visit(r.site,r.key)
+      const stationPage=$('dialog').querySelector('[data-station]'),roster=$('dialog').querySelector('[data-roster]')
+      if(stationPage)station(Number(stationPage.dataset.station))
+      else if(roster)modal('通勤与串门',BayBusView.detail(state(),BayTransit.links[Number(roster.dataset.roster)]))
+      else if(r)visit(r.site,r.key)
       else if($('visitList')){
         const top=$('visitList').scrollTop
         dinners()

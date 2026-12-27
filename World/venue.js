@@ -127,7 +127,11 @@
       front=table(106,false)+(F.tables(b.id)>1?table(373,true):'')
       for(let i=0;i<F.tables(b.id)*2;i++){
         const x=marks['seat'+i][0]
-        if(home&&cast.some(p=>p.state.spot==='seat'+i&&p.state.task==='chat')){
+        const chatting=home&&cast.find(p=>p.state.spot==='seat'+i&&p.state.task==='chat')
+        if(chatting&&chatting.state.mode!=='meal'){
+          front+=oval(x,201,13,3,'#783629')+box(x-8,186,16,15,cream,4)+
+            oval(x,186,8,3,cream)+oval(x,186,6,2,'#b16331')+box(x-8,195,16,3,'#258581')
+        }else if(chatting){
           front+='<g data-dish="'+i+'">'+oval(x,202,21,5,'#6e3428')+oval(x,199,19,5,cream)+
             box(x-14,189,28,11,'#22807c',5)+oval(x,189,15,5,cream)+oval(x,189,12,3,'#d4823a')+
             oval(x-5,187,5,3,'#74a745')+oval(x+4,186,5,3,'#ffcf59')+'</g>'

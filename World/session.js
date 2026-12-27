@@ -170,6 +170,14 @@
     if(c.type==='stand'&&c.site===p.site)return api.daily.stand(s)
     if(c.type==='go'||c.type==='depart')return P.depart(s,c.site,c.type==='go')
     P.ensureFree(s)
+    if(c.type==='ride'){
+      if(!s.groceries)throw Error('需先启动实时世界')
+      const trip=G.transit.plan(p.site,c.site,s.now,api.weather(s)==='雨')
+      if(!trip||trip.run!==c.run)throw Error('没有这班直达公交，请重新看时刻表')
+      if(trip.until>DAY*3650)throw Error('行程超出范围')
+      p.trip=trip;p.site=p.room=null
+      return '出发去'+C.stops[trip.on].title+'，'+clock(trip.leave)+' 发车'
+    }
     if(c.type==='leaveGreens')return G.leave(s,c.site,c.room)
     if(c.type==='supper'){
       if(!s.groceries||c.site!==C.doors[P.home].site||p.site!==c.site)throw Error('请先回到海湾公寓')
@@ -351,7 +359,7 @@
       if(['name','go','clock'].includes(input.type))throw Error('实时小镇不支持这项操作')
       if(!s.player.look&&input.type!=='avatar')throw Error('请先创建你的角色')
     }else if(input.type==='avatar')throw Error('此存档尚未切换到实时模式')
-    const town=['greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
+    const town=['ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
     if(!town && !s.ids.includes(input.id)) throw Error('角色或操作无效')
     const c={time:s.now,id:town?'player':input.id,type:input.type}
     if(c.type==='moveIn'){
@@ -371,6 +379,7 @@
       if(c.type==='answer'&&!legacy&&input.proposal)c.proposal=input.proposal
     }
     if(c.type==='dine')c.seat=input.seat
+    if(c.type==='ride')c.run=input.run
     if(c.type==='leaveGreens')c.room=input.room
     if(['greens','dine','purchase'].includes(c.type)&&input.expected!==undefined)c.expected=input.expected
     if (c.type==='invite') { c.place=input.place; c.minute=input.minute }

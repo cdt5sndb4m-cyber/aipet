@@ -24,7 +24,7 @@
   }
   function neighbors(area,now,town){
     const ms=v=>(v-480)*60000
-    return BayGroceries.people(area,Math.floor(now/60000)+480,false,town?.baskets?.[area]).filter(p=>p.site!==p.home&&!p.visiting).map(p=>{
+    return BayGroceries.people(area,Math.floor(now/60000)+480,false,town?.baskets?.[area],town?.transit).filter(p=>!p.transit&&p.site!==p.home&&!p.visiting).map(p=>{
       if(p.trip)p.trip={...p.trip,since:ms(p.trip.since),until:ms(p.trip.until)}
       return p
     })

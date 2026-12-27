@@ -97,3 +97,28 @@ dialog:has(.visitFriends),dialog:has(#visitList){width:min(485px,95vw)}
 dialog:has(.visitFriends) #dialogInner,dialog:has(#visitList) #dialogInner{gap:10px;padding:16px}
 dialog:has(.visitFriends) p[hidden]{display:none}
 dialog:has(.visitFriends) .bayRecipe{margin:2px 0}
+#transitMap{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8;overflow:visible}
+#transitMap .busItem{pointer-events:visiblePainted;cursor:pointer}
+#following{position:absolute;z-index:17;left:50%;top:calc(135px + env(safe-area-inset-top));transform:translateX(-50%);background:#123846ed;color:#ffefc1;border:1px solid #a9d7c2;box-shadow:0 3px 10px #13303355;pointer-events:auto;font-size:14px;white-space:nowrap;max-width:96%;overflow:hidden;text-overflow:ellipsis}
+#following[hidden]{display:none}
+.busSchedule{display:grid;gap:9px;color:#234646;line-height:1.45;min-width:0}
+.busSchedule button{font-size:14px;min-width:0}
+.busGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.busGrid button,.busPair{display:block;text-align:left;padding:9px 10px;background:#f7efd9;color:#184e4a;border:1px solid #e5d1ae}
+.busGrid button b{font-size:13px}
+.busGrid strong{display:block;color:#a14427;font-size:22px;font-variant-numeric:tabular-nums}
+.busSchedule small,.busOffer small{display:block;font-size:12px;color:#446662}
+.busHead,.busOffer,.busEnter{padding:11px 14px;background:#19585e;color:#fff7d7;border-radius:12px;text-align:left;line-height:1.55}
+.busOffer button{width:100%;background:#f8cb68;color:#3e3526;font-size:14px;margin-top:8px}
+.busEnter span{float:right;font-size:13px;color:#ffd982}
+.busEnter:hover{background:#236569}
+.busOffer small,.busHead small{color:#d8eedb}
+.busLeg{padding:4px 10px;border-left:4px solid #e1aa40;font-size:14px}
+dialog:has(.busSchedule){width:min(456px,96vw)}
+dialog:has(.busSchedule) #dialogInner{padding:16px;gap:10px}
+@media(max-width:465px){
+  .busGrid button{padding:7px}
+  .busGrid strong{font-size:20px}
+  .busGrid small{font-size:11px}
+  #following{top:calc(108px + env(safe-area-inset-top))}
+}

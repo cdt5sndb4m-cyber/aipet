@@ -11,6 +11,10 @@
     function locate(s,id='player'){
       if(id==='player'){
         const {site,room,trip,busy}=s.player
+        if(trip?.run){
+          const point=api.groceries.transit.phase(trip,s.now)
+          return {mode:point.mode,site:null,room:null,point}
+        }
         if(trip){
           const path=C.route(trip.from,trip.to)
           return {mode:'walk',site:null,room:null,point:C.point(path,(s.now-trip.since)/(trip.until-trip.since))}
@@ -35,6 +39,7 @@
     }
     function describe(s){
       const p=s.player
+      if(p.trip?.run)return api.groceries.transit.label(p.trip,s.now)+' · '+clock(p.trip.until)+' 到'+C.sites[p.trip.to].title
       if(p.trip)return locate(s).point.street+' · 前往'+C.sites[p.trip.to].title+'，'+clock(p.trip.until)+' 到'
       const here=p.room?C.address(C.doors[p.room]):C.sites[p.site].address+' · 楼下'
       if(!p.busy)return here

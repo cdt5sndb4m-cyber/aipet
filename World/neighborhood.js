@@ -34,7 +34,31 @@
   }
   setArea(0)
   const visible=()=>$('map').clientWidth
-  let overview=false
+  let overview=false,watch=null,ticker
+  const bus=BayTransit,display=BayBusView
+  function unwatch(){
+    watch=null
+    $('following').hidden=true
+    if(ticker){clearInterval(ticker);ticker=null;camera()}
+  }
+  function watchBus(value){
+    unwatch()
+    watch=value
+    const move=()=>{
+      if(document.hidden||!sceneState)return
+      const s=sceneState,t=worldTime(s),rain=E.weather(s)==='雨'
+      const current=display.target(value,s,t,rain)
+      if(!current){unwatch();return}
+      focus(current.point,!ticker)
+      $('following').textContent=current.text+'　×'
+      $('following').hidden=false
+    }
+    move()
+    if(watch)ticker=setInterval(move,125)
+  }
+  function worldTime(s){
+    return s.now+Math.max(0,Math.min(.99999,(Date.now()-E.real.wall(s))/60000))
+  }
   function layout(){
     const w=visible(),h=view.clientHeight
     return {w,h,min:Math.min(w/C.width,h/C.height)}
@@ -42,8 +66,26 @@
   function camera(){
     const {w,h,min}=layout()
     z=overview?min:Math.min(1.88,Math.max(min,z))
-    x=w>=z*C.width?(w-z*C.width)/2:Math.max(w-z*C.width,Math.min(0,x))
-    y=h>=z*C.height?(h-z*C.height)/2:Math.max(h-z*C.height,Math.min(0,y))
+    const mosaic=$('busPan')
+    if(watch&&sceneState){
+      const zone=C.zones[area],width=view.clientWidth
+      x=Math.max(width-(C.zones[63].x+C.width-zone.x)*z,Math.min(zone.x*z,x))
+      y=Math.max(h-(C.zones[63].y+C.height-zone.y)*z,Math.min(zone.y*z,y))
+      const left=-x/z,top=-y/z,base=$('paintedTown')
+      const pan=mosaic||document.createElement('canvas')
+      if(!mosaic){pan.id='busPan';base.after(pan)}
+      if(pan.width!==width||pan.height!==h){pan.width=width;pan.height=h}
+      pan.style.cssText='position:absolute;pointer-events:none;left:'+left+'px;top:'+top+'px;width:'+width/z+'px;height:'+h/z+'px'
+      const key=[area,left,top,z,width,h,base.dataset.light].join('/')
+      if(pan.dataset.crop!==key){
+        BayScenery.panorama(pan,base,left,top,width/z,h/z,sceneState.now%1440,E.weather(sceneState)==='雨')
+        pan.dataset.crop=key
+      }
+    }else{
+      if(mosaic){mosaic.remove();BayScenery.releasePanels()}
+      x=w>=z*C.width?(w-z*C.width)/2:Math.max(w-z*C.width,Math.min(0,x))
+      y=h>=z*C.height?(h-z*C.height)/2:Math.max(h-z*C.height,Math.min(0,y))
+    }
     town.style.transform=`translate(${x}px,${y}px) scale(${z})`
     view.classList.toggle('far',z<.43)
   }
@@ -67,6 +109,7 @@
   view.onwheel=e=>{
     e.preventDefault()
     const b=view.getBoundingClientRect()
+    unwatch()
     zoom(e.deltaY<0?1.18:1/1.18,e.clientX-b.left,e.clientY-b.top)
   }
   view.onpointerdown=e=>{pan=[e.clientX,e.clientY,x,y];dragged=false}
@@ -74,6 +117,7 @@
     if(!pan)return
     const dx=e.clientX-pan[0],dy=e.clientY-pan[1]
     if(!dragged && Math.hypot(dx,dy)<5)return
+    unwatch()
     dragged=true;view.setPointerCapture(e.pointerId)
     x=pan[2]+dx;y=pan[3]+dy;camera()
   }
@@ -81,6 +125,7 @@
   view.addEventListener('click',e=>{if(dragged){e.stopPropagation();dragged=false}},true)
   view.onkeydown=e=>{if(e.key==='Enter' && e.target.dataset.site)e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}
   function control(cmd,s,id){
+    unwatch()
     if(cmd==='focus')focus(E.presence.locate(s,id||'player').point,true)
     else if(cmd==='all')zoom(0)
     else zoom(cmd==='plus'?1.4:1/1.4)
@@ -94,7 +139,7 @@
     const a=s.actors[selected],rain=E.weather(s)==='雨'
     const me=E.presence.locate(s).point,trip=s.player.trip
     const target=a?C.position(s,a):me
-    if(!browse){
+    if(!browse&&!watch){
       if(!z||lastId!==selected)focus(target,true,false)
       else if(trip||a?.travel)focus(trip?me:target,false,false)
     }
@@ -102,8 +147,8 @@
     BayScenery.clock($('terrain'),s.now%1440)
     lastId=selected
     let out='',route=''
-    if(trip||a?.travel){
-      const path=trip?C.route(trip.from,trip.to):C.trip(s,a,a.place,a.travel.dest)
+    if(trip&&!trip.run||a?.travel){
+      const path=trip&&!trip.run?C.route(trip.from,trip.to):C.trip(s,a,a.place,a.travel.dest)
       route=svg(C.width,C.height,`<polyline points="${path.points.map(p=>C.project(p,area)).map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="#ffe78a" stroke-width="8" stroke-linecap="round" stroke-dasharray="11 11"/>`)
     }
     const tracks=[],minute=s.now,wall=E.real.wall(s)
@@ -120,7 +165,7 @@
       local.push(st)
     }
     const workers=C.staff.map(n=>({n,st:{...E.daily.status(s,n,minute),id:n.id}})).filter(w=>w.st.mode!=='home'&&C.area(w.st.point||C.sites[w.st.site])===area)
-    const freight=BayMarket.local(s).concat(E.groceries.local(s,area,rain).filter(p=>p.site!==p.home&&!p.visiting))
+    const freight=BayMarket.local(s).concat(E.groceries.local(s,area,rain).filter(p=>!p.transit&&p.site!==p.home&&!p.visiting))
     const seats=BayMotion.slots([...local,...workers.map(w=>w.st),...freight],new Map(),55)
     const pos=(pt,id)=>{
       pt=C.project(pt,area)
@@ -144,8 +189,9 @@
       out+=`<button class="pin worker" title="${label}" aria-label="${label}" ${t?track(position):''} ${p.visitRoom?`data-room="${p.visitRoom}"`:`data-site="${t?t.to:p.site}"`} style="${pos(position(),p.id)}">${walker(p,p)}<b>${p.ix===undefined?label:p.name}</b></button>`
     }
     const playerTrack=trip?()=>C.point(C.route(trip.from,trip.to),(now()-trip.since)/(trip.until-trip.since)):null
-    if(s.player.look&&C.area(me)===area)out+=`<button ${trip?'data-action="outside"':'data-site="'+s.player.site+'"'} ${trip?track(playerTrack):''} class="pin walker ${trip?'traveling':''}" style="${pos(me,'player')}">${walker({...s.player,id:"player"},E.presence.locate(s))}<b>我${trip?' · 步行中':s.player.busy?.kind==='sketch'?' · 写生中':''}</b></button>`
+    if(s.player.look&&!trip?.run&&C.area(me)===area)out+=`<button ${trip?'data-action="outside"':'data-site="'+s.player.site+'"'} ${trip?track(playerTrack):''} class="pin walker ${trip?'traveling':''}" style="${pos(me,'player')}">${walker({...s.player,id:"player"},E.presence.locate(s))}<b>我${trip?' · 步行中':s.player.busy?.kind==='sketch'?' · 写生中':''}</b></button>`
     $('pins').innerHTML=route+out
+    display.mount($('transitMap'),area,now,rain,s.groceries&&bus.snapshot(s.groceries),s.player)
     BayMotion.follow($('pins'),tracks.map(fn=>()=>C.project(fn(),area)))
     camera()
   }
@@ -158,5 +204,5 @@
     }
     lastW=w;lastH=h
   }).observe($('map'))
-  root.BayView={sprite,citizen,walker,focus,control,render,area:()=>area,preview}
+  root.BayView={sprite,citizen,walker,focus,control,render,area:()=>area,preview,watchBus,unwatch}
 })(globalThis)
