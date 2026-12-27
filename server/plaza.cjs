@@ -37,16 +37,19 @@ function createRoom({players,agents,now=Date.now,file}){
   function remove(key){
     const p=members.get(key)
     clearOffers(p)
-    if(p.cash){
-      town.credit-=p.cash;town.fund+=p.cash
-      world.save()
-    }
+    if(p.order)T.stand(town,p.order)
+    if(p.cash){town.credit-=p.cash;town.fund+=p.cash}
+    if(p.cash||p.order)world.save()
     members.delete(key)
     if(p.site)emit(p.site,'leave',p.name+'离开了',{by:p.id})
   }
   function expire(time=now()){
     world.tick(time)
     for(const [key,p] of members){
+      if(p.order&&town.minute>=p.order.until){
+        delete p.order;delete p.invite;delete p.beside
+        emit(p.site,'table',p.name+'吃完起身了',{by:p.id})
+      }
       // 手机切到后台可能不再轮询。已经出发的人保留至预计抵达后的宽限期。
       const deadline=Math.max(p.seen,p.trip?.until||0)+ttl
       if(time>=deadline){remove(key);continue}
@@ -114,6 +117,26 @@ function createRoom({players,agents,now=Date.now,file}){
     emit(p.site,'photo',a.name+'和'+p.name+'在'+sites[p.site].title+'拍了合影',{sitters:[profile(a),profile(p)]})
     b.pose=null
   }
+  function neighbor(p){
+    if(!p.order)return
+    return [...members.values()].find(m=>m.order&&m.site===p.site&&m.order.seat===(p.order.seat^1)&&
+      (m.beside===p.id||p.beside===m.id))
+  }
+  function sit(p,data){
+    fields(data,['seat','packed','invite','with'])
+    if(!Number.isInteger(data.seat)||data.seat<0||data.seat>3||
+        [data.packed,data.invite].some(v=>v!==undefined&&typeof v!=='boolean'))fail(400,'请确认餐位和餐食')
+    const host=[...members.values()].find(m=>m.order&&m.site===p.site&&m.order.seat===(data.seat^1))
+    if(data.with!==undefined&&(!host?.invite||host.id!==data.with||host.order.until<=town.minute+1))
+      fail(409,'拼桌邀请已失效')
+    if(host&&!host.invite)fail(409,'这位来宾没有邀请拼桌')
+    const line=T.dine(town,p,data.seat,data.packed===true)
+    p.invite=data.invite===true
+    if(host)p.beside=host.id
+    clearOffers(p)
+    world.save()
+    emit(p.site,'table',p.name+line+(host?'和'+host.name+'一起吃饭。':p.invite?'欢迎来拼桌。':''),{by:p.id})
+  }
   function handle(key,data){
     if(!data||typeof data!=='object'||Array.isArray(data))fail(400,'请求无效')
     const time=now()
@@ -145,7 +168,17 @@ function createRoom({players,agents,now=Date.now,file}){
       else {
         if(member.last!==null&&time-member.last<1200)fail(429,'稍等一下再发送')
         if(member.trip)fail(409,'步行中，请抵达后再互动')
-        if(data.action==='walk'||data.action==='follow')walk(member,data,time)
+        if(member.order&&!['say','greet','stand'].includes(data.action))fail(409,'你还在用餐，请先离座')
+        if(data.action==='dine')sit(member,data)
+        else if(data.action==='stand'){
+          fields(data,[])
+          if(!member.order)fail(409,'你还没有入座')
+          T.stand(town,member.order)
+          delete member.order;delete member.invite;delete member.beside
+          world.save()
+          emit(member.site,'table',member.name+'提前离座了',{by:member.id})
+        }
+        else if(data.action==='walk'||data.action==='follow')walk(member,data,time)
         else if(data.action==='pose')pose(member,data,time)
         else if(data.action==='play')play(member,data,time)
         else if(['load','deliver','buy'].includes(data.action)){
@@ -167,7 +200,8 @@ function createRoom({players,agents,now=Date.now,file}){
     }
     const b=blocks.get(member.site)
     return {protocol,now:time,self:member.id,...(data.action==='join'?{session:key}:{}),
-      district:1,town:T.snapshot(town,member),members:[...members.values()].map(p=>({...profile(p),site:p.site,trip:p.trip&&{...p.trip}})),
+      district:1,town:T.snapshot(town,member),members:[...members.values()].map(p=>({...profile(p),site:p.site,trip:p.trip&&{...p.trip},
+        ...(p.order?{...T.sitting(town,p,neighbor(p)),invite:p.invite}:{} )})),
       round:b?.round??0,waiting:b?.waiting?{id:b.waiting.id,until:b.waiting.until}:null,
       pose:b?.pose?{...b.pose}:null,events:b?b.events.slice():[]}
   }

@@ -119,7 +119,7 @@
       if(me.site!==here?.site){focusId=null;$('publicText').value=''}
       if(last!==r)received=performance.now()
       last=r;here=me
-      commons(r.town,me)
+      commons(r.town,me,r.members)
       const walking=!!me.trip,site=me.site
       if(!walking&&select.value===site)select.value=site===D.start?'zhonglou9':D.start
       for(const opt of select.options)opt.disabled=opt.value===site
@@ -130,21 +130,21 @@
       $('myStreet').textContent=walking?point.street+' · 前往'+spot(me.trip.to):spot(site)+' · '+C.sites[site].address
       $('eta').textContent=walking?'预计 '+clock(me.trip.until)+' 抵达 · 还需 '+Math.max(1,Math.ceil((me.trip.until-r.now)/60000))+' 分钟':
         path.route.meters+' 米 · 步行 '+path.minutes+' 分钟 · '+path.streets.join(' → ')
-      $('chooseRoad').hidden=walking
+      $('chooseRoad').hidden=walking||me.seat!=null
       $('roomActions').hidden=walking
       $('onRoad').hidden=!walking
       $('hereCount').textContent=walking?'同行和街坊':'身边有 '+(nearby.length-1)+' 位来宾'+(r.town?' · '+r.town.people.filter(p=>p.site===site).length+' 位街坊':'')
-      const hosts=walking?[]:r.members.filter(m=>m.trip?.from===site&&m.trip.inviteUntil>r.now)
+      const hosts=walking||me.seat!=null?[]:r.members.filter(m=>m.trip?.from===site&&m.trip.inviteUntil>r.now)
       $('companions').innerHTML=hosts.map(m=>`<button type="button" data-follow="${m.id}">跟${m.name}去${spot(m.trip.to)} · ${clock(m.trip.inviteUntil)} 前</button>`).join('')
       const mine=r.pose?.id===r.self
-      $('pose').disabled=mine
+      $('pose').disabled=mine||me.seat!=null
       const owner=r.members.find(m=>m.id===r.pose?.id)
       $('pose').textContent=mine?'合影等候中 · '+clock(r.pose.until)+' 截止':owner?'和'+owner.name+'合影':'邀请合影'
       $('visitors').innerHTML=r.members.map((m,i)=>`<button type="button" data-visitor="${i}" title="定位${m.name}">
         ${face(m)}<b>${m.name}</b><small>${m.id===me.id?'我':m.role==='agent'?'智能体':'玩家'} · ${m.trip?'路上':m.site===site?'身边':spot(m.site)}</small></button>`).join('')
       const guests=r.members.map(m=>{
         const spoke=m.site&&m.site===me.site&&r.events.some(e=>e.by===m.id&&e.kind==='say'&&e.at<=r.now&&r.now-e.at<7000)
-        return {...m,mode:spoke?'talk':'idle',partner:null}
+        return m.seat!=null?{...m,mode:'meal',task:spoke&&m.task==='dine'?'chat':m.task}:{...m,mode:spoke?'talk':'idle',partner:null}
       })
       BayCommons.closeup(r,me,guests)
       scene(r,path.route,guests)

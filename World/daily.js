@@ -66,6 +66,15 @@
     function receive(s,site,units,delivered=false){
       const jobs=s.floor.jobs[site]??=[]
       const at=jobs.length?jobs.at(-1).end+1:s.now
+      if(s.floor.orders){
+        const duration=F.batch(site,null,0,units,delivered).end
+        const start=F.slot(site,at,duration+1,at+2880,F.windows(s.floor.orders,site))
+        if(start===null)throw Error('店员没有空闲班次')
+        const job=F.shift(site,C.onDuty(site,start).id,start,units,delivered)
+        jobs.push(job)
+        schedule(s,job.end,'shelf',site)
+        return job
+      }
       const starts=[at,...staff.filter(n=>n.site===site).map(n=>at+(n.start-at%1440+1440)%1440)]
       starts.push(at+1440-at%1440+staff.find(n=>n.site===site).start)
       for(const when of starts.sort((a,b)=>a-b)){
@@ -79,8 +88,13 @@
       }
       throw Error('找不到可用班次')
     }
-    function setup(s){
+    function enableService(s){
+      s.floor.service={start:s.now,count:s.commands.length}
+      s.floor.orders=[]
+    }
+    function setup(s,service=true){
       const f=s.floor={start:s.now,count:s.commands.length,events:[],retail:{},jobs:{},ties:{},plans:{},returns:{},extra:{}}
+      if(service)enableService(s)
       for(const n of retail){
         const row=s.player.ledger[n.site]
         const left=6-(row?.day===day(s.now)?row.sold:0)
@@ -103,7 +117,52 @@
     function free(s,site,friend){
       const guests=Object.values(s.actors).filter(a=>a.mode==='eat'&&a.dining&&a.next>s.now).map(a=>a.dining)
       const diners=Object.values(s.floor.plans).filter(p=>p.leave>s.now)
-      return F.seat([...guests,...diners],site,friend)
+      return F.seat([...F.blocked(s.floor.orders||[],s.now),...guests,...diners],site,friend)
+    }
+    function preview(s,site,seat,until,hot=true){
+      const f=s.floor
+      if(!f?.orders)return null
+      const jobs=[...(f.jobs[site]||[])]
+      const worker=C.onDuty(site,s.now)
+      if(worker&&f.returns[worker.id]===s.now)jobs.push({at:s.now,end:s.now})
+      return F.order(f.orders,jobs,site,seat,s.now,until,hot)
+    }
+    function book(s,p,until,hot=true){
+      const o=preview(s,p.site,p.seat,until,hot)
+      if(!o)return
+      s.floor.orders.push(o)
+      if(o.send!=null){
+        p.served=o.send+1
+        if(p.id)schedule(s,p.served,'served',p.id)
+      }
+      // 两个人都吃上饭后才开始计时。临走搭一句话不会成为共同经历。
+      const me=s.player.busy
+      if(me?.kind!=='dine'||me!==p&&!F.sameTable(me,p))return
+      const friend=Object.values(s.actors).find(a=>a.dining&&F.sameTable(me,a.dining)&&
+        Object.hasOwn(s.player.contacts,a.id))
+      if(!friend)return
+      const when=Math.max(me.served,friend.dining.served??friend.dining.sat+1)+8
+      if(when>s.now&&when<Math.min(me.until,friend.id===p.id?until:friend.next))schedule(s,when,'tableTalk',friend.id)
+    }
+    function stand(s){
+      const p=s.player.busy
+      if(p?.kind!=='dine')throw Error('没有正在进行的堂食')
+      const o=s.floor.orders.find(o=>o.site===p.site&&o.seat===p.seat&&o.sat===p.sat)
+      F.vacate(s.floor.orders,s.floor.jobs[p.site]||[],o,s.now)
+      s.player.busy=null
+      return '已经离座，店员会来收桌'
+    }
+    function menu(s,site){
+      if(!s.floor?.orders||!F.food.includes(site))return []
+      const all=F.blocked(s.floor.orders,s.now)
+      for(const a of Object.values(s.actors))if(a.dining&&a.next>s.now)all.push(a.dining)
+      for(const n of Object.values(s.floor.plans))if(n.leave>s.now)all.push(n)
+      const dirty=F.dirty(s.floor.orders,site,s.now)
+      return [0,1,2,3].map(seat=>{
+        const taken=all.some(p=>p.site===site&&p.seat===seat)
+        const o=!taken&&preview(s,site,seat,s.now+18)
+        return {seat,taken,dirty:dirty.includes(seat),served:o?.send!=null?o.send+1:null}
+      })
     }
     function companion(s,a,site,eta){
       // 走到时至少还有一段共同用餐时间，且老朋友的对座没有被占。
@@ -129,14 +188,27 @@
         return
       }
       p.seat=seat;p.sat=s.now
+      book(s,p,p.leave,false)
       const q=f.plans[p.friend]
       if(q&&F.sameTable(p,q))schedule(s,s.now+16,'meet',id)
     }
     function settle(s){
       const f=s.floor
+      if(f.orders)f.orders=F.active(f.orders,s.now)
       while(f.events[0]?.at===s.now){
         const {id,kind}=f.events.shift()
         if(kind==='day')midnight(s)
+        if(kind==='served'){
+          const a=s.actors[id]
+          if(a.mode==='eat'&&a.dining?.served===s.now){a.ate=s.now;a.reason='正在吃饭'}
+        }
+        if(kind==='tableTalk'){
+          const me=s.player.busy,a=s.actors[id]
+          if(me?.kind!=='dine'||me.until<=s.now||!a.dining||a.next<=s.now||!F.sameTable(me,a.dining)||
+              Math.max(me.served,a.dining.served??a.dining.sat+1)+8!==s.now||me.chat)continue
+          me.chat=id
+          log(s,'table',[id],s.roster[id].name+'和你在'+C.sites[me.site].title+'同桌吃饭，聊了会儿天',{place:a.place})
+        }
         if(kind==='seat')sit(s,id)
         if(kind==='leave')delete f.plans[id].seat
         if(kind==='meet'){
@@ -160,6 +232,8 @@
       const st=C.status(n,t,weather(s,t)==='雨'),f=s.floor
       if(!f)return st
       if(st.mode==='work'){
+        const serving=F.service(f.orders||[],n.site,t)
+        if(serving)return {...st,...serving}
         const job=f.jobs[n.site]?.[0]
         if(f.returns[n.id]===Math.floor(t)&&(!job||job.at>t))return {...st,...F.returning}
         return {...st,...F.work(job?.worker===n.id?job:null,t)}
@@ -181,6 +255,9 @@
       if(a.mode==='work'&&['home','books','plaza'].includes(a.place))return {task:'write'}
       if(a.mode==='cook')return F.kitchen(a.next-15,s.now)
       if(a.mode==='eat'&&a.dining){
+        const me=s.player.busy
+        if(me?.kind==='dine'&&me.chat===a.id&&F.sameTable(me,a.dining))
+          return {...F.dining(a.dining,s.now),task:'chat',partner:'player',label:'和你聊起了天'}
         const other=Object.values(s.actors).find(b=>b.mode==='eat'&&b.dining&&
           F.sameTable(a.dining,b.dining)&&s.bonds[[a.id,b.id].sort().join('/')])
         return F.dining(a.dining,s.now,other?.dining)
@@ -189,7 +266,11 @@
       if(s.player.busy?.kind==='share'&&s.player.busy.id===a.id)return {spot:'seat1',task:'dine'}
       return {}
     }
-    return {setup,status,actor,settle,free,pending,receive,plan,low,companion}
+    function diner(s,p){
+      const st=F.dining(p,s.now),a=s.actors[p.chat]
+      return a?.dining&&F.sameTable(p,a.dining)?{...st,task:'chat',partner:a.id,label:'和'+s.roster[a.id].name+'聊天'}:st
+    }
+    return {setup,enableService,stand,menu,book,diner,status,actor,settle,free,pending,receive,plan,low,companion}
   }
   if(typeof module==='object')module.exports=daily
   else root.createBayDaily=daily

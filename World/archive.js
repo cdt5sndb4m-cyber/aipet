@@ -2,10 +2,11 @@
   'use strict'
   function archive(api,record,privateTypes,advance){
     const format='aipet-bay'
-    const supported=[1,2,3,4,5,6]
+    const supported=[1,2,3,4,5,6,7]
     function save(s,personal=false,wallTime=Date.now()){
       let migration=s.migration,commands=s.commands,timeline=s.timeline
       const rooms=s.floor?{start:s.floor.start,count:s.floor.count}:undefined
+      const service=s.floor?.service?{...s.floor.service}:undefined
       if(timeline)wallTime=api.real.wall(s)
       if(!personal){
         commands=[]
@@ -16,18 +17,19 @@
           else if(legacy&&!seen.has(c.id))commands.push({id:c.id,time:c.time,type:'contact'})
           if(c.type!=='moveIn')seen.add(c.id)
           if(timeline&&i+1===s.timeline.count)timeline={...timeline,count:commands.length}
+          if(service&&i+1===s.floor.service.count)service.count=commands.length
           if(rooms&&i+1===s.floor.count)rooms.count=commands.length
           if(legacy&&i+1===s.migration.count)migration={time:migration.time,count:commands.length}
         }
       }
-      return JSON.stringify({format,version:timeline?6:4,rooms,timeline,migration,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,commands})
+      return JSON.stringify({format,version:timeline?7:4,service,rooms,timeline,migration,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,commands})
     }
     function load(raw){
       if(typeof raw!=='string'||raw.length>4000000)throw Error('存档太大')
       const data=JSON.parse(raw)
       if(!data||data.format!==format||!supported.includes(data.version)||!Number.isInteger(data.seed)||
         !Number.isSafeInteger(data.now)||!Array.isArray(data.commands)||data.commands.length>20000||
-        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('仅支持海湾生活 v1 至 v6 存档')
+        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('仅支持海湾生活 v1 至 v7 存档')
       const start=data.version===1?api.day(data.now)+1:data.weekStart
       if(!Number.isSafeInteger(start)||start>api.day(data.now)+1)throw Error('缺少周计划的启用时间')
       const cityAt=data.version>=3?data.cityAt:data.now+1
@@ -43,9 +45,12 @@
         (t.fresh&&(migration||t.count!==0||t.start!==0||start!==0||cityAt!==0))||
         (!t.fresh&&t.start<1300)||api.real.wall({timeline:t,now:data.now})!==data.wallTime))
         throw Error('实时时钟存档无效')
-      const rooms=data.version===6?data.rooms:data.version===5?{start:data.now,count:data.commands.length}:null
+      const rooms=data.version>=6?data.rooms:data.version===5?{start:data.now,count:data.commands.length}:null
       if(t&&(!Number.isSafeInteger(rooms?.start)||rooms.start<t.start||rooms.start>data.now||
         !Number.isSafeInteger(rooms.count)||rooms.count<t.count||rooms.count>data.commands.length))throw Error('场景启用时间无效')
+      const service=data.version>=7?data.service:t?{start:data.now,count:data.commands.length}:null
+      if(t&&(!Number.isSafeInteger(service?.start)||service.start<rooms.start||service.start>data.now||
+        !Number.isSafeInteger(service.count)||service.count<rooms.count||service.count>data.commands.length))throw Error('堂食启用时间无效')
       const s=api.create(data.seed,start,cityAt,t?.fresh?0:1300)
       for(let i=0;i<=data.commands.length;i++){
         if(i===migration?.count){
@@ -59,7 +64,11 @@
         }
         if(i===rooms?.count){
           advance(s,rooms.start)
-          api.daily.setup(s)
+          api.daily.setup(s,service?.count===i&&service.start===rooms.start)
+        }
+        if(i===service?.count&&!s.floor.service){
+          advance(s,service.start)
+          api.daily.enableService(s)
         }
         if(i===data.commands.length)break
         const c=data.commands[i],legacy=!!migration&&i<migration.count

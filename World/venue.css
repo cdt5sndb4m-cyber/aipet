@@ -18,11 +18,19 @@
 .room .tenant .body-sprite>svg{overflow:visible}
 .room .tenant:disabled{opacity:1;cursor:default}
 .room .tenant:focus-visible{outline:2px solid #ffdd85}
-.room .crossing{animation:bay-cross 60s linear var(--age) both}
-@keyframes bay-cross{
-  0%{left:var(--u);top:var(--v)}
-  100%{left:var(--x);top:var(--y)}
-}
+.room .crossing{animation:var(--route,none) 60s linear var(--age) both}
+.room .tenant.server{z-index:3}
+.room .tenant.diner.crossing b{top:auto;bottom:100%}
+.room .tenant.server.crossing b{background:#245359}
+.room .tenant.server:not(.crossing){z-index:5}
+.room .tenant.server:not(.crossing) .bay-scrub{transform:translate(17px,6px)}
+.room .bay-cloth{animation:bay-wipe 1.35s ease-in-out infinite alternate}
+@keyframes bay-wipe{from{transform:translateX(-9px)}to{transform:translateX(10px)}}
+.meal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0}
+.meal-grid button{font-size:14px;padding:7px 4px}
+.meal-grid small{display:block;font-size:12px}
+.meal-grid button:disabled{opacity:.62}
+.meal-grid button[data-dirty]{background:#f6d8c1;color:#823e2e}
 .room .present.aisle{left:40%;right:40%;bottom:3%;padding:0;z-index:5;scrollbar-width:none}
 .room .present.living{left:43%;right:2%}
 .room .present.aisle .clerk,.room .present.aisle .body-sprite,.room .present.aisle img{width:16cqw;height:19.5cqw}
@@ -34,5 +42,5 @@
 [data-task=place] .bay-crate{animation:bay-shelve 60s ease-in-out both;animation-delay:var(--age,0ms)!important}
 @keyframes bay-shelve{0%,10%{transform:translate(0,-4px)}70%,100%{transform:translate(48px,5px)}}
 @media(prefers-reduced-motion:reduce){
-  .room .crossing,.room .burner,.room .simmer{animation:none}
+  .room .crossing,.room .bay-cloth,.room .burner,.room .simmer{animation:none}
 }

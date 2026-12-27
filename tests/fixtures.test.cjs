@@ -117,9 +117,92 @@ test('v5 在保存边界启用新场景，v6 保留旧账，拒绝倒退或错�
   assert.equal(migrated.stores.canteen.received,7)
   assert.deepEqual(migrated.stores,s.stores)
   const next=JSON.parse(E.save(migrated))
-  assert.equal(next.version,6)
+  assert.equal(next.version,7)
   assert.deepEqual(E.load(JSON.stringify(next)).state,migrated)
   for(const rooms of [{count:1,start:0},{count:0,start:-1},null]){
     assert.throws(()=>E.load(JSON.stringify({...next,rooms})),/启用时间/)
   }
+})
+
+test('柜台和餐桌有碰撞范围，四个餐位均须绕行，回程也不会穿过其他座椅',()=>{
+  const V=require('../World/venue')
+  const blocks=V.floor(true,true,true)
+  for(let i=0;i<4;i++){
+    for(const [a,b] of [['entry','seat'+i],['till','tray'+i],['tray'+i,'till']]){
+      const path=V.path(a,b,blocks)
+      assert.deepEqual(path[0],V.marks[a])
+      assert.deepEqual(path.at(-1),V.marks[b])
+      assert.ok(path.length>2)
+      for(let j=1;j<path.length;j++){
+        if(b.startsWith('seat')&&j===path.length-1){
+          assert.equal(path[j-1][0],path[j][0])
+          assert.equal(path[j-1][1],181)
+        }else assert.ok(V.clear(path[j-1],path[j],blocks))
+      }
+    }
+  }
+  assert.equal(V.clear(V.marks.entry,V.marks.seat3,blocks),false)
+  assert.deepEqual(V.path('till','tray2',[[0,0,480,256]]),[])
+  assert.ok(V.path('stove','seat0',V.floor(false,true,false)).length>=4)
+})
+test('同一位店员先补货再送两份餐，收桌不重叠，关门后留给次日早班',()=>{
+  const at=720,site='tushu20',worker=C.onDuty(site,at).id
+  const jobs=[F.shift(site,worker,at,1)],orders=[]
+  for(let seat=0;seat<2;seat++)orders.push(F.order(orders,jobs,site,seat,at,at+24,true))
+  assert.equal(orders[0].send,jobs[0].end+1)
+  assert.equal(orders[1].send,null)
+  assert.equal(orders[1].clean,orders[0].clean+3)
+  assert.equal(F.service(orders,site,at+10).task,'serveDish')
+  assert.equal(F.service(orders,site,at+11).from,'tray0')
+  assert.deepEqual(F.dirty(orders,site,at+24),[0,1])
+  assert.deepEqual(F.dirty(orders,site,at+26),[1])
+  const late=F.order([],[],site,0,1239,1257,true)
+  assert.equal(late.send,null)
+  assert.equal(late.clean,1440+660)
+  const pair=[F.order([],[],site,0,at,at+24,true)]
+  pair.push(F.order(pair,[],site,2,at,at+24,true))
+  assert.equal(pair[1].send,pair[0].send+2)
+})
+test('店里坐着的居民需要等餐，未送到前动作不会提前开吃',()=>{
+  const s=local()
+  for(let i=360;i<1440;i++){
+    E.advance(s,i)
+    const a=Object.values(s.actors).find(a=>a.dining?.served>i&&a.dining.sat<i)
+    if(!a)continue
+    const o=a.dining
+    assert.equal(E.daily.actor(s,a).task,'wait')
+    assert.ok(a.ate<o.sat)
+    E.advance(s,o.served-1)
+    assert.equal(E.daily.status(s,C.onDuty(o.site,s.now)).spot,'tray'+o.seat)
+    E.advance(s,o.served)
+    assert.equal(E.daily.actor(s,a).task,'dine')
+    assert.equal(a.ate,o.served)
+    return
+  }
+  assert.fail('一整天没有发生真实送餐')
+})
+test('熟人双方都开吃八分钟才留下同桌记忆，先走的人没有这次经历',()=>{
+  const s=local()
+  for(let t=390;t<1440;t++){
+    E.advance(s,t)
+    const a=Object.values(s.actors).find(a=>a.dining?.sat===t&&a.dining.served)
+    if(!a)continue
+    const {site,seat}=a.dining
+    if(!E.daily.menu(s,site)[seat^1].served||!E.counter(s,site).stock)continue
+    Object.assign(s.player,{site,room:C.sites[site].rooms[0].key})
+    s.player.contacts[a.id]={since:1,site}
+    E.command(s,{type:'dine',seat:seat^1,site})
+    const shared=Math.max(s.player.busy.served,a.dining.served)+8
+    E.advance(s,shared-1)
+    const before=structuredClone(s)
+    E.command(before,{type:'stand',site})
+    E.advance(before,shared)
+    assert.ok(!before.actors[a.id].memory.some(e=>e.time===shared&&e.kind==='table'))
+    E.advance(s,shared)
+    assert.equal(E.presence.locate(s).partner,a.id)
+    assert.equal(E.presence.locate(s,a.id).partner,'player')
+    assert.equal(a.memory.filter(e=>e.time===shared&&e.kind==='table').length,1)
+    return
+  }
+  assert.fail('没有找到可拼桌的居民')
 })

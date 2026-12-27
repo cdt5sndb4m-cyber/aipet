@@ -17,6 +17,63 @@
     const empty=seats.findIndex((who,i)=>!who&&!seats[opposite(i)])
     return empty>=0?empty:seats.indexOf(null)
   }
+  // 每个座位只持有一张有效餐单。送餐、收桌和搬货共用店员的时间，区间含去程和返程。
+  const active=(orders,now)=>orders.filter(o=>now<o.clean+3)
+  const blocked=(orders,now)=>orders.filter(o=>now<o.clean+2).map(o=>({site:o.site,seat:o.seat,id:'reserved'}))
+  const dirty=(orders,site,now)=>orders.filter(o=>o.site===site&&now>=o.until&&now<o.clean+2).map(o=>o.seat)
+  function windows(orders,site,jobs=[]){
+    const spans=jobs.map(j=>[j.at,j.end+1])
+    for(const o of orders)if(o.site===site){
+      if(o.send!=null)spans.push([o.send,o.send+2])
+      spans.push([o.clean,o.clean+3])
+    }
+    return spans.sort((a,b)=>a[0]-b[0])
+  }
+  function slot(site,from,length,latest,spans){
+    let at=from
+    while(at<=latest){
+      const clerk=C.onDuty(site,at)
+      if(!clerk||C.onDuty(site,at+length-1)!==clerk){
+        const shifts=C.staff.filter(n=>n.site===site&&n.end-n.start>=length)
+        if(!shifts.length)return null
+        at+=Math.min(...shifts.map(n=>(n.start-at%1440+1440)%1440||1440))
+        continue
+      }
+      const clash=spans.find(([start,end])=>at<end&&at+length>start)
+      if(!clash)return at
+      at=clash[1]
+    }
+    return null
+  }
+  function order(orders,jobs,site,seat,sat,until,hot){
+    if(!food.includes(site)||!Number.isInteger(seat)||seat<0||seat>=4||
+       orders.some(o=>o.site===site&&o.seat===seat&&o.clean+2>sat))return null
+    const spans=windows(orders,site,jobs)
+    const send=hot?slot(site,sat+1,2,Math.min(sat+10,until-8),spans):null
+    const clean=slot(site,until,3,until+2880,spans)
+    if(clean===null)return null
+    return {site,seat,sat,until,send,clean}
+  }
+  function vacate(orders,jobs,o,now){
+    if(now>=o.until)return
+    if(o.send!=null&&o.send>=now)o.send=null
+    const spans=windows(orders.filter(q=>q!==o),o.site,jobs)
+    const earliest=Math.max(now,o.send==null?now:o.send+2)
+    o.until=now
+    o.clean=slot(o.site,earliest,3,o.clean,spans)??o.clean
+  }
+  function service(orders,site,t){
+    const now=Math.floor(t)
+    for(const o of orders){
+      if(o.site!==site)continue
+      const spot='tray'+o.seat, table=(o.seat<2?'一':'二')+'桌'
+      if(now===o.send)return {spot,from:'till',task:'serveDish',label:'给'+table+'送餐'}
+      if(now===o.clean)return {spot,from:'till',task:'approach',label:'去收拾'+table}
+      if(now===o.clean+1)return {spot,task:'wipe',label:'擦拭'+table}
+      if(o.send!=null&&now===o.send+1)return {spot:'till',from:spot,task:'approach',label:'送餐后回柜台'}
+      if(now===o.clean+2)return {spot:'till',from:spot,task:'clear',label:'把空碗送回柜台'}
+    }
+  }
   // 一个店员一次处理一批。原料到灶台/茶台加工，成品货箱直接从收货区搬运。
   function batch(site,worker,at,units,delivered=false){
     const origin=delivered?'dock':takes(site)
@@ -39,6 +96,7 @@
   function dining(p,now,other){
     const spot='seat'+p.seat
     if(now<p.sat+1)return {spot,from:'entry',task:'approach',label:'找座位'}
+    if(p.served>now)return {spot,task:'wait',label:'坐下等餐'}
     if(other&&sameTable(p,other)&&now>=Math.max(p.sat,other.sat)+16)
       return {spot,task:'chat',mode:'talk',partner:other.id,label:'饭后聊天'}
     return {spot,task:'dine',label:'坐下吃饭'}
@@ -50,7 +108,7 @@
     return {spot:'seat0',task:'dine'}
   }
   const returning={spot:'till',from:'shelf',task:'approach',label:'回到柜台'}
-  const api={food,takes,seat,tables,opposite,sameTable,batch,shift,work,dining,kitchen,returning}
+  const api={active,vacate,blocked,dirty,windows,slot,order,service,food,takes,seat,tables,opposite,sameTable,batch,shift,work,dining,kitchen,returning}
   if(typeof module==='object')module.exports=api
   else root.BayFixtures=api
 })(globalThis)

@@ -15,7 +15,7 @@
           const path=C.route(trip.from,trip.to)
           return {mode:'walk',site:null,room:null,point:C.point(path,(s.now-trip.since)/(trip.until-trip.since))}
         }
-        return {mode:busy?.kind||'free',site,room,point:C.sites[site],...(busy?.kind==='share'?{spot:'seat0',task:'dine'}:{})}
+        return {mode:busy?.kind||'free',site,room,point:C.sites[site],...(busy?.kind==='dine'?api.daily.diner(s,busy):busy?.kind==='share'?{spot:'seat0',task:'dine'}:{})}
       }
       const a=s.actors[id]
       if(a){
@@ -33,6 +33,8 @@
       if(p.trip)return locate(s).point.street+' · 前往'+C.sites[p.trip.to].title+'，'+clock(p.trip.until)+' 到'
       const here=p.room?C.address(C.doors[p.room]):C.sites[p.site].address+' · 楼下'
       if(!p.busy)return here
+      if(p.busy.kind==='dine')return here+' · '+(p.busy.seat<2?'一':'二')+'桌 · '+api.daily.diner(s,p.busy).label+
+        (s.now<p.busy.served?'，'+clock(p.busy.served)+' 上菜':'，'+clock(p.busy.until)+' 吃完')
       if(p.busy.kind==='sketch')return here+' · 正在画《'+api.sketches.views[p.site][0]+'》，'+clock(p.busy.until)+' 完成'
       return here+' · 和'+s.roster[p.busy.id].name+({coach:'练习',share:'吃饭',attend:'见面'})[p.busy.kind]+'到 '+clock(p.busy.until)
     }

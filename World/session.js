@@ -164,6 +164,7 @@
   function streetAction(s,c){
     const p=s.player,site=C.sites[c.site]
     if(typeof c.site!=='string'||!Object.hasOwn(C.sites,c.site)) throw Error('门牌无效')
+    if(c.type==='stand'&&c.site===p.site)return api.daily.stand(s)
     if(c.type==='go'||c.type==='depart')return P.depart(s,c.site,c.type==='go')
     P.ensureFree(s)
     if(p.site!==c.site||p.room!==site.rooms[0].key)throw Error('请先走到这家店')
@@ -190,8 +191,17 @@
       log(s,s.floor?'receipt':'delivery',[],line,{place:site.place,units:3,clerk:offer.staff.id})
       return line+(s.floor?'，搬到货架后开卖。':'')
     }
+    if(!['purchase','dine'].includes(c.type))throw Error('无法在这里进行这项操作')
     if(!offer.stock||p.cash<offer.price)throw Error('已售罄或零钱不足')
     const {item,price,staff}=offer
+    if(c.type==='dine'){
+      const choice=api.daily.menu(s,c.site).find(p=>p.seat===c.seat)
+      if(!choice)throw Error('请选择餐厅内的座位')
+      if(choice.taken)throw Error(choice.dirty?'这里还没收拾好':'这个座位已经有人')
+      if(!choice.served)throw Error('店员暂时忙不过来，可以稍后再点或选外带')
+      p.busy={kind:'dine',site:c.site,seat:c.seat,sat:s.now,until:s.now+18}
+      api.daily.book(s,p.busy,p.busy.until)
+    }
     if(site.goods){
       if(s.floor)s.floor.retail[c.site].stock--
       const ledger=p.ledger[c.site]??={day:day(s.now),sold:0,sales:0}
@@ -203,8 +213,8 @@
     }
     if(s.floor)api.daily.low(s,c.site)
     p.cash-=price
-    p.items.push({item,time:s.now,site:c.site,clerk:staff.name,price})
-    const line=staff.name+'在'+site.title+'把'+item+'交给了你'
+    if(c.type!=='dine')p.items.push({item,time:s.now,site:c.site,clerk:staff.name,price})
+    const line=c.type==='dine'?'已点'+item+' · '+clock(p.busy.served)+' 送到你的座位':staff.name+'在'+site.title+'把'+item+'交给了你'
     log(s,'sale',[],line,{place:site.place||site.id,paid:price,clerk:staff.id})
     return line
   }
@@ -311,7 +321,7 @@
       if(['name','go','clock'].includes(input.type))throw Error('实时小镇不支持这项操作')
       if(!s.player.look&&input.type!=='avatar')throw Error('请先创建你的角色')
     }else if(input.type==='avatar')throw Error('此存档尚未切换到实时模式')
-    const town=['avatar','sketch','publish','name','depart','go','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
+    const town=['avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
     if(!town && !s.ids.includes(input.id)) throw Error('角色或操作无效')
     const c={time:s.now,id:town?'player':input.id,type:input.type}
     if(c.type==='moveIn'){
@@ -330,6 +340,7 @@
       if(c.type==='chat') c.online=input.online===true
       if(c.type==='answer'&&!legacy&&input.proposal)c.proposal=input.proposal
     }
+    if(c.type==='dine')c.seat=input.seat
     if (c.type==='invite') { c.place=input.place; c.minute=input.minute }
     if (c.type==='suggest') c.route=input.route
     if(s.commands.length>=20000) throw Error('试用版操作记录已满，请先导出')
