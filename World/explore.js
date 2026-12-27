@@ -1,0 +1,57 @@
+(function(root){
+  'use strict'
+  const E=BayWorld,C=E.city,P=E.presence
+  const skyline=`<svg viewBox="0 0 180 126" aria-hidden="true">
+    <circle cx="125" cy="38" r="25" fill="#ffe19a"/>
+    <path d="M0 99 Q47 60 86 82 T180 60V128H0Z" fill="#88b2a0"/>
+    <path d="M0 117 Q37 75 78 100 T180 86V127H0Z" fill="#3c807e"/>
+    <path d="M74 94 L81 42H100L106 94Z" fill="#fff4d6"/>
+    <path d="M78 63H102L104 77H76Z M73 42V37H108V42Z M74 22L90 11L107 22Z" fill="#cd7047"/>
+    <path d="M80 22H101V37H80Z" fill="#2b5758"/><path d="M84 24H92V35H84Z" fill="#ffde88"/>
+    <path d="M35 42Q41 40 44 46Q48 39 55 40M48 27Q52 26 55 30Q58 25 63 26" fill="none" stroke="#356966" stroke-width="2"/>
+    <path d="M0 114L70 100L104 104L142 94L180 105V128H0Z" fill="#225c58"/>
+    <path d="M22 113l22-36 22 36z M125 104l18-41 18 41z" fill="#2d6963"/>
+  </svg>`
+  function dashboard(s){
+    const p=s.player,known=Object.keys(p.contacts)
+    const going=p.trip||p.busy
+    const spot=(ref,title,sub)=>{
+      const b=C.sites[ref]
+      const time=going?'':p.site===ref?'就在这里':P.plan(s,ref).minutes+' 分钟'
+      return `<button class="entry-row" data-site="${ref}"><span><b>${title}</b><small>${b.address} · ${sub}</small></span><i>${time} ›</i></button>`
+    }
+    const publicSites=[...new Set(s.ids.map(id=>s.actors[id]).filter(a=>a.place!=='home'&&!a.travel&&
+      ['work','practice','eat','rest'].includes(a.mode)&&E.open(a.place,s.now)).map(a=>C.venues[a.place]))]
+    const nearby=publicSites.map(ref=>spot(ref,C.sites[ref].title,'有人在这里')).join('')
+    const errand=p.errand
+    const store=E.counter(s,'boli66')
+    const job=errand?spot(errand.loaded?errand.site:'xingang70',errand.loaded?'把货送回店里':'去仓库领货','补货委托 · 5 金币'):
+      spot('boli66','新港便利店',store.stock<=2&&p.lastDelivery!==E.day(s.now)?'缺货，去问问店员':'关东煮还剩 '+store.stock+' 份')
+    const home=C.doors[P.home]
+    return `<section class="welcome"><div><small>栖澜市　/　${C.roads[C.sites[p.site||p.trip.from].road].block}</small>
+      <h2>${p.name}</h2><button data-action="rename">称呼和外套</button></div>${skyline}</section>
+      <div class="where"><strong>${P.describe(s)}</strong><small>${p.cash} 金币　·　认识了 ${known.length} 位居民</small>
+      ${going?'<button data-action="finish" class="primary">到 '+E.clock(going.until)+'</button>':''}</div>
+      <section class="outings"><h3>出门逛逛</h3><small>点门牌规划路线。到现场后，试着和有空的人打个招呼。</small>
+      ${nearby||spot('zhonglou1','老城钟楼','到广场散步')}
+      ${job}<button class="entry-row" data-room="${home.key}"><span><b>海湾公寓 · 我家</b><small>${C.sites[home.site].address} · ${home.door} 室，换房号拜访邻居</small></span><i>›</i></button>
+      </section>
+      <button class="story-link" data-action="sketchbook"><span>我的街景手账 · ${p.pages.length} / 9<small>每幅 ${E.sketches.minutes(s)} 分钟 · 攒够三张给潮汐书屋投稿</small></span><b>翻开 ›</b></button>
+      <section class="outings"><h3>通讯录</h3>${known.map(id=>{
+        const k=p.contacts[id],a=s.actors[id]
+        const memory=k.site?E.stamp(k.since)+' · 初识于'+C.sites[k.site].title:'旧日相识'
+        return `<button class="entry-row" data-person="${id}"><span>${s.roster[id].name}<small>${memory}</small></span><i>${a.kept?'赴约 '+a.kept+' 次':''} ›</i></button>`
+      }).join('')||'<small>这里会记住你们初次相遇的时间和地点。</small>'}</section>`
+  }
+  dashboard.book=s=>{
+    const p=s.player
+    return `<p>九条街各有一处取景点。每完成三页，下次动笔能快 3 分钟。到潮汐书屋交三张新作，可领 8 金币。</p>
+      <button data-site="${E.sketches.shop}">潮汐书屋 · 已投稿 ${p.published} 张 / 手中 ${p.pages.length-p.published} 张</button>
+      <div class="street-index">${Object.entries(E.sketches.views).map(([site,[title]])=>{
+        const page=p.pages.find(x=>x.site===site)
+        const note=page?E.stamp(page.since)+' · '+page.sky+' · '+page.detail:'去'+C.sites[site].title+'取景 ›'
+        return `<button class="entry-row" data-site="${site}"><span>${page?'✓ ':''}${C.sites[site].address} · ${title}<small>${note}</small></span></button>`
+      }).join('')}</div>`
+  }
+  root.BayExplore=dashboard
+})(globalThis)

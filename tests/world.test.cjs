@@ -5,6 +5,17 @@ const {roster,ids,shops,places}=require('../World/catalog')
 const invite=(s,id='kimi',minute=1410,place='store') => E.command(s,{type:'invite',id,minute,place})
 const act=(s,type,other={})=>E.command(s,{type,id:'kimi',...other})
 
+const go=(s,site)=>E.command(s,{type:'go',site})
+function meet(s,id='kimi'){
+  go(s,E.presence.locate(s,id).site)
+  E.command(s,{type:'introduce',id})
+}
+// 雨夜两位居民到 22 点就不再应门，沿用旧档中玩家已认识她们的场景。
+function familiar(seed,id){
+  return E.load(JSON.stringify({format:'aipet-bay',version:3,seed,weekStart:0,cityAt:0,now:1300,
+    personal:true,wallTime:0,commands:[{id,type:'chat',time:1300,text:'你好'}]})).state
+}
+
 test('七天的作息和收入取决于轮休与实际班次，每人都能完成自己的作品',()=>{
   for(const seed of [1,2,77,99,212]){
     const s=E.create(seed)
@@ -34,6 +45,7 @@ test('七天的作息和收入取决于轮休与实际班次，每人都能完�
 test('玩家选题会改变实际练习地点、作品和回信，换端后保留建议',()=>{
   for(const route of [0,1]){
     const s=E.create()
+    meet(s)
     act(s,'suggest',{route})
     assert.throws(()=>act(s,'suggest',{route:1-route}))
     const copy=E.load(E.save(s,false)).state
@@ -50,7 +62,7 @@ test('玩家选题会改变实际练习地点、作品和回信，换端后保�
 })
 
 test('朋友先碰面再预约，双方真的到场才互看草稿，遇到玩家邀约会明确拒绝',()=>{
-  const s=E.create(1), a=s.actors.grok
+  const s=familiar(1,'grok'), a=s.actors.grok
   E.advance(s,2*E.DAY-60)
   const plan=a.journal.find(e=>e.kind==='peerPlan')
   const b=s.actors[a.visit.id]
@@ -62,7 +74,7 @@ test('朋友先碰面再预约，双方真的到场才互看草稿，遇到玩�
   assert.match(E.reply(s,a,'明天约了谁？'),/小豆/)
   E.advance(s,plan.at-1)
   assert.equal(a.project.review,null)
-  const restored=E.load(E.save(s)).state
+  const restored=E.load(E.save(s,true)).state
   E.advance(s,plan.at)
   assert.ok([a,b].every(x=>x.mode==='review' && x.place===plan.place && x.visit===null))
   assert.equal(a.project.review.id,b.id)
@@ -84,7 +96,7 @@ test('v1 旧档在原存档时点保持原版本结果，下一次起床再启�
   assert.deepEqual(s.stores.store,{stock:1,received:46,sold:45,sales:180,today:16})
   assert.equal(s.actors.kimi.project,undefined)
   const next=E.save(s,false)
-  assert.equal(JSON.parse(next).version,3)
+  assert.equal(JSON.parse(next).version,4)
   const copy=E.load(next).state
   E.advance(s,8*E.DAY+735)
   E.advance(copy,8*E.DAY+735)
@@ -98,6 +110,7 @@ test('三份试玩档停在同一个赴约途中，店铺、目击者和次日�
     assert.equal(personal,false)
     assert.equal(s.now,1402)
     assert.equal(s.actors.kimi.travel.task,'appointment')
+    go(s,'boli66')
     E.advance(s,1410)
     act(s,'attend')
     E.advance(s,E.DAY+735)
@@ -110,7 +123,8 @@ test('三份试玩档停在同一个赴约途中，店铺、目击者和次日�
 
 test('陪练占用双方时间，独立实践后才掌握方法，后续练习节省时间',()=>{
   const s=E.create(), a=s.actors.kimi
-  assert.throws(()=>act(s,'coach',{id:'glm'}),/有空/)
+  assert.throws(()=>act(familiar(77,'glm'),'coach',{id:'glm'}),/有空/)
+  meet(s)
   act(s,'coach')
   assert.equal(a.next-s.now,25)
   assert.equal(a.guided,false)
@@ -129,6 +143,7 @@ test('陪练占用双方时间，独立实践后才掌握方法，后续练习�
 
 test('赴约要算上在途活动的耗时，错过出发时间不会让时钟倒退',()=>{
   const s=E.create(64)
+  meet(s,'claude')
   E.advance(s,E.DAY+421)
   const a=s.actors.claude
   assert.equal(a.travel.task,'practice')
@@ -171,8 +186,10 @@ test('九位居民的工作、休息、收付和库存独立于页面刷新频�
 })
 test('天气影响路程、先后顺序、最后一份归属和次日行动',()=>{
   for(const seed of [77,1]){
-    const s=E.create(seed)
+    const s=seed===1?familiar(1,'kimi'):E.create(seed)
+    if(seed!==1)meet(s)
     invite(s)
+    go(s,'boli66')
     E.advance(s,1410)
     assert.equal(s.actors.kimi.mode,'wait')
     assert.equal(s.stores.store.stock,seed===77?1:2)
@@ -184,6 +201,7 @@ test('天气影响路程、先后顺序、最后一份归属和次日行动',()=
     assert.ok(s.events.some(e=>e.kind==='meet' && e.time>=1390 && e.who.includes('kimi') && e.who.includes('glm')))
     if(seed===77) {
       assert.equal(s.actors.kimi.mode,'holding')
+      go(s,E.presence.locate(s,'kimi').site)
       act(s,'share')
       assert.equal(s.actors.kimi.mode,'together')
       assert.throws(()=>act(s,'share'))
@@ -195,6 +213,7 @@ test('天气影响路程、先后顺序、最后一份归属和次日行动',()=
 })
 test('单纯离线、改期、拒绝、主动缺席有不同后果',()=>{
   const idle=E.create()
+  meet(idle)
   assert.match(invite(idle,'kimi',480),/休息/)
   assert.equal(idle.actors.kimi.date,null)
   invite(idle)
@@ -203,6 +222,7 @@ test('单纯离线、改期、拒绝、主动缺席有不同后果',()=>{
   assert.equal(idle.actors.kimi.caution,false)
   assert.equal(idle.actors.kimi.kept,0)
   const s=E.create()
+  meet(s)
   invite(s)
   invite(s,'kimi',735,'cafe')
   E.advance(s,1410)
@@ -214,12 +234,14 @@ test('单纯离线、改期、拒绝、主动缺席有不同后果',()=>{
   invite(s)
   assert.equal(s.actors.kimi.date.needsConfirmation,true)
   act(s,'confirm')
+  go(s,'boli66')
   E.advance(s,1440+1410)
   act(s,'attend')
   assert.equal(s.actors.kimi.caution,false)
 })
 test('私人备忘和聊天不会进入另一位角色的上下文或默认导出',()=>{
   const s=E.create()
+  meet(s)
   act(s,'note',{text:'明天有一场面试'})
   for(let i=0;i<31;i++)act(s,'chat',{text:'今天在哪？'})
   act(s,'chat',{text:'还记得我说过什么吗？'})
@@ -239,6 +261,7 @@ test('私人备忘和聊天不会进入另一位角色的上下文或默认导�
 })
 test('睡眠中只收留言，醒来后处理，群体事件没有私聊内容',()=>{
   const s=E.create()
+  meet(s,'gpt')
   E.advance(s,1455)
   act(s,'chat',{id:'gpt',text:'你在哪？'})
   assert.equal(s.actors.gpt.messages.at(-1).role,'user')
@@ -249,12 +272,13 @@ test('睡眠中只收留言，醒来后处理，群体事件没有私聊内容',
 })
 test('出发途中跨端续档，不重领工资或重复扣款',()=>{
   const s=E.create()
+  meet(s)
   invite(s)
   E.advance(s,1402)
   assert.equal(s.actors.kimi.travel.task,'appointment')
   const restored=E.load(E.save(s,true)).state
   for (const game of [s,restored]) {
-    E.advance(game,1410);act(game,'attend')
+    go(game,'boli66');E.advance(game,1410);act(game,'attend')
     E.advance(game,3000)
   }
   assert.deepEqual(restored,s)
@@ -264,7 +288,7 @@ test('出发途中跨端续档，不重领工资或重复扣款',()=>{
 test('存档版本、类型、时间、角色和未知指令均受约束，坏档不写当前世界',()=>{
   const s=E.create()
   const raw=E.save(s,false,0)
-  for(const patch of [{version:4},{cityAt:undefined},{weekStart:undefined},{weekStart:100},{now:-1},{now:Infinity},{seed:'unset'},
+  for(const patch of [{version:5},{cityAt:undefined},{weekStart:undefined},{weekStart:100},{now:-1},{now:Infinity},{seed:'unset'},
     {commands:[{time:1300,id:'__proto__',type:'miss'}]},
     {commands:[{time:1300,id:'kimi',type:'sell'}]},
     {commands:[{time:1300,id:'kimi',type:'note',text:'x'}]},

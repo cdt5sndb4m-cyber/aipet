@@ -69,3 +69,20 @@
 .present .clerk{height:88px;width:62px}
 @media(max-width:870px){.map{aspect-ratio:1.06}.timebar{gap:4px}.timebar button,#pace{font-size:11px;white-space:nowrap;padding:10px 4px}.people button{min-width:37px}.compass{right:7px;top:7px}.compass button,#directory{font-size:12px;padding:7px}#forecast{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.walking{animation:none}}
+.welcome{position:relative;isolation:isolate;overflow:hidden;border-radius:15px;padding:17px 19px;background:linear-gradient(105deg,#f0f2db,#bee0d8);min-height:126px}
+.welcome svg{height:100%;position:absolute;bottom:0;right:0;z-index:-1}
+.welcome h2{color:#164c47;font-size:24px;margin:2px 0 5px;overflow-wrap:anywhere;max-width:65%}
+.welcome button,.people .myself{background:#fffef7bd;color:#23534c;padding:4px 11px;font-size:12px}
+.where{display:grid;gap:5px;font-size:14px}
+.outings{display:grid;gap:7px}
+.outings .entry-row{display:flex;align-items:center;justify-content:space-between;background:#f0f3ea;border:1px solid #e4eadc;padding:12px 14px}
+.outings .entry-row:hover{background:#e1eddf}
+.outings .entry-row small{display:block;margin-top:3px}
+.outings i{white-space:nowrap;color:#286361;font-style:normal;font-size:13px}
+.people .myself{flex:0 0 auto;padding:8px 13px}
+.people:has(.myself:only-child){display:none}
+.pin.walker{translate:-50% -85%;z-index:7}
+.pin.walker b{color:#fff4e4;background:#a54530}
+.pin.walker.traveling{translate:-50% -73%;transition:top .64s linear,left .64s linear;z-index:10}
+.people button{max-width:82px}
+@media(max-width:440px){.welcome svg{right:-29px}.welcome h2{max-width:60%}}

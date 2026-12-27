@@ -1,0 +1,127 @@
+// 所有端用同一套到场条件。查看地图和联系朋友本身不会移动玩家。
+(function(root){
+  'use strict'
+  function createPresence(api){
+    const {city:C,clock,weather,log,message}=api
+    const home='boli88_2102'
+    function player(){
+      return {name:'新住户',site:C.doors[home].site,room:home,trip:null,busy:null,contacts:{},
+        cash:60,items:[],ledger:{},pages:[],published:0,coat:0}
+    }
+    function locate(s,id='player'){
+      if(id==='player'){
+        const {site,room,trip,busy}=s.player
+        if(trip){
+          const path=C.route(trip.from,trip.to)
+          return {mode:'walk',site:null,room:null,point:C.point(path,(s.now-trip.since)/(trip.until-trip.since))}
+        }
+        return {mode:busy?.kind||'free',site,room,point:C.sites[site]}
+      }
+      const a=s.actors[id]
+      if(a){
+        const door=a.travel?null:C.roomFor(s,id,a.place)
+        return {mode:a.mode,site:door?.site||null,room:door?.key||null,point:C.position(s,a)}
+      }
+      const n=C.staff.find(n=>n.id===id)
+      if(!n)throw Error('没有这位居民')
+      const st=C.status(n,s.now,weather(s)==='雨')
+      const door=st.mode==='work'?C.sites[n.site].rooms[0]:st.mode==='home'?n.homeRoom:null
+      return {...st,site:door?.site||null,room:door?.key||null,point:st.point||C.sites[st.site]}
+    }
+    function describe(s){
+      const p=s.player
+      if(p.trip)return locate(s).point.street+' · 前往'+C.sites[p.trip.to].title+'，'+clock(p.trip.until)+' 到'
+      const here=p.room?C.address(C.doors[p.room]):C.sites[p.site].address+' · 楼下'
+      if(!p.busy)return here
+      if(p.busy.kind==='sketch')return here+' · 正在画《'+api.sketches.views[p.site][0]+'》，'+clock(p.busy.until)+' 完成'
+      return here+' · 和'+s.roster[p.busy.id].name+({coach:'练习',share:'吃饭',attend:'见面'})[p.busy.kind]+'到 '+clock(p.busy.until)
+    }
+    function ensureFree(s){
+      if(s.player.trip||s.player.busy)throw Error(describe(s))
+    }
+    function plan(s,to){
+      ensureFree(s)
+      if(typeof to!=='string'||!Object.hasOwn(C.sites,to))throw Error('门牌无效')
+      const path=C.route(s.player.site,to),minutes=C.duration(path,weather(s)==='雨')
+      return {path,minutes,arrival:s.now+minutes}
+    }
+    function leaveBy(s,to,at){
+      const {path}=plan(s,to)
+      // 凌晨五点可能换天气，按实际出发时的路况倒推。
+      const slow=C.duration(path,true)
+      for(let t=at;t>=Math.max(s.now,at-slow);t--){
+        if(t+C.duration(path,weather(s,t)==='雨')<=at)return t
+      }
+      return s.now
+    }
+    function arrive(p,to){
+      const b=C.sites[to]
+      p.site=to
+      p.room=b.kind==='home'?null:b.rooms[0].key
+      p.trip=null
+    }
+    function depart(s,to,fast){
+      const p=s.player,{minutes,arrival}=plan(s,to)
+      if(!minutes)return '已经到达'+C.sites[to].address
+      if(arrival>api.DAY*3650)throw Error('行程超出世界时间范围')
+      p.trip={from:p.site,to,since:s.now,until:arrival}
+      p.site=p.room=null
+      if(!fast)return '预计 '+clock(arrival)+' 到达'
+      api.advance(s,arrival)
+      return '已到达'+C.sites[to].address
+    }
+    function settle(s){
+      const p=s.player
+      if(p.trip?.until===s.now)arrive(p,p.trip.to)
+      if(p.busy?.until===s.now){
+        if(p.busy.kind==='sketch')api.sketches.finish(s,p.busy)
+        else if(C.sites[p.site].kind==='home')p.room=null
+        p.busy=null
+      }
+    }
+    const known=(s,id)=>Object.hasOwn(s.player.contacts,id)
+    function requireHere(s,id){
+      ensureFree(s)
+      const at=locate(s,id),p=s.player
+      if(!at.room||p.site!==at.site)throw Error('需要亲自到场，先走到对方所在的门牌。')
+      // 住宅只能在门口认识，进入房间由居民的具体活动授权。
+      if(C.sites[at.site].kind!=='home' && p.room!==at.room)throw Error('请先到同一个房间')
+      return at
+    }
+    function introduce(s,id){
+      if(known(s,id))throw Error('已经认识了')
+      const {site,room,mode}=requireHere(s,id)
+      const a=s.actors[id],resident=s.roster[id]
+      if(!a)throw Error('没有这位居民')
+      const atHome=a.place==='home'
+      if(atHome?mode!=='rest'||s.now%1440<480||s.now%1440>=1320:
+        !['rest','practice','work','eat'].includes(mode)||!api.open(a.place,s.now))
+        throw Error(atHome?'没有人应门。白天有空时再来敲门吧。':'对方正忙，过会儿再打招呼吧。')
+      const where=atHome?C.sites[site].address+'的门口':C.sites[site].title
+      const event=log(s,'intro',[id],'你和'+resident.name+'在'+where+'交换了联系方式',{site,room})
+      s.player.contacts[id]={since:s.now,site,source:event.id}
+      const page=s.player.pages.find(x=>x.who.includes(id))
+      const greeting=page?'我看过你画《'+page.title+'》，还记得吗？':atHome?'原来你也住这附近。':mode==='work'?'我还在忙，收工后再聊。':'很高兴碰到你。'
+      message(a,s.now,s.player.name+'，你好，我是'+resident.name+'。'+greeting)
+      return '认识了'+resident.name
+    }
+    function engage(s,a,kind){
+      const r=C.roomFor(s,a.id,a.place)
+      s.player.site=r.site
+      s.player.room=r.key
+      s.player.busy={id:a.id,kind,until:a.next}
+    }
+    // 历史档可能在异地完成过互动，保留历史结果，仅接续还在进行的活动。
+    function migrate(s){
+      for(const c of s.commands){
+        if(s.ids.includes(c.id)&&c.type!=='moveIn'&&!known(s,c.id))
+          s.player.contacts[c.id]={since:c.time,site:null,source:null}
+      }
+      const a=s.ids.map(id=>s.actors[id]).find(a=>a.mode==='coach'||a.mode==='together'||(a.mode==='empty'&&a.follow))
+      if(a)engage(s,a,a.mode==='coach'?'coach':a.place==='home'?'share':'attend')
+    }
+    return {player,locate,describe,ensureFree,plan,leaveBy,depart,settle,known,requireHere,introduce,engage,migrate,home}
+  }
+  if(typeof module==='object')module.exports=createPresence
+  else root.createBayPresence=createPresence
+})(globalThis)

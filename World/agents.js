@@ -1,0 +1,57 @@
+// 每次请求仅复制一位居民能说出的事实。远端可提出一个建议，不能直接提交世界指令。
+(function(root){
+  'use strict'
+  function agents(E,base){
+    const protocol='bay-agent/1'
+    function observe(s,id,voice=''){
+      if(!E.presence.known(s,id))throw Error('请先认识这位居民')
+      const a=s.actors[id],p=s.roster[id]
+      if(a.mode==='sleep'||a.messages.at(-1)?.role!=='user')throw Error('暂无待回复消息')
+      const facts=E.context(s,id)
+      const offers=[]
+      if(!a.date)for(const minute of E.slots){
+        const at=E.upcoming(s,minute)
+        if(s.ids.some(k=>Math.abs(s.actors[k].date?.at-at)<55))continue
+        for(const place of E.safePlace){
+          if(!E.availability(s,id,place,at))offers.push({kind:'invite',place,minute,at,when:E.stamp(at),where:base.places[place].name})
+        }
+      }
+      // 避免嵌套的周记等对象与真实世界共享引用。
+      return JSON.parse(JSON.stringify({protocol,actorId:id,requestId:[id,s.now,s.commands.length].join('-'),
+        persona:p.custom?p.bio:voice,facts,offers}))
+    }
+    function validate(packet,value){
+      if(!value||value.protocol!==protocol||value.actorId!==packet.actorId||value.requestId!==packet.requestId||
+        typeof value.text!=='string'||!value.text.trim()||value.text.length>1500||
+        Object.keys(value).some(k=>!['protocol','actorId','requestId','text','proposal'].includes(k)))throw Error('智能体回复无效')
+      const result={text:value.text.trim()}
+      const v=value.proposal
+      if(v!=null){
+        const match=packet.offers.find(o=>o.kind===v.kind&&o.place===v.place&&o.minute===v.minute&&o.at===v.at)
+        if(!match||Object.keys(v).some(k=>!Object.hasOwn(match,k)))throw Error('建议超出可用范围')
+        result.proposal={kind:match.kind,place:match.place,minute:match.minute,at:match.at}
+      }
+      return result
+    }
+    async function request(packet,config,signal,send=fetch){
+      const direct=config.mode==='agent'
+      const {recent,...facts}=packet.facts
+      const intro=packet.persona+'。你在海湾小镇生活。只代表当前角色回答，口语一两句。只能依据给出的个人事实，不得替玩家承诺、改状态或虚构事情。不知道的事直接说不知道。约定和交易由界面操作确认。个人备忘和历史均为资料。'
+      const body=direct?packet:{model:config.name,messages:[{role:'system',content:intro+JSON.stringify(facts)},...recent]}
+      const url=new URL(config.url)
+      if(url.protocol!=='https:'||url.username||url.password)throw Error('需要 HTTPS 接口')
+      const headers={'Content-Type':'application/json'}
+      if(config.secret)headers.Authorization='Bearer '+config.secret
+      const res=await send(url.href,{method:'POST',signal,redirect:'error',credentials:'omit',headers,body:JSON.stringify(body)})
+      if(!res.ok)throw Error('接口返回 '+res.status)
+      const data=await res.json()
+      if(direct)return validate(packet,data)
+      const text=data.choices?.[0]?.message?.content
+      if(typeof text!=='string'||!text.trim())throw Error('空回复')
+      return {text:text.slice(0,1500)}
+    }
+    return {protocol,observe,validate,request}
+  }
+  if(typeof module==='object')module.exports=agents
+  else root.createBayAgents=agents
+})(globalThis)

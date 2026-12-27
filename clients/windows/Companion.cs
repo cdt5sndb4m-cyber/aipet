@@ -38,7 +38,7 @@ internal sealed class Companion : Form
         ContextMenuStrip = new ContextMenuStrip();
         ContextMenuStrip.Items.Add("打开小镇", null, (_, _) => restore());
         ContextMenuStrip.Items.Add("隐藏桌宠", null, (_, _) => Hide());
-        UpdateCharacter("kimi", "小月");
+
     }
 
     public void UpdateCharacter(string? id, string? caption, string? picture = null)

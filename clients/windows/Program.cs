@@ -26,6 +26,7 @@ internal sealed class TownWindow : Form
     private readonly NotifyIcon? tray;
     private readonly Companion? companion;
     private readonly bool verify;
+    private bool hasCompanion;
     public int Result { get; private set; }
 
     public TownWindow(bool verify)
@@ -56,7 +57,7 @@ internal sealed class TownWindow : Form
             Resize += (_, _) =>
             {
                 if (WindowState != FormWindowState.Minimized) return;
-                companion.Show();
+                if (hasCompanion) companion.Show();
                 Hide();
             };
             FormClosed += (_, _) => { companion.Dispose(); tray.Visible = false; tray.Dispose(); };
@@ -98,8 +99,15 @@ internal sealed class TownWindow : Form
             {
                 using var message = JsonDocument.Parse(e.WebMessageAsJson);
                 var obj = message.RootElement;
+                if (obj.GetProperty("kind").GetString() == "player")
+                {
+                    hasCompanion = false;
+                    companion?.Hide();
+                    return;
+                }
                 if (obj.GetProperty("kind").GetString() == "pet")
                 {
+                    hasCompanion = true;
                     companion?.UpdateCharacter(obj.GetProperty("id").GetString(), obj.GetProperty("caption").GetString(),
                         obj.TryGetProperty("picture", out var p) ? p.GetString() : null);
                     return;
@@ -149,7 +157,8 @@ internal sealed class TownWindow : Form
                           document.getElementById('tint').value='180'
                           const canvas=document.createElement('canvas')
                           canvas.width=128;canvas.height=144
-                          canvas.getContext('2d').drawImage(document.querySelector('.hero img'),0,0,128,144)
+                          canvas.getContext('2d').fillStyle='#3d6964'
+                          canvas.getContext('2d').fillRect(4,6,118,122)
                           canvas.toBlob(blob=>{
                             const dt=new DataTransfer()
                             dt.items.add(new File([blob],'sample.png',{type:'image/png'}))
@@ -171,8 +180,9 @@ internal sealed class TownWindow : Form
                         const click = q => document.querySelector(q).click()
                         try {
                           click('#settle .primary')
-                          if(!document.querySelector('.hero').textContent.includes('小禾')) throw Error('guest missing')
-                          click('.home-line')
+                          if(document.querySelector('[data-person="guest1"]')||!document.querySelector('[data-go="boli88"]')) throw Error('guest should be a stranger')
+                          click('[data-go="boli88"]')
+                          if(!document.querySelector('#door').value.endsWith('2105')) throw Error('wrong door')
                           const game=BayWorld.load(localStorage.getItem('aipet.bay.v1')).state
                           if(game.ids.length!==10 || game.player.cash!==61 || !game.roster.guest1.picture) throw Error('replay')
                           return 'ok'
@@ -188,7 +198,22 @@ internal sealed class TownWindow : Form
                       (() => {
                         const click = q => document.querySelector(q).click()
                         try {
-                          if(document.querySelectorAll('.resident').length !== 9 || document.querySelectorAll('.front').length!==41) throw Error('map')
+                          if(document.querySelector('[data-person]') || document.querySelectorAll('.front').length!==41) throw Error('map')
+                          click('[data-action="rename"]')
+                          document.querySelector('#nick').value='远舟'
+                          click('#rename .primary')
+                          click('#panel [data-site="zhonglou1"]')
+                          if(document.querySelector('[data-meet]')) throw Error('remote greeting')
+                          click('#dialog [data-depart]')
+                          if(!document.querySelector('.traveling')) throw Error('walking')
+                          click('#jump')
+                          click('#panel [data-site="zhonglou1"]')
+                          click('#dialog [data-sketch="zhonglou1"]')
+                          click('#panel [data-action="finish"]')
+                          click('#panel [data-action="sketchbook"]')
+                          click('#dialog [data-site="zhonglou1"]')
+                          click('#dialog [data-meet="kimi"]')
+                          if(document.querySelectorAll('#people [data-person]').length!==1) throw Error('contact')
                           click('[data-tab="week"]')
                           click('[data-route="1"]')
                           click('[data-choose="1"]')
@@ -197,17 +222,49 @@ internal sealed class TownWindow : Form
                           click('[data-action="coach"]')
                           click('[data-action="beginLesson"]')
                           if(!document.getElementById('panel').textContent.includes('一起练过了')) throw Error('lesson')
-                          click('[data-action="invite"]')
-                          document.getElementById('when').value='1410'
+                          click('[data-tab="chat"]')
+                          click('[data-action="model"]')
+                          document.querySelector('#endpoint').value='https://example.invalid/agent'
+                          click('#model .primary')
+                          // 隔离档用内存回包验证真实表单和提议。没有外部请求。
+                          const send=window.fetch
+                          window.fetch=async (_,init)=>{
+                            window.fetch=send
+                            const {protocol,actorId,requestId,offers}=JSON.parse(init.body)
+                            const proposal=offers.find(o=>o.place==='store'&&o.minute===1410)
+                            return {ok:true,json:async()=>({protocol,actorId,requestId,text:'晚上一起去便利店吗？',proposal})}
+                          }
+                          document.querySelector('#draft').value='今晚有什么安排？'
+                          click('#compose button')
+                          return 'ok'
+                        } catch(e) { return e.stack || String(e) }
+                      })()
+                      """);
+                    if (result != "\"ok\"") throw new Exception(result);
+                    for (int i=0;i<20;i++){
+                        if(await core.ExecuteScriptAsync("!!document.querySelector('[data-action=proposal]')")=="true") break;
+                        await Task.Delay(90);
+                    }
+                    result = await core.ExecuteScriptAsync("""
+                      (() => {
+                        const click = q => document.querySelector(q).click()
+                        try {
+                          const before=BayWorld.load(localStorage.getItem('aipet.bay.v1')).state
+                          if(before.actors.kimi.date)throw Error('agent booked without consent')
+                          click('[data-action="proposal"]')
+                          if(document.getElementById('when').value!=='1410'||document.getElementById('where').value!=='store')throw Error('proposal')
                           click('#invite .primary')
                           click('#jump')
+                          if(BayWorld.load(localStorage.getItem('aipet.bay.v1')).state.now!==1410)throw Error('rendezvous')
                           click('[data-action="attend"]')
                           click('#jump')
                           click('[data-action="share"]')
                           click('[data-tab="chat"]')
                           if (!document.querySelector('#messages').textContent.includes('多做了一份')) throw Error('follow-up')
                           const save = localStorage.getItem('aipet.bay.v1')
-                          if (!save || BayWorld.load(save).state.actors.kimi.kept !== 1) throw Error('persistence')
+                          const world=BayWorld.load(save).state
+                          if (world.actors.kimi.kept !== 1 || world.player.name!=='远舟' || world.player.busy?.kind!=='share' ||
+                            world.player.pages[0]?.who[0]!=='kimi' || world.player.room!==BayCity.homes.kimi) throw Error('persistence')
                           window.bayImport(save)
                           click('#accept')
                           click('[data-tab="market"]')

@@ -78,6 +78,14 @@
     g+=count(9,i=>group(120+i*247,1277+(i%3)*26,path('M-34 0H33L20 14H-24Z','#faf4d9')+path('M-4 -53L-4 -5H-29Z',i%2?'#d97158':white)+path('M0 -38V-5H24Z',white)))
     return svg(w,h,g)
   }
+  function walker(p){
+    const jacket=['#d96140','#338778','#5365aa','#a45584'][p.coat]
+    return `<span class="clerk">${svg(46,66,
+      rect(10,46,9,19,ink,3)+rect(27,46,9,19,ink,3)+rect(2,28,42,24,jacket,6)+
+      rect(10,27,26,26,jacket,3)+path('M9 28L32 49','none','stroke="#704332" stroke-width="4"')+
+      rect(24,40,16,13,'#efb261',3)+rect(7,4,32,27,'#ffcc98',8)+rect(4,3,38,11,'#4e3631',5)+
+      rect(9,0,28,10,gold,5)+rect(9,7,36,6,gold,2)+circle(17,20,2,ink)+circle(30,20,2,ink))}</span>`
+  }
   function citizen(n){
     const coat=['#de794d','#478895','#c47789','#49785f','#717ea6'][Number(n.id.slice(3))%5]
     return `<span class="clerk">${svg(46,66,rect(10,44,9,21,ink,3)+rect(27,44,9,21,ink,3)+rect(5,27,36,28,coat,8)+rect(15,32,16,21,white,2)+rect(7,4,32,28,'#f7c29a',9)+rect(5,0,36,13,ink,5)+rect(3,4,39,8,coat,4)+circle(16,20,2.2,ink)+circle(30,20,2.2,ink))}</span>`
@@ -127,18 +135,20 @@
   view.addEventListener('click',e=>{if(dragged){e.stopPropagation();dragged=false}},true)
   view.onkeydown=e=>{if(e.key==='Enter' && e.target.dataset.site)e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}
   function control(cmd,s,id){
-    if(cmd==='focus')focus(C.position(s,s.actors[id]),true)
+    if(cmd==='focus')focus(E.presence.locate(s,id||'player').point,true)
     else if(cmd==='all')zoom(0)
     else zoom(cmd==='plus'?1.4:1/1.4)
   }
   function render(s,selected){
     const a=s.actors[selected],rain=E.weather(s)==='雨'
-    if(!z||lastId!==selected)focus(C.position(s,a),true)
-    else if(a.travel && $('pace').getAttribute('aria-pressed')==='true')focus(C.position(s,a))
+    const me=E.presence.locate(s).point,trip=s.player.trip
+    const target=a?C.position(s,a):me
+    if(!z||lastId!==selected)focus(target,true)
+    else if(trip||a?.travel && $('pace').getAttribute('aria-pressed')==='true')focus(trip?me:target)
     lastId=selected
     let out='',coords={},route=''
-    if(a.travel){
-      const path=C.trip(s,a,a.place,a.travel.dest)
+    if(trip||a?.travel){
+      const path=trip?C.route(trip.from,trip.to):C.trip(s,a,a.place,a.travel.dest)
       route=svg(C.width,C.height,`<polyline points="${path.points.map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="#ffe78a" stroke-width="8" stroke-linecap="round" stroke-dasharray="11 11"/>`)
     }
     const pos=(pt,standing)=>{
@@ -147,9 +157,12 @@
       const dx=standing?[-32,32,-56,56,0][n%5]:0
       return `left:${pt.x+dx}px;top:${pt.y+(standing?43+Math.floor(n/5)*47:0)}px`
     }
-    for(const id of [selected,...s.ids.filter(id=>id!==selected)]){
+    for(const id of [selected,...s.ids.filter(id=>id!==selected)].filter(Boolean)){
       const actor=s.actors[id],p=s.roster[id],pt=C.position(s,actor)
-      out+=`<button class="pin resident" data-person="${id}" style="${pos(pt,!actor.travel)}" aria-pressed="${id===selected}">${sprite(p,actor.mode,pt.left)}<b>${p.name}</b></button>`
+      const known=E.presence.known(s,id)
+      if(!known&&actor.place==='home'&&!actor.travel)continue
+      const link=known?'data-person="'+id+'"':actor.travel?'data-action="outside"':'data-site="'+C.venues[actor.place]+'"'
+      out+=`<button class="pin resident" ${link} style="${pos(pt,!actor.travel)}" aria-pressed="${id===selected}">${sprite(p,actor.mode,pt.left)}<b>${known?p.name:'路人'}</b></button>`
     }
     for(const n of C.staff){
       const st=C.status(n,s.now,rain)
@@ -157,10 +170,9 @@
       const pt=st.point||C.sites[st.site]
       out+=`<button class="pin worker" data-npc="${n.id}" style="${pos(pt,!st.point)}">${citizen(n)}<b>${n.name}</b></button>`
     }
-    const key=s.player.site,me=C.sites[key]
-    out+=`<button data-site="${key}" class="here" style="left:${me.x}px;top:${me.y-112}px">我在这</button>`
+    out+=`<button ${trip?'data-action="outside"':'data-site="'+s.player.site+'"'} class="pin walker ${trip?'traveling':''}" style="${pos(me,!trip)}">${walker(s.player)}<b>我${trip?' · 步行中':s.player.busy?.kind==='sketch'?' · 写生中':''}</b></button>`
     $('pins').innerHTML=route+out
     camera()
   }
-  root.BayView={sprite,citizen,focus,control,render}
+  root.BayView={sprite,citizen,walker,focus,control,render}
 })(globalThis)

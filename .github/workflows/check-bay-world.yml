@@ -30,7 +30,7 @@ jobs:
         with:
           node-version: 22
       - run: python3 tools/sync_streets.py --check
-      - run: node --test tests/world.test.cjs tests/streets.test.cjs
+      - run: node --test tests/*.test.cjs
       - run: python3 tools/pack_world.py
   ios:
     needs: simulation
