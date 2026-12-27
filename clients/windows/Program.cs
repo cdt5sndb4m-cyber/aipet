@@ -32,7 +32,7 @@ internal sealed class TownWindow : Form
     public TownWindow(bool verify)
     {
         this.verify = verify;
-        Text = "海湾小镇 · AI 娘";
+        Text = "海湾生活";
         ClientSize = new Size(1150, 865);
         MinimumSize = new Size(390, 590);
         StartPosition = FormStartPosition.CenterScreen;

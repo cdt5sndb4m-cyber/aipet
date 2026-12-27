@@ -5,19 +5,13 @@ on:
   pull_request:
     paths:
       - 'World/**'
+      - 'clients/**'
       - 'server/**'
       - 'tests/**'
       - 'docs/saves/**'
-      - 'tools/pack_world.py'
-      - 'AIPet/BayWorldView.swift'
-      - 'AIPet/ContentView.swift'
-      - 'Shared/Personas.swift'
-      - 'Shared/AddressBook.swift'
-      - 'tools/sync_streets.py'
-      - 'AIPet/TownMapBay.json'
-      - 'Assets.xcassets/**'
+      - 'tools/**'
       - 'project.yml'
-      - '.github/workflows/check-bay-world.yml'
+      - '.github/workflows/*.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,25 +24,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: python3 tools/sync_streets.py --check
+      - run: python3 tools/check_assets.py
       - run: node --test tests/*.test.cjs
       - run: python3 tools/pack_world.py
+
   ios:
     needs: simulation
     if: github.event_name != 'push'
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
       - run: xcodegen generate
-      - name: Build simulator app and check bundled world
+      - name: Build the iPhone simulator app and compare the offline world
         run: |
           set -eu
-          xcodebuild -project AIPet.xcodeproj -scheme AIPet -configuration Debug \
+          xcodebuild -project BayTown.xcodeproj -scheme BayTown -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/check-ios \
             CODE_SIGNING_ALLOWED=NO build
-          app="build/check-ios/Build/Products/Debug-iphonesimulator/AIPet.app"
-          test -d "$app/PlugIns/AIPetWidgets.appex"
+          app="build/check-ios/Build/Products/Debug-iphonesimulator/BayTown.app"
           python3 tools/pack_world.py build/world
           diff -r build/world "$app/BayWorld"

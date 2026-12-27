@@ -48,7 +48,7 @@ public final class MainActivity extends Activity {
                 Uri url = req.getUrl();
                 if (!"baytown.example".equals(url.getHost())) return null;
                 String file = url.getLastPathSegment();
-                if (file != null && file.matches("[a-z_]+\\.(html|js|css|png|jpg)")) {
+                if (file != null && file.matches("[a-z][a-z0-9_-]*\\.(html|js|css|png|jpg)")) {
                     String type = file.endsWith(".html") ? "text/html" : file.endsWith(".js") ? "application/javascript" :
                             file.endsWith(".css") ? "text/css" : file.endsWith(".png") ? "image/png" : "image/jpeg";
                     try { return new WebResourceResponse(type, type.startsWith("image") ? null : "UTF-8", getAssets().open(file)); }
@@ -69,7 +69,7 @@ public final class MainActivity extends Activity {
                 pending = json;
                 startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE).setType("application/json")
-                    .putExtra(Intent.EXTRA_TITLE,"海湾小镇.json"), SAVE);
+                    .putExtra(Intent.EXTRA_TITLE,"海湾生活.json"), SAVE);
             });
         }
         @JavascriptInterface public void importFile() {
