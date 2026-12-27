@@ -128,6 +128,11 @@ internal sealed class TownWindow : Form
                         const click = q => document.querySelector(q).click()
                         try {
                           if(document.querySelectorAll('.pin').length !== 9) throw Error('map')
+                          click('[data-tab="week"]')
+                          click('[data-route="1"]')
+                          click('[data-choose="1"]')
+                          if(!document.querySelector('.project').textContent.includes('窗边的月历')) throw Error('project')
+                          click('[data-tab="life"]')
                           click('[data-action="coach"]')
                           click('[data-action="beginLesson"]')
                           if(!document.getElementById('panel').textContent.includes('一起练过了')) throw Error('lesson')
@@ -153,8 +158,22 @@ internal sealed class TownWindow : Form
                       """);
                     if (result != "\"ok\"") throw new Exception(result);
                     ClientSize = new Size(400, 850);
-                    await Task.Delay(350);
+                    // 等文件恢复提示自动消失，截图不会挡住角色和周记。
+                    await Task.Delay(3500);
                     using (var pic = File.Create("bay-compact.png"))
+                        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, pic);
+                    ClientSize = new Size(1200, 920);
+                    var journal = await core.ExecuteScriptAsync("""
+                      (() => {
+                        for(let i=0;i<3;i++) document.querySelector('#jump').click()
+                        document.querySelector('[data-tab="week"]').click()
+                        document.querySelector('[data-day="1"]').click()
+                        return document.querySelector('.album')?.textContent.includes('窗边的月历')
+                      })()
+                      """);
+                    if(journal != "true") throw new Exception("Album did not survive reloading");
+                    await Task.Delay(400);
+                    using (var pic = File.Create("bay-week.png"))
                         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, pic);
                     Result = 0;
                     Close();

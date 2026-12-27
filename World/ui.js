@@ -8,7 +8,7 @@
   const win=window.chrome?.webview
   const key='aipet.bay.v1'
   let state, selected='kimi', tab='life', base=Date.now(), timer, request=null
-  let locked=false, model=null, lastGood=null
+  let locked=false, model=null, lastGood=null, journalDay=null
   function notify(text) {
     $('notice').textContent=text; $('notice').hidden=false
     clearTimeout(timer)
@@ -28,12 +28,12 @@
     if (lastGood) localStorage.setItem(key+'.previous',lastGood)
     else if(locked && localStorage.getItem(key)) localStorage.setItem(key+'.previous',localStorage.getItem(key))
     request?.abort(); request=null
-    state=next; base=Date.now(); locked=false; selected='kimi'; tab='life'
+    state=next; base=Date.now(); locked=false; selected='kimi'; tab='life'; journalDay=null
     persist(); render()
   }
   function step(until) {
     if (locked) return notify('请先恢复一份可读存档或另开新档。')
-    E.advance(state,until);base=Date.now();persist();render()
+    E.advance(state,until);base=Date.now();journalDay=null;persist();render()
   }
   function tick() {
     if (!state || locked || $('dialog').open || request) return
@@ -108,17 +108,44 @@
   }
   function details(a,p) {
     const n=E.needs(state,a)
+    const w=E.week.summary(state,a)
     const bar=(label,v)=>'<div class="meter"><span>'+label+'</span><meter min="0" max="100" value="'+v+'"></meter><span>'+v+'</span></div>'
     const friends=ids.filter(k=>k!==selected && state.bonds[E.pair(k,selected)]).sort((x,y)=>state.bonds[E.pair(y,selected)]-state.bonds[E.pair(x,selected)]).slice(0,3)
     return '<div class="hero"><div><span class="label">'+p.job+'</span><h2>'+p.name+'</h2><p>'+E.location(state,a.id)+'</p></div><img src="'+a.id+'_idle.png" alt=""></div>'+
       booking(a)+'<div class="actions">'+button('chat','聊一聊',true)+(!a.date?button('invite','约她见面'):'')+
       (a.mode==='holding'?button('share','一起吃饭'):'')+'</div>'+
       '<div>'+bar('精力',n.energy)+bar('饱腹',100-n.hunger)+'</div>'+
+      (w?'<button class="story-link" data-tab="week"><span>'+esc(w.topic||w.goal)+'<small>'+
+        (w.visit?'约了'+w.visit.with+'互看草稿':w.done?'作品已完成':w.topic?'查看她这一周的进度':'她还没定方向，给个建议吧')+
+        '</small></span><b>周记 ›</b></button>':'')+
       '<div class="subhead"><div class="detail"><h3>'+p.goal+' · 已练习 '+a.skill+' 次</h3><span>'+a.cash+' 金币</span></div>'+
       (a.guided?'<small>'+p.lesson+' · '+(a.learned?'已掌握，每次练习节省 15 分钟':'一起练过了，等她自己试一回')+'</small>':
         '<div class="detail"><small>'+p.lesson+'</small>'+button('coach','陪她练习')+'</div>')+
       '<small>一起赴约 '+a.kept+' 次'+(friends.length?'　常来往 · '+friends.map(k=>roster[k].name).join('、'):'')+'</small></div>'+
       '<div><h3>她的近况</h3>'+events(a.memory.slice(-4).reverse())+'</div>'
+  }
+  function journal(a,p) {
+    const w=E.week.summary(state,a), pr=a.project
+    if(!w) return '<p>旧存档的历史已保留。'+p.name+'下次起床后会开始写周记。</p>'
+    const today=E.day(state.now), first=Math.max(0,today-6)
+    const d=journalDay===null?today:Math.max(first,Math.min(journalDay,today))
+    const days=Array.from({length:today-first+1},(_,i)=>first+i)
+    const badges=days.map(k=>'<button data-day="'+k+'" aria-pressed="'+(k===d)+'">'+
+      (today===k?'今天':'第'+(k+1)+'天')+'<small>'+(E.week.isOff(state,a.id,k)?'轮休':'排班')+'</small></button>').join('')
+    const choices=E.week.plans[a.id][3].map(([title,place],i)=>
+      '<button data-route="'+i+'">'+title+'<small>'+places[place].name+'</small></button>').join('')
+    const story=w.topic?'<h2>'+w.topic+'</h2><small>'+w.goal+(pr.suggested?' · 你选的方向':' · 她自己的选择')+'</small>':
+      '<h2>'+w.goal+'</h2><p>想给她一个建议吗？下次动手前，她也会自己做决定。</p><div class="routes">'+choices+'</div>'
+    const traces=pr.steps.map(step=>'<li><small>'+E.stamp(step.at)+' · '+places[step.place].name+'</small>'+esc(step.detail)+'</li>').join('')
+    const visit=w.visit?'<p class="prom">'+w.visit.when+' 和'+w.visit.with+'在'+w.visit.where+'互看草稿</p>':
+      w.reviewer && !w.done?'<p>'+w.reviewer+'帮她看过草稿了。</p>':''
+    const entries=a.journal.filter(e=>E.day(e.time)===d && e.kind!=='skill').reverse()
+    const album=a.album.slice().reverse().map(piece=>'<article><small>'+E.stamp(piece.time)+
+      (piece.review?' · '+roster[piece.review].name+'看过草稿':'')+'</small><h3>《'+piece.title+'》</h3><p>“'+piece.reveal+'”</p></article>').join('')
+    return '<div class="detail"><h2>'+p.name+'的周记</h2><small>'+ (w.nextOff===today+1?'今天轮休':'第'+w.nextOff+'天轮休')+
+      '</small></div><section class="project"><small>'+(w.done?'已完成':'进行中')+' · 第'+(pr.start+1)+'天开始</small>'+story+
+      '<ol>'+traces+'</ol>'+visit+'</section><div><h3>最近七天</h3><div class="days">'+badges+'</div>'+events(entries)+'</div>'+
+      (album?'<section class="album"><h3>作品集</h3>'+album+'</section>':'')
   }
   function chat(a,p) {
     return '<div class="flex">'+image(a.id)+'<div><h3>'+p.name+'</h3><small>'+esc(E.location(state,a.id))+'</small></div></div>'+
@@ -136,9 +163,9 @@
     if(skipPanel) return
     document.querySelectorAll('[data-tab]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.tab===tab)))
     const a=state.actors[selected],p=roster[selected]
-    $('panel').innerHTML=tab==='life'?details(a,p):tab==='chat'?chat(a,p):tab==='market'?market():
+    $('panel').innerHTML=tab==='life'?details(a,p):tab==='week'?journal(a,p):tab==='chat'?chat(a,p):tab==='market'?market():
       '<div class="subhead"><h2>镇上见闻</h2><small>最近的相遇、工作与生活记录</small></div>'+
-      events(state.events.filter(e=>['meet','pay','skill','empty','cook','offer','share','kept'].includes(e.kind)).slice(-45).reverse())
+      events(state.events.filter(e=>['meet','review','workpiece','pay','skill','empty','cook','offer','share','kept'].includes(e.kind)).slice(-45).reverse())
     if ($('messages')) $('messages').scrollTop=$('messages').scrollHeight
   }
   const dialog=$('dialog')
@@ -154,6 +181,7 @@
     modal('本地存档','<small>新世界独立保存，与旧版 iOS 养成数据分开。当前为 '+E.stamp(state.now)+'，每分钟自动前进，离线最多补算七天。</small>'+
       (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':'')+
       '<label class="check"><input type="checkbox" id="history"> 同时导出私聊和私人记忆</label>'+
+      '<small>本版可读 v1 和 v2，导出的 v2 需要海湾生活 0.2.0 或更新版本。</small>'+
       '<small>导出文件为明文。约定及游戏经历默认保留，模型密钥不会导出。</small>'+
       '<div class="actions">'+button('export','导出存档',true)+button('import','导入存档')+'</div><hr>'+
       '<div class="actions">'+button('model','模型设置')+button('new','另开新档')+'</div>'+
@@ -265,8 +293,18 @@
     const d=el.dataset
     try {
       if(request && !d.person && !d.tab && !d.place) throw Error('正在等待回复，请稍候')
-      if(d.person){selected=d.person;tab='life';render()}
-      else if(d.tab){tab=d.tab;render()}
+      if(d.person){selected=d.person;tab='life';journalDay=null;render()}
+      else if(d.tab){tab=d.tab;journalDay=null;render()}
+      else if(d.day!==undefined){journalDay=Number(d.day);render()}
+      else if(d.route!==undefined){
+        const route=Number(d.route)
+        modal('给'+roster[selected].name+'的建议','<p>选「'+E.week.plans[selected][3][route][0]+'」后，这一周的方向就定下来了。</p>'+
+          '<button class="primary" data-choose="'+route+'">告诉她</button>')
+      }
+      else if(d.choose!==undefined){
+        const result=act('suggest',{route:Number(d.choose)})
+        dialog.close();render();notify(result)
+      }
       else if(d.place){tab='market';render()}
       else if(d.step)step(state.now+Number(d.step))
       else if(el.id==='settings') settings()
@@ -292,6 +330,7 @@
       raw=raw||localStorage.getItem(key)
       if (raw) {
         const restored=E.load(raw)
+        if(restored.version===1 && !localStorage.getItem(key+'.previous')) localStorage.setItem(key+'.previous',raw)
         state=restored.state; base=restored.wallTime; lastGood=raw
       } else state=E.create()
     } catch {locked=true;state=E.create();notify('读档失败，自动保存已暂停。请从设置恢复。')}

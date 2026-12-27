@@ -17,6 +17,7 @@
     if (n.hunger>=65) return '她有点饿，想先吃饭。'
     if (n.energy<30) return '她今天有点累，想先歇一会儿。'
     const end=s.now+lessonMinutes
+    if(a.visit && end+api.minutes(s,'home',a.visit.place)>a.visit.at) return '她和'+roster[a.visit.id].name+'约好了看草稿，得准备出门了。'
     if (end>a.day*DAY+p.sleep || (!a.worked && end+api.minutes(s,'home',p.work)>a.day*DAY+p.start))
       return '她等会儿要上班或休息，时间不够了。'
     if (ids.some(k=>{
@@ -34,7 +35,8 @@
     const p=roster[id], a=s.actors[id], t=at%DAY
     if (a.mode==='sleep') return '已经睡下了，醒来后再约吧。'
     if (t<p.wake+25 || t+40>=p.sleep) return '这个点我想休息。换个时间？'
-    if (t+42>p.start && t-25<(same(at,s.now)?a.finish%DAY:p.end+45)) return '那会儿得'+p.job+'，我走不开。'
+    if (a.visit && Math.abs(a.visit.at-at)<70) return '我和'+roster[a.visit.id].name+'约好 '+clock(a.visit.at)+' 看草稿了，换个时间？'
+    if (!api.week.isOff(s,id,day(at)) && t+42>p.start && t-25<(same(at,s.now)?a.finish%DAY:p.end+45)) return '那会儿得'+p.job+'，我走不开。'
     if (!api.open(place,at) || !api.open(place,at+15)) return places[place].name+'那时已经关门了。'
     if (place==='pier' && weather(s,at)==='雨') return '码头下雨，换到室内吧。'
     const dest=a.travel?.dest || a.place
@@ -45,6 +47,7 @@
     const a=s.actors[id]
     return {speaker:roster[id].name, time:stamp(s.now), weather:weather(s), where:location(s,id),
       personalGoal:roster[id].goal, practice:a.skill, kept:a.kept,
+      week:api.week.summary(s,a),
       lesson:a.guided?{method:roster[id].lesson,usedAlone:a.learned}:null,
       date:a.date ? {when:stamp(a.date.at),where:places[a.date.place].name,confirm:a.date.needsConfirmation}:null,
       note:a.note, experiences:a.memory.slice(-7).map(e=>stamp(e.time)+' '+e.text),
@@ -52,6 +55,22 @@
   }
   function reply(s,a,text) {
     const f=context(s,a.id)
+    if(f.week) {
+      const w=f.week
+      if (/哪天休|轮休|放假|休息日/.test(text)) return w.nextOff===day(s.now)+1?'我今天轮休，没排班。':'我第'+w.nextOff+'天休息。'
+      if (/和谁|跟谁|约了谁|谁帮/.test(text)) {
+        if(w.visit) return '我和'+w.visit.with+'约好了，'+w.visit.when+'在'+w.visit.where+'看草稿。'
+        if(w.reviewer) return w.reviewer+'帮我看过草稿了。'
+        const last=a.journal.slice().reverse().find(e=>e.kind==='meet' && day(s.now)-day(e.time)<7)
+        return last?stamp(last.time)+'，'+last.text.replaceAll(f.speaker,'我')+'。':'这几天没和谁碰上。'
+      }
+      if (/这周|作品|进度|计划|草稿|做完/.test(text)) {
+        if(w.done) return '《'+w.topic+'》已经做好了。'+a.album.at(-1).reveal
+        if(w.topic) return '在做《'+w.topic+'》。'+(w.recentStep?'上次'+w.recentStep+'。':'还没动手。')
+        return '我想'+w.goal+'。还在想选哪个方向。'
+      }
+      if (/我们.*约|约.*几点|约.*哪/.test(text)) return f.date?'我们约在'+f.date.when+'，'+f.date.where+'。':'我们还没定时间呢。'
+    }
     if (/练习|陪练|学会/.test(text)) return a.learned?'上次一起练的，我自己也能做了。现在一次 40 分钟。':
       a.guided?'我们一起练过了。还没自己试过呢。':a.mode==='coach'?'正和你一起练呢。':'我在练「'+f.personalGoal+'」，有空陪我一起吗？'
     if (/记得|记住|上次我说|备忘/.test(text)) return a.note===redacted?redacted:a.note?'你让我记住的是「'+a.note+'」。':'我这里还没记下这件事。'
@@ -101,6 +120,7 @@
   function apply(s,c) {
     const a=s.actors[c.id], p=roster[c.id], t=s.now
     switch(c.type) {
+      case 'suggest': return api.week.suggest(s,a,c.route)
       case 'coach': {
         const reason=lessonConflict(s,a.id)
         if (reason) throw Error(reason)
@@ -175,6 +195,7 @@
       if(c.type==='chat') c.online=input.online===true
     }
     if (c.type==='invite') { c.place=input.place; c.minute=input.minute }
+    if (c.type==='suggest') c.route=input.route
     if(s.commands.length>=20000) throw Error('试用版操作记录已满，请先导出')
     const result=apply(s,c)
     if (c.type==='note') {
@@ -191,22 +212,26 @@
   }
   function save(s,personal=false,wallTime=Date.now()) {
     const commands=personal?s.commands:s.commands.filter(c=>!privateTypes.includes(c.type))
-    return JSON.stringify({format:formats,version:1,seed:s.seed,now:s.now,wallTime,personal,commands})
+    return JSON.stringify({format:formats,version:2,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,commands})
   }
   function load(raw) {
     if (typeof raw!=='string' || raw.length>4000000) throw Error('存档太大')
     const data=JSON.parse(raw)
-    if (!data || data.format!==formats || data.version!==1 || !Number.isInteger(data.seed) ||
+    if (!data || data.format!==formats || ![1,2].includes(data.version) || !Number.isInteger(data.seed) ||
+        !Number.isSafeInteger(data.now) ||
         !Array.isArray(data.commands) || data.commands.length>20000 ||
-        !Number.isSafeInteger(data.wallTime)||data.wallTime<0 || typeof data.personal!=='boolean') throw Error('仅支持海湾生活 v1 存档')
-    const s=api.create(data.seed)
+        !Number.isSafeInteger(data.wallTime)||data.wallTime<0 || typeof data.personal!=='boolean') throw Error('仅支持海湾生活 v1 或 v2 存档')
+    // v1 的历史按当时规则完整重放。居民在导入后的下个清晨才开始安排项目和轮休。
+    const start=data.version===1?day(data.now)+1:data.weekStart
+    if(!Number.isSafeInteger(start)||start>day(data.now)+1) throw Error('缺少周计划的启用时间')
+    const s=api.create(data.seed,start)
     for (const c of data.commands) {
       if (!c || (!data.personal && privateTypes.includes(c.type))) throw Error('存档内容与声明不符')
       advance(s,c.time)
       command(s,c)
     }
     advance(s,data.now)
-    return {state:s,personal:data.personal,wallTime:data.wallTime}
+    return {state:s,personal:data.personal,wallTime:data.wallTime,version:data.version}
   }
   Object.assign(api,{context,reply,command,upcoming,availability,save,load,slots,safePlace,lessonConflict,lessonMinutes})
   if (node) module.exports=api

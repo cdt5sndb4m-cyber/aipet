@@ -5,6 +5,93 @@ const {roster,ids,shops,places}=require('../World/catalog')
 const invite=(s,id='kimi',minute=1410,place='store') => E.command(s,{type:'invite',id,minute,place})
 const act=(s,type,other={})=>E.command(s,{type,id:'kimi',...other})
 
+test('七天的作息和收入取决于轮休与实际班次，每人都能完成自己的作品',()=>{
+  for(const seed of [1,2,77,99,212]){
+    const s=E.create(seed)
+    E.advance(s,7*E.DAY-1)
+    const titles=new Set()
+    for(const a of Object.values(s.actors)){
+      const off=a.journal.filter(e=>e.kind==='off'), pay=a.journal.filter(e=>e.kind==='pay')
+      assert.equal(off.length,1)
+      assert.equal(pay.length,6)
+      assert.ok(pay.every(e=>E.day(e.time)!==E.day(off[0].time)))
+      assert.equal(a.earned,pay.reduce((n,e)=>n+e.amount,0))
+      assert.equal(a.album.length,1)
+      assert.ok(a.project.steps.length>=3 && a.project.steps.every(x=>x.at<=s.now))
+      assert.ok(a.journal.every(e=>e.who.includes(a.id)))
+      titles.add(a.album[0].title)
+    }
+    assert.equal(titles.size,9)
+    E.advance(s,14*E.DAY-1)
+    for (const a of Object.values(s.actors)){
+      assert.equal(a.album.length,2)
+      assert.notEqual(a.album[0].title,a.album[1].title)
+      assert.ok(a.journal.every(e=>E.day(e.time)>=7))
+    }
+  }
+})
+
+test('玩家选题会改变实际练习地点、作品和回信，换端后保留建议',()=>{
+  for(const route of [0,1]){
+    const s=E.create()
+    act(s,'suggest',{route})
+    assert.throws(()=>act(s,'suggest',{route:1-route}))
+    const copy=E.load(E.save(s,false)).state
+    E.advance(copy,E.DAY+735)
+    const a=copy.actors.kimi
+    assert.equal(a.project.steps[1].place,route?'home':'light')
+    E.advance(copy,5*E.DAY)
+    assert.equal(a.album.length,1)
+    assert.equal(a.album[0].title,route?'窗边的月历':'灯塔旁的月亮')
+    assert.ok(a.messages.some(m=>m.text.includes(a.album[0].reveal)))
+    assert.ok(E.reply(copy,a,'这周的作品呢').includes(a.album[0].title))
+    assert.doesNotMatch(JSON.stringify(E.context(copy,'glm')),/观测图|窗边的月历|灯塔旁的月亮/)
+  }
+})
+
+test('朋友先碰面再预约，双方真的到场才互看草稿，遇到玩家邀约会明确拒绝',()=>{
+  const s=E.create(2), a=s.actors.grok
+  E.advance(s,2*E.DAY-60)
+  const plan=a.journal.find(e=>e.kind==='peerPlan')
+  const b=s.actors[a.visit.id]
+  assert.equal(b.id,'doubao')
+  assert.ok(a.journal.find(e=>e.id===plan.source && e.kind==='meet' && e.who.includes(b.id)))
+  assert.equal(b.visit.booking,plan.id)
+  assert.match(invite(s,'grok',1110,'books'),/小豆/)
+  assert.equal(a.date,null)
+  assert.match(E.reply(s,a,'明天约了谁？'),/小豆/)
+  E.advance(s,plan.at-1)
+  assert.equal(a.project.review,null)
+  const restored=E.load(E.save(s)).state
+  E.advance(s,plan.at)
+  assert.ok([a,b].every(x=>x.mode==='review' && x.place===plan.place && x.visit===null))
+  assert.equal(a.project.review.id,b.id)
+  assert.equal(b.project.review.event,a.project.review.event)
+  E.advance(s,plan.at+1440)
+  E.advance(restored,plan.at+1440)
+  assert.deepEqual(s,restored)
+  assert.equal(a.album[0].review,b.id)
+  assert.equal(a.journal.filter(e=>e.kind==='review'&&e.source===plan.id).length,1)
+})
+
+test('v1 旧档在原存档时点保持原版本结果，下一次起床再启用新周记',()=>{
+  const old=JSON.stringify({format:'aipet-bay',version:1,seed:77,now:7*1440+1200,wallTime:0,commands:[],personal:false})
+  const s=E.load(old).state
+  // 对照旧版 c1cc6b5 在第 8 天 20:00 的同种子结果。
+  assert.equal(s.serial,359)
+  assert.equal(s.actors.kimi.cash,27)
+  assert.equal(s.actors.glm.skill,8)
+  assert.deepEqual(s.stores.store,{stock:1,received:46,sold:45,sales:180,today:16})
+  assert.equal(s.actors.kimi.project,undefined)
+  const next=E.save(s,false)
+  assert.equal(JSON.parse(next).version,2)
+  const copy=E.load(next).state
+  E.advance(s,8*E.DAY+735)
+  E.advance(copy,8*E.DAY+735)
+  assert.deepEqual(s,copy)
+  assert.equal(s.actors.kimi.project.start,8)
+})
+
 test('三份试玩档停在同一个赴约途中，店铺、目击者和次日安排跟随实际经历',()=>{
   for(const variant of ['cloudy','rain','overtime']){
     const {state:s,personal}=E.load(require('node:fs').readFileSync(require.resolve('../docs/saves/'+variant+'.json'),'utf8'))
@@ -65,7 +152,8 @@ test('九位居民的工作、休息、收付和库存独立于页面刷新频�
     assert.ok(a.events.some(e=>e.kind==='meet'))
     assert.ok(a.events.some(e=>e.kind==='sale'))
     for(const p of Object.values(a.actors)){
-      assert.ok(p.cash>=0 && p.earned>=7*8 && p.skill>=4)
+      assert.ok(p.cash>=0 && p.earned>=6*8 && p.skill>=3)
+      assert.ok(p.album.length>=1)
       assert.ok(p.next>a.now)
       assert.ok(p.memory.every(e=>e.who.includes(p.id)))
     }
@@ -176,7 +264,7 @@ test('出发途中跨端续档，不重领工资或重复扣款',()=>{
 test('存档版本、类型、时间、角色和未知指令均受约束，坏档不写当前世界',()=>{
   const s=E.create()
   const raw=E.save(s,false,0)
-  for(const patch of [{version:2},{now:-1},{now:Infinity},{seed:'unset'},
+  for(const patch of [{version:3},{weekStart:undefined},{weekStart:100},{now:-1},{now:Infinity},{seed:'unset'},
     {commands:[{time:1300,id:'__proto__',type:'miss'}]},
     {commands:[{time:1300,id:'kimi',type:'sell'}]},
     {commands:[{time:1300,id:'kimi',type:'note',text:'x'}]},

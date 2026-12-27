@@ -1,7 +1,9 @@
 // 海湾生活内核。只接收游戏分钟和玩家指令，不读取设备时间、网络、界面或文件。
 (function (root) {
   'use strict'
-  const { roster, ids, shops, places } = typeof module === 'object' ? require('./catalog.js') : root.BayCatalog
+  const node = typeof module === 'object'
+  const catalog = node ? require('./catalog.js') : root.BayCatalog
+  const { roster, ids, shops, places } = catalog
   const DAY = 1440, INF = Number.MAX_SAFE_INTEGER
   const day = t => Math.floor(t / DAY)
   const clock = t => String(Math.floor(t % DAY / 60)).padStart(2,'0') + ':' + String(t % 60).padStart(2,'0')
@@ -32,6 +34,10 @@
       const a = s.actors[id]
       a.memory.push(event)
       if (a.memory.length>24) a.memory.shift()
+      if(a.project) {
+        a.journal.push(event)
+        while(a.journal.length>160 || day(a.journal[0].time)<day(s.now)-6) a.journal.shift()
+      }
     }
     return event
   }
@@ -82,6 +88,7 @@
     a.finish=a.day*DAY+p.end+(roll(s,'delay'+a.id+a.day,5)===0 ? 45:0)
     a.salary=8+Math.min(4,Math.floor(a.skill/3))
     a.met=[]
+    week.begin(s,a)
     if (a.follow) {
       const f=a.follow
       if (f.kind==='shared') {
@@ -141,6 +148,7 @@
     const record=log(s,'meet',[a.id,b.id],names+'在'+places[a.place].name+'聊了一会儿',{place:a.place})
     s.bonds[key]=Math.min(100,bond+1)
     a.met.push(b.id); b.met.push(a.id)
+    week.planVisit(s,a,b,record,bond)
     if (bond>=2 && b.missedFood && !a.favor) {
       a.favor={id:b.id,after:a.day+1,source:record.id}
     }
@@ -156,6 +164,7 @@
       return
     }
     if (task==='home') return choose(s,a)
+    if (task==='peer') return a.visit ? week.arrive(s,a) : choose(s,a)
     if (task==='cook') {
       set(a,'cook','home',s.now+activityMinutes.cook,'在厨房做饭')
       return
@@ -187,6 +196,14 @@
     const start=duty(a)
     const leaveForWork=start-minutes(s,a.place,p.work)
     const leaveForDate=a.date ? a.date.at-minutes(s,a.place,a.date.place) : INF
+    const leaveForVisit=a.visit ? a.visit.at-minutes(s,a.place,a.visit.place) : INF
+    if (t>=leaveForVisit) {
+      if(t+minutes(s,a.place,a.visit.place)>=a.visit.at+10) {
+        week.cancelVisit(s,a)
+        return choose(s,a)
+      }
+      return walk(s,a,a.visit.place,'peer')
+    }
     if (a.date && t>=leaveForDate) {
       const arrival=t+minutes(s,a.place,a.date.place)
       if (arrival>=a.date.at+15 || a.date.needsConfirmation) {
@@ -205,7 +222,7 @@
       set(a,'sleep','home',nextWake(a.id,t),'睡着了')
       return
     }
-    const deadline=Math.min(!a.worked?leaveForWork:INF, leaveForDate, bedtime(a))
+    const deadline=Math.min(!a.worked?leaveForWork:INF, leaveForDate, leaveForVisit, bedtime(a))
     const room=deadline-t
     // 给玩家留饭是一段有结束时间的实际活动，工作和其他约定仍然优先。
     if (a.portions===2 && a.place==='home' && t<a.woke+105) {
@@ -224,8 +241,10 @@
       return walk(s,a,choices[0],'meal')
     }
     if (room>=travel*2+duration(a,'practice') && !a.practiced && energy>=30) {
-      const indoors=['cafe','books'].includes(p.hobby)
-      const where=(!indoors && weather(s)==='雨') || t>=base+1320 ? 'home' : p.hobby
+      const hobby=week.planPractice(s,a)
+      const indoors=['cafe','books','canteen','home'].includes(hobby)
+      const where=(!indoors && weather(s)==='雨') || t>=base+1320 ||
+        (a.project && !open(hobby,t+minutes(s,a.place,hobby))) ? 'home' : hobby
       return walk(s,a,where,'practice')
     }
     if (a.place!=='home' && room>=travel*2) return walk(s,a,'home','home')
@@ -244,7 +263,9 @@
       a.effort+=2; a.place=dest; a.travel=null
       return enter(s,a,task)
     }
-    if (a.mode==='work') {
+    if (a.mode==='peerWait') week.cancelVisit(s,a)
+    else if (a.mode==='review') week.finishReview(s,a)
+    else if (a.mode==='work') {
       a.worked=true; a.cash+=a.salary; a.earned+=a.salary; a.effort+=12
       log(s,'pay',[a.id],p.name+'完成了「'+p.job+'」，收到 '+a.salary+' 金币',{amount:a.salary})
     } else if (a.mode==='coach') {
@@ -254,6 +275,7 @@
     } else if (a.mode==='practice') {
       a.practiced=true; a.skill++; a.effort+=4
       log(s,'skill',[a.id],p.name+'完成了第 '+a.skill+' 次「'+p.goal+'」')
+      week.progress(s,a)
       if (a.guided && !a.learned) {
         a.learned=true
         log(s,'learned',[a.id],p.name+'独立用上了和你练过的方法，以后每次练习能省下 15 分钟')
@@ -308,18 +330,21 @@
     s.now=until
     return s
   }
-  function create(seed=77) {
+  function create(seed=77,weekStart=0) {
     if (!Number.isInteger(seed) || seed<1 || seed>0x7fffffff) throw Error('世界种子无效')
-    const s={seed,now:240,serial:0,events:[],delivery:300,actors:{},stores:{},bonds:{'glm/kimi':5},commands:[]}
+    if (!Number.isSafeInteger(weekStart) || weekStart<0 || weekStart>3651) throw Error('周计划时间无效')
+    const s={seed,weekStart,now:240,serial:0,events:[],delivery:300,actors:{},stores:{},bonds:{'glm/kimi':5},commands:[]}
     for(const k of shops) s.stores[k]={stock:0,received:0,sold:0,sales:0,today:0}
     for(const id of ids) {
       const a=s.actors[id]={id,cash:8,earned:0,skill:0,guided:false,learned:false,ate:240,woke:240,effort:0,memory:[],messages:[],
-        date:null,met:[],favor:null,follow:null,note:'',inbox:[],caution:false,kept:0,portions:0,missedFood:false}
+        journal:[],visit:null,date:null,met:[],favor:null,follow:null,note:'',inbox:[],caution:false,kept:0,portions:0,missedFood:false}
       set(a,'sleep','home',roster[id].wake,'睡着了')
     }
     return advance(s, 21*60+40)
   }
   const api={create,advance,needs,weather,clock,stamp,day,location,open,minutes,freeAt,log,message,encounter,buy,set,pair,own,DAY}
+  const week=(node?require('./week.js'):root.createBayWeek)({...api,roll},catalog)
+  api.week=week
   // reply 在下一个模块注册，醒来时只处理确实留在该角色收件箱的消息。
   function reply(s,a,q) { return api.reply(s,a,q) }
   if (typeof module==='object') module.exports=api
