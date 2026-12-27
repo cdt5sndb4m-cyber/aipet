@@ -65,3 +65,35 @@ dialog:has(#atlas) #dialogInner{gap:11px;padding:16px}
 .bayRecipe button{margin:6px 0 3px;padding:6px 12px;font-size:13px}
 
 .fair .supplyNotes button{font-size:13px;padding:3px 6px;margin:0 3px 0 0;background:#d7ead8;color:#1c5344;border-radius:6px;text-decoration:underline;text-underline-offset:2px}
+.visitHead,.dinnerLink{padding:11px 14px;border-radius:12px;background:#204d4b;color:#fff2cb;line-height:1.5;text-align:left}
+.dinnerLink span{float:right;color:#ffdb91;font-size:13px}
+.visitHead small,.dinnerLink small{display:block;clear:both;color:#cee8df;font-size:12px}
+#visitList{max-height:59vh;gap:7px;padding:1px}
+.visitCard,.bayRecipe .visitCard{display:grid;align-items:center;grid-template-columns:66px 1fr auto;text-align:left;gap:6px;line-height:1.55;
+  width:100%;padding:10px;border:1px solid #dfcaa5;border-radius:13px;color:#563d2c;background:#fff8e7;font-size:14px;box-shadow:none}
+.fair .visitCard{margin-top:10px}
+.visitCard small,.bayRecipe .visitCard small{display:block;font-size:12px;color:#785737}
+.visitCard strong,.bayRecipe .visitCard strong{padding:4px 7px;border-radius:9px;background:#f4e3c1;color:#834b28;font-size:12px}
+.visitCard[data-live]{background:#e4f3df;border-color:#96c0a6}
+.visitCard[data-live] strong{color:#fff9e4;background:#26695e}
+.twoFaces{display:flex;align-items:center}
+.twoFaces svg{flex:none;width:38px;height:38px;border-radius:50%;background:#ffce80;border:2px solid #fff8e8}
+.twoFaces svg+svg{margin-left:-10px;background:#97cabc}
+.visitFriends{display:grid;gap:3px;margin:8px 0 4px}
+.visitFriends button{display:flex;align-items:center;justify-content:space-between;text-align:left;flex-wrap:wrap;gap:4px;background:#fff9e8;margin:0;color:#224e49}
+.visitFriends small{font-size:12px}
+@container (max-width:360px){
+  .twoFaces svg{width:29px;height:29px}
+  .visitCard,.bayRecipe .visitCard{grid-template-columns:56px 1fr;gap:3px 8px;padding:8px 6px;font-size:13px}
+  .visitCard .twoFaces{grid-area:1/1;justify-content:center}
+  .visitCard strong,.bayRecipe .visitCard strong{grid-area:2/1;font-size:11px;text-align:center;padding:2px}
+  .visitCard>span:nth-child(2){grid-area:1/2/3/3}
+  .visitCard small,.bayRecipe .visitCard small{font-size:11px}
+  .visitCard small span{display:block}
+  .visitCard small i{display:none}
+}
+.fair,.bayRecipe,#visitList,#dialogInner:has(.visitFriends){container-type:inline-size}
+dialog:has(.visitFriends),dialog:has(#visitList){width:min(485px,95vw)}
+dialog:has(.visitFriends) #dialogInner,dialog:has(#visitList) #dialogInner{gap:10px;padding:16px}
+dialog:has(.visitFriends) p[hidden]{display:none}
+dialog:has(.visitFriends) .bayRecipe{margin:2px 0}

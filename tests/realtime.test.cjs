@@ -10,7 +10,7 @@ function worldAt(utc){
   const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path')
   const machine=vm.createContext({Date:class extends Date{static now(){return millis}},
     performance:{now:()=>monotonic},URL,atob})
-  for(const file of ['catalog','addresses','city','fixtures','groceries','supply','daily','week','presence','archive','agents','sketches','time','faces','social','engine','session']){
+  for(const file of ['catalog','addresses','city','fixtures','supper','groceries','supply','daily','week','presence','archive','agents','sketches','time','faces','social','engine','session']){
     vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../World/'+file+'.js'),'utf8'),machine)
   }
   return {api:machine.BayWorld,wait:m=>{millis+=m*60000;monotonic+=m*60000},moveSystem:m=>{millis+=m*60000}}
@@ -56,7 +56,7 @@ test('新建角色五官和外套跨端还原，拒绝未来档、非法形象�
     assert.throws(()=>F.validate({...character.look,[k]:'0'}))
   }
   const v=JSON.parse(E.save(s))
-  assert.equal(v.version,9)
+  assert.equal(v.version,10)
   for(const x of [{timeline:null},{wallTime:0},{timeline:{...v.timeline,count:2}},{timeline:{...v.timeline,epochDay:-1}}])
     assert.throws(()=>E.load(JSON.stringify({...v,...x})))
   const ahead=worldAt('2037-06-05T12:15:00Z').api
@@ -198,10 +198,45 @@ test('v7 结算过的购物和余额原样带入，v9 可在采购途中重放�
   wait(380);e.real.sync(copy)
   assert.ok(copy.floor.supply.truck)
   const raw=e.save(copy),data=JSON.parse(raw)
-  assert.equal(data.version,9)
+  assert.equal(data.version,10)
   assert.equal(e.save(e.load(raw).state),raw)
   for(const chain of [null,{count:4,start:550},{count:3,start:-1},{count:3,start:931}])
     assert.throws(()=>e.load(JSON.stringify({...data,chain})),/启用时间/)
+})
+
+test('捎菜要亲自到门牌，送达后留在门口，居民按余粮采购，回家收取，不得重复赠送',()=>{
+  const {api:e,wait}=worldAt('2026-12-28T03:20:00Z'),s=e.real.fresh(1)
+  e.command(s,character)
+  const z=e.city.zones[1],p=z.locals[0],h=s.groceries.rows[1].homes[0]
+  const drop={type:'leaveGreens',site:p.home,room:p.room}
+  const walk=site=>{
+    e.command(s,{type:'depart',site})
+    wait(s.player.trip.until-s.now)
+    e.real.sync(s)
+  }
+  walk(z.market)
+  for(let i=0;i<2;i++){
+    const price=e.groceries.price(s.groceries.rows[1])
+    e.command(s,{type:'greens',site:z.market,expected:'时蔬篮/'+price})
+  }
+  assert.throws(()=>e.command(s,drop),/楼下/)
+  walk(p.home)
+  assert.throws(()=>e.command(s,{...drop,room:z.locals[4].room}),/楼下/)
+  e.command(s,drop)
+  assert.equal(s.player.greens,1)
+  assert.deepEqual([h.pantry,h.parcel,h.presents],[0,1,1])
+  assert.throws(()=>e.command(s,drop),/存粮/)
+  const data=JSON.parse(e.save(s)),copy=e.load(JSON.stringify(data)).state
+  assert.equal(copy.groceries.rows[1].homes[0].parcel,1)
+  assert.throws(()=>e.load(JSON.stringify({...data,version:9})),/不符/)
+  wait(p.end-s.now+80)
+  e.real.sync(s);e.real.sync(copy)
+  assert.equal(h.parcel,0)
+  assert.ok(h.bought<=1)
+  assert.equal(h.meals,1)
+  assert.throws(()=>e.command(s,drop),/下班/)
+  assert.deepEqual(s.groceries,copy.groceries)
+  assert.ok(e.groceries.valid(s.groceries,s.now))
 })
 
 test('本地玩家走到集市共用库存，在家炒菜吃饭，旧版不能伪造新指令，途中换机只吃一份',()=>{
@@ -234,7 +269,7 @@ test('本地玩家走到集市共用库存，在家炒菜吃饭，旧版不能�
   assert.equal(copy.player.greens,0)
   assert.throws(()=>e.command(copy,dinner))
   const data=JSON.parse(e.save(copy))
-  assert.equal(data.version,9)
+  assert.equal(data.version,10)
   const other=e.load(JSON.stringify(data)).state
   data.version=8
   assert.throws(()=>e.load(JSON.stringify(data)),/不符/)

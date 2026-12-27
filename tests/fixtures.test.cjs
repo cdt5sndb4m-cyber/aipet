@@ -119,7 +119,7 @@ test('v5 在保存边界启用新场景，v6 保留旧账，拒绝倒退或错�
   assert.equal(migrated.stores.canteen.received,7)
   assert.deepEqual(migrated.stores,s.stores)
   const next=JSON.parse(E.save(migrated))
-  assert.equal(next.version,9)
+  assert.equal(next.version,10)
   assert.deepEqual(E.load(JSON.stringify(next)).state,migrated)
   for(const rooms of [{count:1,start:0},{count:0,start:-1},null]){
     assert.throws(()=>E.load(JSON.stringify({...next,rooms})),/启用时间/)

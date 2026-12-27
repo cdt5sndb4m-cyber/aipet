@@ -139,6 +139,9 @@
     return z.view
   }
   // 读取某一街区的班表，不把几千个路人写入个人存档或挤占联机会话。
+  function appearance(i){
+    return {coat:i%4,look:{shape:i%3,hair:i%4,skin:(i>>2)%4,eye:i%3,brow:0,mouth:0,color:i%6,extra:(i>>3)%4,gap:3,height:3}}
+  }
   function locals(n,t,rain=false){
     const z=zones[n],m=t%1440,rows=[]
     for(const p of z.locals){
@@ -151,9 +154,7 @@
       const work=m>=start&&m<end,market=m>=end&&m<end+34
       const stop=journey?null:work?site:market?z.market:home
       const task=journey?'approach':work?['fetch','write','serve'][p.ix%3]: 'wait'
-      const i=p.ix
-      const look={shape:i%3,hair:i%4,skin:(i>>2)%4,eye:i%3,brow:0,mouth:0,color:i%6,extra:(i>>3)%4,gap:3,height:3}
-      rows.push({...p,look,coat:i%4,role:journey?'通勤':work?'当班':market?'赶集':'在家',workplace:site,site:stop,trip:journey,task,mode:journey?'walk':work?'work':market?'shop':'home',
+      rows.push({...p,...appearance(p.ix),role:journey?'通勤':work?'当班':market?'赶集':'在家',workplace:site,site:stop,trip:journey,task,mode:journey?'walk':work?'work':market?'shop':'home',
         label:journey?'前往'+sites[journey.to].title:work?'当班':market?'下班买菜':'在家休息'})
     }
     return rows
@@ -256,7 +257,7 @@
     return {site:n.home,mode:'home',label:'下班在家'}
   }
   const itinerary=streets=>(streets.length<=5?streets:[streets[0],streets[1],'途经 '+(streets.length-4)+' 条街',...streets.slice(-2)]).join(' → ')
-  const api={itinerary,zones,wards,area,project,tile,locals,streets,roads,sites,homes,doors,venues,lanes,width,height,left,span,roomLabel,address,roomFor,
+  const api={itinerary,zones,wards,area,project,tile,locals,appearance,streets,roads,sites,homes,doors,venues,lanes,width,height,left,span,roomLabel,address,roomFor,
     route,point,duration,trip,position,staff,status,onDuty,vacancies,occupied}
   if(typeof module==='object')module.exports=api
   else root.BayCity=api

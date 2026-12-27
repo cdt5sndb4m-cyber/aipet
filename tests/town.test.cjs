@@ -471,7 +471,7 @@ test('旧社区服从存量开账，领走的谷蔬在退出或重启时归仓�
   delete s.today.sourcing;delete s.today.rent
   fs.writeFileSync(file,JSON.stringify(s))
   const first=openWorld(file,midnight)
-  assert.equal(first.state.version,3)
+  assert.equal(first.state.version,4)
   assert.equal(first.state.supply.opening,14)
   assert.deepEqual(first.state.stores,s.stores)
   const m={...stranger,site:'xingang70'}
@@ -520,12 +520,55 @@ test('联机购物和堂食遇到旧报价都会拒绝，不能用客户端报�
   assert.equal(store(after).tables[seat],'free')
 })
 
+test('社区 v3 保留逐户收支，升级后无人在线也会交友，赴约中重启不会重复吃饭',t=>{
+  const file=temp(t),s=T.fresh(midnight),G=require('../World/groceries')
+  T.advance(s,midnight+900*minute)
+  delete s.groceries.socialAt
+  for(const r of s.groceries.rows.slice(1)){
+    delete r.ties;delete r.visits
+    for(const p of r.homes)for(const k of ['given','received','presents','parcel'])delete p[k]
+  }
+  s.version=3
+  fs.writeFileSync(file,JSON.stringify(s))
+  const first=openWorld(file,midnight+900*minute)
+  assert.equal(first.state.version,4)
+  assert.equal(first.state.groceries.rows[2].sold,s.groceries.rows[2].sold)
+  assert.equal(first.state.groceries.socialAt,s.minute+1)
+  const next=structuredClone(first.state)
+  T.advance(next,midnight+4*day-minute)
+  const n=next.groceries.rows.findIndex(r=>r?.visits.some(v=>v.host>=0))
+  assert.ok(n>0)
+  const v=next.groceries.rows[n].visits.find(v=>v.host>=0)
+  const {leave,fire,end,back}=G.supper.times(C.zones[n],v)
+  first.tick(T.wall(leave))
+  const again=openWorld(file,T.wall(leave))
+  const guest={...stranger,site:C.zones[n].market},view=T.snapshot(again.state,guest)
+  assert.ok(view.bazaar.visits.some(x=>x.host===v.host&&x.fire===fire))
+  assert.ok(!/pantry|ties|presents/.test(JSON.stringify(view.bazaar)))
+  again.tick(T.wall(fire))
+  const cooking=openWorld(file,T.wall(fire))
+  assert.equal(cooking.state.groceries.rows[n].homes[v.host].lastMeal,fire)
+  cooking.tick(T.wall(end))
+  const finished=openWorld(file,T.wall(back))
+  finished.tick(midnight+4*day-minute)
+  assert.deepEqual(finished.state.groceries,next.groceries)
+  assert.equal(T.total(finished.state),680)
+  const r=finished.state.groceries.rows[n]
+  r.visits.push({...v})
+  fs.writeFileSync(file,JSON.stringify(finished.state))
+  assert.throws(()=>openWorld(file,midnight+4*day),/记录无效/)
+  r.visits.pop()
+  r.homes[v.host].given++
+  fs.writeFileSync(file,JSON.stringify(finished.state))
+  assert.throws(()=>openWorld(file,midnight+4*day),/记录无效/)
+})
+
 test('社区 v2 原地升级，配送中重启、来宾和街坊共用菜摊；伪造余粮会停止加载',t=>{
   const file=temp(t),s=T.fresh(midnight),G=require('../World/groceries')
   delete s.groceries;s.version=2
   fs.writeFileSync(file,JSON.stringify(s))
   const a=openWorld(file,midnight+minute*660)
-  assert.equal(a.state.version,3)
+  assert.equal(a.state.version,4)
   const z=C.zones[2],run=a.state.groceries.rows[2].run
   const before=openWorld(file,T.wall(run.until)-1)
   assert.deepEqual(before.state.groceries.rows[2].run,run)

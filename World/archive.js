@@ -2,7 +2,7 @@
   'use strict'
   function archive(api,record,privateTypes,advance){
     const format='aipet-bay'
-    const supported=[1,2,3,4,5,6,7,8,9]
+    const supported=[1,2,3,4,5,6,7,8,9,10]
     function save(s,personal=false,wallTime=Date.now()){
       let migration=s.migration,commands=s.commands,timeline=s.timeline
       const rooms=s.floor?{start:s.floor.start,count:s.floor.count}:undefined
@@ -24,14 +24,14 @@
           if(legacy&&i+1===s.migration.count)migration={time:migration.time,count:commands.length}
         }
       }
-      return JSON.stringify({format,version:timeline?9:4,chain,service,rooms,timeline,migration,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,commands})
+      return JSON.stringify({format,version:timeline?10:4,socialAt:s.groceries?.socialAt,chain,service,rooms,timeline,migration,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,commands})
     }
     function load(raw){
       if(typeof raw!=='string'||raw.length>4000000)throw Error('存档太大')
       const data=JSON.parse(raw)
       if(!data||data.format!==format||!supported.includes(data.version)||!Number.isInteger(data.seed)||
         !Number.isSafeInteger(data.now)||!Array.isArray(data.commands)||data.commands.length>20000||
-        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('仅支持海湾生活 v1 至 v9 存档')
+        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('仅支持海湾生活 v1 至 v10 存档')
       const start=data.version===1?api.day(data.now)+1:data.weekStart
       if(!Number.isSafeInteger(start)||start>api.day(data.now)+1)throw Error('缺少周计划的启用时间')
       const cityAt=data.version>=3?data.cityAt:data.now+1
@@ -57,6 +57,11 @@
       if(t&&(!Number.isSafeInteger(chain?.start)||chain.start<service.start||chain.start>data.now||
         !Number.isSafeInteger(chain.count)||chain.count<service.count||chain.count>data.commands.length))throw Error('食材供应启用时间无效')
       const s=api.create(data.seed,start,cityAt,t?.fresh?0:1300)
+      // 旧档中的买菜指令已按当时报价成交，不让新饭局追溯改写库存。
+      if(t){
+        s.socialAt=data.version<10?data.now+1:data.socialAt
+        if(!Number.isSafeInteger(s.socialAt)||s.socialAt<0||s.socialAt>data.now+1)throw Error('邻里往来启用时间无效')
+      }
       for(let i=0;i<=data.commands.length;i++){
         if(i===migration?.count){
           advance(s,migration.time)
@@ -84,12 +89,14 @@
         if(!c||(!data.personal&&privateTypes.includes(c.type))||
           (legacy&&['introduce','depart','name','sketch','publish'].includes(c.type))||
           (data.version<9&&['greens','supper'].includes(c.type))||
+          (data.version<10&&c.type==='leaveGreens')||
           (data.version<4&&c.type==='contact')||
           (data.version<3&&['moveIn','go','purchase','acceptJob','collect','deliver'].includes(c.type)))throw Error('存档内容与声明不符')
         advance(s,c.time)
         record(s,c,legacy)
       }
       advance(s,data.now)
+      delete s.socialAt
       return {state:s,personal:data.personal,wallTime:data.wallTime,version:data.version}
     }
     return {save,load}

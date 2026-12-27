@@ -170,6 +170,7 @@
     if(c.type==='stand'&&c.site===p.site)return api.daily.stand(s)
     if(c.type==='go'||c.type==='depart')return P.depart(s,c.site,c.type==='go')
     P.ensureFree(s)
+    if(c.type==='leaveGreens')return G.leave(s,c.site,c.room)
     if(c.type==='supper'){
       if(!s.groceries||c.site!==C.doors[P.home].site||p.site!==c.site)throw Error('请先回到海湾公寓')
       if(!p.greens)throw Error('先到便民集市买一篮时蔬')
@@ -350,7 +351,7 @@
       if(['name','go','clock'].includes(input.type))throw Error('实时小镇不支持这项操作')
       if(!s.player.look&&input.type!=='avatar')throw Error('请先创建你的角色')
     }else if(input.type==='avatar')throw Error('此存档尚未切换到实时模式')
-    const town=['greens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
+    const town=['greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
     if(!town && !s.ids.includes(input.id)) throw Error('角色或操作无效')
     const c={time:s.now,id:town?'player':input.id,type:input.type}
     if(c.type==='moveIn'){
@@ -370,6 +371,7 @@
       if(c.type==='answer'&&!legacy&&input.proposal)c.proposal=input.proposal
     }
     if(c.type==='dine')c.seat=input.seat
+    if(c.type==='leaveGreens')c.room=input.room
     if(['greens','dine','purchase'].includes(c.type)&&input.expected!==undefined)c.expected=input.expected
     if (c.type==='invite') { c.place=input.place; c.minute=input.minute }
     if (c.type==='suggest') c.route=input.route

@@ -89,6 +89,16 @@ test('63 个集市全年无人，按天与一次结算一致，每户资金和�
     assert.ok(r.homes.every(h=>h.meals>235&&h.cash>=0))
     assert.equal(r.pool+r.homes.reduce((s,h)=>s+h.cash,0),189)
   }
+  const population=g=>g.rows.slice(1).flatMap(row=>row.homes)
+  const total=(people,k)=>people.reduce((sum,h)=>sum+h[k],0)
+  const households=population(a)
+  const solo=G.fresh(0,rain,365*1440+1)
+  G.advance(solo,365*1440,rain)
+  const missed=total(population(solo),'hungry')-total(households,'hungry')
+  assert.ok(missed>0&&missed<=total(households,'given'))
+  assert.equal(total(households,'given'),total(households,'received'))
+  assert.equal(total(households,'meals')+total(households,'hungry'),1701*365)
+  assert.equal(total(population(solo),'meals')+missed,total(households,'meals'))
   b.rows[2].homes[0].cash++
   assert.ok(!G.valid(b,b.at))
 })

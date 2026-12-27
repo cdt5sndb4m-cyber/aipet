@@ -34,7 +34,7 @@ function note(s,site,kind,text){
 }
 function fresh(now){
   const base=Math.floor(minute(now)/day)*day
-  const s={version:3,groceries:G.fresh(base),minute:base,opened:base,supply:{...X.fresh(base),opening:2*food.length},fund:480,credit:0,people:[],stores:{},orders:[],bonds:{},news:[],today:stats()}
+  const s={version:4,groceries:G.fresh(base),minute:base,opened:base,supply:{...X.fresh(base),opening:2*food.length},fund:480,credit:0,people:[],stores:{},orders:[],bonds:{},news:[],today:stats()}
   for(const id of venues)s.stores[id]={stock:2,sold:0}
   for(const n of staff){
     const p={id:n.id,site:n.home,cash:10,shifts:0,meals:0,last:null}
