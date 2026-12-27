@@ -1,0 +1,140 @@
+{
+  "suite": "aipet-cross-platform-v1-draft",
+  "scope": "旧玩法兼容与迁移测试。固定奖励和深夜行程在生活重构后仅适用于保留的旧模式。新模式的两日场景见 examples/bay-night.cjs。",
+  "description": "用于 Swift 和 Kotlin 测试的合成输入与期望值，不是可直接导入的真实存档。各例独立运行，只断言 expect 指定的字段。",
+  "modes": {
+    "baseline": "按当前 Swift 规则推导，移植时保留",
+    "target": "拟统一或新增的行为，不能当成当前版本已通过的结果"
+  },
+  "defaults": {
+    "timeZone": "Asia/Shanghai",
+    "now": "2026-12-05T12:00:00+08:00",
+    "characterIds": ["shen", "grok", "qwen", "gemini", "claude", "gpt", "kimi", "glm", "doubao"],
+    "selectedID": "shen",
+    "level": 1,
+    "exp": 0,
+    "fullness": 72,
+    "affection": 30,
+    "usedToday": 0,
+    "coins": 120,
+    "q_feed": 0,
+    "diaryCount": 0,
+    "lastTickAndInteraction": "sameAsNow",
+    "activeSocialEvent": false,
+    "manualLocation": null
+  },
+  "cases": [
+    {
+      "id": "feed-app",
+      "mode": "baseline",
+      "action": "feed",
+      "input": {"source": "app"},
+      "expect": {"fullness": 90, "exp": 12, "affection": 31, "usedToday": 1, "coins": 122, "q_feed": 1, "diaryCount": 1}
+    },
+    {
+      "id": "feed-entry-points",
+      "mode": "target",
+      "action": "feedOncePerIndependentRun",
+      "input": {"sources": ["iosApp", "iosDeepLink", "iosLiveActivity", "androidApp", "windowsMain", "windowsPet"]},
+      "expect": {"fullness": 90, "exp": 12, "affection": 31, "usedToday": 1, "coins": 122, "q_feed": 1, "diaryCount": 1}
+    },
+    {
+      "id": "feed-retry-and-another-tap",
+      "mode": "target",
+      "action": "feedSequence",
+      "input": {"operationIds": ["feed-01", "feed-01", "feed-02"]},
+      "expect": {"commits": 2, "fullness": 100, "exp": 24, "affection": 32, "coins": 124, "q_feed": 2, "diaryCount": 2}
+    },
+    {
+      "id": "feed-level-up-with-full-budget",
+      "mode": "baseline",
+      "action": "feed",
+      "input": {"source": "app", "fullness": 97, "exp": 95, "usedToday": 6, "q_feed": 3},
+      "expect": {"fullness": 100, "level": 2, "exp": 7, "affection": 30, "usedToday": 6, "coins": 122, "q_feed": 3}
+    },
+    {
+      "id": "offline-60-hours",
+      "mode": "baseline",
+      "action": "tickOnce",
+      "input": {"lastTick": "2026-12-03T00:00:00+08:00", "lastInteraction": "2026-12-03T00:00:00+08:00"},
+      "expect": {"fullness": 0, "affection": 29, "affectionLoss": 1}
+    },
+    {
+      "id": "night-outing",
+      "mode": "target",
+      "action": "resolveLocationForMapAndChat",
+      "input": {"now": "2026-12-05T23:50:00+08:00", "characterIds": ["kimi", "glm"]},
+      "expect": {"awake": true, "atHome": false, "regionId": "bay_town", "roadId": "boli", "number": 66, "place": "新港便利店"}
+    },
+    {
+      "id": "night-boundary",
+      "mode": "baseline",
+      "action": "resolveRhythm",
+      "input": {"now": "2026-12-06T02:00:00+08:00", "characterIds": ["kimi", "glm"]},
+      "expect": {"kimi": {"awake": false, "atHome": true}, "glm": {"awake": true, "atHome": true}}
+    },
+    {
+      "id": "legacy-person-and-time",
+      "mode": "baseline",
+      "action": "decodeLegacyPet",
+      "input": {"displayName": "阿蓝", "level": 4, "exp": 27, "fullness": 65, "affection": 51, "lastTick": 818178600, "lastInteraction": 818178600},
+      "expect": {"selectedID": "shen", "lineup": ["shen"], "characterCount": 9, "customNames": {"shen": "阿蓝"}, "shen": {"level": 4, "exp": 27, "fullness": 65, "affection": 51}}
+    },
+    {
+      "id": "legacy-time-epochs",
+      "mode": "target",
+      "action": "convertLegacyTime",
+      "input": {"swiftDateSeconds": 818178600, "readUnixSeconds": 1796485800, "dayLabel": "2026-12-05", "weekLabel": "2026-W49"},
+      "expect": {"eventAtMs": 1796485800000, "lastReadMs": 1796485800000, "dayLabel": "2026-12-05", "weekLabel": "2026-W49"}
+    },
+    {
+      "id": "legacy-garden",
+      "mode": "baseline",
+      "action": "decodeLegacyGarden",
+      "input": {"seedID": "tomato", "plantedAt": 818178600, "growthDays": 1, "lastWateredDay": "2026-12-05", "harvests": 3},
+      "expect": {"plotCount": 3, "firstSeedID": "tomato", "firstGrowthDays": 1, "totalHarvests": 3, "unlockedPlots": 2}
+    },
+    {
+      "id": "double-collect",
+      "mode": "target",
+      "action": "collectPendingRevenue",
+      "input": {"pendingRevenue": 48, "sourcesInOrder": ["dailyReport", "shopPanel"]},
+      "expect": {"receivedInOrder": [48, 0], "coins": 168, "pendingRevenue": 0}
+    },
+    {
+      "id": "interrupted-collect",
+      "mode": "target",
+      "action": "crashBeforeRevenueCommitAndReopen",
+      "input": {"pendingRevenue": 48, "coins": 120},
+      "expect": {"coins": 120, "pendingRevenue": 48}
+    },
+    {
+      "id": "roundtrip-inactive-features",
+      "mode": "target",
+      "action": "transferAtFrozenTime",
+      "input": {
+        "platforms": ["ios", "android", "windows", "ios"],
+        "plots": [{"regionId": "bay_town", "plotId": "plot_north", "shop": "cafe"}, {"regionId": "old_street", "plotId": "old_street_plot_1", "shop": "grocery"}],
+        "pendingRevenue": 48,
+        "claimedQuestIds": ["q_pat"],
+        "includesHistory": true,
+        "messageIds": ["9723f110-a34d-4c7f-b8d0-caf24b9cb57e"]
+      },
+      "expect": {"unchanged": ["plots", "pendingRevenue", "claimedQuestIds", "messageIds"], "coins": 120, "networkRequests": 0}
+    },
+    {
+      "id": "history-opt-out",
+      "mode": "target",
+      "action": "exportProgressOnly",
+      "input": {"includesHistory": false, "chatTotal": 33, "hasPrivateChats": true, "hasGroupChats": true, "hasSocialFeed": true, "modelConfigured": true},
+      "expect": {"chatTotal": 33, "excluded": ["history", "apiKey", "llm.settings.v1", "briefing", "locationCache"], "sourceUnchanged": true}
+    },
+    {
+      "id": "failed-import",
+      "mode": "target",
+      "action": "importOncePerIndependentRun",
+      "input": {"failures": ["invalidJson", "unsupportedSchema", "unknownShopType", "insufficientSpace", "cancelled", "crashBeforeActivation"]},
+      "expect": {"activeProfileUnchanged": true, "oldSnapshotReadable": true, "coins": 120, "networkRequests": 0}
+    }
+  ]
+}

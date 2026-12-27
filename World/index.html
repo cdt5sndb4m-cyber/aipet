@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https:; base-uri 'none'; form-action 'none'">
+<title>海湾小镇 · AI 娘</title>
+<link rel="stylesheet" href="world.css">
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true"><rect width="36" height="36" rx="12" fill="#184c54"/><circle cx="23" cy="11" r="4" fill="#f4c782"/><path d="M6 22q6-8 12-2t12-2M6 28q6-8 12-2t12-2" fill="none" stroke="#d4ebe2" stroke-width="2" stroke-linecap="round"/></svg><h1>海湾小镇</h1></div>
+  <div class="clock"><strong id="time"></strong><span id="weather"></span></div>
+  <button id="settings" class="quiet">存档与设置</button>
+</header>
+<main>
+  <section class="island">
+    <div class="map" id="map">
+      <img class="land" src="bay.jpg" alt="海湾小镇手绘地图">
+      <div class="shade"></div>
+      <div class="map-caption"><span id="region">栖澜市　/　海湾区</span><strong id="phase"></strong></div>
+      <div id="pins"></div>
+      <div id="forecast"></div>
+    </div>
+    <div class="timebar"><span id="pace">本地时间流逝</span><button data-step="15">+15 分钟</button><button data-step="60">+1 小时</button><button id="jump" class="primary">到明天</button></div>
+    <div class="people" id="people" aria-label="选择居民"></div>
+  </section>
+  <section class="paper">
+    <nav id="tabs"><button data-tab="life">近况</button><button data-tab="week">周记</button><button data-tab="chat">私聊</button><button data-tab="history">镇上见闻</button><button data-tab="market">店铺</button></nav>
+    <div id="panel"></div>
+  </section>
+</main>
+<dialog id="dialog"><div id="dialogInner"></div></dialog>
+<input type="file" id="importFile" accept=".json,.aipet,application/json" hidden>
+<div role="status" id="notice" hidden></div>
+<script src="catalog.js"></script><script src="homes.js"></script>
+<script src="week.js"></script><script src="engine.js"></script><script src="session.js"></script><script src="ui.js"></script>
+</body>
+</html>

@@ -64,6 +64,8 @@ struct ContentView: View {
                     if visitingID == nil {
                         myHomeHeader
                             .padding(.horizontal, 20)
+                        BayWorldEntry()
+                            .padding(.horizontal, 20)
                         myHomeStage
                             .padding(.horizontal, 8)
                         townBanner

@@ -1,4 +1,31 @@
-# AI娘（iOS，自用）
+# AI 娘 · 海湾小镇
+
+**[试玩与构建](docs/海湾生活试用.md)**　·　[更新日志](CHANGELOG.md)　·　[迭代记录](docs/迭代记录.md)　·　[三端路线图](docs/三端重构路线图.md)　·　[iOS 构建](https://github.com/cdt5sndb4m-cyber/aipet/releases)
+
+九位居民住在同一个海湾。她们会赶稿、轮休、花掉自己的工资，也会记得上次谁陪自己看过草稿。你可以约小月吃宵夜，或者给她的月相小册挑个方向，几天后再来看她做出了什么。
+
+![海湾生活 0.2.0 实机画面，小月的周记和海湾小镇](docs/screenshots/bay-week.png)
+
+## 海湾生活 0.2.0 · 一周的生活
+
+- **周记和作品**　打开角色的「周记」，能看到最近七天的安排与作品。每人有两种选题。选择会影响她去哪里练习、做出什么、怎样回信。
+- **朋友之间的约定**　两位居民聊过天后，可能找一个都有空的下午碰面。下雨会改去图书馆。只有双方到场，作品才会记下谁帮忙看过。
+- **切换设备**　各端独立运行。用「存档与设置」手动交换 JSON，默认省略自由私聊与私人备忘。可读海湾生活 v1 和 v2，导出 v2。旧版 iOS 的养成进度仍单独保存。
+
+| 平台 | 当前入口 |
+|---|---|
+| Windows x64 | [桌面客户端](clients/windows) · 最小化切换为桌宠，双击回小镇 |
+| Android | [测试客户端](clients/android) · [本地构建脚本](tools/build_android.py)，需要较新的系统 WebView |
+| iOS | 原应用「我家 → 海湾生活」 · [查看构建状态](https://github.com/cdt5sndb4m-cyber/aipet/actions/workflows/build-ipa.yml) |
+
+**想快速看看差异？** 在试玩版导入 [多云](docs/saves/cloudy.json)、[雨天](docs/saves/rain.json) 或 [赶稿](docs/saves/overtime.json) 之一，点「到约定时间 → 赴约 → 明天中午」。三个存档都停在同一个晚上，最后一份关东煮的去向却不一样。
+
+维护入口　[共享规则](World) · [行为测试](tests/world.test.cjs) · [玩法设计](docs/小镇生活重构.md) · [旧档迁移计划](docs/存档迁移清单.md)
+
+<details>
+<summary><strong>原版 iOS 完整说明 · 角色、房间、小组件、灵动岛与安装方式</strong></summary>
+
+## 原版 iOS
 
 一个「AI 娘」桌宠工程：**主 App + 桌面小组件 + 灵动岛实时活动**三件套，支持多角色各自安家，支持接大模型 API 聊天。
 
@@ -388,4 +415,6 @@ static let watchlist = ["sh000001", "sz399001"]                                 
 ## 素材说明
 
 全部角色立绘、像素小人和动作帧都由本项目自己生成，只在自己的设备上用。
+
+</details>
 

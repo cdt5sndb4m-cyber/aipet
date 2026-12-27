@@ -1,0 +1,352 @@
+// 海湾生活内核。只接收游戏分钟和玩家指令，不读取设备时间、网络、界面或文件。
+(function (root) {
+  'use strict'
+  const node = typeof module === 'object'
+  const catalog = node ? require('./catalog.js') : root.BayCatalog
+  const { roster, ids, shops, places } = catalog
+  const DAY = 1440, INF = Number.MAX_SAFE_INTEGER
+  const day = t => Math.floor(t / DAY)
+  const clock = t => String(Math.floor(t % DAY / 60)).padStart(2,'0') + ':' + String(t % 60).padStart(2,'0')
+  const stamp = t => '第' + (day(t)+1) + '天 ' + clock(t)
+  const own = (object,key) => Object.prototype.hasOwnProperty.call(object,key)
+  const bounded = (v,lo,hi) => Math.min(hi,Math.max(lo,v))
+  const pair = (a,b) => [a,b].sort().join('/')
+  function roll(s, label, n) {
+    let x = s.seed
+    for (const ch of label) x = Math.imul(x ^ ch.charCodeAt(0), 16777619)
+    x ^= x >>> 16
+    x = Math.imul(x, 0x45d9f3b)
+    return ((x ^ (x >>> 16)) >>> 0) % n
+  }
+  function weather(s,t=s.now) {
+    // 按游戏日生成，凌晨五点换天气。读档或跨端重放不改写历史天气。
+    return ['晴','多云','晴','雨','多云','雨'][roll(s,'sky'+day(t-300),6)]
+  }
+  function open(place,t) {
+    const p = places[place]
+    return p && (p.open == null || t%DAY >= p.open && t%DAY < p.close)
+  }
+  function log(s,kind,who,text,extra={}) {
+    const event = { id: ++s.serial, time:s.now, kind, who, text, ...extra }
+    s.events.push(event)
+    if (s.events.length>320) s.events.shift()
+    for (const id of who) {
+      const a = s.actors[id]
+      a.memory.push(event)
+      if (a.memory.length>24) a.memory.shift()
+      if(a.project) {
+        a.journal.push(event)
+        while(a.journal.length>160 || day(a.journal[0].time)<day(s.now)-6) a.journal.shift()
+      }
+    }
+    return event
+  }
+  function message(a,t,text,role='assistant') {
+    a.messages.push({time:t,role,text})
+    if (a.messages.length>60) a.messages.shift()
+  }
+  function needs(s,a) {
+    const awake = s.now - a.woke
+    return {
+      hunger: bounded(Math.floor((s.now-a.ate)/4.5),0,100),
+      energy: a.mode==='sleep' ? bounded(Math.floor(100-(a.next-s.now)/6),5,100)
+        : bounded(100 - Math.floor(awake/11) - a.effort,0,100)
+    }
+  }
+  function set(a,mode,place,next,reason) {
+    a.mode=mode; a.place=place; a.next=next; a.reason=reason
+    a.travel=null
+  }
+  function minutes(s,from,to) {
+    if (from===to) return 0
+    return weather(s)==='雨' ? 24 : 12
+  }
+  const activityMinutes={practice:55,visit:35,meal:22,cook:15}
+  const duration=(a,task)=>task==='practice' && a.learned ? 40 : activityMinutes[task]
+  function freeAt(s,a) {
+    if (a.mode==='rest') return s.now
+    if (a.travel?.task==='work') return a.finish
+    return a.next+(duration(a,a.travel?.task) || 0)
+  }
+  function walk(s,a,dest,task,arrive) {
+    const from=a.place
+    const duration=minutes(s,from,dest)
+    if (!duration) return enter(s,a,task)
+    set(a,'walk',from,arrive ?? s.now+duration,'去'+places[dest].name)
+    a.travel={ from, dest, since:s.now, task }
+  }
+  function location(s,id) {
+    const a=s.actors[id]
+    if (a.travel) return '去'+places[a.travel.dest].name+'的路上，预计 '+clock(a.next)+' 到'
+    return places[a.place].name+' · '+a.reason
+  }
+  function wake(s,a) {
+    const p=roster[a.id]
+    a.day=day(s.now)
+    a.woke=s.now; a.ate=s.now-150; a.effort=0
+    a.worked=false; a.practiced=false; a.nightTried=false; a.portions=0
+    a.finish=a.day*DAY+p.end+(roll(s,'delay'+a.id+a.day,5)===0 ? 45:0)
+    a.salary=8+Math.min(4,Math.floor(a.skill/3))
+    a.met=[]
+    week.begin(s,a)
+    if (a.follow) {
+      const f=a.follow
+      if (f.kind==='shared') {
+        message(a,s.now, a.id==='kimi'?'昨天那会儿挺安静的。今天也一起坐坐吗？':'昨天见到你挺开心的。今天还有空吗？')
+      } else if (f.kind==='gave') {
+        a.portions=2
+        message(a,s.now,'今天多做了一份。够我们两个吃。')
+      } else if (f.kind==='miss') {
+        message(a,s.now,'我先忙自己的。下回你出门了再叫我吧。')
+      } else if (f.kind==='empty') {
+        message(a,s.now,'下次去之前，我想先问问店里还有没有。')
+      }
+      a.follow=null
+    }
+    set(a,'free','home',s.now+1,'刚起床')
+    if (a.inbox.length) {
+      const q=a.inbox.at(-1)
+      a.inbox=[]
+      message(a,s.now,reply(s,a,q))
+    }
+    choose(s,a)
+  }
+  function duty(a) { return a.day*DAY+roster[a.id].start }
+  function bedtime(a) { return a.day*DAY+roster[a.id].sleep }
+  function nextWake(id,t) {
+    const next=day(t)*DAY+roster[id].wake
+    return next>t ? next : next+DAY
+  }
+  function supply(s,id,count) {
+    const shop=s.stores[id]
+    const received=Math.min(count, 12-shop.stock)
+    shop.stock+=received; shop.received+=received
+    if (received) log(s,'delivery',[],places[id].name+'补了 '+received+' 份'+places[id].item,{place:id,units:received})
+  }
+  function buy(s,a,recipient) {
+    const shop=s.stores[a.place], item=places[a.place]
+    if (!shop || !open(a.place,s.now) || a.cash<item.price || shop.stock<1) return false
+    shop.stock--; shop.sold++; shop.sales+=item.price; shop.today+=item.price
+    a.cash-=item.price
+    if (recipient!=='player') s.actors[recipient].ate=s.now
+    const dest=recipient==='player'?'给你带了一份':recipient===a.id?'买了一份':'给'+roster[recipient].name+'带了一份'
+    log(s,'sale',recipient==='player'||recipient===a.id?[a.id]:[a.id,recipient],
+      roster[a.id].name+'在'+item.name+dest+item.item,{place:a.place, paid:item.price, recipient})
+    return true
+  }
+  // 先共同在场，再按实际互动更新关系。不是每位路人都成为好友。
+  function encounter(s,a) {
+    if (a.place==='home') return
+    const present=ids.map(id=>s.actors[id]).filter(b=>b!==a && b.place===a.place &&
+      !['walk','sleep','work'].includes(b.mode) && b.next>s.now && !a.met.includes(b.id))
+    present.sort((b,c)=>(s.bonds[pair(a.id,c.id)]||0)-(s.bonds[pair(a.id,b.id)]||0))
+    const b=present[0]
+    if (!b) return
+    const key=pair(a.id,b.id), bond=s.bonds[key]||0
+    if (!bond && roll(s,'talk'+a.day+key+a.place,4)===0) return
+    const names=roster[a.id].name+'和'+roster[b.id].name
+    const record=log(s,'meet',[a.id,b.id],names+'在'+places[a.place].name+'聊了一会儿',{place:a.place})
+    s.bonds[key]=Math.min(100,bond+1)
+    a.met.push(b.id); b.met.push(a.id)
+    week.planVisit(s,a,b,record,bond)
+    if (bond>=2 && b.missedFood && !a.favor) {
+      a.favor={id:b.id,after:a.day+1,source:record.id}
+    }
+    if (bond>=2 && a.missedFood && !b.favor) {
+      b.favor={id:a.id,after:b.day+1,source:record.id}
+    }
+  }
+  function enter(s,a,task) {
+    const p=roster[a.id]
+    a.missedFood=false
+    if (task==='work') {
+      set(a,'work',p.work,a.finish,p.job)
+      return
+    }
+    if (task==='home') return choose(s,a)
+    if (task==='peer') return a.visit ? week.arrive(s,a) : choose(s,a)
+    if (task==='cook') {
+      set(a,'cook','home',s.now+activityMinutes.cook,'在厨房做饭')
+      return
+    }
+    if (task==='appointment') {
+      if (!a.date) return choose(s,a)
+      set(a,'wait',a.place,a.date.at+15,'在等你')
+      log(s,'wait',[a.id],p.name+'到了'+places[a.place].name+'，会等到 '+clock(a.next))
+      message(a,s.now,'我到了，在'+places[a.place].name+'。')
+      encounter(s,a)
+      return
+    }
+    if (task==='meal') {
+      const ok=buy(s,a,a.id)
+      set(a,ok?'eat':'empty',a.place,s.now+(ok?activityMinutes.meal:5),ok?'在吃'+places[a.place].item:'没买到，准备回家')
+      a.missedFood=!ok
+      if (!ok) log(s,'empty',[a.id],p.name+'没买到'+places[a.place].item+'，打算回家做饭')
+      encounter(s,a)
+      return
+    }
+    const practicing=task==='practice'
+    set(a,practicing?'practice':'rest',a.place,s.now+duration(a,task),practicing?p.goal:'歇一会儿')
+    if (task==='visit' || practicing) encounter(s,a)
+  }
+  function choose(s,a) {
+    const t=s.now, p=roster[a.id], base=a.day*DAY
+    const {hunger,energy}=needs(s,a)
+    const travel=minutes(s,'home','store')
+    const start=duty(a)
+    const leaveForWork=start-minutes(s,a.place,p.work)
+    const leaveForDate=a.date ? a.date.at-minutes(s,a.place,a.date.place) : INF
+    const leaveForVisit=a.visit ? a.visit.at-minutes(s,a.place,a.visit.place) : INF
+    if (t>=leaveForVisit) {
+      if(t+minutes(s,a.place,a.visit.place)>=a.visit.at+10) {
+        week.cancelVisit(s,a)
+        return choose(s,a)
+      }
+      return walk(s,a,a.visit.place,'peer')
+    }
+    if (a.date && t>=leaveForDate) {
+      const arrival=t+minutes(s,a.place,a.date.place)
+      if (arrival>=a.date.at+15 || a.date.needsConfirmation) {
+        message(a,t,a.date.needsConfirmation?'这次先不出门了，有空再约。':'我这里耽误了，赶不上了。我们另约吧。')
+        log(s,'cancel',[a.id],p.name+(a.date.needsConfirmation?'没收到出发确认':'来不及赶到约定地点'))
+        a.date=null
+        return choose(s,a)
+      }
+      if (arrival>a.date.at) message(a,t,'我晚了一点，预计 '+clock(arrival)+' 到。')
+      return walk(s,a,a.date.place,'appointment',arrival)
+    }
+    if (!a.worked && t>=leaveForWork && t<a.finish)
+      return walk(s,a,p.work,'work',start>t?start:undefined)
+    if (t>=bedtime(a) || (energy<10 && a.worked && t>=bedtime(a)-50 && leaveForDate>bedtime(a))) {
+      if (a.place!=='home') return walk(s,a,'home','home')
+      set(a,'sleep','home',nextWake(a.id,t),'睡着了')
+      return
+    }
+    const deadline=Math.min(!a.worked?leaveForWork:INF, leaveForDate, leaveForVisit, bedtime(a))
+    const room=deadline-t
+    // 给玩家留饭是一段有结束时间的实际活动，工作和其他约定仍然优先。
+    if (a.portions===2 && a.place==='home' && t<a.woke+105) {
+      set(a,'holding','home',Math.min(deadline,a.woke+105),'在厨房给你留了饭')
+      return
+    }
+    const night=p.sleep>DAY+60 && t>=base+1390 && t<base+1430
+    if (room>=travel*2+activityMinutes.meal && (hunger>=68 || (night && !a.nightTried && hunger>=32))) {
+      if (night) a.nightTried=true
+      const choices=shops.filter(k=>open(k,t+minutes(s,a.place,k)) && a.cash>=places[k].price)
+      const score=k=>(k===(night?'store':p.food)?6:0)+(k===a.place?3:0)-places[k].price/3
+      choices.sort((b,c)=>score(c)-score(b))
+      if (!choices.length || (weather(s)==='雨' && a.place==='home' && p.id!=='glm') ||
+          (t>=base+1425 && p.sleep>DAY+60) || energy<18)
+        return walk(s,a,'home','cook')
+      return walk(s,a,choices[0],'meal')
+    }
+    if (room>=travel*2+duration(a,'practice') && !a.practiced && energy>=30) {
+      const hobby=week.planPractice(s,a)
+      const indoors=['cafe','books','canteen','home'].includes(hobby)
+      const where=(!indoors && weather(s)==='雨') || t>=base+1320 ||
+        (a.project && !open(hobby,t+minutes(s,a.place,hobby))) ? 'home' : hobby
+      return walk(s,a,where,'practice')
+    }
+    if (a.place!=='home' && room>=travel*2) return walk(s,a,'home','home')
+    if (room>travel*2+activityMinutes.visit && energy>32 && t<base+1290 && weather(s)!=='雨' &&
+        roll(s,'walk'+a.id+Math.floor(t/60),4)===0)
+      return walk(s,a,roll(s,'spot'+a.id+Math.floor(t/60),2)?'plaza':'pier','visit')
+    // 低优先级的空闲时段遇到硬约束随时让路。
+    const snack=(!a.nightTried && p.sleep>DAY+60 && t<base+1390) ? base+1390:INF
+    set(a,'rest',a.place,Math.min(t+35,deadline,snack),energy<30?'安静休息':a.date && room<40?'准备赴约':'自由时间')
+  }
+  function finish(s,a) {
+    const p=roster[a.id], t=s.now
+    if (a.mode==='sleep') return wake(s,a)
+    if (a.mode==='walk') {
+      const {dest, task}=a.travel
+      a.effort+=2; a.place=dest; a.travel=null
+      return enter(s,a,task)
+    }
+    if (a.mode==='peerWait') week.cancelVisit(s,a)
+    else if (a.mode==='review') week.finishReview(s,a)
+    else if (a.mode==='work') {
+      a.worked=true; a.cash+=a.salary; a.earned+=a.salary; a.effort+=12
+      log(s,'pay',[a.id],p.name+'完成了「'+p.job+'」，收到 '+a.salary+' 金币',{amount:a.salary})
+    } else if (a.mode==='coach') {
+      a.guided=true; a.effort+=4
+      log(s,'lesson',[a.id],p.name+'和你一起'+p.lesson)
+      message(a,t,'下次我自己试试看。')
+    } else if (a.mode==='practice') {
+      a.practiced=true; a.skill++; a.effort+=4
+      log(s,'skill',[a.id],p.name+'完成了第 '+a.skill+' 次「'+p.goal+'」')
+      week.progress(s,a)
+      if (a.guided && !a.learned) {
+        a.learned=true
+        log(s,'learned',[a.id],p.name+'独立用上了和你练过的方法，以后每次练习能省下 15 分钟')
+        message(a,t,p.followup)
+      }
+    } else if (a.mode==='holding') {
+      a.portions=0
+      a.ate=t
+    } else if (a.mode==='empty') return walk(s,a,'home','cook')
+    else if (a.mode==='cook') {
+      a.ate=t
+      log(s,'cook',[a.id],p.name+'回家给自己做了顿饭')
+    } else if (a.mode==='wait') {
+      // 没打开游戏只结束等待，不能替玩家决定失约。
+      a.date=null
+      message(a,t,'我先走了，改天见。')
+      log(s,'elapsed',[a.id],p.name+'结束了等待')
+    } else if (a.mode==='rest') a.effort=Math.max(0,a.effort-4)
+    if (a.favor && a.day>=a.favor.after) {
+      const b=s.actors[a.favor.id]
+      if (b.mode!=='sleep') {
+        log(s,'offer',[a.id,b.id],p.name+'还记得上回没买到饭的事，问'+roster[b.id].name+'今天要不要带一份',{source:a.favor.source})
+        if (shops.includes(a.place) && needs(s,b).hunger>=48 && s.stores[a.place].stock && a.cash>=places[a.place].price &&
+            b.place===a.place && b.mode!=='walk') buy(s,a,b.id)
+        a.favor=null
+      }
+    }
+    choose(s,a)
+  }
+  function advance(s,until) {
+    if (!Number.isSafeInteger(until) || until<s.now || until>DAY*3650) throw Error('目标时间超出范围')
+    for (;;) {
+      const tick=Math.min(s.delivery,...ids.map(id=>s.actors[id].next))
+      if (tick>until) break
+      if (tick<=s.now) throw Error('日程未向前推进')
+      s.now=tick
+      if (tick===s.delivery) {
+        if (tick%DAY===300) {
+          for (const k of shops) {
+            s.stores[k].today=0
+            supply(s,k,places[k].supply)
+          }
+          s.delivery+=1070
+        } else {
+          supply(s,'store',2)
+          s.delivery=day(tick)*DAY+DAY+300
+        }
+      }
+      // encounter 只匹配尚未到期的人，避免把相邻的两次访问当作见面。
+      for (const id of ids) if(s.actors[id].next===tick) finish(s,s.actors[id])
+    }
+    s.now=until
+    return s
+  }
+  function create(seed=77,weekStart=0) {
+    if (!Number.isInteger(seed) || seed<1 || seed>0x7fffffff) throw Error('世界种子无效')
+    if (!Number.isSafeInteger(weekStart) || weekStart<0 || weekStart>3651) throw Error('周计划时间无效')
+    const s={seed,weekStart,now:240,serial:0,events:[],delivery:300,actors:{},stores:{},bonds:{'glm/kimi':5},commands:[]}
+    for(const k of shops) s.stores[k]={stock:0,received:0,sold:0,sales:0,today:0}
+    for(const id of ids) {
+      const a=s.actors[id]={id,cash:8,earned:0,skill:0,guided:false,learned:false,ate:240,woke:240,effort:0,memory:[],messages:[],
+        journal:[],visit:null,date:null,met:[],favor:null,follow:null,note:'',inbox:[],caution:false,kept:0,portions:0,missedFood:false}
+      set(a,'sleep','home',roster[id].wake,'睡着了')
+    }
+    return advance(s, 21*60+40)
+  }
+  const api={create,advance,needs,weather,clock,stamp,day,location,open,minutes,freeAt,log,message,encounter,buy,set,pair,own,DAY}
+  const week=(node?require('./week.js'):root.createBayWeek)({...api,roll},catalog)
+  api.week=week
+  // reply 在下一个模块注册，醒来时只处理确实留在该角色收件箱的消息。
+  function reply(s,a,q) { return api.reply(s,a,q) }
+  if (typeof module==='object') module.exports=api
+  else root.BayWorld=api
+})(globalThis)
