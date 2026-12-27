@@ -33,7 +33,7 @@
       <h2>${p.name}</h2><button data-action="rename">${p.look?'调整形象':'创建角色'}</button></div>${p.look?'<div class="portrait-mini">'+BayFaces.draw(p)+'</div>':skyline}</section>
       <div class="where"><strong>${P.describe(s)}</strong><small>${p.cash} 金币　·　认识了 ${known.length} 位居民</small>
       ${going?'<small>还需 '+(going.until-s.now)+' 分钟 · 离线期间继续</small>':''}</div>
-      <section class="outings"><h3>出门逛逛</h3><small>点门牌查看步行和直达公交。</small>
+      <section class="outings"><h3>出门逛逛</h3><small>点门牌查看步行、直达和换乘路线。</small>
       ${nearby||spot('zhonglou1','老城钟楼','到广场散步')}
       ${job}<button class="entry-row" data-room="${home.key}">${thumb(home.site)}<span><b>海湾公寓 · 我家</b><small>${C.sites[home.site].address} · ${home.door} 室，换房号拜访邻居</small></span><i>›</i></button>
       </section>

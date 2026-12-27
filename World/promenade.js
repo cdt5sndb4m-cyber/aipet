@@ -1,7 +1,7 @@
 // 在线街区使用同一份街道几何，独立展示服务器的位置，不借用单机角色。
 (function(root){
   'use strict'
-  const D=BayDistrict,C=BayCity,$=id=>document.getElementById(id)
+  const D=BayDistrict,C=BayCity,B=BayTransit,$=id=>document.getElementById(id)
   const clamp=(x,min,max)=>Math.max(min,Math.min(x,max))
   function face(m){
     if(!m||!BayFaces.validName(m.name)||![0,1,2,3].includes(m.coat))throw Error('无效的公开形象')
@@ -77,6 +77,68 @@
     $('districtView').onclick=()=>{all=!all;focusId=null;draw(last)}
     $('walkAlone').onclick=()=>send({action:'walk',to:select.value})
     $('inviteWalk').onclick=()=>send({action:'walk',to:select.value,invite:true})
+    let estimate=null
+    const proposal=$('busProposal')
+    proposal.onclick=e=>{
+      const b=e.target.closest('[data-transit]')
+      if(!b||!here?.site||here.seat!=null)return
+      const to=select.value
+      if(b.dataset.transit==='check')send({action:'route',to})
+      else send({action:'ride',to,expected:b.dataset.expect,invite:b.dataset.transit==='invite'})
+    }
+    function buses(r,me){
+      const bus=me.trip?.bus,t=D.minutes(r.now),to=select.value
+      const current=$('currentBus')
+      current.hidden=!bus
+      if(bus){
+        const place=r.town.transit.queue?.find(a=>a.id===r.self)
+        const text=place?' · 排第 '+place.position+' / '+place.waiting+' 位':''
+        current.innerHTML=BayBusView.diagram(bus,t)
+        $('onRoad').innerHTML=`<div class="busOffer"><b>我的行程${text}</b>
+          ${BayBusView.itinerary(bus,t,false)}<small>按到站时间排队 · 满座自动等下一班</small></div>`
+        return
+      }
+      $('onRoad').textContent='正在步行。保持在线，抵达后可以聊天、猜拳或合影。'
+      if(!me.site||!r.town?.transit?.capacity||me.seat!=null||!D.valid(to)||
+         !search.validity.valid||C.sites[to].zone===C.sites[me.site].zone){
+        proposal.replaceChildren()
+        return
+      }
+      const plan=B.plan(me.site,to,t)
+      if(!plan){
+        proposal.innerHTML='<small class="lastRun">今天已赶不上全程公交，可以步行前往。</small>'
+        return
+      }
+      const token=B.code(plan)
+      if(r.preview?.trip?.bus&&D.check({site:null,trip:r.preview.trip})&&r.preview.trip.since===r.now)estimate=r.preview
+      const known=estimate?.expected===token&&estimate.trip.to===to&&estimate.trip.from===me.site&&
+        r.now-estimate.trip.since>=0&&r.now-estimate.trip.since<30000
+      const route=known?estimate.trip.bus:plan
+      const buttons=`<div class="actions">
+        <button type="button" data-transit="ride" data-expect="${token}">坐公交</button>
+        <button type="button" data-transit="invite" data-expect="${token}">邀请乘车</button>
+        <button type="button" data-transit="check">${known?'重新估算':'查排队'}</button></div>`
+      const html=`<div class="busOffer"><div class="rideTitle"><b>${route.legs.length>1?'换乘一次':route.legs.length?'直达公交':'末班满座'}</b><span>约 ${Math.ceil(route.until-route.since)} 分钟</span></div>
+        ${BayBusView.itinerary(route)}
+        <small>${known?'已计入当前排队人数，出发后仍可能变化':'按时刻表估算，到站后排队，满座等下一班'}</small>${buttons}</div>`
+      if(proposal.innerHTML!==html)proposal.innerHTML=html
+    }
+    function outline(trip,n){
+      let from=trip.from,ink=''
+      const draw=(points,color,dash='')=>{
+        const path=points.map(p=>C.project(p,n)).map(p=>p.x+','+p.y).join(' ')
+        ink+=`<polyline points="${path}" stroke="#fff3c3" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          <polyline points="${path}" stroke="${color}" stroke-width="6" stroke-dasharray="${dash}" fill="none"/>`
+      }
+      for(const leg of trip.legs){
+        draw(C.route(from,leg.on).points,'#844425','10 12')
+        draw([C.stops[leg.on],C.stops[leg.exit]],leg.on[0]==='h'?'#006a62':'#bb431f')
+        from=leg.exit
+      }
+      if(trip.walk&&trip.walk.stop!==from){draw(C.route(from,trip.walk.stop).points,'#844425','10 12');from=trip.walk.stop}
+      draw(C.route(from,trip.to).points,'#844425','10 12')
+      return ink
+    }
     $('pose').onclick=()=>send({action:'pose',ticket:last.pose?.ticket??null})
     $('companions').onclick=e=>{
       const button=e.target.closest('[data-follow]')
@@ -108,18 +170,36 @@
       mountArea(C.area(global))
       const p=C.project(global,area)
       const x=clamp(p.x-475,0,C.width-950),y=clamp(p.y-297,0,C.height-494)
-      svg.setAttribute('viewBox',all?`0 0 ${C.width} ${C.height}`:`${x} ${y} 950 494`)
+      const follow=!all&&target.trip?.bus
+      let camera
+      if(follow){
+        const minute=Math.floor(r.now/60000+480)%1440
+        const w=map.clientWidth<390?465:630,h=w*494/950
+        const z=C.zones[area],end=C.zones[63]
+        let prev
+        camera=t=>{
+          const q=BayTransit.phase(target.trip.bus,t)
+          const left=clamp(q.x-w/2,0,end.x+C.width-w)-z.x
+          const top=clamp(q.y-h*.66,0,end.y+C.height-h)-z.y
+          if(prev&&Math.abs(left-prev.left)+Math.abs(top-prev.top)<.3)return
+          prev={left,top}
+          svg.setAttribute('viewBox',`${left} ${top} ${w} ${h}`)
+          BayScenery.panorama(crop,base,left,top,w,h,minute,false)
+        }
+      }else svg.setAttribute('viewBox',all?`0 0 ${C.width} ${C.height}`:`${x} ${y} 950 494`)
       $('districtView').textContent=all?'回到身边':'查看街区'
       BayScenery.clock(svg,Math.floor(r.now/60000+480)%1440)
       BayScenery.paint(base,Math.floor(r.now/60000+480)%1440,false,area)
-      BayScenery.view(crop,base,...(all?[0,0,C.width,C.height]:[x,y,950,494]))
+      if(!follow)BayScenery.view(crop,base,...(all?[0,0,C.width,C.height]:[x,y,950,494]))
       map.classList.toggle('far',all)
       const route=path?.points.map(q=>C.project(q,area)).map(q=>q.x+','+q.y).join(' ')
       let ink=route?`<polyline points="${route}" stroke="#fef6c4" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
         <polyline points="${route}" stroke="#d46334" stroke-width="6" stroke-dasharray="10 12" fill="none"/>`:''
+      if(target.trip?.bus)ink=outline(target.trip.bus,area)
       const counts=new Map()
       const visitors=[guests.find(m=>m.id===here.id),...guests.filter(m=>m.id!==here.id)]
       for(const m of visitors){
+        if(m.trip?.bus)continue
         const global=D.point(m,r.now)
         if(C.area(global)!==area)continue
         const q=C.project(global,area),key=m.site||[Math.round(q.x/50),Math.round(q.y/50)].join('/')
@@ -146,7 +226,7 @@
         const street=document.createElementNS('http://www.w3.org/2000/svg','g')
         street.style.pointerEvents='none'
         layer.append(street)
-        BayBusView.mount(street,area,()=>480+(r.now+Math.min(4000,performance.now()-received))/60000,false,r.town.transit)
+        BayBusView.mount(street,area,()=>480+(r.now+Math.min(4000,performance.now()-received))/60000,false,r.town.transit,null,guests,camera)
       }
     }
     function draw(r){
@@ -169,39 +249,44 @@
       }
       allowWalk(search.validity.valid)
       const nearby=r.members.filter(m=>m.site===site)
-      const path=walking?D.path(me.trip.from,me.trip.to):D.path(site,select.value)
+      const path=me.trip?.bus?null:walking?D.path(me.trip.from,me.trip.to):D.path(site,select.value)
       const spot=id=>C.sites[id].title
       const point=D.point(me,r.now)
-      $('myStreet').textContent=walking?point.street+' · 前往'+spot(me.trip.to):spot(site)+' · '+C.sites[site].address
+      $('myStreet').textContent=me.trip?.bus?point.mode==='ride'?
+        B.byRun.get(point.run).line+' 路 · '+point.seat+' 号座':B.label(me.trip.bus,D.minutes(r.now),point):
+        walking?point.street+' · 前往'+spot(me.trip.to):spot(site)+' · '+C.sites[site].address
       $('eta').textContent=walking?'预计 '+clock(me.trip.until)+' 抵达 · 还需 '+Math.max(1,Math.ceil((me.trip.until-r.now)/60000))+' 分钟':
         path.route.meters+' 米 · 步行 '+path.minutes+' 分钟 · '+C.itinerary(path.streets)
       $('chooseRoad').hidden=walking||me.seat!=null
       $('roomActions').hidden=walking
       $('onRoad').hidden=!walking
+      buses(r,me)
       $('hereCount').textContent=walking?'同行和街坊':'身边有 '+(nearby.length-1)+' 位来宾'+(r.town?' · '+(r.town.people.filter(p=>p.site===site).length+BayGroceries.people(C.sites[site].zone,Math.floor(r.now/60000)+480,false,r.town.baskets?.[C.sites[site].zone],r.town.transit).filter(p=>p.site===site).length)+' 位街坊':'')
       const hosts=walking||me.seat!=null?[]:r.members.filter(m=>m.trip?.from===site&&m.trip.inviteUntil>r.now)
-      $('companions').innerHTML=hosts.map(m=>`<button type="button" data-follow="${m.id}">跟${m.name}去${spot(m.trip.to)} · ${clock(m.trip.inviteUntil)} 前</button>`).join('')
+      $('companions').innerHTML=hosts.map(m=>`<button type="button" data-follow="${m.id}">跟${m.name}${m.trip.bus?'乘车':''}去${spot(m.trip.to)} · ${clock(m.trip.inviteUntil)} 前</button>`).join('')
       const mine=r.pose?.id===r.self
       $('pose').disabled=mine||me.seat!=null
       const owner=r.members.find(m=>m.id===r.pose?.id)
       $('pose').textContent=mine?'合影等候中 · '+clock(r.pose.until)+' 截止':owner?'和'+owner.name+'合影':'邀请合影'
       $('visitors').innerHTML=r.members.map((m,i)=>`<button type="button" data-visitor="${i}" title="定位${m.name}">
-        ${face(m)}<b>${m.name}</b><small>${m.id===me.id?'我':m.role==='agent'?'智能体':'玩家'} · ${m.trip?'路上':m.site===site?'身边':spot(m.site)}</small></button>`).join('')
+        ${face(m)}<b>${m.name}</b><small>${m.id===me.id?'我':m.role==='agent'?'智能体':'玩家'} · ${m.trip?.bus?'公交行程':m.trip?'路上':m.site===site?'身边':spot(m.site)}</small></button>`).join('')
       const guests=r.members.map(m=>{
         const spoke=m.site&&m.site===me.site&&r.events.some(e=>e.by===m.id&&e.kind==='say'&&e.at<=r.now&&r.now-e.at<7000)
+        if(m.trip?.bus)return {...m,me:m.id===me.id}
         return m.seat!=null?{...m,mode:'meal',task:spoke&&m.task==='dine'?'chat':m.task}:{...m,mode:spoke?'talk':'idle',partner:null}
       })
       BayCommons.closeup(r,me,guests)
-      scene(r,path.route,guests)
+      scene(r,path?.route,guests)
     }
     return draw
   }
   const html=`<div id="district">
     <div class="detail"><strong id="myStreet"></strong><button type="button" id="districtView">查看街区</button></div>
-    <div id="districtMap"></div>
+    <div id="districtMap"></div><div id="currentBus" hidden></div>
     <details id="atDoor" open><summary>近看</summary><div id="doorStage" class="room"></div></details>
     <div id="chooseRoad"><input id="stopSearch" type="search" placeholder="搜索全市公共门牌" aria-label="搜索全市公共门牌"><label>目的地<select id="destination"></select></label>
-    <div class="actions"><button type="button" id="walkAlone">独自出发</button><button class="primary" type="button" id="inviteWalk">出发并邀请同行</button></div></div>
+    <div class="actions"><button type="button" id="walkAlone">步行出发</button><button class="primary" type="button" id="inviteWalk">邀请步行同行</button></div>
+    <div id="busProposal"></div></div>
     <small id="eta"></small><div id="companions"></div>
     <div class="detail"><strong id="hereCount"></strong><small>点头像定位</small></div>
   </div>`

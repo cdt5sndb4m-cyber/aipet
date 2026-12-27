@@ -103,7 +103,7 @@
     }
     function startSupply(s){
       const f=s.floor
-      s.groceries=G.fresh(s.now,t=>weather(s,t)==='雨',s.socialAt)
+      s.groceries=G.fresh(s.now,t=>weather(s,t)==='雨',s.socialAt,s.routesAt)
       f.supply=X.fresh(s.now,true)
       f.supply.count=s.commands.length
       f.fund=620

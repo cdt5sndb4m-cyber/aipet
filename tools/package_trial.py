@@ -38,9 +38,10 @@ def verify_trial():
         host = build / "BayTown-Community-Server.zip"
         with ZipFile(Path(tmp) / host.name, "w", ZIP_DEFLATED) as bundle:
             for name in ("server/plaza.cjs", "server/guest.cjs", "server/README.md",
-                         "World/faces.js", "World/social.js", "World/addresses.js", "World/city.js", "World/fixtures.js", "World/supply.js", "World/transit.js", "World/supper.js", "World/groceries.js",
+                         "World/faces.js", "World/social.js", "World/addresses.js", "World/city.js", "World/fixtures.js", "World/supply.js", "World/routes.js", "World/transit.js", "World/supper.js", "World/groceries.js",
                          "World/district.js", "tests/plaza.test.cjs", "tests/district.test.cjs",
-                         "server/town.cjs", "server/world-store.cjs", "tests/town.test.cjs"):
+                         "server/town.cjs", "server/world-store.cjs", "tests/town.test.cjs",
+                         "tests/ride.test.cjs", "tests/routes.test.cjs"):
                 bundle.write(ROOT / name, name)
         (Path(tmp) / host.name).replace(host)
         print(f"Created {host}")

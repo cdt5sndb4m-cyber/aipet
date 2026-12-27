@@ -172,11 +172,13 @@
     P.ensureFree(s)
     if(c.type==='ride'){
       if(!s.groceries)throw Error('需先启动实时世界')
-      const trip=G.transit.plan(p.site,c.site,s.now,api.weather(s)==='雨')
-      if(!trip||trip.run!==c.run)throw Error('没有这班直达公交，请重新看时刻表')
+      const B=G.transit,g=s.groceries,route=B.plan(p.site,c.site,s.now,api.weather(s)==='雨')
+      if(!route||B.code(route)!==c.run)throw Error('直达或换乘班次已变，请重新看时刻表')
+      const trip=B.predict(g,route)
       if(trip.until>DAY*3650)throw Error('行程超出范围')
+      B.book(g,route)
       p.trip=trip;p.site=p.room=null
-      return '出发去'+C.stops[trip.on].title+'，'+clock(trip.leave)+' 发车'
+      return '出发去'+C.stops[route.on].title+'，预计 '+clock(trip.until)+' 到达'
     }
     if(c.type==='leaveGreens')return G.leave(s,c.site,c.room)
     if(c.type==='supper'){

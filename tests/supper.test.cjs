@@ -156,7 +156,8 @@ test('旧档以保存时刻为界，个人档在赴约、灶台和同桌途中�
   const old={...JSON.parse(E.save(s)),version:9}
   delete old.socialAt
   const upgrade=E.load(JSON.stringify(old)).state
-  const baseline=G.fresh(0,weather,s.now+1)
+  const baseline=G.fresh(0,weather,s.now+1,2880)
+  assert.equal(upgrade.groceries.transit.routesAt,2880)
   G.advance(baseline,s.now,weather)
   assert.deepEqual(upgrade.groceries,baseline)
   assert.deepEqual(E.load(E.save(upgrade)).state.groceries,baseline)

@@ -471,7 +471,7 @@ test('旧社区服从存量开账，领走的谷蔬在退出或重启时归仓�
   delete s.today.sourcing;delete s.today.rent
   fs.writeFileSync(file,JSON.stringify(s))
   const first=openWorld(file,midnight)
-  assert.equal(first.state.version,5)
+  assert.equal(first.state.version,6)
   assert.equal(first.state.supply.opening,14)
   assert.deepEqual(first.state.stores,s.stores)
   const m={...stranger,site:'xingang70'}
@@ -526,7 +526,7 @@ test('社区 v4 升级不把上班中的人挪走，无人时跨区往来，车�
   s.version=4;delete s.groceries.transit
   fs.writeFileSync(file,JSON.stringify(s))
   const first=openWorld(file,midnight+490*minute)
-  assert.equal(first.state.version,5)
+  assert.equal(first.state.version,6)
   const l=B.links[1]
   assert.equal(B.activity(l,first.state.minute,false,T.snapshot(first.state,stranger).transit),null)
   const now=midnight+day+490*minute
@@ -578,7 +578,7 @@ test('社区 v3 保留逐户收支，升级后无人在线也会交友，赴约�
   s.version=3
   fs.writeFileSync(file,JSON.stringify(s))
   const first=openWorld(file,midnight+900*minute)
-  assert.equal(first.state.version,5)
+  assert.equal(first.state.version,6)
   assert.equal(first.state.groceries.rows[2].sold,s.groceries.rows[2].sold)
   assert.equal(first.state.groceries.socialAt,s.minute+1)
   const next=structuredClone(first.state)
@@ -615,7 +615,7 @@ test('社区 v2 原地升级，配送中重启、来宾和街坊共用菜摊；�
   delete s.groceries;s.version=2
   fs.writeFileSync(file,JSON.stringify(s))
   const a=openWorld(file,midnight+minute*660)
-  assert.equal(a.state.version,5)
+  assert.equal(a.state.version,6)
   const z=C.zones[2],run=a.state.groceries.rows[2].run
   const before=openWorld(file,T.wall(run.until)-1)
   assert.deepEqual(before.state.groceries.rows[2].run,run)
