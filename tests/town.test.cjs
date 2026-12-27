@@ -13,6 +13,30 @@ const {defaults:look}=require('../World/faces.js')
 const midnight=Date.parse('2026-12-27T00:00:00+08:00'),day=86400000,minute=60000
 const stranger={cash:0,goods:[],cargo:false}
 const join=name=>({action:'join',name,look,coat:1})
+test('联机交谈只在双方同场时公开，旧档和先行离开的街坊不会留下单人对话',()=>{
+  const s=T.fresh(midnight)
+  for(let t=0;t<3*1440;t++){
+    T.advance(s,midnight+t*minute)
+    if(!s.people.some(p=>p.partner&&p.mode==='relax'))continue
+    const people=T.snapshot(s,stranger).people
+    const a=people.find(p=>p.partner)
+    if(!a)continue
+    const b=people.find(p=>p.id===a.partner)
+    assert.equal(b.partner,a.id)
+    assert.equal(b.site,a.site)
+    assert.equal(b.mode,'relax')
+    const old=structuredClone(s)
+    for(const p of old.people)delete p.partner
+    assert.ok(!T.snapshot(old,stranger).people.some(p=>p.partner))
+    const present=()=>s.people.filter(p=>[a.id,b.id].includes(p.id)&&p.mode==='relax'&&p.site===a.site)
+    for(let k=1;k<=60&&present().length===2;k++)T.advance(s,midnight+(t+k)*minute)
+    assert.equal(present().length,1)
+    const after=T.snapshot(s,stranger).people.filter(p=>[a.id,b.id].includes(p.id))
+    assert.ok(after.every(p=>!p.partner&&!p.label.includes('聊天')))
+    return
+  }
+  assert.fail('三天内未出现联机交谈')
+})
 function temp(t){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bay-test-'))
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))

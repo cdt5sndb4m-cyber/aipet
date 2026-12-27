@@ -22,25 +22,47 @@
       }else if(!valid(p.site))throw Error('街坊地点无效')
     }
   }
-  function markers(town,now,counts){
+  function markers(town,now,counts,track){
     if(!town)return ''
     let ink=''
+    const seats=BayMotion.slots(town.people,counts,68)
     for(const p of town.people){
       if(!p.trip&&!D.valid(p.site))continue
       const t=p.trip
-      const q=t?C.point(C.route(t.from,t.to),(now-t.since)/(t.until-t.since)):C.sites[p.site]
-      const key=p.site||[Math.round(q.x/50),Math.round(q.y/50)].join('/')
-      const k=counts.get(key)||0
-      counts.set(key,k+1)
-      if(k>=3)continue
-      const offset=[0,65,-65][k],w=Math.max(56,p.name.length*18+14)
-      ink+=`<g transform="translate(${q.x+offset} ${q.y+(t?10:65)})">
+      const seat=seats.get(p.id)
+      const position=at=>{
+        if(t){
+          const q=C.point(C.route(t.from,t.to),(at-t.since)/(t.until-t.since))
+          return {...q,y:q.y+10}
+        }
+        const b=C.sites[p.site]
+        return {x:b.x+seat.dx,y:b.y+65+seat.dy}
+      }
+      const q=position(now),w=Math.max(56,p.name.length*18+14)
+      ink+=`<g ${t?track(position):''} transform="translate(${q.x} ${q.y})">
         <ellipse rx="21" ry="7" fill="#183c4944"/>
-        ${BayFaces.draw(p).replace('<svg ','<svg x="-33" y="-80" width="66" height="82" ')}
+        ${BayMotion.draw(p,seat?.state||p).replace('<svg ','<svg x="-33" y="-80" width="66" height="82" ')}
         <rect x="${-w/2}" y="1" width="${w}" height="25" rx="8" fill="#fff0cb"/>
         <text y="20" text-anchor="middle" font-size="18" font-weight="bold" fill="#624530">${p.name}</text></g>`
     }
     return ink
+  }
+  function closeup(r,me,guests){
+    const door=$('atDoor'),stage=$('doorStage')
+    door.hidden=!me.site
+    if(!me.site){stage.replaceChildren();delete stage.dataset.snapshot;return}
+    const b=C.sites[me.site],minute=Math.floor(r.now/60000+480)%1440
+    const stock=r.town?.shops.find(shop=>shop.site===me.site)?.stock
+    const locals=BayMotion.groups((r.town?.people||[]).filter(p=>p.site===me.site)).flat()
+    const cast=[...locals,...guests.filter(p=>p.site===me.site)]
+    const key=JSON.stringify([me.site,minute,stock,cast])
+    if(stage.dataset.snapshot===key)return
+    stage.dataset.snapshot=key
+    const scroll=stage.querySelector('.present')?.scrollLeft||0
+    door.querySelector('summary').textContent='近看 · '+b.title
+    stage.innerHTML=BayRoomArt(b,minute,false,Number.isInteger(stock)?stock:null,false)+
+      '<div class="present">'+cast.map(p=>`<div ${BayMotion.station(p)}><span class="clerk">${BayMotion.draw(p,p)}</span><b>${p.id===me.id?'我':p.name}</b></div>`).join('')+'</div>'
+    stage.querySelector('.present').scrollLeft=scroll
   }
   function mount(send,clock,esc,route){
     const tabs=$('townTabs'),panel=$('townPanel')
@@ -140,5 +162,5 @@
     }
     return draw
   }
-  root.BayCommons={mount,html,markers}
+  root.BayCommons={mount,html,markers,closeup}
 })(globalThis)

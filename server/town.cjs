@@ -159,6 +159,7 @@ function meet(s,p){
       (won===0?'，打平了':'，'+roster[won===1?p.id:b.id].name+'赢了'))
   s.bonds[key]={count,site:p.site,at:wall(s.minute),hand:aHand}
   p.paired=b.paired=true
+  p.partner=b.id;b.partner=p.id
   p.memory=b.memory=text
   s.today.met++
   note(s,p.site,'meet',text+'。')
@@ -172,7 +173,7 @@ function arrive(s,p){
     p.mode='meal';p.next=s.minute+24
     purchase(s,p,true)
   }else{
-    p.mode='relax';p.arrived=s.minute;p.paired=false
+    p.mode='relax';p.arrived=s.minute;p.paired=false;p.partner=null
     p.next=s.minute+12
     if(goods[p.site])purchase(s,p,false)
   }
@@ -214,10 +215,13 @@ function person(s,p){
   const asleep=(n.end+40)%day
   const sleeping=i===0?t>=545&&t<980:n.end>=1320?
     (asleep<500?t>=asleep&&t<500:t>=asleep||t<500):t>=1360||t<Math.min(n.start-40,405)
+  // paired 表示这次出门已经结识过人，不能用它判断对方此刻是否还在场。
+  const partner=p.mode==='relax'&&p.site&&s.people.find(b=>b.id===p.partner&&b.partner===p.id&&
+    b!==p&&b.mode==='relax'&&b.site===p.site)
   const label=p.mode==='home'?(sleeping?'睡觉':'在家休息'):p.mode==='work'?'当班':
     p.mode==='meal'?'吃饭':p.mode==='walk'?({work:'上班途中',home:'回家途中',meal:'去吃饭',relax:p.seeking?'去找朋友':'出门逛逛'})[p.plan]:
-    p.paired?'和街坊聊天':pastimes.find(([id])=>id===p.site)?.[1]||'逛店'
-  return {id:p.id,name:n.name,site:p.site,trip:p.trip&&{...p.trip},mode:p.mode,label,
+    partner?'和街坊聊天':pastimes.find(([id])=>id===p.site)?.[1]||'逛店'
+  return {id:p.id,name:n.name,site:p.site,trip:p.trip&&{...p.trip},mode:p.mode,label,...(partner?{partner:partner.id}:{}),
     coat:i%4,look:{...defaults,shape:i%3,hair:(i+1)%4,skin:i%4,color:(i*5)%6,extra:i%4,eye:(i+1)%3},
     interest:hobby(p)[1],friends:friends(s,p).map(b=>b.id),memory:p.memory,last:p.last,shifts:p.shifts}
 }

@@ -208,11 +208,25 @@ internal sealed class TownWindow : Form
                     ClientSize=savedSize;
                     await Task.Delay(180);
                     await core.ExecuteScriptAsync("document.querySelector('[data-map=focus]').click()");
-                    foreach (var place in new [] { "boli88", "boli92", "chaoxi21" })
+                    foreach (var place in new [] { "boli88", "boli92", "boli66", "chaoxi21" })
                     {
                         await core.ExecuteScriptAsync($"document.querySelector('#terrain [data-site={place}]').dispatchEvent(new MouseEvent('click',{{bubbles:true}}))");
                         result = await core.ExecuteScriptAsync("!!document.querySelector('dialog[open] .room .backdrop')");
                         if (result!="true") throw new Exception("Room art failed "+place);
+                        if (place=="boli66")
+                        {
+                            result=await core.ExecuteScriptAsync("""
+                              (() => {
+                                const indoor=document.querySelector('dialog[open] .present [data-motion=lift]')
+                                const clerk=indoor?.closest('[data-npc]')?.dataset.npc
+                                if(!clerk||!document.querySelector('#pins [data-npc="'+clerk+'"] [data-motion=lift]'))return false
+                                if(matchMedia('(prefers-reduced-motion: reduce)').matches)return true
+                                const names=indoor.closest('[data-npc]').getAnimations({subtree:true}).map(a=>a.animationName)
+                                return ['bay-haul','bay-aisle','bay-lift'].every(name=>names.includes(name))
+                              })()
+                              """);
+                            if(result!="true")throw new Exception("Storekeeper in map and room");
+                        }
                         await CaptureStreet("bay-"+place+".png");
                         await core.ExecuteScriptAsync("document.querySelector('#dialog [data-action=close]').click()");
                     }
@@ -236,6 +250,11 @@ internal sealed class TownWindow : Form
                     if(result!="true")throw new Exception("Street palette sample failed");
                     await CaptureStreet("bay-palette.png");
                     await core.ExecuteScriptAsync("document.querySelector('#streetFixture').remove()");
+                    ClientSize=new Size(760,560);
+                    await Task.Delay(200);
+                    await MotionCheck.Capture(core);
+                    ClientSize=savedSize;
+                    await Task.Delay(180);
                     if (File.Exists("bay-check-town.json"))
                     {
                         var sample = JsonSerializer.Serialize(File.ReadAllText("bay-check-town.json"));
@@ -259,7 +278,7 @@ internal sealed class TownWindow : Form
                             }
                             const r={protocol:'bay-plaza/1',district:1,town:window.testTown,now:Date.now(),session:'example',round:1,self:'one',
                               members:[window.testPlayer,{id:'two',name:'小林',role:'agent',look:BayFaces.defaults,coat:3,site:'zhonglou1',trip:null}],
-                              events:[{kind:'say',name:'小林',role:'agent',text:'来猜拳吧！',at:Date.now()}]}
+                              events:[{kind:'say',by:'two',name:'小林',role:'agent',text:'来猜拳吧！',at:Date.now()}]}
                             if(data.action==='play')r.waiting={id:'one',until:Date.now()+60000}
                             if(data.action==='pose')r.events.push({kind:'photo',at:Date.now(),sitters:r.members,site:'zhonglou1'})
                             return {ok:true,text:async()=>JSON.stringify(r)}
@@ -277,6 +296,7 @@ internal sealed class TownWindow : Form
                       (() => {
                         const $=q=>document.querySelector(q)
                         if(!$('#publicLog')?.textContent.includes('猜拳')||document.querySelectorAll('#visitors svg').length!==2)return false
+                        if(!$('#doorStage [data-motion=talk]')||!$('#districtMap [data-motion=talk]'))return false
                         if($('#destination').options.length!==30||document.querySelectorAll('#districtMap [data-stop]').length!==30)return false
                         $('#districtView').click()
                         $('#districtView').click()
@@ -342,6 +362,7 @@ internal sealed class TownWindow : Form
                         const click=q=>$(q).click()
                         try{
                           if($('#onRoad').hidden||!$('#roomActions').hidden||!window.testPlayer.trip?.inviteUntil)throw Error('online walking')
+                          if(!$('#atDoor').hidden||$('#doorStage svg')||!$('#districtMap [data-route] [data-motion=walk]'))throw Error('online motion')
                           click('#dialog [data-action="close"]')
                           click('#directory')
                           click('#roadIndex [data-site="zhonglou1"]')
@@ -350,7 +371,7 @@ internal sealed class TownWindow : Form
                           const save=localStorage.getItem('aipet.bay.v1')
                           const s=BayWorld.load(save).state
                           if(!s.player.trip||s.player.site||s.player.trip.until<=s.now||save.includes('local-check'))throw Error('walk')
-                          if(!$('.traveling'))throw Error('pin')
+                          if(!$('.traveling[data-route] [data-motion=walk]'))throw Error('pin')
                           click('[data-action="rename"]')
                           return 'ok'
                         }catch(e){return e.stack || String(e)}

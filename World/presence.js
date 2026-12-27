@@ -25,7 +25,7 @@
       const n=C.staff.find(n=>n.id===id)
       if(!n)throw Error('没有这位居民')
       const st=C.status(n,s.now,weather(s)==='雨')
-      const door=st.mode==='work'?C.sites[n.site].rooms[0]:st.mode==='home'?n.homeRoom:null
+      const door=st.mode==='home'?n.homeRoom:st.site?C.sites[st.site].rooms[0]:null
       return {...st,site:door?.site||null,room:door?.key||null,point:st.point||C.sites[st.site]}
     }
     function describe(s){
