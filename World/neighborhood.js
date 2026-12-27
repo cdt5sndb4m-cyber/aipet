@@ -12,8 +12,9 @@
     return walker({id:n.id,coat:i%4,look:{...BayFaces.defaults,shape:i%3,hair:(i+1)%4,skin:i%4,color:i*5%6,extra:i%4,eye:(i+1)%3}},state)
   }
   const frameWidths={claude:136,gemini:172,glm:176,gpt:148,grok:196,kimi:180,qwen:176,shen:184}
-  function sprite(p,mode,left=false,site=null){
-    const action=BayMotion.pose({mode,site},p.id)
+  function sprite(p,mode,left=false,site=null,st={}){
+    const action=BayMotion.pose({mode,site,...st},p.id)
+    if(action.action==='walk'||action.action==='eat')mode=action.action
     if(action.action==='talk')action.left=left
     const name=p.model||p.id
     const pose=mode==='sleep'?'_sleep':mode==='eat'?'_eat':''
@@ -94,11 +95,11 @@
     for(const id of [selected,...s.ids.filter(id=>id!==selected)].filter(Boolean)){
       const actor=s.actors[id],pt=C.position(s,actor),known=E.presence.known(s,id)
       if(!known&&actor.place==='home'&&!actor.travel)continue
-      const st={...BayMotion.local(s,actor),id,site:pt.id}
+      const st={...BayMotion.local(s,actor),...E.daily.actor(s,actor),id,site:pt.id}
       residents.push({id,actor,pt,known,st})
       local.push(st)
     }
-    const workers=C.staff.map(n=>({n,st:{...C.status(n,minute,rain),id:n.id}})).filter(w=>w.st.mode!=='home')
+    const workers=C.staff.map(n=>({n,st:{...E.daily.status(s,n,minute),id:n.id}})).filter(w=>w.st.mode!=='home')
     const seats=BayMotion.slots([...local,...workers.map(w=>w.st)],new Map(),55)
     const pos=(pt,id)=>{
       const seat=seats.get(id)
@@ -107,11 +108,11 @@
     for(const {id,actor,pt,known,st} of residents){
       const p=s.roster[id]
       const link=known?'data-person="'+id+'"':actor.travel?'data-action="outside"':'data-site="'+C.venues[actor.place]+'"'
-      out+=`<button class="pin resident" ${actor.travel?track(()=>C.position(s,actor,now())):''} ${link} style="${pos(pt,id)}" aria-pressed="${id===selected}">${sprite(p,st.mode,st.partner?id>st.partner:pt.left,pt.id)}<b>${known?p.name:'路人'}</b></button>`
+      out+=`<button class="pin resident" ${actor.travel?track(()=>C.position(s,actor,now())):''} ${link} style="${pos(pt,id)}" aria-pressed="${id===selected}">${sprite(p,st.mode,st.partner?id>st.partner:pt.left,pt.id,st)}<b>${known?p.name:'路人'}</b></button>`
     }
     for(const {n,st} of workers){
       const pt=st.point||C.sites[st.site]
-      out+=`<button class="pin worker" ${st.point?track(()=>C.status(n,now(),rain).point):''} data-npc="${n.id}" style="${pos(pt,n.id)}">${citizen(n,st)}<b>${n.name}</b></button>`
+      out+=`<button class="pin worker" ${st.point?track(()=>E.daily.status(s,n,now()).point):''} data-npc="${n.id}" style="${pos(pt,n.id)}">${citizen(n,st)}<b>${n.name}</b></button>`
     }
     const playerTrack=trip?()=>C.point(C.route(trip.from,trip.to),(now()-trip.since)/(trip.until-trip.since)):null
     if(s.player.look)out+=`<button ${trip?'data-action="outside"':'data-site="'+s.player.site+'"'} ${trip?track(playerTrack):''} class="pin walker ${trip?'traveling':''}" style="${pos(me,'player')}">${walker({...s.player,id:"player"},E.presence.locate(s))}<b>我${trip?' · 步行中':s.player.busy?.kind==='sketch'?' · 写生中':''}</b></button>`

@@ -60,8 +60,8 @@
     stage.dataset.snapshot=key
     const scroll=stage.querySelector('.present')?.scrollLeft||0
     door.querySelector('summary').textContent='近看 · '+b.title
-    stage.innerHTML=BayRoomArt(b,minute,false,Number.isInteger(stock)?stock:null,false)+
-      '<div class="present">'+cast.map(p=>`<div ${BayMotion.station(p)}><span class="clerk">${BayMotion.draw(p,p)}</span><b>${p.id===me.id?'我':p.name}</b></div>`).join('')+'</div>'
+    stage.innerHTML=BayVenue.render(b,minute,false,Number.isInteger(stock)?stock:null,
+      cast.map(p=>({state:p,name:p.id===me.id?'我':p.name,art:st=>'<span class="clerk">'+BayMotion.draw(p,st)+'</span>'})),r.now,false)
     stage.querySelector('.present').scrollLeft=scroll
   }
   function mount(send,clock,esc,route){
@@ -101,9 +101,10 @@
         <small>${C.sites[site].address} · ${desc}</small>
         <div class="wares"><span>${esc(item)} · ${esc(price)} 枚</span>
         <em>${stock?'余 '+esc(stock)+' 份':'售罄'}</em></div>
+        ${shop.ready?`<small>${clock(shop.ready)} 预计上架 · 正在备货</small>`:''}
         ${there&&name?`<div class="actions">
           <button data-trade="buy" ${!stock||price>town.purse.cash?'disabled':''}>买一份</button>
-          <button data-trade="deliver" ${!town.purse.cargo||stock>=3?'disabled':''}>送货领 5 枚</button></div>`:''}
+          <button data-trade="deliver" ${!town.purse.cargo||stock>=3||shop.ready?'disabled':''}>送货领 5 枚</button></div>`:''}
       </article>`
     }
     function dock(me,town){

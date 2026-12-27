@@ -10,7 +10,7 @@ function worldAt(utc){
   const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path')
   const machine=vm.createContext({Date:class extends Date{static now(){return millis}},
     performance:{now:()=>monotonic},URL,atob})
-  for(const file of ['catalog','addresses','city','week','presence','archive','agents','sketches','time','faces','social','engine','session']){
+  for(const file of ['catalog','addresses','city','fixtures','daily','week','presence','archive','agents','sketches','time','faces','social','engine','session']){
     vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../World/'+file+'.js'),'utf8'),machine)
   }
   return {api:machine.BayWorld,wait:m=>{millis+=m*60000;monotonic+=m*60000},moveSystem:m=>{millis+=m*60000}}
@@ -56,7 +56,7 @@ test('新建角色五官和外套跨端还原，拒绝未来档、非法形象�
     assert.throws(()=>F.validate({...character.look,[k]:'0'}))
   }
   const v=JSON.parse(E.save(s))
-  assert.equal(v.version,5)
+  assert.equal(v.version,6)
   for(const x of [{timeline:null},{wallTime:0},{timeline:{...v.timeline,count:2}},{timeline:{...v.timeline,epochDay:-1}}])
     assert.throws(()=>E.load(JSON.stringify({...v,...x})))
   const ahead=worldAt('2037-06-05T12:15:00Z').api

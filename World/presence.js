@@ -15,16 +15,16 @@
           const path=C.route(trip.from,trip.to)
           return {mode:'walk',site:null,room:null,point:C.point(path,(s.now-trip.since)/(trip.until-trip.since))}
         }
-        return {mode:busy?.kind||'free',site,room,point:C.sites[site]}
+        return {mode:busy?.kind||'free',site,room,point:C.sites[site],...(busy?.kind==='share'?{spot:'seat0',task:'dine'}:{})}
       }
       const a=s.actors[id]
       if(a){
         const door=a.travel?null:C.roomFor(s,id,a.place)
-        return {mode:a.mode,site:door?.site||null,room:door?.key||null,point:C.position(s,a)}
+        return {mode:a.mode,site:door?.site||null,room:door?.key||null,point:C.position(s,a),...api.daily.actor(s,a)}
       }
       const n=C.staff.find(n=>n.id===id)
       if(!n)throw Error('没有这位居民')
-      const st=C.status(n,s.now,weather(s)==='雨')
+      const st=api.daily.status(s,n)
       const door=st.mode==='home'?n.homeRoom:st.site?C.sites[st.site].rooms[0]:null
       return {...st,site:door?.site||null,room:door?.key||null,point:st.point||C.sites[st.site]}
     }

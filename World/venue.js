@@ -1,0 +1,99 @@
+// 室内坐标与 room-art 的 480 × 256 场景对齐。位置来自世界分配的工位和餐椅。
+(function(root){
+  'use strict'
+  const F=BayFixtures
+  const marks={till:[212,149],dock:[111,141],brew:[127,141],stove:[116,133],
+    shelf:[332,142],entry:[240,231],seat0:[62,222],seat1:[151,222],seat2:[329,222],seat3:[418,222]}
+  const box=(x,y,w,h,c,r=1)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`
+  const oval=(x,y,w,h,c)=>`<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${h}" fill="${c}"/>`
+  const svg=(name,body)=>`<svg class="furniture ${name}" viewBox="0 0 480 256" aria-hidden="true">${body}</svg>`
+  const wood='#70393a',gold='#ffc274',ink='#302638',cream='#ffeac0',slate='#35626b'
+  function equipment(kind,cooking){
+    let art=''
+    if(kind==='stove'){
+      art=box(32,114,88,43,ink,3)+box(34,122,84,32,'#457584')+
+        box(40,127,51,22,ink,2)+box(44,130,43,16,'#623847')+
+        box(37,117,77,3,'#91c7bf')+box(47,132,36,2,gold)+
+        oval(102,133,6,6,ink)+oval(102,133,4,4,'#ec8051')+oval(102,144,4,4,cream)+
+        oval(73,114,33,6,ink)+oval(73,112,28,4,cooking?'#ff973b':'#655464')+
+        (cooking?'':box(53,88,39,3,wood)+box(67,84,11,4,ink)+box(45,93,54,13,'#d66c47',5)+
+        box(42,91,60,4,'#ffd49d')+box(40,96,8,3,ink)+box(98,96,8,3,ink))
+      if(cooking)art+=`<g class="burner">${[51,62,73,84,95].map(x=>`<path d="M${x} 114q-6 -5 1 -12q9 9 3 12" fill="#ffce50"/>`).join('')}</g>
+        <path class="simmer" d="M54 83q-7 -7 0 -13t0 -12M71 78q-6 -7 0 -13t0 -12M86 83q-7 -7 0 -13" stroke="#fffae2" stroke-width="3" stroke-linecap="round" fill="none"/>`
+    }else if(kind==='brew'){
+      art=box(30,90,70,45,ink,5)+box(33,94,64,13,'#56a9a0',3)+box(40,107,49,24,'#623442')+
+        box(51,109,16,6,gold)+box(56,115,6,4,ink)+box(50,120,18,11,cream,3)+oval(59,119,9,2,wood)+
+        box(31,131,67,5,slate)+oval(83,100,4,4,cream)
+    }else{
+      art=box(31,145,82,7,ink)+oval(42,156,5,5,ink)+oval(103,156,5,5,ink)+box(33,107,6,43,'#93beba')+
+        box(41,115,55,30,wood)+box(43,117,51,26,'#de9256')+box(62,117,12,15,cream)+box(48,137,13,3,wood)
+    }
+    return `<g data-fixture="${kind}">${art}</g>`
+  }
+  function shelf(stock){
+    const count=Math.max(0,Math.min(15,stock))
+    let goods=''
+    for(let i=0;i<count;i++){
+      const x=366+i%5*15,y=142-14*Math.floor(i/5)
+      goods+=box(x,y-12,14,13,wood)+box(x+1,y-11,12,11,['#ed9256','#f1bd66','#65a79e'][i%3])+box(x+5,y-11,4,5,cream)
+    }
+    return `<g data-fixture="shelf" data-units="${count}">${box(360,97,86,55,wood,3)+box(363,100,80,46,ink)+
+      box(356,145,94,7,gold)+goods+box(358,149,91,4,'#aa6645')}</g>`
+  }
+  function worktop(kind,shop){
+    const start=kind==='stove'?119:31
+    const strip=(x,y,w)=>box(x,y,w,30,wood,2)+box(x+3,y+3,w-6,25,'#a25a40')+
+      Array.from({length:Math.floor((w-6)/15)},(_,i)=>box(x+4+15*i,y+5,12,22,'#bd7346')).join('')+
+      box(x-3,y-2,w+6,6,gold,2)+box(x-3,y-2,w+6,2,cream)
+    return strip(start,123,241-start)+(shop?strip(301,129,56):'')+
+      (kind==='stove'?box(102,120,18,4,'#8db8ba'):'')
+  }
+  function chair(x,i){
+    return `<g data-fixture="seat${i}">${oval(x,223,32,5,'#321f3655')+box(x-26,167,52,52,wood,6)+
+      box(x-22,171,44,30,'#d58d4d',4)+box(x-23,196,46,10,'#347176',3)+box(x-24,203,6,22,wood)+box(x+18,203,6,22,wood)}</g>`
+  }
+  function table(x,teal){
+    const cloth=teal?'#247074':'#ae4240'
+    return oval(x,233,84,6,'#34162a55')+box(x-69,212,10,22,wood)+box(x+59,212,10,22,wood)+
+      box(x-84,200,168,17,wood,5)+box(x-84,198,168,10,gold,4)+box(x-78,201,156,4,'#e39156')+
+      box(x-23,198,46,23,cloth,2)+box(x-23,215,46,2,cream)+
+      oval(x,200,15,3,'#692a38')+box(x-7,188,14,12,'#7dd0b6',4)+box(x-5,184,10,5,slate)+
+      oval(x-5,183,6,4,'#89b655')+oval(x+4,182,5,6,'#568c58')+oval(x,179,4,4,'#ffbd52')
+  }
+  // 只有固定坐标表内的工位可进入 DOM。来宾和未分配工位的人保持可横向浏览。
+  function render(b,t,rain,stock,cast,ms,local=true){
+    const home=b.kind==='home'||b.kind==='neighbor',shop=b.kind==='shop'
+    const seated=F.food.includes(b.id)||home
+    const kitchen=home?'stove':F.takes(b.id)
+    const age=Number.isFinite(ms)?Math.floor(ms%60000):0
+    let back='',front='',actors='',visitors=''
+    if(shop||seated){
+      back=equipment(kitchen,cast.some(p=>p.state.task==='cook'))
+      if(shop)back+=shelf(stock||0)
+    }
+    if(seated){
+      for(let i=0;i<F.tables(b.id)*2;i++)back+=chair(marks['seat'+i][0],i)
+      front=table(106,false)+(F.tables(b.id)>1?table(373,true):'')
+    }
+    for(const {state,link,art,name} of cast){
+      const {spot,from}=state
+      const tag=link?'button':'div'
+      const placed=typeof spot==='string'&&Object.hasOwn(marks,spot)&&spot!=='entry'
+      const draw=(props,p)=>`<${tag} ${link||''} ${props}>${art(p)}<b>${name}</b></${tag}>`
+      if(!placed){
+        visitors+=draw('',state)
+        continue
+      }
+      const [x,y]=marks[spot],walking=typeof from==='string'&&Object.hasOwn(marks,from)
+      const [u,v]=walking?marks[from]:marks[spot]
+      const chair=spot.startsWith('seat')
+      const left=walking?u>x:chair?spot==='seat1'||spot==='seat3':spot==='stove'||spot==='brew'
+      const style=`--x:${x/4.8}%;--y:${y/2.56}%;--u:${u/4.8}%;--v:${v/2.56}%;--age:-${age}ms`
+      actors+=draw(`class="tenant ${chair?'diner':'staffer'} ${walking?'crossing':''}" data-spot="${spot}" style="${style}"`,{...state,left,indoors:true})
+    }
+    const counter=shop||seated?svg('worktop',worktop(kitchen,shop)):''
+    return BayRoomArt(b,t,rain,stock,local)+svg('behind',back)+actors+counter+svg('infront',front)+
+      `<div class="present ${home?'living':seated?'aisle':''}">${visitors}</div>`
+  }
+  root.BayVenue={render,marks}
+})(globalThis)

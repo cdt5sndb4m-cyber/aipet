@@ -131,15 +131,6 @@
     if(!doors[n.homeRoom.key]){doors[n.homeRoom.key]=n.homeRoom;sites[n.home].rooms.push(n.homeRoom)}
   })
   function onDuty(id,t){return staff.find(n=>n.site===id && t%1440>=n.start && t%1440<n.end)}
-  // 错峰带饭。两人从各自住处出发，晚到的一位坐下后才有共同的饭后时间。
-  const breaks=new Map()
-  for(const [a,b,start,site] of [
-    [4,13,525,'chaoxi3'],[2,15,615,'boli92'],[1,3,1075,'tushu20'],
-    [5,9,1110,'zhonglou17'],[11,18,1142,'beike26'],[0,7,1168,'boli92'],
-    [10,14,1195,'tushu20'],[17,19,1215,'zhonglou17'],[8,12,1255,'beike26'],[6,16,1295,'beike26']
-  ]){
-    for(const [i,j,lag] of [[a,b,0],[b,a,3]])breaks.set(staff[i].id,{start,site,lag,friend:staff[j]})
-  }
   function status(n,t,rain){
     const minute=t%1440
     if(minute>=n.start && minute<n.end)return {site:n.site,mode:'work',label:'值班中'}
@@ -149,15 +140,6 @@
       const dest=before<=mins?n.site:n.home
       const path=dest===n.site?toWork:route(n.site,n.home)
       return {mode:'walk',label:dest===n.site?'上班途中':'下班回家',point:point(path,dest===n.site?1-before/mins:after/mins)}
-    }
-    const {start,site,lag,friend}=breaks.get(n.id)
-    const begin=start+Math.floor(t/1440)%4,arrive=begin+lag,end=begin+40
-    const out=route(n.home,site),walk=duration(out,rain)
-    if(minute>=arrive-walk&&minute<end+walk){
-      if(minute<arrive)return {mode:'walk',label:'去吃饭',point:point(out,1-(arrive-minute)/walk)}
-      if(minute<begin+23)return {site,mode:'meal',label:'吃便当'}
-      if(minute<end)return {site,mode:'talk',partner:friend.id,label:'和'+friend.name+'聊天'}
-      return {mode:'walk',label:'饭后回家',point:point(route(site,n.home),(minute-end)/walk)}
     }
     return {site:n.home,mode:'home',label:'下班在家'}
   }

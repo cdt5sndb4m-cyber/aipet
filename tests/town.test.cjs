@@ -168,10 +168,10 @@ function fixture(t){
     now=start.members[0].trip.until
     return send('poll')
   }
-  return {file,opts,send,as,walk,player,agent,handle}
+  return {file,opts,send,as,walk,player,agent,handle,wait(ms){now+=ms}}
 }
 test('走到仓库领货再送店，工钱与交易计入公共库存，拒绝越权、重复交货和透支',t=>{
-  const {send,walk,handle,opts,file,player}=fixture(t)
+  const {send,walk,handle,opts,file,player,wait}=fixture(t)
   assert.throws(()=>handle(opts.players,join('阿远')))
   assert.throws(()=>send('load'),/仓库/)
   assert.throws(()=>send('greet',{npc:'npc1'}))
@@ -186,7 +186,18 @@ test('走到仓库领货再送店，工钱与交易计入公共库存，拒绝�
   assert.throws(()=>send('buy'),/不足/)
   const paid=send('deliver')
   assert.equal(paid.town.purse.cash,5)
-  assert.equal(store(paid).stock,store(before).stock+1)
+  assert.equal(store(paid).stock,store(before).stock)
+  const ready=store(paid).ready
+  assert.ok(ready>paid.now)
+  let last=paid
+  while(ready-last.now>60000){wait(30000);last=send('poll')}
+  wait(ready-last.now-3000)
+  const pending=send('poll')
+  assert.equal(store(pending).stock,store(before).stock)
+  assert.equal(pending.town.people.find(p=>p.id==='npc1').task,'place')
+  const stocked=send('poll')
+  assert.equal(store(stocked).stock,store(before).stock+1)
+  assert.equal(store(stocked).ready,null)
   assert.throws(()=>send('deliver'))
   assert.throws(()=>send('buy',{price:0}))
   const bought=send('buy')
@@ -246,6 +257,74 @@ test('意外重启只回收一次未花的来宾工钱，保留已送货物和�
   }
 })
 
+test('五个人同刻抵达四把餐椅，排队的人没扣钱也没占座，等不到就回家',()=>{
+  const s=T.fresh(midnight)
+  T.advance(s,midnight+480*minute)
+  const diners=s.people.filter(p=>p.mode==='home').slice(0,5)
+  for(const p of diners){
+    const trip=C.route(p.site,'boli66')
+    const until=midnight+481*minute
+    Object.assign(p,{trip:{from:p.site,to:'boli66',since:until-C.duration(trip,false)*minute,until},
+      site:null,mode:'walk',plan:'meal',next:s.minute+1})
+  }
+  const last=diners[4],cash=last.cash
+  T.advance(s,midnight+481*minute)
+  assert.deepEqual(diners.slice(0,4).map(p=>p.seat).sort(),[0,1,2,3])
+  assert.equal(last.mode,'queue')
+  assert.equal(last.seat,undefined)
+  T.advance(s,midnight+487*minute)
+  assert.equal(last.plan,'packed')
+  assert.equal(last.trip.to,C.staff.find(n=>n.id===last.id).home)
+  assert.equal(last.cash,cash)
+})
+test('无人在线时赴老朋友的饭局，双方真正同桌才记一次，连续运行与中途重启一致',t=>{
+  const s=T.fresh(midnight),file=temp(t)
+  for(let i=0;i<10*1440;i++){
+    const now=midnight+i*minute
+    T.advance(s,now)
+    const a=s.people.find(p=>p.mode==='meal'&&p.partner)
+    if(!a)continue
+    const b=s.people.find(p=>p.id===a.partner)
+    const key=[a.id,b.id].sort().join('/')
+    assert.ok(s.bonds[key].count>=2)
+    assert.equal(a.seat^1,b.seat)
+    assert.equal(a.site,b.site)
+    assert.equal(b.partner,a.id)
+    const count=s.bonds[key].dinners||0
+    fs.writeFileSync(file,JSON.stringify(s))
+    const at=T.wall(Math.min(a.next,b.next))
+    T.advance(s,at-minute)
+    const pair=T.snapshot(s,stranger).people.filter(p=>p.id===a.id||p.id===b.id)
+    assert.ok(pair.every(p=>p.task==='chat'))
+    T.advance(s,at)
+    assert.equal(s.bonds[key].dinners,count+1)
+    assert.deepEqual(openWorld(file,at).state,s)
+    return
+  }
+  assert.fail('没有共同用餐')
+})
+test('在途货箱重启后继续搬运，上架前不出售，异常工位记录不覆盖原文件',t=>{
+  const file=temp(t),s=T.fresh(midnight)
+  const shop=s.stores.boli66
+  shop.stock=0
+  const m={...stranger,site:'boli66',cargo:true,goods:[]}
+  T.trade(s,m,'deliver')
+  assert.equal(shop.stock,0)
+  T.advance(s,midnight+2*minute)
+  assert.equal(T.snapshot(s,m).people[0].task,'carry')
+  assert.throws(()=>T.trade(s,m,'buy'),/售罄/)
+  fs.writeFileSync(file,JSON.stringify(s))
+  const restart=openWorld(file,midnight+3*minute)
+  assert.equal(restart.state.stores.boli66.stock,0)
+  restart.tick(midnight+4*minute)
+  assert.equal(restart.state.stores.boli66.stock,1)
+  assert.equal(openWorld(file,midnight+5*minute).state.stores.boli66.stock,1)
+  s.stores.boli66.job.end++
+  const tampered=JSON.stringify(s)
+  fs.writeFileSync(file,tampered)
+  assert.throws(()=>openWorld(file,midnight+6*minute),/记录无效/)
+  assert.equal(fs.readFileSync(file,'utf8'),tampered)
+})
 test('服务器处于空房间时自行写盘，无需请求。下一位 HTTP 来宾能看见之前的经营和关系',async t=>{
   const file=temp(t)
   let now=midnight

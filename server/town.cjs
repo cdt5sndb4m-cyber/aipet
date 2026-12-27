@@ -1,6 +1,7 @@
 // 服务器独立运行的合作社。内部用东八区绝对分钟，协议边界统一转 UTC 毫秒。
 'use strict'
 const C=require('../World/city.js')
+const F=require('../World/fixtures.js')
 const {defaults}=require('../World/faces.js')
 const {result,hands}=require('../World/social.js')
 const day=1440
@@ -54,6 +55,8 @@ function home(s,p){
 function go(s,p,to,plan){
   const duration=step(p.site,to)
   if(!duration)throw Error('重复的街区目的地')
+  delete p.sat;delete p.seat;delete p.waited
+  delete p.dineWith;delete p.partner
   p.trip={from:p.site,to,since:wall(s.minute),until:wall(s.minute+duration)}
   p.site=null
   p.mode='walk'
@@ -62,12 +65,18 @@ function go(s,p,to,plan){
 }
 function produce(s,p){
   const shop=s.stores[p.site]
-  if(shop.stock<2){
-    shop.stock++
-    s.today.made++
-    note(s,p.site,'make',roster[p.id].name+'补了'+goods[p.site].item+'，货架上有 '+shop.stock+' 份。')
-  }
+  if(!shop.job&&shop.stock<2)shop.job=F.shift(p.site,p.id,s.minute,1)
   p.next=Math.min(p.end,s.minute+120)
+}
+function shelve(s,shop){
+  const j=shop.job
+  if(!j||j.end!==s.minute)return
+  if(C.onDuty(j.site,s.minute-1)?.id!==j.worker||shop.stock+j.units>3)throw Error('上架任务与库存不一致')
+  shop.stock+=j.units
+  shop.returned={at:s.minute,id:j.worker}
+  if(!j.delivered)s.today.made+=j.units
+  note(s,j.site,'make',roster[j.worker].name+'把'+goods[j.site].item+'放上货架，现有 '+shop.stock+' 份。')
+  delete shop.job
 }
 function beginShift(s,p){
   const n=roster[p.id]
@@ -121,16 +130,33 @@ function purchase(s,p,meal){
   note(s,id,'sale',name+p.last+(shop.stock?'。':'，正好是最后一份。'))
 }
 function outing(s,p){
-  const site=chooseShop(s,p,true)
+  // 老朋友已经在路上或还没吃完才追过去。路程、余座、手头零钱和最晚返家时间都要算。
+  const n=roster[p.id]
+  const nextShift=s.minute+(n.start-s.minute%day+day)%day
+  const friend=friends(s,p).find(b=>{
+    const site=b.mode==='meal'?b.site:b.mode==='walk'&&b.plan==='meal'?b.trip.to:null
+    if(!site||!food.includes(site)||b.dineWith||!s.stores[site].stock||p.cash<price(s,site))return false
+    const eta=s.minute+step(p.site,site)
+    const depart=b.mode==='meal'?b.next:b.next+24
+    const seat=F.seat(s.people,site,b.id)
+    return seat>=0&&(b.seat==null||seat===F.opposite(b.seat))&&depart-eta>=18&&
+      C.onDuty(site,eta)&&eta+24+12+52+12+step(n.home,n.site)<nextShift
+  })
+  const site=friend?(friend.site||friend.trip.to):chooseShop(s,p,true)
   if(site)go(s,p,site,'meal')
   else{
     p.last='在家吃了便当'
-    p.mode='meal';p.next=s.minute+24
+    p.mode='meal';p.next=s.minute+24;p.sat=s.minute;p.seat=0
   }
+  if(friend)p.dineWith=friend.id
 }
 function friends(s,p){
   return s.people.filter(b=>b!==p&&s.bonds[keyOf(p,b)]?.count>=2)
-    .sort((a,b)=>s.bonds[keyOf(p,b)].count-s.bonds[keyOf(p,a)].count)
+    .sort((a,b)=>strength(b)-strength(a))
+  function strength(b){
+    const bond=s.bonds[keyOf(p,b)]
+    return bond.count+(bond.dinners||0)
+  }
 }
 function leisure(s,p){
   const date=Math.floor(s.minute/day)
@@ -157,21 +183,51 @@ function meet(s,p){
     (count===1?'初次聊起'+(pastimes.find(([id])=>id===p.site)?.[1]||goods[p.site].item):
       count===2?'再次碰面，成了朋友':'第 '+count+' 次见面，猜拳出了'+hands[aHand]+'和'+hands[bHand]+
       (won===0?'，打平了':'，'+roster[won===1?p.id:b.id].name+'赢了'))
-  s.bonds[key]={count,site:p.site,at:wall(s.minute),hand:aHand}
+  s.bonds[key]={...old,count,site:p.site,at:wall(s.minute),hand:aHand}
   p.paired=b.paired=true
   p.partner=b.id;b.partner=p.id
   p.memory=b.memory=text
   s.today.met++
   note(s,p.site,'meet',text+'。')
 }
+function takeSeat(s,p){
+  const target=s.people.find(q=>q.id===p.dineWith||q.dineWith===p.id&&q.site===p.site)
+  const seat=F.seat(s.people,p.site,target?.id)
+  if(seat<0){
+    if((p.waited||0)>=6){
+      p.last='等不到空位，回家吃便当'
+      go(s,p,roster[p.id].home,'packed')
+    }else{
+      p.mode='queue';p.waited=(p.waited||0)+2;p.next=s.minute+2
+    }
+    return
+  }
+  p.mode='meal';p.seat=seat;p.sat=s.minute;p.next=s.minute+24
+  purchase(s,p,true)
+  if(target?.mode==='meal'&&F.sameTable(p,target)&&target.next>s.minute+16&&s.bonds[keyOf(p,target)]?.count>=2){
+    p.partner=target.id;target.partner=p.id
+  }
+}
+function leaveTable(s,p){
+  const friend=s.people.find(q=>q.id===p.partner&&q.partner===p.id&&q.mode==='meal'&&F.sameTable(p,q))
+  if(friend&&s.minute-Math.max(p.sat,friend.sat)>=16){
+    const bond=s.bonds[keyOf(p,friend)]
+    bond.dinners=(bond.dinners||0)+1
+    const text=roster[p.id].name+'和'+roster[friend.id].name+'在'+title(p.site)+'第 '+bond.dinners+' 次同桌吃饭'
+    p.memory=friend.memory=text
+    note(s,p.site,'table',text+'。')
+    delete friend.partner
+  }
+  leisure(s,p)
+}
 function arrive(s,p){
   p.site=p.trip.to
   delete p.trip
   if(p.plan==='home')home(s,p)
   else if(p.plan==='work')beginShift(s,p)
-  else if(p.plan==='meal'){
-    p.mode='meal';p.next=s.minute+24
-    purchase(s,p,true)
+  else if(p.plan==='meal')takeSeat(s,p)
+  else if(p.plan==='packed'){
+    p.mode='meal';p.next=s.minute+24;p.seat=0;p.sat=s.minute
   }else{
     p.mode='relax';p.arrived=s.minute;p.paired=false;p.partner=null
     p.next=s.minute+12
@@ -182,7 +238,8 @@ function act(s,p){
   if(p.mode==='work')return p.end===s.minute?pay(s,p):produce(s,p)
   if(p.mode==='walk')return arrive(s,p)
   if(p.mode==='home')return p.plan==='work'?go(s,p,roster[p.id].site,'work'):outing(s,p)
-  if(p.mode==='meal')return leisure(s,p)
+  if(p.mode==='queue')return takeSeat(s,p)
+  if(p.mode==='meal')return leaveTable(s,p)
   if(s.minute-p.arrived<52){
     meet(s,p)
     p.next=p.arrived+52
@@ -198,15 +255,16 @@ function advance(s,now){
   let dirty=false
   while(s.minute<target){
     const midnight=(Math.floor(s.minute/day)+1)*day
-    const at=Math.min(midnight,...s.people.map(p=>p.next))
+    const at=Math.min(midnight,...s.people.map(p=>p.next),...Object.values(s.stores).map(b=>b.job?.end??Infinity))
     if(at<=s.minute)throw Error('居民日程异常')
     s.minute=Math.min(at,target)
     if(s.minute<at)break
     dirty=true
     if(at===midnight)s.today=stats()
+    for(const shop of Object.values(s.stores))shelve(s,shop)
     const due=s.people.filter(p=>p.next===at)
-    const priority=p=>p.mode==='work'?0:p.mode==='walk'&&p.plan==='work'?1:2
-    for(const p of due.sort((a,b)=>priority(a)-priority(b)))act(s,p)
+    const priority=p=>p.mode==='work'?0:p.mode==='walk'&&p.plan==='work'?1:p.mode==='meal'?2:p.mode==='queue'?3:4
+    for(const p of due.sort((a,b)=>priority(a)-priority(b)||(b.waited||0)-(a.waited||0)))act(s,p)
   }
   return dirty
 }
@@ -216,12 +274,17 @@ function person(s,p){
   const sleeping=i===0?t>=545&&t<980:n.end>=1320?
     (asleep<500?t>=asleep&&t<500:t>=asleep||t<500):t>=1360||t<Math.min(n.start-40,405)
   // paired 表示这次出门已经结识过人，不能用它判断对方此刻是否还在场。
-  const partner=p.mode==='relax'&&p.site&&s.people.find(b=>b.id===p.partner&&b.partner===p.id&&
-    b!==p&&b.mode==='relax'&&b.site===p.site)
+  const other=p.site&&s.people.find(b=>b.id===p.partner&&b.partner===p.id&&b!==p&&b.mode===p.mode&&b.site===p.site)
+  const partner=p.mode==='relax'&&other
+  const counter=p.mode==='work'&&s.stores[p.site]
+  const returning=counter&&counter.returned?.at===s.minute&&counter.returned.id===p.id&&!counter.job
+  const used=counter?(returning?F.returning:F.work(counter.job,s.minute)):
+    p.mode==='queue'?{task:'wait',label:'在等空位'}:
+    p.mode==='meal'&&p.seat!=null?F.dining(p,s.minute,other):{}
   const label=p.mode==='home'?(sleeping?'睡觉':'在家休息'):p.mode==='work'?'当班':
-    p.mode==='meal'?'吃饭':p.mode==='walk'?({work:'上班途中',home:'回家途中',meal:'去吃饭',relax:p.seeking?'去找朋友':'出门逛逛'})[p.plan]:
+    p.mode==='meal'?'吃饭':p.mode==='walk'?({work:'上班途中',home:'回家途中',packed:'回家吃便当',meal:'去吃饭',relax:p.seeking?'去找朋友':'出门逛逛'})[p.plan]:
     partner?'和街坊聊天':pastimes.find(([id])=>id===p.site)?.[1]||'逛店'
-  return {id:p.id,name:n.name,site:p.site,trip:p.trip&&{...p.trip},mode:p.mode,label,...(partner?{partner:partner.id}:{}),
+  return {id:p.id,name:n.name,site:p.site,trip:p.trip&&{...p.trip},mode:p.mode,label,...used,...(partner?{partner:partner.id}:{}),
     coat:i%4,look:{...defaults,shape:i%3,hair:(i+1)%4,skin:i%4,color:(i*5)%6,extra:i%4,eye:(i+1)%3},
     interest:hobby(p)[1],friends:friends(s,p).map(b=>b.id),memory:p.memory,last:p.last,shifts:p.shifts}
 }
@@ -229,6 +292,7 @@ function snapshot(s,m){
   const shops=venues.map(site=>{
     const worker=clerk(s,site)
     return {site,item:goods[site].item,price:price(s,site),stock:s.stores[site].stock,
+      ready:s.stores[site].job?wall(s.stores[site].job.end):null,
       clerk:worker?.id||null,until:worker?wall(worker.end):null,sold:s.stores[site].sold}
   })
   return {since:wall(s.opened),fund:s.fund,today:{...s.today},shops,people:s.people.map(p=>person(s,p)),
@@ -248,11 +312,14 @@ function trade(s,m,action){
   if(action==='deliver'){
     if(!m.cargo||shop.stock>=3)refuse('需要带货到缺货的店铺')
     if(s.fund<125||m.cash>10)refuse('合作社需要留足工资，或你的随身额度已满')
-    shop.stock++
+    if(shop.job)refuse('店员正在处理上一箱货，请稍后再交')
+    const task=F.shift(site,clerk(s,site).id,s.minute,1,true)
+    if(!task)refuse('这班来不及搬完，请等下一班店员')
+    shop.job=task
     s.fund-=5;s.credit+=5;m.cash+=5;m.cargo=false
     s.today.loads++
-    note(s,site,'delivery','收到来宾送来的物资，补了'+goods[site].item+'。')
-    return '送到一箱物资，领了 5 枚工钱。'
+    note(s,site,'delivery','签收来宾送来的物资，正在搬运'+goods[site].item+'。')
+    return '签收一箱，领了 5 枚工钱，店员搬到货架后开卖。'
   }
   const cost=price(s,site)
   if(!shop.stock||cost>m.cash)refuse('售罄或联机零钱不足')

@@ -14,6 +14,7 @@
       const now=local()
       const s=E.create(seed,0,0,0)
       s.timeline={epochDay:Math.floor(now/day),start:0,count:0,fresh:true}
+      E.daily.setup(s)
       advance(s,now%day)
       return s
     }
@@ -24,6 +25,7 @@
         const start=s.now+((now-s.now)%day+day)%day
         advance(s,start)
         s.timeline={epochDay:(now-start)/day,start,count:s.commands.length,fresh:false}
+        E.daily.setup(s)
       }
       const until=now-s.timeline.epochDay*day
       if(until<s.now)throw Error('设备时间早于存档，请校准设备后再打开。')
