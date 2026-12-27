@@ -7,13 +7,15 @@
   const phase=t=>t<330||t>=1140?'night':t<435?'dawn':t<1010?'day':'dusk'
   const isOpen=(b,t)=>b.kind!=='shop'||!!C.onDuty(b.id,t)
   const key=(t,rain)=>phase(t)+'/'+rain+'/'+shops.map(b=>+isOpen(b,t)).join('')
-  const level=b=>b.id==='boli88'?7:b.kind==='home'?3:b.kind==='neighbor'?1:
-    ['boli92','chaoxi11','boli100','zhonglou13','tushu1','tushu16','heishi8'].includes(b.id)?2:1
+  const level=b=>b.levels??(b.id==='boli88'?7:b.kind==='home'?3:b.kind==='neighbor'?1:
+    ['boli92','chaoxi11','boli100','zhonglou13','tushu1','tushu16','heishi8'].includes(b.id)?2:1)
   const tower=b=>['dengshou2','zhonglou1'].includes(b.id)
   const height=b=>tower(b)?218:level(b)===7?245:110+(level(b)-1)*32
-  const span=b=>Math.floor(572/C.streets.find(v=>v.id===b.road).sites.length)
-  function paint(canvas,t,rain){
-    if(canvas.dataset.light===key(t,rain))return
+  const span=b=>Math.floor(572/C.tile(b.zone).streets.find(v=>v.id===b.road).sites.length)
+  function paint(canvas,t,rain,n=0){
+    const C=BayCity.tile(n),ward=BayCity.zones[n].ward
+    if(canvas.dataset.light===key(t,rain)&&Number(canvas.dataset.zone)===n)return
+    canvas.dataset.zone=n
     canvas.width=W;canvas.height=H
     const g=canvas.getContext('2d',{alpha:false})
     const period=phase(t),night=period==='night',sun=period==='day',dim=!sun||rain
@@ -133,8 +135,8 @@
         const width=C.span
         g.save();g.beginPath();g.rect(x+38,y-289,width-76,323);g.clip()
         box(x+38,y-289,width-76,295,tint('#223f4c','#7eab70','#5c7870'))
-        seed=14209+x+y
-        if(['boli','xingang','zhonglou','heishi','tushu'].includes(r.id)){
+        seed=14209+x+y+n*617
+        if([2,4,5].includes(ward)||['boli','xingang','zhonglou','heishi','tushu'].includes(r.id)){
           skyline(x+39,y-289,width-78,175)
         }else{
           grad(x+39,y-289,width-78,174,sky,tint('#89638a','#fff7bf','#fec995'))
@@ -230,6 +232,29 @@
           glow(x,1213,59,'#fa9b47',.23)
         }
       }
+      // 内陆河岸留出堤道与铁路，港口街区才有栈桥和泊船。
+      if(![0,7].includes(ward)){
+        box(0,1288,W,102,ink)
+        box(0,1292,W,98,tint('#25474b','#83ac63','#68784d'))
+        for(let j=0;j<52;j++){
+          const x=j*46
+          crown(x,1301,18+rand()*10,pick(ward===1?[green,green,blue]:[green,maple]))
+          if(j%4===0)light(x,1329,.65)
+        }
+        if(ward===4||ward===5){
+          box(0,1323,W,67,metal)
+          for(let j=0;j<W;j+=14)box(j,1329,6,50,ink)
+          for(const y of [1333,1369])box(0,y,W,4,cream)
+          for(let j=0;j<10;j++){
+            const x=88+j*175
+            box(x-4,1332,173,40,ink)
+            box(x,1322,162,43,pick(['#b45537','#296479','#317760']))
+            for(let k=7;k<160;k+=11)box(x+k,1325,3,37,'#ffffff25')
+            box(x,1322,162,3,cream)
+          }
+        }else for(let j=0;j<41;j++)tree(j*56,1400,45+rand()*60,pick([blue,green,maple]))
+        return
+      }
       for(let i=0;i<5;i++){
         const x=202+481*i
         for(let j=0;j<18;j++){
@@ -291,7 +316,7 @@
       }
     }
     function landmarkPark(b,w){
-      const track=b.id==='tushu26'
+      const track=b.id==='tushu26'||b.title.endsWith('体育场')
       const pier=b.id==='chaoxi21'
       const water=['chaoxi15','chaoxi21','dengshou9'].includes(b.id)
       if(track){
@@ -323,7 +348,7 @@
       const theme=({
         boli66:0,boli88:4,boli92:2,boli100:3,zhonglou9:1,zhonglou13:5,zhonglou17:1,
         chaoxi11:3,tushu1:4,tushu16:4,xingang70:3,beike6:2,heishi2:5
-      })[b.id]??c
+      })[b.id]??(n&&b.style===1?[3,0,4,2,5,3,1,0][ward]:c)
       const [wall,roof]=[
         [tint('#8faaa8','#ffefca','#f6cc99'),'#228a85'],
         [tint('#c5765a','#ffc07b','#f9ae77'),'#be4144'],
@@ -333,7 +358,7 @@
         [tint('#95545e','#cf8370','#cd665a'),'#774468']
       ][theme]
       const home=b.kind==='home'||b.kind==='neighbor'
-      const modern=['boli88','boli66','boli100','zhonglou13','tushu1','xingang70'].includes(b.id)
+      const modern=[2,4,5].includes(ward)||['boli88','boli66','boli100','zhonglou13','tushu1','xingang70'].includes(b.id)
       const on=isOpen(b,t)
       box(x-3,-wallH-2,w+6,wallH+8,ink)
       box(x,-wallH,w,wallH,wall)
@@ -452,10 +477,10 @@
       r.sites.forEach((id,k)=>{
         const b=C.sites[id],w=span(b)
         g.save();g.translate(b.x,y)
-        seed=1881+i*495+k*371
+        seed=1881+n*211+i*495+k*371
         oval(6,3,w*.6,11,'#12102d77')
         if(tower(b))landmark(b,true)
-        else if(['tushu26','chaoxi21','chaoxi15','dengshou9','yunshang12'].includes(id))landmarkPark(b,w)
+        else if(b.park||['tushu26','chaoxi21','chaoxi15','dengshou9','yunshang12'].includes(id))landmarkPark(b,w)
         else facade(b,i*7+k)
         if(k===0||k===r.sites.length-1)tree((w/2+5)*(k===0?-1:1),6,96,pick([green,maple]))
         if(k<r.sites.length-1){
@@ -480,10 +505,12 @@
   }
   function clock(svg,t){
     const hands=svg.querySelectorAll('.clock-hands path')
+    if(hands.length<2)return
     hands[0].setAttribute('transform','rotate('+t*.5+')')
     hands[1].setAttribute('transform','rotate('+t*6+')')
   }
-  function signs(){
+  function signs(n=0){
+    const C=BayCity.tile(n)
     const label=(x,y,text,size,color,more='')=>`<text x="${x}" y="${y}" font-size="${size}" fill="${color}" text-anchor="middle" font-weight="700" ${more}>${text}</text>`
     const road=r=>`<g class="avenue" transform="translate(${r.x+C.span/2} ${r.y+40})">
       <g class="streetName"><rect x="-65" y="-13" width="130" height="26" rx="7" fill="#172339" stroke="#98bcba"/>
@@ -506,10 +533,11 @@
       ${C.streets.map(road).join('')}${Object.values(C.sites).map(front).join('')}</svg>`
   }
   // 独立于游戏时钟的装饰动画。每条光带只移动几像素。
-  function water(){
+  function water(n=0){
+    const depth=[0,7].includes(C.zones[n].ward)?179:81
     let out=''
     for(let j=0;j<96;j++){
-      const x=35+(j*193)%2250,y=1200+(j*161)%179
+      const x=35+(j*193)%2250,y=1200+(j*161)%depth
       out+=`<path d="M${x} ${y}h${4+j%14}" stroke="#ffedc2" stroke-width="2"/>`
     }
     return `<svg class="sea-light" aria-hidden="true" viewBox="0 0 ${W} ${H}">${out}</svg>`
@@ -526,11 +554,12 @@
     const stamp=(thumbnail||local?source.dataset.light:key(t,false))+b.id+(b.id==='zhonglou1'?t:'')+(thumbnail?'mini':'photo')
     if(prints.has(stamp))return prints.get(stamp)
     let base=source
-    if(!thumbnail&&!local&&source.dataset.light!==key(t,false)){
+    if(Number(source.dataset.zone)!==b.zone||!thumbnail&&!local&&source.dataset.light!==key(t,false)){
       photoBase??=document.createElement('canvas')
-      paint(photoBase,t,false)
+      paint(photoBase,t,(thumbnail||local)&&source.dataset.light.includes('/true/'),b.zone)
       base=photoBase
     }
+    b=BayCity.project(b,b.zone)
     const card=document.createElement('canvas')
     const w=thumbnail?132:460,h=thumbnail?148:240
     card.width=w;card.height=h

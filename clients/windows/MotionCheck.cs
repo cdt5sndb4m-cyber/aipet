@@ -20,7 +20,7 @@ internal static class MotionCheck
               E.daily.setup(s)
               const meal=Object.values(s.floor.plans).find(p=>p.site===site&&p.friend)
               if(!meal)return 'missing table'
-              const begin=meal.arrive+3
+              const begin=meal.arrive+4
               E.advance(s,begin)
               Object.assign(s.player,{site,room:C.sites[site].rooms[0].key,look:{...BayFaces.defaults,hair:3,extra:1,skin:1},coat:1})
               const initial=s.stores.canteen.stock

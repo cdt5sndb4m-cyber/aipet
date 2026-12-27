@@ -9,8 +9,9 @@ function local(seed=1){
   return s
 }
 
-test('单一灶台排队，开火、搬运和放置都不提前入账，重入同一分钟不会重复上架',()=>{
-  const s=local(),worker=C.staff[5],site=worker.site
+test('v7 历史结算中单一灶台排队，开火、搬运和放置都不提前入账，重入同一分钟不会重复上架',()=>{
+  const s=E.create(1,0,0,0),worker=C.staff[5],site=worker.site
+  E.daily.setup(s,true,false)
   E.advance(s,660)
   const first=s.floor.jobs[site][0]
   const next=E.daily.receive(s,site,3,true)
@@ -42,6 +43,7 @@ test('单一灶台排队，开火、搬运和放置都不提前入账，重入�
 test('玩家送货先拿签收工钱，店员上架前不能买未拆的货',()=>{
   const s=local(),site='boli66'
   E.advance(s,240)
+  require('../World/supply').load(s.floor.supply,3)
   Object.assign(s.player,{site,room:C.sites[site].rooms[0].key,errand:{site,loaded:true}})
   E.command(s,{type:'deliver',site})
   assert.equal(s.player.cash,65)
@@ -117,7 +119,7 @@ test('v5 在保存边界启用新场景，v6 保留旧账，拒绝倒退或错�
   assert.equal(migrated.stores.canteen.received,7)
   assert.deepEqual(migrated.stores,s.stores)
   const next=JSON.parse(E.save(migrated))
-  assert.equal(next.version,7)
+  assert.equal(next.version,8)
   assert.deepEqual(E.load(JSON.stringify(next)).state,migrated)
   for(const rooms of [{count:1,start:0},{count:0,start:-1},null]){
     assert.throws(()=>E.load(JSON.stringify({...next,rooms})),/启用时间/)

@@ -2,7 +2,8 @@
 (function(root){
   'use strict'
   const F=typeof module==='object'?require('./fixtures.js'):root.BayFixtures
-  function daily({city:C,day,weather,log,roll}){
+  const X=typeof module==='object'?require('./supply.js'):root.BaySupply
+  function daily({city:C,day,weather,log,roll,places}){
     const staff=C.staff, byId=id=>staff.find(n=>n.id===id)
     const bond=(a,b)=>[a,b].sort().join('/')
     const retail=staff.filter(n=>C.sites[n.site].goods)
@@ -64,6 +65,13 @@
       return (s.floor.jobs[site]||[]).reduce((v,j)=>v+j.units,0)
     }
     function receive(s,site,units,delivered=false){
+      const x=s.floor.supply
+      if(x&&X.kitchen(site)){
+        delivered=false // 来自仓库的谷蔬仍须按本店工序加工。
+        const ready=stock(s,site).stock+pending(s,site)
+        units=X.cook(x,site,ready,Math.min(units,12-ready))
+        if(!units)return null
+      }
       const jobs=s.floor.jobs[site]??=[]
       const at=jobs.length?jobs.at(-1).end+1:s.now
       if(s.floor.orders){
@@ -92,9 +100,62 @@
       s.floor.service={start:s.now,count:s.commands.length}
       s.floor.orders=[]
     }
-    function setup(s,service=true){
+    function startSupply(s){
+      const f=s.floor
+      f.supply=X.fresh(s.now,true)
+      f.supply.count=s.commands.length
+      f.fund=620
+      f.wages=0;f.dues=0
+      f.wallets={}
+      for(const n of staff){
+        f.wallets[n.id]=7
+        const delta=(n.end-s.now%1440+1440)%1440||1440
+        schedule(s,s.now+delta,'wage',n.id)
+      }
+      if(s.player.errand?.loaded)X.load(f.supply,3)
+      schedule(s,X.next(f.supply),'supply','')
+    }
+    function pay(s,cash,salary){
+      const f=s.floor
+      if(!f?.supply)return {paid:salary,dues:0}
+      const paid=Math.min(salary,Math.max(0,f.fund-35))
+      const dues=Math.max(0,Math.ceil((cash+paid-12)/2))
+      f.fund+=dues-paid;f.wages+=paid;f.dues+=dues
+      return {paid,dues}
+    }
+    function retailSale(s,id,price){
+      const f=s.floor,store=stock(s,id)
+      store.stock--
+      if(!f.retail[id]){store.sold++;store.sales+=price;store.today+=price}
+      else store.sales=(store.sales||0)+price
+      f.fund+=price
+      low(s,id)
+    }
+    function offer(s,id){
+      const b=C.sites[id]
+      return X.quote(s.floor?.supply,id,b.goods||places[b.place],s.floor?stock(s,id).stock:0,false,s.floor?pending(s,id):0)
+    }
+    function provision(s){
+      const f=s.floor,x=f.supply
+      X.tick(x,f,s.now,{
+        rain:weather(s)==='雨',
+        level:id=>stock(s,id).stock+pending(s,id),
+        receive:id=>receive(s,id,12),
+        shop:(i,cash)=>{
+          const id=X.food.filter(id=>C.onDuty(id,s.now)&&stock(s,id).stock&&offer(s,id).price<=cash)
+            .sort((a,b)=>stock(s,b).stock-stock(s,a).stock)[0]
+          if(!id)return
+          const sale=offer(s,id)
+          retailSale(s,id,sale.price)
+          return sale
+        }
+      })
+      schedule(s,X.next(x),'supply','')
+    }
+    function setup(s,service=true,supply=service){
       const f=s.floor={start:s.now,count:s.commands.length,events:[],retail:{},jobs:{},ties:{},plans:{},returns:{},extra:{}}
       if(service)enableService(s)
+      if(supply)startSupply(s)
       for(const n of retail){
         const row=s.player.ledger[n.site]
         const left=6-(row?.day===day(s.now)?row.sold:0)
@@ -110,6 +171,7 @@
     function midnight(s){
       plan(s)
       for(const n of retail){
+        if(s.floor.supply&&X.kitchen(n.site))continue
         const missing=6-stock(s,n.site).stock-pending(s,n.site)
         if(missing>0)receive(s,n.site,missing)
       }
@@ -133,7 +195,7 @@
       s.floor.orders.push(o)
       if(o.send!=null){
         p.served=o.send+1
-        if(p.id)schedule(s,p.served,'served',p.id)
+        if(s.actors[p.id])schedule(s,p.served,'served',p.id)
       }
       // 两个人都吃上饭后才开始计时。临走搭一句话不会成为共同经历。
       const me=s.player.busy
@@ -172,6 +234,10 @@
         .sort((b,c)=>affinity(c)-affinity(b))[0]
     }
     function low(s,site){
+      if(s.floor.supply&&X.kitchen(site)){
+        if(!stock(s,site).stock&&!pending(s,site))receive(s,site,12)
+        return
+      }
       // 每日只可用一次小批备用原料，不能靠反复打开商店无限补货。
       if(stock(s,site).stock>1||pending(s,site)||s.floor.extra[site]===day(s.now))return
       const clerk=C.onDuty(site,s.now)
@@ -188,7 +254,16 @@
         return
       }
       p.seat=seat;p.sat=s.now
-      book(s,p,p.leave,false)
+      if(f.supply&&stock(s,p.site).stock&&C.onDuty(p.site,s.now)){
+        const sale=offer(s,p.site)
+        if(f.wallets[id]>=sale.price){
+          p.item=sale.item
+          f.wallets[id]-=sale.price
+          retailSale(s,p.site,sale.price)
+          log(s,'sale',[],byId(id).name+'花 '+sale.price+' 枚买了'+sale.item,{place:p.site,paid:sale.price})
+        }
+      }
+      book(s,p,p.leave,!!p.item)
       const q=f.plans[p.friend]
       if(q&&F.sameTable(p,q))schedule(s,s.now+16,'meet',id)
     }
@@ -198,6 +273,12 @@
       while(f.events[0]?.at===s.now){
         const {id,kind}=f.events.shift()
         if(kind==='day')midnight(s)
+        if(kind==='supply')provision(s)
+        if(kind==='wage'){
+          const {paid,dues}=pay(s,f.wallets[id],5)
+          f.wallets[id]+=paid-dues
+          schedule(s,s.now+1440,'wage',id)
+        }
         if(kind==='served'){
           const a=s.actors[id]
           if(a.mode==='eat'&&a.dining?.served===s.now){a.ate=s.now;a.reason='正在吃饭'}
@@ -270,7 +351,7 @@
       const st=F.dining(p,s.now),a=s.actors[p.chat]
       return a?.dining&&F.sameTable(p,a.dining)?{...st,task:'chat',partner:a.id,label:'和'+s.roster[a.id].name+'聊天'}:st
     }
-    return {setup,enableService,stand,menu,book,diner,status,actor,settle,free,pending,receive,plan,low,companion}
+    return {setup,pay,startSupply,offer,enableService,stand,menu,book,diner,status,actor,settle,free,pending,receive,plan,low,companion}
   }
   if(typeof module==='object')module.exports=daily
   else root.createBayDaily=daily

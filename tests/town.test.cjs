@@ -58,10 +58,10 @@ test('全年无人来访，所有店员有收支、货架可补充、商铺有�
     const units=()=>Object.values(s.stores).reduce((v,b)=>v+b.stock,0)
     const atStart=units()
     T.advance(s,midnight+n*day-minute)
-    const {sales,wages,dues,made,sold}=s.today
+    const {sales,wages,dues,made,sold,sourcing,rent}=s.today
     assert.ok(wages>=57&&sales>0&&sold>0&&made>0)
     assert.equal(units(),atStart+made-sold)
-    assert.equal(s.fund,before+sales+dues-wages)
+    assert.equal(s.fund,before+sales+dues+rent-wages-sourcing)
     assert.equal(T.total(s),680)
     assert.ok(s.fund>=120&&s.credit===0)
     assert.ok(Object.values(s.stores).every(b=>b.stock>=0&&b.stock<=3))
@@ -306,8 +306,11 @@ test('无人在线时赴老朋友的饭局，双方真正同桌才记一次，�
 test('在途货箱重启后继续搬运，上架前不出售，异常工位记录不覆盖原文件',t=>{
   const file=temp(t),s=T.fresh(midnight)
   const shop=s.stores.boli66
+  s.supply.opening-=shop.stock // 此测试从便利店空架的开镇库存开始
   shop.stock=0
-  const m={...stranger,site:'boli66',cargo:true,goods:[]}
+  const m={...stranger,site:'xingang70',cargo:false,goods:[]}
+  T.trade(s,m,'load')
+  m.site='boli66'
   T.trade(s,m,'deliver')
   assert.equal(shop.stock,0)
   T.advance(s,midnight+2*minute)
@@ -431,4 +434,88 @@ test('来宾挣工钱后在同一家店点餐，先搬运再上菜，重启释�
   bad.orders=[{site:'boli66',seat:99}]
   fs.writeFileSync(file,JSON.stringify(bad))
   assert.throws(()=>openWorld(file,opts.now()+4*minute),/记录无效/)
+})
+
+test('货车已装两种原料时重启，沿原路线送达，账目不重复。拒绝伪造货量、凭空成品和损坏的线路',t=>{
+  const file=temp(t),clock=m=>midnight+minute*m
+  const world=openWorld(file,midnight)
+  world.tick(clock(290))
+  const disk=fs.readFileSync(file,'utf8'),original=JSON.parse(disk)
+  assert.deepEqual(original.supply.truck.loaded,[true,true])
+  assert.equal(original.supply.truck.to,'boli66')
+  const view=T.snapshot(original,stranger)
+  assert.equal(view.supply.workers[3].trip.until,clock(298))
+  assert.equal(view.shops.find(b=>b.site==='boli66').supply.road,2)
+  assert.deepEqual(original.supply.bins.boli66.stock,[0,0])
+  const again=openWorld(file,clock(299))
+  assert.equal(again.state.supply.paid,original.supply.paid)
+  assert.equal(again.state.supply.truck.docked,true)
+  again.tick(clock(300))
+  assert.deepEqual(again.state.supply.bins.boli66.stock,[2,0])
+  again.tick(clock(1850))
+  world.tick(clock(1850))
+  assert.deepEqual(again.state,world.state)
+  for(const mutate of [s=>s.supply.truck.lots[0].units++,s=>s.stores.boli66.stock++,
+    s=>s.supply.truck.to='unknown',s=>s.supply.truck.until++,s=>s.supply.cash[0]++,s=>delete s.supply]){
+    const changed=JSON.parse(disk)
+    mutate(changed)
+    const text=JSON.stringify(changed)
+    fs.writeFileSync(file,text)
+    assert.throws(()=>openWorld(file,clock(291)),/记录无效/)
+    assert.equal(fs.readFileSync(file,'utf8'),text)
+  }
+})
+test('旧社区服从存量开账，领走的谷蔬在退出或重启时归仓，重复重启不能多拿',t=>{
+  const file=temp(t),s=T.fresh(midnight)
+  delete s.supply;s.version=1
+  delete s.today.sourcing;delete s.today.rent
+  fs.writeFileSync(file,JSON.stringify(s))
+  const first=openWorld(file,midnight)
+  assert.equal(first.state.version,2)
+  assert.equal(first.state.supply.opening,14)
+  assert.deepEqual(first.state.stores,s.stores)
+  const m={...stranger,site:'xingang70'}
+  T.trade(first.state,m,'load')
+  assert.throws(()=>T.trade(first.state,m,'load'))
+  first.save()
+  assert.equal(first.state.supply.held,1)
+  for(let i=0;i<2;i++){
+    const after=openWorld(file,midnight)
+    assert.equal(after.state.supply.held,0)
+    assert.equal(after.state.supply.depot,3)
+    assert.equal(T.total(after.state),680)
+  }
+})
+test('全年无人在线，吃掉的每一份餐都有出处，供应商会消费，缺鱼会切换菜单再恢复',()=>{
+  const X=require('../World/supply.js'),s=T.fresh(midnight)
+  let replaced=false,returned=false
+  for(let d=0;d<365;d++){
+    T.advance(s,midnight+(d+1)*day-minute)
+    const x=s.supply
+    assert.ok(X.valid(x,s.minute))
+    const count=X.food.reduce((n,id)=>{
+      const b=s.stores[id]
+      return n+b.stock+b.sold+(b.job?.units||0)
+    },0)
+    assert.equal(count,x.opening+x.used[0]+x.used[1])
+    const q=T.snapshot(s,stranger).shops.filter(b=>b.supply&&b.stock)
+    if(q.some(b=>b.supply.alt))replaced=true
+    if(replaced&&q.length>=3&&q.every(b=>!b.supply.alt))returned=true
+    assert.equal(x.cash.reduce((a,b)=>a+b,0),x.paid-x.returned)
+    assert.equal(T.total(s),680)
+  }
+  assert.ok(s.supply.returned>0&&s.supply.runs>=365)
+  assert.ok(replaced&&returned)
+})
+test('联机购物和堂食遇到旧报价都会拒绝，不能用客户端报价压价',t=>{
+  const {send,walk}=fixture(t)
+  walk('xingang70');send('load');walk('boli66')
+  const paid=send('deliver'),store=r=>r.town.shops.find(b=>b.site==='boli66')
+  const seat=store(paid).tables.indexOf('free')
+  assert.throws(()=>send('dine',{seat,expected:'饭团/0'}),/菜单/)
+  assert.throws(()=>send('buy',{expected:'旧菜单/2'}),/菜单/)
+  const after=send('poll')
+  assert.equal(after.town.purse.cash,5)
+  assert.equal(store(after).stock,store(paid).stock)
+  assert.equal(store(after).tables[seat],'free')
 })

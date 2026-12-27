@@ -54,7 +54,7 @@
       box(-24,h+8,48,4,gold,2)+oval(0,h+13,65,65,'url(#bayLamp)'))
   }
   function interior(b,now,rain,stock,local=true){
-    if(['zhonglou1','tushu26','chaoxi21','chaoxi15','dengshou9','yunshang12','beike30'].includes(b.id)){
+    if(b.park||['zhonglou1','tushu26','chaoxi21','chaoxi15','dengshou9','yunshang12','beike30'].includes(b.id)){
       return `<img class="backdrop" src="${BayScenery.print(b,now,false,local)}" alt="">`
     }
     const dark=BayScenery.phase(now)==='night'

@@ -26,7 +26,13 @@
   }
   let z=0,x=0,y=0,lastId=null,dragged=false,pan=null
   const view=$('viewport'),town=$('town')
-  $('terrain').innerHTML='<canvas id="paintedTown"></canvas>'+BayScenery.water()+BayScenery.signs()
+  let area=-1,sceneState,sceneSelected
+  function setArea(n){
+    area=n
+    $('terrain').innerHTML='<canvas id="paintedTown"></canvas>'+BayScenery.water(n)+BayScenery.signs(n)
+    $('directory').lastChild.textContent='城市地图 · '+C.zones[n].name
+  }
+  setArea(0)
   const visible=()=>$('map').clientWidth
   let overview=false
   function layout(){
@@ -41,7 +47,13 @@
     town.style.transform=`translate(${x}px,${y}px) scale(${z})`
     view.classList.toggle('far',z<.43)
   }
-  function focus(pt,zoom=false){
+  function focus(pt,zoom=false,redraw=true){
+    const n=C.area(pt)
+    if(area!==n){
+      setArea(n)
+      if(redraw&&sceneState)render(sceneState,sceneSelected,true)
+    }
+    pt=C.project(pt,n)
     overview=false
     if(!z || zoom)z=Math.max(.84,Math.min(1.24,visible()/608))
     x=visible()/2-pt.x*z;y=view.clientHeight*.51-pt.y*z
@@ -73,36 +85,45 @@
     else if(cmd==='all')zoom(0)
     else zoom(cmd==='plus'?1.4:1/1.4)
   }
-  function render(s,selected){
+  function preview(n){
+    focus(C.sites[C.zones[n].market||'zhonglou1'],true)
+    zoom(0)
+  }
+  function render(s,selected,browse=false){
+    sceneState=s;sceneSelected=selected
     const a=s.actors[selected],rain=E.weather(s)==='雨'
     const me=E.presence.locate(s).point,trip=s.player.trip
     const target=a?C.position(s,a):me
-    BayScenery.paint($('paintedTown'),s.now%1440,rain)
+    if(!browse){
+      if(!z||lastId!==selected)focus(target,true,false)
+      else if(trip||a?.travel)focus(trip?me:target,false,false)
+    }
+    BayScenery.paint($('paintedTown'),s.now%1440,rain,area)
     BayScenery.clock($('terrain'),s.now%1440)
-    if(!z||lastId!==selected)focus(target,true)
-    else if(trip||a?.travel)focus(trip?me:target)
     lastId=selected
     let out='',route=''
     if(trip||a?.travel){
       const path=trip?C.route(trip.from,trip.to):C.trip(s,a,a.place,a.travel.dest)
-      route=svg(C.width,C.height,`<polyline points="${path.points.map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="#ffe78a" stroke-width="8" stroke-linecap="round" stroke-dasharray="11 11"/>`)
+      route=svg(C.width,C.height,`<polyline points="${path.points.map(p=>C.project(p,area)).map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="#ffe78a" stroke-width="8" stroke-linecap="round" stroke-dasharray="11 11"/>`)
     }
     const tracks=[],minute=s.now,wall=E.real.wall(s)
     const now=()=>minute+Math.max(0,Math.min(.99999,(Date.now()-wall)/60000))
     const track=fn=>{tracks.push(fn);return 'data-route'}
     const local=[]
-    if(s.player.look&&!trip)local.push({id:'player',site:me.id})
+    if(C.area(me)===area&&s.player.look&&!trip)local.push({id:'player',site:me.id})
     const residents=[]
     for(const id of [selected,...s.ids.filter(id=>id!==selected)].filter(Boolean)){
       const actor=s.actors[id],pt=C.position(s,actor),known=E.presence.known(s,id)
-      if(!known&&actor.place==='home'&&!actor.travel)continue
+      if(C.area(pt)!==area||!known&&actor.place==='home'&&!actor.travel)continue
       const st={...BayMotion.local(s,actor),...E.daily.actor(s,actor),id,site:pt.id}
       residents.push({id,actor,pt,known,st})
       local.push(st)
     }
-    const workers=C.staff.map(n=>({n,st:{...E.daily.status(s,n,minute),id:n.id}})).filter(w=>w.st.mode!=='home')
-    const seats=BayMotion.slots([...local,...workers.map(w=>w.st)],new Map(),55)
+    const workers=C.staff.map(n=>({n,st:{...E.daily.status(s,n,minute),id:n.id}})).filter(w=>w.st.mode!=='home'&&C.area(w.st.point||C.sites[w.st.site])===area)
+    const freight=BayMarket.local(s).concat(C.locals(area,s.now,rain).filter(p=>p.mode!=='home'))
+    const seats=BayMotion.slots([...local,...workers.map(w=>w.st),...freight],new Map(),55)
     const pos=(pt,id)=>{
+      pt=C.project(pt,area)
       const seat=seats.get(id)
       return `left:${pt.x+(seat?.dx||0)}px;top:${pt.y+(seat?64+seat.dy:0)}px`
     }
@@ -115,10 +136,17 @@
       const pt=st.point||C.sites[st.site]
       out+=`<button class="pin worker" ${st.point?track(()=>E.daily.status(s,n,now()).point):''} data-npc="${n.id}" style="${pos(pt,n.id)}">${citizen(n,st)}<b>${n.name}</b></button>`
     }
+    for(const p of freight){
+      const t=p.trip
+      const position=()=>t?C.point(C.route(t.from,t.to),(now()-t.since)/(t.until-t.since)):C.sites[p.site]
+      if(C.area(position())!==area)continue
+      const label=p.name+' · '+p.role
+      out+=`<button class="pin worker" title="${label}" aria-label="${label}" ${t?track(position):''} data-site="${t?t.to:p.site}" style="${pos(position(),p.id)}">${walker(p,p)}<b>${p.ix===undefined?label:p.name}</b></button>`
+    }
     const playerTrack=trip?()=>C.point(C.route(trip.from,trip.to),(now()-trip.since)/(trip.until-trip.since)):null
-    if(s.player.look)out+=`<button ${trip?'data-action="outside"':'data-site="'+s.player.site+'"'} ${trip?track(playerTrack):''} class="pin walker ${trip?'traveling':''}" style="${pos(me,'player')}">${walker({...s.player,id:"player"},E.presence.locate(s))}<b>我${trip?' · 步行中':s.player.busy?.kind==='sketch'?' · 写生中':''}</b></button>`
+    if(s.player.look&&C.area(me)===area)out+=`<button ${trip?'data-action="outside"':'data-site="'+s.player.site+'"'} ${trip?track(playerTrack):''} class="pin walker ${trip?'traveling':''}" style="${pos(me,'player')}">${walker({...s.player,id:"player"},E.presence.locate(s))}<b>我${trip?' · 步行中':s.player.busy?.kind==='sketch'?' · 写生中':''}</b></button>`
     $('pins').innerHTML=route+out
-    BayMotion.follow($('pins'),tracks)
+    BayMotion.follow($('pins'),tracks.map(fn=>()=>C.project(fn(),area)))
     camera()
   }
   let lastW=0,lastH=0
@@ -130,5 +158,5 @@
     }
     lastW=w;lastH=h
   }).observe($('map'))
-  root.BayView={sprite,citizen,walker,focus,control,render}
+  root.BayView={sprite,citizen,walker,focus,control,render,area:()=>area,preview}
 })(globalThis)

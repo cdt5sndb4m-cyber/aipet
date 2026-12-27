@@ -1,0 +1,47 @@
+.baySupply{background:#fff9e9;border:1px solid #dec9a6;border-radius:17px;padding:12px;color:#3c4743;margin:6px 0 14px;line-height:1.45;box-shadow:0 3px 0 #74532a13}
+.baySupply .supplyTitle,.baySupply .origins span,.baySupply .bayDepot{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.baySupply .supplyTitle{padding:0 1px 8px}.baySupply .supplyTitle b{font-size:18px;letter-spacing:.04em;color:#254d4c}
+.baySupply .supplyTitle span{font-size:12px;color:#85603c}
+.baySupply .origins{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.baySupply .origins button{border:1px solid #d0dab9;padding:0 0 6px;background:#f7f7de;overflow:hidden;border-radius:10px;color:#234e38;min-width:0;text-align:left;display:block}
+.baySupply .origins button+button{background:#e6f3ee;border-color:#c3d9d1;color:#145d68}
+.baySupply .origins svg{display:block;width:100%;height:auto}
+.baySupply .origins span{padding:4px 8px 0;font-size:14px}
+.baySupply .origins small{padding:0 8px;font-size:12px;color:#4f6357}
+.baySupply .freight{background:#204c54;border-radius:10px 10px 0 0;padding:8px 12px;margin-top:10px;color:#fff2ce;font-size:15px}
+.baySupply .freight small{display:block;color:#c4e5de;font-size:13px}
+.baySupply .bayDepot{background:#e8eedb;padding:3px 12px;font-size:13px;border:0;width:100%;border-radius:0 0 10px 10px;color:#345452;min-height:36px}
+.baySupply .bayDepot b{font-size:20px}
+.baySupply .supplyNotes{margin:8px 0}.baySupply .supplyNotes small,.baySupply details small{display:block;font-size:12px;color:#79573c;padding:2px 0}
+.baySupply .supplyNotes time{color:#36786c;font-weight:bold;font-variant-numeric:tabular-nums;margin-right:8px}
+.baySupply summary{font-size:13px;color:#28615b;cursor:pointer}
+.bayRecipe{padding:9px 12px;border-radius:10px;border-left:4px solid #659781;background:#eef2e0;color:#355947;font-size:14px;line-height:1.6;margin:6px 0}
+.bayRecipe small{display:block;font-size:13px;color:#42675a}
+.bayRecipe strong{color:#973d22;font-size:13px}
+#panel .baySupply+.street-index{max-height:none;overflow:visible}
+#panel .baySupply+.street-index .entry-row{align-items:center}
+#panel .baySupply+.street-index .sales{flex-shrink:0}
+
+dialog:has(#atlas){width:min(515px,95vw)}
+dialog:has(#atlas) #dialogInner{gap:11px;padding:16px}
+#atlas:not([hidden]){display:grid;gap:10px}
+.atlasLand{position:relative;display:grid;grid-template-columns:repeat(4,1fr);aspect-ratio:480/232;background:#5795a2;isolation:isolate;border-radius:14px;overflow:hidden}
+.atlasLand svg{position:absolute;z-index:-1;width:100%;height:100%;pointer-events:none}
+.atlasLand button{place-self:center;background:#153b4ee8;color:#fff6dc;border-radius:9px;font-size:13px;padding:6px 9px;box-shadow:0 2px 4px #173e5166}
+.atlasLand button[aria-pressed=true]{color:#402f21;background:#ffdf88;box-shadow:0 0 0 2px #ffeebb,0 3px 5px #173e5166}
+.atlasFacts,.atlasTrip{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px}
+.atlasFacts span{font-size:12px;color:#48635f}
+.atlasHere:before{content:"";display:inline-block;width:8px;height:8px;background:#c23d30;border-radius:50%;margin-right:5px}
+.atlasZones{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.atlasZones button,.atlasTrip button{font-size:14px;padding:8px 5px}
+.atlasZones button[aria-pressed=true]{background:#225e58;color:#fff6dc}
+.atlasTrip{background:#f4ead5;border-radius:12px;padding:10px}
+.atlasTrip div{margin-right:auto}
+.atlasTrip small{display:block;margin-top:4px;font-size:12px}
+.atlasTrip button{min-width:46px;white-space:nowrap;flex:none}
+.atlasTrip b{font-size:13px}
+@media(max-width:420px){.atlasTrip{display:grid;grid-template-columns:1fr 1fr}.atlasTrip div{grid-column:span 2}.atlasTrip small{display:inline-block;white-space:nowrap;margin-left:5px}}
+#atlas+.street-index{max-height:none;overflow:visible}
+@media(max-width:385px){.atlasLand button{font-size:12px;padding:5px 6px}.atlasTrip{padding:7px}.atlasFacts,.atlasTrip{font-size:13px}}
+
+.atlasSketch{font-size:13px;background:#e9f0df;color:#315545;padding:8px;line-height:1.4}

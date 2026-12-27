@@ -27,7 +27,7 @@
     const errand=p.errand
     const store=E.counter(s,'boli66')
     const job=errand?spot(errand.loaded?errand.site:'xingang70',errand.loaded?'把货送回店里':'去仓库领货','补货委托 · 5 金币'):
-      spot('boli66','新港便利店',store.stock<=2&&p.lastDelivery!==E.day(s.now)?'缺货，去问问店员':'关东煮还剩 '+store.stock+' 份')
+      spot('boli66','新港便利店',store.stock<=2&&p.lastDelivery!==E.day(s.now)?'缺货，去问问店员':store.item+'还剩 '+store.stock+' 份')
     const home=C.doors[P.home]
     return `<section class="welcome"><div><small>栖澜市　/　${C.roads[C.sites[p.site||p.trip.from].road].block}</small>
       <h2>${p.name}</h2><button data-action="rename">${p.look?'调整形象':'创建角色'}</button></div>${p.look?'<div class="portrait-mini">'+BayFaces.draw(p)+'</div>':skyline}</section>
@@ -37,7 +37,7 @@
       ${nearby||spot('zhonglou1','老城钟楼','到广场散步')}
       ${job}<button class="entry-row" data-room="${home.key}">${thumb(home.site)}<span><b>海湾公寓 · 我家</b><small>${C.sites[home.site].address} · ${home.door} 室，换房号拜访邻居</small></span><i>›</i></button>
       </section>
-      <button class="story-link" data-action="sketchbook"><span>我的街景手账 · ${p.pages.length} / 9<small>每幅 ${E.sketches.minutes(s)} 分钟 · 攒够三张给潮汐书屋投稿</small></span><b>翻开 ›</b></button>
+      <button class="story-link" data-action="sketchbook"><span>我的街景手账 · ${p.pages.length} / ${Object.keys(E.sketches.views).length}<small>每幅 ${E.sketches.minutes(s)} 分钟 · 攒够三张给潮汐书屋投稿</small></span><b>翻开 ›</b></button>
       <section class="outings"><h3>通讯录</h3>${known.map(id=>{
         const k=p.contacts[id],a=s.actors[id]
         const memory=k.site?E.stamp(k.since)+' · 初识于'+C.sites[k.site].title:'旧日相识'
@@ -45,12 +45,13 @@
       }).join('')||'<small>这里会记住你们初次相遇的时间和地点。</small>'}</section>`
   }
   dashboard.book=s=>{
-    const p=s.player
-    return `<p>九条街各有一处取景点。每完成三页，下次动笔能快 3 分钟。到潮汐书屋交三张新作，可领 8 金币。</p>
+    const p=s.player,from=p.site||p.trip.to
+    const distance=id=>C.route(from,id).meters
+    return `<p>老城九处，其他街区各一处。按距当前位置的路程排列，最快每幅 6 分钟。到潮汐书屋交三张新作，可领 8 金币。</p>
       <button data-site="${E.sketches.shop}">潮汐书屋 · 已投稿 ${p.published} 张 / 手中 ${p.pages.length-p.published} 张</button>
-      <div class="street-index">${Object.entries(E.sketches.views).map(([site,[title]])=>{
+      <div class="street-index">${Object.entries(E.sketches.views).sort(([a],[b])=>distance(a)-distance(b)).map(([site,[title]])=>{
         const page=p.pages.find(x=>x.site===site)
-        const note=page?E.stamp(page.since)+' · '+page.sky+' · '+page.detail:'去'+C.sites[site].title+'取景 ›'
+        const note=page?E.stamp(page.since)+' · '+page.sky+' · '+page.detail:C.zones[C.sites[site].zone].region+' · '+C.sites[site].title+' · '+distance(site)+' 米 ›'
         return `<button class="entry-row" data-site="${site}"><span>${page?'✓ ':''}${C.sites[site].address} · ${title}<small>${note}</small></span></button>`
       }).join('')}</div>`
   }

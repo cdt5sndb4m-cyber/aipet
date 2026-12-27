@@ -72,8 +72,8 @@ async function visitor({endpoint,code,name='小林',policy=decide,signal}){
         if(district===1&&choice?.action==='follow')await post({action:'follow',leader:choice.leader})
         if(town&&choice?.action==='greet')await post({action:'greet',npc:choice.npc})
         if(town&&choice?.action==='dine')await post({action:'dine',seat:choice.seat,packed:choice.packed===true,
-          invite:choice.invite===true,with:choice.with})
-        if(town&&['load','deliver','buy','stand'].includes(choice?.action))await post({action:choice.action})
+          invite:choice.invite===true,with:choice.with,expected:choice.expected})
+        if(town&&['load','deliver','buy','stand'].includes(choice?.action))await post({action:choice.action,expected:choice.action==='buy'?choice.expected:undefined})
         if(district===1&&choice?.action==='pose')await post({action:'pose',ticket:choice.ticket})
       }catch(e){
         if(e.message!=='房间返回 409')throw e

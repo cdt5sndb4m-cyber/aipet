@@ -8,12 +8,13 @@ const resident=(home='boli88_2105',name='小禾')=>({
 const act=(s,type,site)=>E.command(s,{type,site})
 
 test('九条街互通，路程按街口计算，门牌按房间区分',()=>{
-  assert.equal(C.streets.length,9)
-  assert.equal(C.streets.reduce((n,r)=>n+r.spots.length,0),40)
+  const old=C.tile(0)
+  assert.equal(old.streets.length,9)
+  assert.equal(old.streets.reduce((n,r)=>n+r.spots.length,0),40)
   assert.equal(C.doors.boli88_2101.resident,'gpt')
   assert.equal(C.doors.boli88_2102.title,'我家')
   for(const b of Object.values(C.sites))for(const r of b.rooms)assert.equal(C.doors[r.key],r)
-  for(const a of Object.keys(C.sites))for(const b of Object.keys(C.sites)){
+  for(const a of Object.keys(old.sites))for(const b of Object.keys(old.sites)){
     const r=C.route(a,b)
     assert.equal(r.distance,C.route(b,a).distance)
     for(let i=1;i<r.points.length;i++){

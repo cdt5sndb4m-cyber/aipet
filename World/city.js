@@ -1,7 +1,7 @@
 (function(root) {
   'use strict'
   if(typeof module==='object') require('./addresses.js')
-  const roads=root.BayAddresses
+  const roads={...root.BayAddresses}
   const blocks=['yunshang','heishi','dengshou','tushu','zhonglou','chaoxi','xingang','boli','beike']
   const lanes=['西山支路','学府街','港湾大道','滨海步道']
   const sites={}, homes={}, doors={}
@@ -49,6 +49,114 @@
       building.rooms.push(room);doors[room.key]=room;vacancies.push(room.key)
     }
   }
+  // 八个城区，每区八个街区。坐标采用同一套路网，街景只投影当前街区。
+  const wards=[
+    ['海湾','港口与旧街','鱼市','潮汐馆','航运社','船具行','冰库','海鲜行','渔具铺','渡运站','码头'],
+    ['青麓','梯田与果园','种苗站','稻作社','花圃','菜场','茶园','粮仓','晒场','农机站','果园'],
+    ['松庭','大学与科研','档案馆','天文台','工学院','图书馆','译社','设计院','书坊','实验室','研修院'],
+    ['临川','河岸与戏院','剧院','画室','唱片行','书局','展馆','影厅','琴房','排练厅','博物馆'],
+    ['江浦','物流与制造','货场','机修厂','物流园','分拣站','车库','钢构厂','集散仓','转运站','修造所'],
+    ['星桥','商业与金融','商厦','会展馆','交易所','报社','百货','银行','国际中心','酒店','商行'],
+    ['锦里','工艺与街坊','织坊','陶社','木工房','印坊','绣庄','瓷坊','漆器行','制衣所','纸坊'],
+    ['南汀','滨水与休闲','船坞','帆船社','水族馆','海钓场','观鲸台','露营地','沙滩','游艇会','灯塔']
+  ]
+  const names=[
+    '老城 银沙 双桅 芦渡 东埠 沙湾 望潮 栈桥','禾田 梅岭 茶山 杏坞 北麓 青藤 麦坡 云杉',
+    '砚湖 知行 长风 星野 竹溪 溪亭 白塔 南苑','清音 画舫 月桥 春堤 蒹葭 望川 松鹤 碧津',
+    '铸港 车坊 铜山 石渠 北船 铁桥 新浦 重云','星洲 云顶 中天 银帆 金庭 汇川 天街 远望',
+    '青瓷 桑陌 石板 棉坊 南巷 绮罗 樟木 梧桐','日落 白鹭 海角 潮音 青沙 南屿 银礁 泊舟'
+  ].map(v=>v.split(' '))
+  const suffix=['北路','东街','里巷','西街','大道','河路','南街','新路','环路']
+  const civic=['社区中心','消防站','邮政所','门诊部','公园','幼儿园','体育场','花园','客运站']
+  const craft=['烘焙坊','修理铺','药房','果蔬站','便民集市','咖啡馆','早餐铺','洗衣房','面馆']
+  const families='赵钱孙李周吴郑王冯陈褚卫蒋沈韩杨朱秦尤许何吕施张孔曹严华金魏陶姜'
+  const given='明清小若子知嘉宁安书文江沐向林夏'
+  const last='川晴风阳遥蓝和茗亭然羽霖南雪山青'
+  const zones=[],wide=3*span,tall=3*385,grid=[]
+  for(let i=lanes.length;i<=24;i++)lanes.push('纵贯线 '+i+' 路')
+  for(let n=0;n<64;n++){
+    const col=n%8,row=Math.floor(n/8),ward=Math.floor(col/2)+4*Math.floor(row/4)
+    const name=names[ward][row%4*2+col%2],w=wards[ward]
+    const zone={n,name,ward,region:w[0]+'区',theme:w[1],x:wide*col,y:tall*row,roads:[],locals:[]}
+    zones.push(zone)
+    for(let j=0;j<9;j++){
+      const x=col*3+j%3,y=row*3+Math.floor(j/3),id='z'+n+'r'+j
+      if(n===0){
+        const r=streets[j]
+        grid[y*24+x]=r;zone.roads.push(r);r.zone=0
+        for(const ref of r.sites)sites[ref].zone=0
+        continue
+      }
+      const r=roads[id]={id,zone:n,name:name+suffix[j],block:zone.region,note:w[1]+' · '+name+'街区',
+        x:left+x*span,y:325+y*385,spots:[],sites:[]}
+      grid[y*24+x]=r;streets.push(r);zone.roads.push(r)
+      const kind=(j*5+n)%9
+      const titles=[name+['里','公寓','新村','庭院','人家','嘉园','小筑','苑','家园'][j],
+        name+w[2+kind],name+civic[(j+n)%9],name+craft[(j+3*n)%9]]
+      for(let k=0;k<4;k++){
+        const number=2+(j+3*n)%7+12*k,ref=id+'b'+number,title=titles[k]
+        const b=sites[ref]={id:ref,road:id,zone:n,title,number,kind:k?'facility':'home',rooms:[],
+          x:Math.round(r.x+62+((k+n+j)%4+.5)*(span-124)/4),y:r.y-60,
+          address:r.name+' '+number+' 号',style:k,levels:k?1+(n+j+k)%3:6}
+        const outside=k===2&&['公园','花园','体育场'].includes(civic[(j+n)%9])
+        b.park=outside
+        r.sites.push(ref)
+        if(k===1&&kind===0)zone.source=ref
+        if(k===3&&(j+3*n)%9===4)zone.market=ref
+        for(let a=0;a<(k?1:5);a++){
+          const floor=k?1:(a+2),door=k?'001':String(floor*100+1)
+          const room={door,floor,site:ref,key:ref+'_'+door,kind:k?'facility':a<3?'resident':'vacant',
+            title:k?title:a<3?'住户':'空房',building:k?title:'1 栋',detail:k?zone.region+' · '+w[1]+'。'+title+'的公共入口。':'独立住宅。'}
+          if(!k&&a>=3)vacancies.push(room.key)
+          doors[room.key]=room;b.rooms.push(room);r.spots.push(room)
+        }
+      }
+      r.sites.sort((a,b)=>sites[a].x-sites[b].x)
+    }
+    if(!n)continue
+    for(let j=0;j<9;j++)for(let i=0;i<3;i++){
+      const ix=(n-1)*27+j*3+i,code=(ix*997+331)%8192
+      const person=families[code%32]+given[Math.floor(code/32)%16]+last[Math.floor(code/512)]
+      const home=zone.roads[j].sites.find(id=>sites[id].kind==='home')
+      const site=zone.roads[(j+1+i*2)%9].sites.find(id=>sites[id].style===i+1)
+      const room=sites[home].rooms[i]
+      room.title=person+'家'
+      const start=j%3===2&&i!==1?780+(ix%7)*15:360+((ix*17)%21)*10
+      zone.locals.push({id:'city'+ix,name:person,site,home,room:room.key,start,end:start+480,ix})
+    }
+  }
+  const area=p=>p.zone??(Math.max(0,Math.min(7,Math.floor((p.x-left)/wide)))+8*Math.max(0,Math.min(7,Math.floor((p.y-100)/tall))))
+  const project=(p,n)=>({...p,x:p.x-zones[n].x,y:p.y-zones[n].y})
+  function tile(n=0){
+    const z=zones[n]
+    if(!z.view){
+      const streets=z.roads.map(r=>project(r,n))
+      const subset={}
+      for(const r of streets)for(const id of r.sites)subset[id]=project(sites[id],n)
+      z.view={streets,sites:subset,span}
+    }
+    return z.view
+  }
+  // 读取某一街区的班表，不把几千个路人写入个人存档或挤占联机会话。
+  function locals(n,t,rain=false){
+    const z=zones[n],m=t%1440,rows=[]
+    for(const p of z.locals){
+      const {home,site,start,end}=p
+      const trip=(from,to,at,arrive=false)=>{
+        const path=route(from,to),minutes=duration(path,rain),since=arrive?at-minutes:at
+        if(m>=since&&m<since+minutes)return {from,to,since:t-m+since,until:t-m+since+minutes}
+      }
+      const journey=trip(home,site,start,true)||trip(site,z.market,end)||trip(z.market,home,end+34)
+      const work=m>=start&&m<end,market=m>=end&&m<end+34
+      const stop=journey?null:work?site:market?z.market:home
+      const task=journey?'approach':work?['fetch','write','serve'][p.ix%3]: 'wait'
+      const i=p.ix
+      const look={shape:i%3,hair:i%4,skin:(i>>2)%4,eye:i%3,brow:0,mouth:0,color:i%6,extra:(i>>3)%4,gap:3,height:3}
+      rows.push({...p,look,coat:i%4,role:journey?'通勤':work?'当班':market?'赶集':'在家',workplace:site,site:stop,trip:journey,task,mode:journey?'walk':work?'work':market?'shop':'home',
+        label:journey?'前往'+sites[journey.to].title:work?'当班':market?'下班买菜':'在家休息'})
+    }
+    return rows
+  }
   const roomLabel=r=>r.building+' · '+r.floor+' 楼 '+r.door+' 室'
   const address=room=>sites[room.site].address+' · '+roomLabel(room)
   function roomFor(s,id,place) {
@@ -76,7 +184,7 @@
         if(x<last)markers.reverse()
         for(const stop of [...markers,x]){
           const index=Math.floor(((points.at(-1).x+stop)/2-left)/span)
-          add(stop,y,streets[Math.round((y-325)/385)*3+index].name)
+          add(stop,y,grid[Math.round((y-325)/385)*24+index].name)
         }
       }
       if(start!==end){
@@ -87,6 +195,7 @@
       across(dst.x,end); add(dst.x,dst.y,roads[dst.road].name)
     }
     const result={from,to,points,distance,meters:Math.round(distance*.40)}
+    if(routeCache.size>=4096)routeCache.delete(routeCache.keys().next().value)
     routeCache.set(key,result)
     return result
   }
@@ -98,7 +207,9 @@
     return {x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y),street:b.street,left:b.x<a.x}
   }
   function duration(path,rain){
-    return path.distance ? Math.min(12,Math.max(2,Math.ceil(path.distance/140)))*(rain?2:1) : 0
+    if(!path.distance)return 0
+    const mins=Math.max(2,Math.ceil(path.distance/140))
+    return (sites[path.from]?.zone===sites[path.to]?.zone?Math.min(12,mins):mins)*(rain?2:1)
   }
   function trip(s,a,from,to){
     return route(roomFor(s,a.id,from).site,roomFor(s,a.id,to).site)
@@ -143,7 +254,8 @@
     }
     return {site:n.home,mode:'home',label:'下班在家'}
   }
-  const api={streets,roads,sites,homes,doors,venues,lanes,width,height,left,span,roomLabel,address,roomFor,
+  const itinerary=streets=>(streets.length<=5?streets:[streets[0],streets[1],'途经 '+(streets.length-4)+' 条街',...streets.slice(-2)]).join(' → ')
+  const api={itinerary,zones,wards,area,project,tile,locals,streets,roads,sites,homes,doors,venues,lanes,width,height,left,span,roomLabel,address,roomFor,
     route,point,duration,trip,position,staff,status,onDuty,vacancies,occupied}
   if(typeof module==='object')module.exports=api
   else root.BayCity=api

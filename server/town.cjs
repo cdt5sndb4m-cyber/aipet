@@ -2,6 +2,7 @@
 'use strict'
 const C=require('../World/city.js')
 const F=require('../World/fixtures.js')
+const X=require('../World/supply.js')
 const {defaults}=require('../World/faces.js')
 const {result,hands}=require('../World/social.js')
 const day=1440
@@ -22,16 +23,17 @@ const index=p=>Number(p.id.slice(3))
 const hobby=p=>pastimes[index(p)%pastimes.length]
 const keyOf=(a,b)=>[a.id,b.id].sort().join('/')
 const clerk=(s,id)=>s.people.find(p=>p.mode==='work'&&p.site===id&&p.end>s.minute)
-const price=(s,id)=>goods[id].price+(s.stores[id].stock===1?1:0)
-const total=s=>s.fund+s.credit+s.people.reduce((v,p)=>v+p.cash,0)
-const stats=()=>({made:0,sold:0,sales:0,wages:0,dues:0,met:0,loads:0})
+const quote=(s,id)=>X.quote(s.supply,id,goods[id],s.stores[id].stock,true,s.stores[id].job?.units||0)
+const price=(s,id)=>quote(s,id).price
+const total=s=>s.fund+s.credit+s.supply.cash.reduce((a,b)=>a+b,0)+s.people.reduce((v,p)=>v+p.cash,0)
+const stats=()=>({made:0,sold:0,sales:0,wages:0,dues:0,met:0,loads:0,sourcing:0,rent:0})
 function note(s,site,kind,text){
   s.news.push({at:wall(s.minute),site,kind,text})
   if(s.news.length>64)s.news.shift()
 }
 function fresh(now){
   const base=Math.floor(minute(now)/day)*day
-  const s={version:1,minute:base,opened:base,fund:480,credit:0,people:[],stores:{},orders:[],bonds:{},news:[],today:stats()}
+  const s={version:2,minute:base,opened:base,supply:{...X.fresh(base),opening:2*food.length},fund:480,credit:0,people:[],stores:{},orders:[],bonds:{},news:[],today:stats()}
   for(const id of venues)s.stores[id]={stock:2,sold:0}
   for(const n of staff){
     const p={id:n.id,site:n.home,cash:10,shifts:0,meals:0,last:null}
@@ -70,7 +72,9 @@ function produce(s,p){
   const shop=s.stores[p.site]
   if(!shop.job&&shop.stock<2){
     const job=F.shift(p.site,p.id,s.minute,1)
-    if(available(s,job))shop.job=job
+    if(available(s,job)){
+      if(!X.kitchen(p.site)||X.cook(s.supply,p.site,shop.stock,1))shop.job=job
+    }
     else if(job){p.next=Math.min(p.end,s.minute+1);return}
   }
   p.next=Math.min(p.end,s.minute+120)
@@ -82,7 +86,7 @@ function shelve(s,shop){
   shop.stock+=j.units
   shop.returned={at:s.minute,id:j.worker}
   if(!j.delivered)s.today.made+=j.units
-  note(s,j.site,'make',roster[j.worker].name+'把'+goods[j.site].item+'放上货架，现有 '+shop.stock+' 份。')
+  note(s,j.site,'make',roster[j.worker].name+'把'+quote(s,j.site).item+'放上货架，现有 '+shop.stock+' 份。')
   delete shop.job
 }
 function beginShift(s,p){
@@ -133,7 +137,7 @@ function purchase(s,p,meal){
   sell(s,id,cost)
   p.cash-=cost
   if(meal)p.meals++
-  p.last='花 '+cost+' 枚买了'+goods[id].item
+  p.last='花 '+cost+' 枚买了'+quote(s,id).item
   note(s,id,'sale',name+p.last+(shop.stock?'。':'，正好是最后一份。'))
   return true
 }
@@ -268,6 +272,26 @@ function act(s,p){
     go(s,p,roster[p.id].home,'home')
   }
 }
+function provision(s){
+  const x=s.supply,paid=x.paid,returned=x.returned,before=s.today.sales
+  X.tick(x,s,s.minute,{
+    level:id=>s.stores[id].stock+(s.stores[id].job?.units||0),
+    receive:id=>{
+      const worker=clerk(s,id)
+      if(worker&&!s.stores[id].job&&s.stores[id].stock<2)produce(s,worker)
+    },
+    shop:(i,cash)=>{
+      const id=food.filter(id=>clerk(s,id)&&s.stores[id].stock&&price(s,id)<=cash)
+        .sort((a,b)=>s.stores[b].stock-s.stores[a].stock)[0]
+      if(!id)return
+      const offer=quote(s,id)
+      sell(s,id,offer.price)
+      return offer
+    }
+  })
+  s.today.sourcing+=x.paid-paid
+  s.today.rent+=x.returned-returned-(s.today.sales-before)
+}
 // 按日程跳到下一件确实已发生的事。换班先于同一分钟的顾客结账。
 function advance(s,now){
   const target=minute(now)
@@ -275,7 +299,7 @@ function advance(s,now){
   let dirty=false
   while(s.minute<target){
     const midnight=(Math.floor(s.minute/day)+1)*day
-    const at=Math.min(midnight,...s.people.map(p=>p.next),...Object.values(s.stores).map(b=>b.job?.end??Infinity))
+    const at=Math.min(midnight,X.next(s.supply),...s.people.map(p=>p.next),...Object.values(s.stores).map(b=>b.job?.end??Infinity))
     if(at<=s.minute)throw Error('居民日程异常')
     s.minute=Math.min(at,target)
     const kept=F.active(s.orders,s.minute)
@@ -284,6 +308,7 @@ function advance(s,now){
     dirty=true
     if(at===midnight)s.today=stats()
     for(const shop of Object.values(s.stores))shelve(s,shop)
+    if(X.next(s.supply)===at)provision(s)
     const due=s.people.filter(p=>p.next===at)
     const priority=p=>p.mode==='work'?0:p.mode==='walk'&&p.plan==='work'?1:p.mode==='meal'?2:p.mode==='queue'?3:4
     for(const p of due.sort((a,b)=>priority(a)-priority(b)||(b.waited||0)-(a.waited||0)))act(s,p)
@@ -314,19 +339,24 @@ function snapshot(s,m){
   const shops=venues.map(site=>{
     const worker=clerk(s,site)
     const tables=food.includes(site)?tableState(s,site):undefined
-    return {site,tables,item:goods[site].item,price:price(s,site),stock:s.stores[site].stock,
+    return {site,tables,...quote(s,site),stock:s.stores[site].stock,
       ready:s.stores[site].job?wall(s.stores[site].job.end):null,
       clerk:worker?.id||null,until:worker?wall(worker.end):null,sold:s.stores[site].sold}
   })
-  return {since:wall(s.opened),fund:s.fund,today:{...s.today},shops,people:s.people.map(p=>person(s,p)),
+  return {since:wall(s.opened),supply:X.report(s.supply,s.minute,wall),fund:s.fund,today:{...s.today},shops,people:s.people.map(p=>person(s,p)),
     friendships:Object.values(s.bonds).filter(b=>b.count>=2).length,news:s.news.slice(-24),
     purse:{cash:m.cash,cargo:m.cargo,goods:m.goods.slice()}}
 }
 function refuse(message){throw Object.assign(Error(message),{status:409})}
-function trade(s,m,action){
+function checkQuote(s,site,expected){
+  const {item,price}=quote(s,site)
+  if(expected!==undefined&&expected!==item+'/'+price)refuse('菜单或价格刚有变化，请重新选择')
+}
+function trade(s,m,action,expected){
   const site=m.site
   if(action==='load'){
     if(site!=='xingang70'||m.cargo)refuse('先到建材仓库，每趟只能领一箱周转物资')
+    X.load(s.supply,1)
     m.cargo=true
     return '从仓库领了一箱周转物资。'
   }
@@ -336,46 +366,55 @@ function trade(s,m,action){
     if(!m.cargo||shop.stock>=3)refuse('需要带货到缺货的店铺')
     if(s.fund<125||m.cash>10)refuse('合作社需要留足工资，或你的随身额度已满')
     if(shop.job)refuse('店员正在处理上一箱货，请稍后再交')
-    const task=F.shift(site,clerk(s,site).id,s.minute,1,true)
+    const task=F.shift(site,clerk(s,site).id,s.minute,1,!X.kitchen(site))
     if(task&&!available(s,task))refuse('店员需要送餐或收桌，稍后再交')
     if(!task)refuse('这班来不及搬完，请等下一班店员')
-    shop.job=task
+    if(!s.supply.held)refuse('请先去仓库领货')
+    X.release(s.supply,1,site)
+    const mixed=shop.stock&&X.kitchen(site)&&s.supply.bins[site].dish!==0
+    if(!X.kitchen(site)||!mixed&&X.cook(s.supply,site,shop.stock,1))shop.job=task
     s.fund-=5;s.credit+=5;m.cash+=5;m.cargo=false
     s.today.loads++
-    note(s,site,'delivery','签收来宾送来的物资，正在搬运'+goods[site].item+'。')
-    return '签收一箱，领了 5 枚工钱，店员搬到货架后开卖。'
+    if(!shop.job){
+      note(s,site,'delivery','来宾送来的谷蔬已入后厨，等本批售完再换菜。')
+      return '交付谷蔬，领了 5 枚工钱。'
+    }
+    note(s,site,'delivery','签收来宾送来的物资，正在搬运'+quote(s,site).item+'。')
+    return '签收一箱，领了 5 枚工钱，店员处理完这批货后开卖。'
   }
+  checkQuote(s,site,expected)
   const cost=price(s,site)
   if(!shop.stock||cost>m.cash)refuse('售罄或联机零钱不足')
   sell(s,site,cost)
   s.credit-=cost;m.cash-=cost
-  m.goods.push(goods[site].item)
+  m.goods.push(quote(s,site).item)
   if(m.goods.length>4)m.goods.shift()
-  note(s,site,'sale','来宾花 '+cost+' 枚买了'+goods[site].item+'。')
-  return '花 '+cost+' 枚买了'+goods[site].item+'。'
+  note(s,site,'sale','来宾花 '+cost+' 枚买了'+quote(s,site).item+'。')
+  return '花 '+cost+' 枚买了'+quote(s,site).item+'。'
 }
 function tableState(s,site){
   const seats=occupants(s).filter(p=>p.site===site&&p.seat!=null).map(p=>p.seat)
   const dirty=F.dirty(s.orders,site,s.minute)
   return [0,1,2,3].map(i=>dirty.includes(i)?'dirty':seats.includes(i)?'taken':'free')
 }
-function dine(s,m,seat,packed){
+function dine(s,m,seat,packed,expected){
   const site=m.site
   if(!food.includes(site)||!clerk(s,site))refuse('请在餐厅营业时入座')
   if(tableState(s,site)[seat]!=='free')refuse('该座位已有人或尚未收拾好')
   const o=F.order(s.orders,jobs(s,site),site,seat,s.minute,s.minute+18,!packed)
   if(!o||!packed&&o.send==null)refuse('暂时没有店员能来送餐，稍后再试')
   if(!packed){
+    checkQuote(s,site,expected)
     const cost=price(s,site)
     if(!s.stores[site].stock||m.cash<cost)refuse('售罄或联机零钱不足')
     sell(s,site,cost)
     s.credit-=cost;m.cash-=cost
-    note(s,site,'sale','来宾花 '+cost+' 枚点了'+goods[site].item+'。')
+    note(s,site,'sale','来宾花 '+cost+' 枚点了'+quote(s,site).item+'。')
   }
   o.guest=true
   s.orders.push(o)
   m.order=o
-  return (packed?'带着便当':'点了'+goods[site].item+'，')+'在'+(seat<2?'一':'二')+'桌入座。'
+  return (packed?'带着便当':'点了'+quote(s,site).item+'，')+'在'+(seat<2?'一':'二')+'桌入座。'
 }
 function stand(s,o){
   F.vacate(s.orders,jobs(s,o.site),o,s.minute)
@@ -395,8 +434,9 @@ function greet(s,m,id){
   if(p.mode==='work'){
     const shop=s.stores[p.site]
     return name+'说「'+(!shop.stock?'最后一份都卖光了，正等仓库送货。':
-      goods[p.site].item+'还剩 '+shop.stock+' 份。'+(shop.stock<3?'你能从新港路带箱物资过来吗？':'刚好够摆满货架。'))+'」'
+      quote(s,p.site).item+'还剩 '+shop.stock+' 份。'+(shop.stock<3?'你能从新港路带箱物资过来吗？':'刚好够摆满货架。'))+'」'
   }
   return name+'说「'+(p.mode==='meal'?p.last:p.memory||'我喜欢'+hobby(p)[1]+'，你也常来这里吗')+'。」'
 }
-module.exports={minute,wall,fresh,advance,snapshot,trade,greet,total,venues,dine,stand,sitting}
+function returnCargo(s){X.release(s.supply,1)}
+module.exports={returnCargo,minute,wall,fresh,advance,snapshot,trade,greet,total,venues,dine,stand,sitting}

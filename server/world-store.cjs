@@ -5,6 +5,7 @@ const {randomUUID}=require('node:crypto')
 const C=require('../World/city.js')
 const F=require('../World/fixtures.js')
 const T=require('./town.cjs')
+const X=require('../World/supply.js')
 const natural=n=>Number.isSafeInteger(n)&&n>=0
 function fixtures(s){
   const taken=new Set()
@@ -44,8 +45,14 @@ function fixtures(s){
     return expected&&Object.keys(expected).every(k=>j[k]===expected[k])
   })
 }
+function portions(s){
+  return X.food.reduce((n,id)=>{
+    const b=s.stores?.[id]
+    return n+b?.stock+b?.sold+(b?.job?.units||0)
+  },0)
+}
 function valid(s){
-  return s?.version===1&&Number.isSafeInteger(s.minute)&&Number.isSafeInteger(s.opened)&&s.opened<=s.minute&&
+  return s?.version===2&&Number.isSafeInteger(s.minute)&&Number.isSafeInteger(s.opened)&&s.opened<=s.minute&&
     natural(s.credit)&&natural(s.fund)&&Array.isArray(s.news)&&s.news.length<=64&&
     s.people?.length===C.staff.length&&C.staff.every(({id},i)=>{
       const p=s.people[i]
@@ -53,7 +60,8 @@ function valid(s){
         p.next>s.minute&&p.next<=s.minute+1440&&['walk','queue','meal','work','home','relax'].includes(p.mode)&&
         (p.mode==='walk'?p.site===null&&C.sites[p.trip.from]&&C.sites[p.trip.to]&&p.trip.until===T.wall(p.next):C.sites[p.site])
     })&&T.venues.every(id=>natural(s.stores[id].stock)&&s.stores[id].stock<=3&&natural(s.stores[id].sold))&&
-    Object.values(s.today).every(natural)&&s.bonds&&T.total(s)===680&&fixtures(s)
+    Object.values(s.today).every(natural)&&s.bonds&&X.valid(s.supply,s.minute)&&natural(s.supply.opening)&&
+    portions(s)===s.supply.opening+s.supply.used[0]+s.supply.used[1]&&T.total(s)===680&&fixtures(s)
 }
 // 单机自托管。先取得锁再读档，避免误开第二个进程时回收仍在线的来宾余额。
 function lockWorld(file){
@@ -83,10 +91,18 @@ function openWorld(file,now){
   const saved=file&&fs.existsSync(file)
   const state=saved?JSON.parse(fs.readFileSync(file,'utf8')):T.fresh(now)
   if(state&&state.orders===undefined)state.orders=[]
+  const upgrade=state?.version===1&&state.supply===undefined
+  if(upgrade){
+    state.version=2
+    state.supply={...X.fresh(state.minute),opening:portions(state)}
+    state.today={sourcing:0,rent:0,...state.today}
+  }
   if(!valid(state))throw Error('联机世界记录无效，停止以保护原文件')
   // 临时来宾不跨重启。未兑换的工钱回到合作社，不保存来宾身份。
   const diners=state.orders.filter(o=>o.guest)
   for(const o of diners)T.stand(state,o)
+  const cargo=state.supply.held
+  X.release(state.supply,cargo)
   const returned=state.credit
   state.fund+=returned
   state.credit=0
@@ -109,7 +125,7 @@ function openWorld(file,now){
     if(T.minute(time)<state.minute)throw Object.assign(Error('请房主核对服务器时钟'),{status:503})
     if(T.advance(state,time)||force)save()
   }
-  tick(now,!saved||!!returned||diners.length>0)
+  tick(now,!saved||upgrade||cargo>0||!!returned||diners.length>0)
   return {state,tick,save}
 }
 module.exports={openWorld,lockWorld}

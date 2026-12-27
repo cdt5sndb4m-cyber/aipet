@@ -118,7 +118,7 @@ test('玩家可以独自画遍九条街，交稿要找当班店员，不能重�
   const s=E.create()
   const roads=new Set()
   assert.throws(()=>act(s,'sketch',{site:'zhonglou1'}))
-  for(const site of Object.keys(E.sketches.views)){
+  for(const site of Object.keys(E.sketches.views).filter(id=>C.sites[id].zone===0)){
     roads.add(C.sites[site].road)
     go(s,site)
     const time=s.now,n=s.player.pages.length
