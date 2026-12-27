@@ -18,7 +18,7 @@
       }
       // 避免嵌套的周记等对象与真实世界共享引用。
       return JSON.parse(JSON.stringify({protocol,actorId:id,requestId:[id,s.now,s.commands.length].join('-'),
-        persona:p.custom?p.bio:voice,facts,offers}))
+        persona:p.custom?p.bio:voice||p.bio||'',facts,offers}))
     }
     function validate(packet,value){
       if(!value||value.protocol!==protocol||value.actorId!==packet.actorId||value.requestId!==packet.requestId||

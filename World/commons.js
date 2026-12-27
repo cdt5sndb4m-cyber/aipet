@@ -158,7 +158,7 @@
       const status=p.trip?p.label:p.label+' · '+siteName(p.site)
       const names=p.friends.map(id=>byId(id)?.name).filter(Boolean)
       return `<article class="townCard">
-        <div class="citizenName">${BayFaces.draw(p)}<div><strong>${p.name}</strong>
+        <div class="citizenName"><button type="button" data-zoom-art aria-label="查看街坊全身立绘">${BayFaces.draw(p)}</button><div><strong>${p.name}</strong>
         <small>${esc(status)}</small></div>${at?greet(p):routeBtn(p.site,me)}</div>
         <small>喜欢${esc(p.interest)} · 已交班 ${esc(p.shifts)} 次</small>
         ${names.length?'<small>朋友　'+names.join('、')+'</small>':''}

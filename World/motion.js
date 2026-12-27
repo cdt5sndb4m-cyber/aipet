@@ -4,7 +4,8 @@
   const node=typeof module==='object'
   const faces=node?require('./faces.js'):root.BayFaces
   const kitchen=['tushu20','chaoxi3','zhonglou17','beike26','xingang55']
-  const actions={serve:'idle',wait:'idle',write:'write',approach:'walk',cook:'pan',pour:'pour',fetch:'lift',carry:'walk',place:'lift',
+  const shiftTools=node?require('./shift-art.js'):root.bayShiftArt
+  const actions={knead:'knead',scope:'scope',oven:'oven',light:'light',plate:'plate',serve:'idle',wait:'idle',write:'write',approach:'walk',cook:'pan',pour:'pour',fetch:'lift',carry:'walk',place:'lift',
     dine:'eat',chat:'talk',serveDish:'walk',clear:'walk',wipe:'wipe'}
   function pose({mode,site,point,partner,trip,task,left,spot,indoors},id=''){
     if(typeof task==='string'&&Object.hasOwn(actions,task))
@@ -65,88 +66,166 @@
   }
   const group=(cls,art)=>`<g class="${cls}">${art}</g>`
   const box=(x,y,w,h,c,r=1)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`
-  // 手与道具一起运动。锚点采用捏脸人偶的 100 × 122 坐标。
-  function tools(action,{skin,coat,ink,paper,dot,line,path},atStove=false,shared=false){
-    const hand=(x,y)=>dot(x,y,6,skin)
-    const arm=d=>line(d,coat,12)
-    const steam=group('bay-steam',line('M44 76q-5-4 0-9t0-8M54 76q-4-5 1-9','#fffce6',2.8))
-    const rim='#fff6d9',shadow='#254562',gold='#ffc359'
+
+  const mirror=art=>'<g transform="translate(100 0) scale(-1 1)">'+art+'</g>'
+  // 以肩 (34,73) 和手心 (22,93) 为锚点。转动同一件衣袖，收短时只改变袖长。
+  function reach(art,x,y,open=false){
+    if(x>50)return mirror(reach(art,100-x,y,open))
+    const dx=34-x,dy=y-73
+    const angle=Math.atan2(dx,dy)*180/Math.PI
+    const length=Math.hypot(dx,dy)/Math.hypot(12,20)
+    return '<g transform="translate(34 73) rotate('+angle.toFixed(2)+') scale(1 '+length.toFixed(3)+') rotate(-30.96) translate(-34 -73)">'+
+      (open?art.hand(true):'')+art.sleeve+'</g>'
+  }
+  function meal({p,o,l,lin,star},full){
+    const edge='#362842',rim='#fff7e1'
+    p('M28 80Q28 101 50 101Q72 101 72 80Z',lin(29,82,71,82,'#285775','#598eaa',rim,'#c2e9de','#266581'),edge,1.45)
+    p('M30 87Q50 95 70 87L66 94Q50 102 34 94Z','#207682')
+    p('M40 98Q49 100 60 98V102H40Z','#353a59',edge,.74)
+    l('M32 90Q50 99 68 90M40 99Q50 101 60 99','#ffce78',1.16)
+    o(50,81,22,6.25,rim,edge,1.33)
+    o(50,81,19.5,4.5,full?'#d97d39':'#ba9f99')
+    if(!full){l('M38 82Q53 85 63 81','#e5c7ae',1.1);return}
+    p('M32 81Q39 74 50 78L60 75Q67 76 68 80L62 82H35Z','#ffbc54')
+    o(44,79,9.9,4.6,'#fff5c9')
+    o(44,78,4.5,3.55,'#ff992d','#e46734',.83)
+    p('M51 82Q51 72 58 77Q59 70 63 75Q67 79 57 82Z','#4f8746')
+    l('M56 80L61 76','#bae368',1.38)
+    o(64,80,3.24,2.12,'#db5139')
+    star(42,77,1.82)
+    star(36,88,2.31)
+    l('M41 96L45 97',rim,1)
+  }
+
+  // 原有像素居民的立绘自带手臂和进餐姿势。让道具沿用同一套定位，避免多画肢体。
+  function tools(action,art,atStove=false,shared=false,sprite=false){
+    const {ink,paper,dot,line,path,prop}=art
+    const arm=(x,y,open=false)=>sprite?'':reach(art,x,y,open)
+    const hand=(x,y)=>sprite?'':'<g transform="translate('+x+' '+y+') scale('+(x>50?-1:1)+' 1) translate(-22 -93)">'+art.hand()+'</g>'
+    const steam=group('bay-steam',line('M44 76q-5-4 0-9t0-8M54 76q-4-5 1-9','#fffce6b3',2.36))
+    if(['scope','light','knead','oven','plate'].includes(action))return shiftTools(action,art,arm,hand)
     if(action==='tray'||action==='clear'){
       const full=action==='tray'
-      const bowl=path('M28 78H72Q68 99 50 98Q32 99 28 78',shadow)+
-        path('M31 80H69Q62 102 39 92Z',rim)+dot(50,78,22,rim,5)+dot(50,78,18,full?'#df8d3c':'#937953',3)+
-        (full?steam+dot(48,76,13,'#ffeec0',5)+dot(50,75,6,gold,4)+dot(39,76,5,'#559963',3):'')
-      const plates=shared?'<g data-portions="2"><g transform="translate(-7 26) scale(.72)">'+bowl+
-        '</g><g transform="translate(35 26) scale(.72)">'+bowl+'</g></g>':bowl
-      return arm('M31 76L19 96M69 76L81 96')+plates+box(12,94,76,6,'#7f3b2a',3)+
-        box(10,93,80,3,gold)+hand(21,97)+hand(79,97)
+      const bowl=()=>prop(full?'meal':'empty',b=>meal(b,full))+(full?steam:'')
+      const plates=shared?'<g data-portions="2"><g transform="translate(-7 24) scale(.72)">'+bowl()+
+        '</g><g transform="translate(35 24) scale(.72)">'+bowl()+'</g>':'<g transform="translate(0 -5)">'+bowl()+'</g>'
+      return arm(21,97)+arm(79,97)+plates+prop('tray',({p,l,lin})=>{
+        p('M11 94H89L85 101H15Z',lin(20,94,20,101,'#fda855','#aa5034','#643044'),ink,1.3)
+        l('M12 95H88','#ffdc8c',1.6)
+      })+hand(21,97)+hand(79,97)
     }
-    if(action==='wipe')return arm('M35 76L23 92M65 76L77 88')+hand(24,92)+
-      group('bay-scrub',group('bay-cloth',line('M57 81L79 88',coat,13)+
-        box(59,89,45,11,'#277174',4)+box(63,88,39,5,'#8bdacd',3)+hand(81,85)))
+    if(action==='wipe')return arm(24,92)+hand(24,92)+arm(84,86)+
+      group('bay-scrub',group('bay-cloth',prop('cloth',({p,l,lin})=>{
+        p('M61 88Q73 85 93 88L98 97Q88 100 60 99Z',lin(74,87,74,99,'#bcf3e0','#42b4a4','#257483'),ink,1.2)
+        l('M63 91H91M65 96H81','#daffe1',1.4)
+      })+hand(81,87)))
     if(action==='eat'){
-      const bowl=path('M27 82H69Q68 102 48 101Q29 100 27 82',shadow)+
-        path('M29 83H67Q64 99 48 98Q33 97 29 83',rim)+line('M34 92Q48 98 62 92','#38a7a1',3)+
-        dot(48,82,21,shadow,5)+dot(48,81,18,'#eaa047',4)+dot(44,80,10,paper,4)+dot(43,79,4,'#ffc03b',3)+
-        dot(55,80,4,'#59ac66',3)+dot(60,81,3,'#de5434',2)
-      return arm('M34 75L25 88L34 92')+arm('M66 75L78 85')+steam+bowl+hand(32,91)+
-        group('bay-spoon',line('M79 74L57 82',ink,4)+line('M79 74L57 82',gold,2)+dot(57,81,6,rim,3)+
-          dot(57,79,4,'#ed7e3d',2.4)+hand(75,76))
+      if(sprite)return steam
+      return arm(31,91)+arm(77,77)+prop('meal',b=>meal(b,true))+steam+hand(31,91)+
+        group('bay-spoon',prop('spoon',({p,o,l})=>{
+          l('M79 76L51 82',ink,3.9)
+          l('M79 76L51 82','#f8bc6d',2.1)
+          p('M43 81H55Q54 88 45 85Z',paper,ink,1)
+          o(49,80,5.4,2.88,'#e36527')
+          o(48,79,2.38,1.37,'#ffde77')
+        })+hand(77,77))
     }
     if(action==='talk'){
       const bubble=path('M66 8Q66 2 73 2H92Q99 2 99 10V16Q99 22 92 22H82L73 29L75 22Q66 22 66 15Z',ink)+
-        box(68,4,29,16,rim,6)+path('M76 19L76 24L83 19',rim)+[75,82,89].map(x=>dot(x,12,2.3,'#196262')).join('')
-      return arm('M34 75L25 92')+hand(25,92)+arm('M66 75L76 85')+
-        group('bay-wave',arm('M76 85L86 72')+hand(87,70)+line('M86 70L84 65M89 70L91 65',skin,3.8))+
-        group('bay-say',bubble)
+        box(68,4,29,16,paper,6)+path('M76 19L76 24L83 19',paper)+[75,82,89].map(x=>dot(x,12,2.3,'#196262')).join('')
+      return (sprite?'':art.arm+group('bay-wave',arm(87,70,true)))+group('bay-say',bubble)
     }
-    if(action==='basket'){
-      const basket=line('M30 87Q50 49 70 87','#80432e',5)+
-        dot(35,78,8,'#44864e',10)+dot(43,76,8,'#a6cb5b',10)+dot(54,79,8,'#c93e2e')+
-        dot(55,76,6,'#ff7243')+dot(64,76,7,'#76a943',10)+line('M64 80L70 69','#dece69',3)+
-        path('M23 81H77L70 104H30Z','#73392b')+path('M26 84H74L68 101H32Z','#c47a36')+
-        line('M24 82H76M30 91H70M33 97H67','#ffd06c',3)+line('M39 86L41 101M61 86L59 101','#84472d',2)
-      return arm('M33 76L22 88M67 76L78 88')+group('bay-crate bay-basket',basket+hand(27,88)+hand(73,88))
+    if(action==='basket'||action==='lift'){
+      const basket=action==='basket'
+      const goods=basket?prop('basket',({p,l,o,lin,sun})=>{
+        l('M30 87Q50 48 70 87','#703539',5.4)
+        l('M30 86Q50 48 70 86','#f6b752',2.5)
+        p('M27 83Q22 67 32 72Q36 64 42 73Q54 75 43 85M56 83C58 71 68 64 69 72Q77 70 68 84',
+          lin(30,68,30,83,'#caef82','#68ac50','#31704d'),'#275347',1.12)
+        l('M32 74L37 81M40 80L41 75M64 80L68 72','#dfef9a',1.58)
+        o(52,77,7.7,7.4,sun(50,74,8,'#ffc067','#f5633c','#b32937'),ink,.76)
+        p('M52 72L47 71L50 70L51 67L53 70L57 69L54 72Z','#397342')
+        p('M23 81H77L70 104H30Z',lin(24,90,76,94,'#a05232','#ef9641','#b86532','#743636'),ink,1.5)
+        for(const x of [33,41,50,59,67])l('M'+x+' 84L'+(x+(50-x)*.2)+' 102','#784139',1.82)
+        l('M28 90H72M30 97H70','#ffcb63',2.45)
+        l('M24 82H76M31 102H69','#ffda80',2.9)
+        l('M26 85H74M32 100H68','#8c4034',1.72)
+      }):prop('parcel',({p,l,lin})=>{
+        p('M27 75L33 70H67L73 75V104L27 104Z',lin(30,74,64,102,'#ffce80','#e8a760','#c57c49'),'#583341',1.6)
+        p('M27 75L33 70H67L73 75Z','#ffe3a5')
+        p('M28 76H38V103H28Z','#a65c42')
+        l('M28 75H72M38 75V103M38 75L42 70','#6c3a38',1.15)
+        p('M49 71H57L60 76V88L57 86L55 88L53 86L51 88V76Z',paper)
+        l('M47 94H65M47 99H57','#854031',1.86)
+      })
+      const x=basket?27:29,y=basket?88:91
+      return arm(x,y)+arm(100-x,y)+group(basket?'bay-crate bay-basket':'bay-crate',goods)+hand(x,y)+hand(100-x,y)
     }
-    if(action==='lift'){
-      const carton=box(27,74,46,31,'#673a36',2)+box(29,76,42,26,'#ebb264')+
-        box(29,76,10,26,'#c87c43')+box(50,76,9,13,paper)+line('M49 95h13m-13 4h8','#824436',2)
-      return arm('M33 76L22 88M67 76L78 88')+group('bay-crate',carton+hand(29,91)+hand(71,91))
-    }
+
     if(action==='pan'){
-      const food=[0,1,2,3,4,5].map(i=>dot(48+i*6,82-i%2*5,4,['#e76c38',gold,'#77b456'][i%3])).join('')
-      const wok=group('bay-wok',line('M20 87L44 92',ink,7)+hand(28,89)+steam+
-          group('bay-toss',food)+path('M37 85H89Q84 104 60 102Q44 101 37 85',shadow)+
-          line('M37 85H88','#7c9fba',4)+line('M47 92Q53 98 65 98','#7695a2',2))
-      if(atStove)return arm('M34 75L24 90M65 75L69 85')+hand(24,90)+group('bay-pot-grip',wok)
-      return arm('M34 75L24 90M66 76L78 86')+hand(78,86)+wok
+      const food=prop('food',({p,o})=>{
+        for(let i=0;i<6;i++){
+          const x=47+i*6,y=82-i%2*5
+          o(x,y,4.5,3.83,['#f16b35','#ffc44a','#77b456'][i%3],'#71353e',.64)
+          o(x-1,y-1.6,1.77,1.12,'#ffea9f')
+        }
+      })
+      const wok=group('bay-wok',prop('handle',({l})=>{
+        l('M20 87L44 92',ink,7.7)
+        l('M20 86L44 91','#985442',4.12)
+        l('M19 85L42 90','#ef9a50',1.24)
+      })+hand(28,89)+steam+group('bay-toss',food)+prop('pan',({p,l,lin})=>{
+        p('M37 85H89Q84 104 60 102Q44 101 37 85Z',lin(42,90,82,96,'#41698d','#314e6d','#19283e','#354774'),ink,1.53)
+        l('M38 85H88','#98b5cc',3.16)
+        l('M40 84H72M47 92Q51 97 59 98','#cce1dc',1.7)
+        l('M75 89H82','#536f9a',1.54)
+      }))
+      return atStove?arm(24,90)+arm(69,85)+hand(24,90)+group('bay-pot-grip',wok):
+        arm(28,89)+arm(78,86)+hand(78,86)+wok
     }
     if(action==='pour'){
-      const pot=line('M24 77Q10 76 14 87Q14 93 24 92',ink,5)+
-        path('M23 72H43L47 83L60 78L54 90L44 96H23Q15 85 23 72',ink)+
-        path('M24 75H41L46 86L56 81L51 89L42 93H23Q20 84 24 75','#49a6ad')+
-        box(20,71,26,4,gold,2)+dot(33,69,4,ink)+line('M27 79L25 87',rim,3)
-      return arm('M34 76L19 86M66 76L80 96')+group('bay-flow',line('M62 83L65 99','#ffc957',4))+
-        group('bay-pot',pot+hand(17,85))+line('M76 98Q89 96 81 104H74',rim,4)+
-        box(52,94,26,16,ink,5)+box(54,95,22,13,rim,4)+dot(65,95,11,'#97523b',3)+hand(79,103)
+      const pot=prop('pot',({p,l,o,lin,star})=>{
+        l('M26 78Q9 73 14 87Q14 93 24 92',ink,5)
+        l('M26 78Q9 73 14 87Q14 93 24 92','#ffbe68',2.35)
+        p('M23 73H43Q47 76 47 84L59 79L53 90L43 95H23Q14 86 23 73Z',
+          lin(17,83,52,94,'#147285','#61d8ca','#348783','#145976'),ink,1.54)
+        l('M23 74L42 74M23 92L44 92','#ffd072',2.77)
+        p('M20 72Q33 63 46 72Z','#fbd178',ink,1)
+        o(33,67.8,3.16,2.66,ink)
+        l('M25 78Q21 83 24 86M28 88L30 89',paper,1.69)
+        star(35,83,3.63,paper)
+      })
+      return arm(17,85)+arm(79,101)+group('bay-flow',line('M59 82L65 98','#ffcb75',2.9))+
+        group('bay-pot',pot+hand(17,85))+prop('cup',({p,l,o,lin})=>{
+          l('M76 98Q89 96 81 104H74',ink,5.7)
+          l('M76 98Q89 96 81 104H74',paper,3)
+          p('M52 95H78Q77 111 65 110Q52 111 52 95Z',lin(52,97,78,97,'#d19081',paper,'#e3c4ad'),ink,1.17)
+          o(65,95,13,3.55,paper,ink,1.12)
+          o(65,95,10.8,2.39,'#9f502e')
+          l('M56 103Q63 107 74 103','#429599',1.88)
+        })+hand(79,102)
     }
-    if(action==='write')return arm('M33 75L24 88M66 75L78 87')+
-      box(28,73,42,32,'#643a36')+box(30,75,38,27,paper)+line('M36 81H62M36 87H51M36 94H57','#ad8563',2)+hand(30,93)+
-      group('bay-pencil',line('M55 96L81 69',ink,6)+line('M57 94L80 70',gold,4)+hand(70,83))
-    return group('bay-arm-a',arm('M35 76L23 90')+hand(23,93))+
-      group('bay-arm-b',arm('M65 76L77 90')+hand(77,93))
+    if(action==='write')return arm(30,93)+arm(72,81)+prop('journal',({p,l,lin})=>{
+      p('M28 74L69 71L72 103L30 105Z',lin(31,75,70,105,'#873c36','#3e2435'),ink,1.4)
+      p('M31 76L66 74L68 100L33 102Z',paper)
+      l('M36 81L60 80M36 87L53 86M36 93L57 92','#ba8466',1.68)
+      l('M41 74L41 102','#e18f80',.85)
+    })+hand(30,93)+group('bay-pencil',prop('pencil',({p,l})=>{
+      l('M55 96L81 69',ink,5.62)
+      l('M57 94L80 70','#ffa437',3.3)
+      p('M77 71L79 68L83 71L81 74Z','#f26263')
+    })+hand(70,83))
+    return sprite?'':group('bay-arm-a',art.arm)+group('bay-arm-b',mirror(art.arm))
   }
   function rig(p,art){
-    const {hairBack,head,torso,dot,path,line,ink}=art
+    const {hairBack,head,torso,dot,path}=art
     const {action}=p
-    const leg=(x,side,cls)=>group(cls,line(`M${x} 95v16`,'#334558',11)+
-      line(`M${x} 112h${side*6}`,ink,11)+line(`M${x-4*side} 117h${side*14}`,'#fff2ce',2.5))
     const seat=action==='eat'&&!p.spot?path('M22 94H78V118H72V101H28V118H22Z','#703632')+box(20,94,60,6,'#d08046'):''
-    const mouth=['eat','talk'].includes(action)?group('bay-mouth',dot(50,58,5,ink,4)+dot(50,60,3,'#f37870',1.8)):''
+    const mouth=['eat','talk'].includes(action)?group('bay-mouth',dot(50,58.75,3.6,'#74273b',2.9)+dot(50,60,2.53,'#ff8881',1.35)):''
     const eyes=group('bay-head',head+mouth)
     const prop=p.basket?'basket':p.task==='carry'?'lift':p.task==='serveDish'?'tray':p.task==='clear'?'clear':action
     const body=group('bay-body',group('bay-head',hairBack)+torso+eyes+tools(prop,art,p.indoors,p.shared))
-    const feet=leg(40,-1,'bay-leg-a')+leg(60,1,'bay-leg-b')
+    const feet=group('bay-leg-a',art.leg)+group('bay-leg-b',mirror(art.leg))
     return `<g data-motion="${action}" data-task="${p.task||''}" style="${phase(p)}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${seat+feet+body}</g></g>`
   }
   function draw(person,state){
@@ -159,7 +238,7 @@
   function overlay(p){
     if(['walk','idle'].includes(p.action)&&p.task!=='serveDish')return ''
     return faces.draw({look:faces.defaults,coat:2},false,art=>
-      `<g data-motion="${p.action}" data-task="${p.task||''}" style="${phase(p)}">${tools(p.task==='serveDish'?'eat':p.action,art,p.indoors)}</g>`)
+      `<g data-motion="${p.action}" data-task="${p.task||''}" style="${phase(p)}">${tools(p.task==='serveDish'?'tray':p.action,art,p.indoors,p.shared,true)}</g>`)
   }
   // 调整同行者在镜头内的间隔，不改路线或进度。侧身相向的行人各让半步。
   function spread(points,gap,standing=[]){

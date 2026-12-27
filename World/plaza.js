@@ -14,7 +14,7 @@
         const res=await fetch(c.url,{method:'POST',signal:abort.signal,credentials:'omit',redirect:'error',
           headers:{'Content-Type':'application/json',Authorization:'Bearer '+c.token},body:JSON.stringify(data)})
         const raw=await res.text()
-        if(raw.length>100000)throw Error('房间返回过多内容')
+        if(raw.length>(data.action==='portrait'?2800000:220000))throw Error('房间返回过多内容')
         const r=JSON.parse(raw)
         if(!res.ok)throw Object.assign(Error(typeof r.error==='string'?r.error.slice(0,90):'连接未成功'),{status:res.status})
         if(r.protocol!=='bay-plaza/1')throw Error('这个服务器不支持 bay-plaza/1')
@@ -33,6 +33,7 @@
         !Number.isSafeInteger(r.now)||!Number.isSafeInteger(r.round))throw Error('房间数据无效')
       const members=r.members.map(m=>{
         if(!BayFaces.validName(m.name)||![0,1,2,3].includes(m.coat))throw Error('公开角色无效')
+        if(m.companion!==undefined&&(m.role!=='agent'||!BayIdentity.valid(m.companion)))throw Error('来宾着装无效')
         return `<span>${BayFaces.draw(m,true)}${esc(m.name)}<small>${m.role==='agent'?'智能体':m.id===r.self?'我':'玩家'}</small></span>`
       }).join('')
       if(c.district)c.district(r)
@@ -70,7 +71,7 @@
     function room(c,r){
       const district=r.district===1
       modal(district?'联机街区':'钟楼会客厅',`<small id="roomTime"></small>
-        <div class="onlineLayout"><section>${district?BayPromenade.html:''}<div class="visitors" id="visitors"></div></section>
+        <div class="onlineLayout"><section>${district?BayPromenade.html:'<div class="visitors" id="visitors"></div>'}</section>
         <section>
           ${district?BayCommons.html:''}
           <div id="streetPanel">
@@ -86,7 +87,13 @@
           <small id="roomHint" role="status"></small>
           <small>关闭窗口即退出。联机零钱会归还合作社，物资不进本地存档。</small>
         </section></div>`)
-      if(district)c.district=BayPromenade.mount(data=>update(c,data),clock,esc)
+      if(district)c.district=BayPromenade.mount(data=>update(c,data),clock,esc,async id=>{
+        if(c!==connection)throw Error('已离开街区')
+        const r=await post(c,{action:'portrait',id})
+        if(c!==connection||r.id!==id||typeof r.picture!=='string'||
+           !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(r.picture))throw Error('立绘无效')
+        return r.picture
+      })
       draw(c,r)
       $('say').onsubmit=e=>{
         e.preventDefault();e.stopPropagation()

@@ -34,6 +34,9 @@ def resources():
     page.close()
     files = [WORLD / name for name in page.files]
     files.extend(sorted((WORLD / "art").glob("*.png")))
+    for character in ("chengxi", "tangli", "wandeng"):
+        files.append(WORLD / "portraits" / (character + "_idle.png"))
+    files.extend(sorted((WORLD / "portraits").glob("look-*.png")))
     return files
 
 

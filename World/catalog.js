@@ -42,7 +42,29 @@
     const [lesson,followup] = lessons[id]
     return [id,{id,name,wake:wake*60,sleep:sleep*60,work,start,end,job,hobby,goal,food,yes,lesson,followup}]
   }))
-  const catalog = { places, roster, ids, shops: Object.keys(places).filter(k => places[k].item) }
+  // 老版本的九人班表需要原样重放。新邻居只在办理入住之后参与世界。
+  const arrivals=[
+    {id:'chengxi',name:'澄汐',home:'chaoxi7_306',wake:330,sleep:1290,work:'pier',start:405,end:705,
+      job:'在码头读海面水尺',hobby:'books',goal:'绘一本潮间带观察簿',food:'canteen',yes:'好，我收好镜筒就来。',
+      lesson:'用同一块礁石标水线',followup:'我把你选的礁石当标尺，水痕一比就知道今天的潮差了。',
+      bio:'清晨在码头读水尺。说话轻，喜欢先讲眼前的一件小事。蓝绿色长辫上别着海鸥发夹，口袋里总有一小截铅笔。',
+      intro:'我叫澄汐。每天到码头，先看一眼石阶淹到哪一级。要一起记吗？',
+      topic:'潮水|水尺|海鸥|望远镜|观测|辫子',answer:'拿望远镜找那根白色的水尺，视线再往下挪一点。看见石缝了吗？退潮时我就去那儿。'},
+    {id:'tangli',name:'棠梨',home:'beike22_206',wake:390,sleep:1370,work:'cafe',start:495,end:825,
+      job:'在云端咖啡试烤面包',hobby:'plaza',goal:'收集街坊喜欢的面包口味',food:'store',yes:'约好了！我把计时器也带上。',
+      lesson:'给每盘面团标上醒发时长',followup:'这次我按你教的标了时间。第一盘最松，最后一盘的边最脆。你会选哪盘？',
+      bio:'爱试新口味的面包师。头上有麦穗发夹，穿橙色围裙，紧张时会捋红棕色的条纹尾巴。说话热乎，喜欢问别人偏好。',
+      intro:'我是棠梨，云端咖啡里盯着烤箱的那个。你吃面包会先掰脆边，还是先揪软心？',
+      topic:'烤箱|面包|烘焙|麦穗|尾巴|脆边|软心',answer:'我喜欢扭辫子面包。每扭一下，就多一块烤得焦焦的边。你喜欢咸的还是甜的？'},
+    {id:'wandeng',name:'晚灯',home:'dengshou1_106',wake:690,sleep:1550,work:'light',start:1005,end:1310,
+      job:'在灯塔巡检夜航灯',hobby:'pier',goal:'给夜归的人绘一张亮灯地图',food:'store',yes:'可以。我把巡灯的时间错开。',
+      lesson:'记下每盏灯两次闪烁的间隔',followup:'我没看表，照上回一起数的节奏走。经过防波堤，刚好轮到第三次亮灯。',
+      bio:'晚班巡灯员。戴圆眼镜，穿深紫呢外套和金黄围巾，总带一盏星形手灯。慢热，关心别人回家的路，讲话简短直接。',
+      intro:'叫我晚灯就行。晚上在塔下看见提星灯的人，招一下手，我就知道是你。',
+      topic:'巡灯|星灯|夜航|修灯|眼镜|手灯',answer:'从海上望过来，每盏灯都有自己的节奏。等我把间隔标完，你也能认出回家的方向。'}
+  ]
+  const profiles={...roster,...Object.fromEntries(arrivals.map(p=>[p.id,p]))}
+  const catalog = { places, roster, ids, arrivals, profiles, shops: Object.keys(places).filter(k => places[k].item) }
   if (typeof module === 'object') module.exports = catalog
   else root.BayCatalog = catalog
 })(globalThis)

@@ -157,18 +157,28 @@ internal sealed class TownWindow : Form
                           $('#fullName').value='小禾'
                           $('#homeKey').value='boli88_2105'
                           click('#settle .primary')
-                          if(read().ids.length!==10||read().player.contacts.guest1)throw Error('resident')
+                          if(read().ids.length!==13||!read().actors.guest1||read().player.contacts.guest1)throw Error('resident')
                           click('#dialog [data-action="close"]')
                           const save=localStorage.getItem('aipet.bay.v1')
                           window.bayImport(save)
                           click('#accept')
-                          if(read().player.look.extra!==1||read().ids.length!==10)throw Error('migration')
+                          if(read().player.look.extra!==1||read().ids.length!==13)throw Error('migration')
                           return 'ok'
                         }catch(e){return e.stack || String(e)}
                       })()
                       """);
                     if (result!="\"ok\"") throw new Exception(result);
+                    var residentsOnly=Environment.GetCommandLineArgs().Contains("--residents-only");
                     var routesOnly=Environment.GetCommandLineArgs().Contains("--routes-only");
+                    if (residentsOnly || (!routesOnly && File.Exists("bay-check-cast.json")))
+                    {
+                        var oldSize=ClientSize;
+                        await ResidentCheck.Capture(core, size => ClientSize=size);
+                        if (residentsOnly) { Result=0; Close(); return; }
+                        ClientSize=oldSize;
+                        await Task.Delay(220);
+                        await core.ExecuteScriptAsync("document.querySelector('[data-map=focus]').click()");
+                    }
                     if (routesOnly || File.Exists("bay-check-routes.json"))
                     {
                         var oldSize=ClientSize;

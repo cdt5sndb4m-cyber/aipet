@@ -2,7 +2,7 @@
 (function(root){
   'use strict'
   const F=typeof module==='object'?require('./fixtures'):BayFixtures
-  const marks={stall0:[126,209],stall1:[241,209],stall2:[356,209],till:[212,149],dock:[111,141],brew:[127,141],stove:[116,133],
+  const marks={bench:[54,133],rail:[117,210],lantern:[342,210],stall0:[126,209],stall1:[241,209],stall2:[356,209],till:[212,149],dock:[111,141],brew:[127,141],stove:[116,133],
     shelf:[332,142],entry:[240,231],seat0:[62,222],seat1:[151,222],seat2:[329,222],seat3:[418,222],
     tray0:[98,214],tray1:[115,214],tray2:[365,214],tray3:[382,214]}
   // 以脚底为锚点。柜台背面是操作区，椅背到柜台之间留过道，桌脚挡住前方。
@@ -172,7 +172,7 @@
       actors+=draw(`class="tenant ${chair?'diner':'staffer'} ${walking?'crossing':''} ${serving?'server':''}" data-spot="${spot}" style="${style}"`,{...state,left:!walking&&serving?spot==='tray0'||spot==='tray2':left,indoors:true})
     }
     const counter=shop||seated?svg('worktop',worktop(kitchen,shop)):''
-    return (css?'<style>'+css+'</style>':'')+BayRoomArt(b,t,rain,stock,local)+svg('behind',back)+actors+counter+svg('infront',front)+
+    return (css?'<style>'+css+'</style>':'')+BayRoomArt(b,t,rain,stock,local,ms)+svg('behind',back)+actors+counter+svg('infront',front)+
       `<div class="present ${home?'living':seated?'aisle':''}">${visitors}</div>`
   }
   const api={render,marks,floor,path,clear}

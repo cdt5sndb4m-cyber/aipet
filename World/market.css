@@ -162,3 +162,82 @@ dialog:has(.busSchedule) #dialogInner{padding:16px;gap:10px}
   .busGrid small{font-size:11px}
   #following{top:calc(108px + env(safe-area-inset-top))}
 }
+.people button>svg{width:42px;height:38px}
+.avatar>svg{width:100%;height:100%}
+.bay-knead{transform-origin:50px 72px;animation:bay-press 1.4s ease-in-out infinite}
+.bay-dough{transform-origin:50px 92px;animation:bay-dough 1.4s ease-in-out infinite}
+.bay-flour{animation:bay-flour 1.4s ease-out infinite}
+.bay-telescope{transform-origin:59px 44px;animation:bay-sight 5.4s ease-in-out infinite}
+[data-motion=scope] .bay-head{animation:none}
+.bay-lantern{transform-origin:80px 63px;animation:bay-lantern 3.4s ease-in-out infinite}
+.bay-wick{animation:bay-wick 3s ease-in-out infinite}
+@keyframes bay-press{0%,100%{transform:translate(0,-3px)}42%,56%{transform:translate(0,4px) scaleX(1.12)}}
+@keyframes bay-dough{0%,100%{transform:scale(1)}42%,56%{transform:scale(1.17,.68)}}
+@keyframes bay-flour{0%,39%,100%{opacity:0}44%{opacity:.96}80%{opacity:0;transform:translateY(-14px)}}
+@keyframes bay-sight{0%,100%{transform:rotate(5deg)}35%,53%{transform:rotate(-6deg)}75%{transform:rotate(2deg)}}
+@keyframes bay-lantern{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(10deg)}}
+@keyframes bay-wick{0%,8%,25%,34%,100%{opacity:.45}14%,31%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.signatureActor [data-motion] g{animation:none!important}}
+.signatureActor.asleep{transform:translateY(18%) rotate(76deg) scale(.76)}
+.signatureActor.asleep .bay-eyes{transform-origin:50px 45px;transform:scaleY(.08);animation:none}
+#district .visitors .guestLook{border:1px solid var(--uniform);box-shadow:inset 0 -4px var(--uniform)}
+#district .visitors [aria-pressed=true]{background:#ffedc4;color:#182f3c}
+#visitorDetail:not([hidden]){display:grid;grid-template-columns:minmax(98px,48%) 1fr;align-items:center;overflow:hidden;border-radius:16px;background:#fff9ea;border:1px solid var(--uniform)}
+#visitorDetail .guestArt{position:relative;display:grid;place-items:center;height:194px;background:radial-gradient(circle at 40% 40%,#ffffff93,transparent 75%),var(--uniform)}
+.guestArt{overflow:hidden;border:0;border-radius:0;padding:0;width:100%;cursor:zoom-in}
+.guestArt>img,.guestArt>svg{max-width:100%;height:184px;object-fit:contain;filter:drop-shadow(0 4px 3px #152a3933)}
+.guestArt>.guestPin{position:absolute;width:38px;height:38px;right:3px;bottom:2px}
+.guestViewer[open]{width:100%;height:100%;max-width:100%;max-height:100%;padding:0;border:none;background:#122b30e6;border-radius:0}
+.guestViewer button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:none;height:100%;width:100%;padding:15px;border:none;cursor:zoom-out}
+.guestViewer img{width:min(100%,930px);max-height:78vh;object-fit:contain;min-height:0}
+.guestViewer svg{position:absolute;top:8%;right:8%;width:clamp(50px,10vw,92px);filter:drop-shadow(1px 4px 6px #07132080)}
+.guestViewer span{padding:9px 16px;border-radius:14px;background:var(--uniform);color:white;font-weight:600;font-size:15px}
+.guestInfo{min-width:0;display:grid;justify-items:start;gap:4px;padding:10px;overflow-wrap:anywhere}
+.guestInfo h3{font-size:21px;margin:0;color:#183440}
+.guestInfo strong{font-size:13px;color:var(--uniform)}
+.guestInfo button{font-size:12px;padding:7px 11px;margin-top:5px}
+.letterLink{display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%;padding:8px 10px 0 13px;text-align:left;background:#f5e8c7;color:#483222;border:1px solid #dac99e}
+.letterLink small{display:block;font-size:12px;margin-top:3px;color:#704924}
+.letterPeek{display:flex;align-self:end;overflow:hidden}
+.letterPeek img{width:49px;height:56px;object-fit:cover;object-position:50% 5%;margin-bottom:-3px;filter:drop-shadow(0 1px 1px #56392a2a)}
+.letterPeek img+img{margin-left:-16px}
+dialog:has(.letterBoard){width:min(830px,96vw);max-height:94vh}
+dialog:has(.letterBoard) #dialogInner{padding:16px;gap:8px}
+.letterBoard{display:grid;gap:10px}
+.letterCard{--tone:#165861;--wash:#c9e6df;display:grid;width:100%;grid-template-columns:37% 1fr;align-items:stretch;overflow:hidden;text-align:left;padding:0;background:#fffaf0;border:1px solid var(--wash);border-radius:16px;color:#263d45}
+.letterCard[data-letter=tangli]{--tone:#973a21;--wash:#ffdfb0}
+.letterCard[data-letter=wandeng]{--tone:#573464;--wash:#e4d8ef}
+.letterArt{display:block;position:relative;overflow:hidden;background:radial-gradient(ellipse at center,#ffffffd9 0%,transparent 76%),var(--wash)}
+.letterArt img{position:absolute;inset:3% 0 0;width:100%;height:95%;object-fit:contain;transform:scale(1.18);filter:drop-shadow(0 3px 2px #41263522)}
+.letterCopy{display:grid;gap:4px;padding:12px;font-size:14px;font-weight:450;line-height:1.48;white-space:normal}
+.letterCopy b{font-size:19px;color:var(--tone)}
+.letterCopy strong{font-size:14px;color:var(--tone);margin-top:3px}
+.letterCopy small{color:#586461;font-size:12px}
+@media(min-width:706px){
+  .letterBoard{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .letterBoard>small{grid-column:1/-1}
+  .letterCard{grid-template-columns:100%;grid-template-rows:clamp(165px,37vh,316px) 1fr}
+  .letterArt img{transform:none;inset:4% 0 0;height:92%}
+  .letterCopy{grid-template-rows:auto auto 1fr auto auto;gap:5px;padding:13px}
+}
+@media(max-width:705px){
+  dialog:has(.letterBoard){width:min(520px,97vw)}
+  .letterCopy{font-size:13px;padding:10px}.letterCopy b{font-size:16px}.letterArt img{transform:scale(1.28)}
+}
+@media(max-width:460px){
+  dialog:has(.letterBoard) #dialogInner{padding:10px;gap:7px}
+  .letterBoard{gap:8px}
+  .letterBoard>small{font-size:12px}
+  .letterCopy{padding:8px;gap:3px;line-height:1.37}
+  .letterCopy small{font-size:11px}
+  .letterCopy strong{margin-top:1px}
+  .letterArt img{transform:scale(1.44)}
+  #district .visitors{scrollbar-width:thin}
+  #district .visitors button{padding:5px 6px}
+  #district .visitors small{font-size:10px}
+  #visitorDetail .guestArt{height:158px}
+  .guestArt>img{height:153px;transform:scale(1.28)}
+  .guestArt>.guestPin{width:30px;height:30px}
+  .guestInfo{gap:3px;padding:9px}
+}
+@media(max-width:355px){.letterPeek img{width:40px}.letterLink small{font-size:11px}}

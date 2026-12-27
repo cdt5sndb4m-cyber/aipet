@@ -4,11 +4,12 @@ const http=require('node:http')
 const {randomBytes}=require('node:crypto')
 const D=require('../World/district.js')
 const B=require('../World/transit.js')
-const {sites,staff}=require('../World/city.js')
+const {sites}=require('../World/city.js')
 const T=require('./town.cjs')
-const X=require('../World/supply.js')
 const {openWorld,lockWorld}=require('./world-store.cjs')
 const faces=require('../World/faces.js')
+const wardrobe=require('./wardrobe.cjs')
+const portraits=require('./portrait.cjs')
 const {result,hands}=require('../World/social.js')
 const token=()=>randomBytes(24).toString('base64url')
 const protocol='bay-plaza/1'
@@ -29,7 +30,8 @@ function createRoom({players,agents,now=Date.now,file}){
     return blocks.get(site)
   }
   let next=0
-  const profile=({id,name,role,look,coat})=>({id,name,role,look:{...look},coat})
+  const profile=({id,name,role,look,coat,companion})=>({id,name,role,look:{...look},coat,
+    ...(companion?{companion:{...companion}}:{})})
   function emit(site,kind,text,extra={}){
     const events=blockAt(site).events
     events.push({seq:++next,at:now(),site,kind,text,...extra})
@@ -192,22 +194,34 @@ function createRoom({players,agents,now=Date.now,file}){
     expire(time)
     let member=members.get(key),preview
     if(data.action==='join'){
-      fields(data,['name','look','coat'])
+      fields(data,['name','look','coat','companion'])
       const role=key===agents?'agent':key===players?'player':null
       if(!role)fail(401,'邀请码无效')
       if(members.size>=24)fail(409,'街区满员了')
       const {name,coat}=data
       if(!faces.validName(name)||![0,1,2,3].includes(coat))fail(400,'角色信息无效')
-      if(X.roles.some(([n])=>name===n)||staff.some(n=>n.name===name)||[...members.values()].some(m=>m.name===name))fail(409,'这个名字在街区已有人使用')
+      const active=[...members.values()]
+      if(data.companion!==undefined&&role!=='agent')fail(403,'专属形象需要智能体邀请码')
+      if(data.companion===undefined&&wardrobe.taken(name,active))fail(409,'这个名字在街区已有人使用')
       let look
       try{look=faces.validate(data.look)}catch{fail(400,'角色外观无效')}
       member={id:token().slice(0,16),name,role,look,coat,site:D.start,trip:null,seen:time,last:null,cash:0,cargo:false,goods:[]}
+      if(data.companion!==undefined){
+        try{Object.assign(member,wardrobe.reserve(data,active))}
+        catch(e){fail(400,e.message)}
+      }
       key=token()
       members.set(key,member)
-      emit(member.site,'join',name+'来到了老城钟楼',{by:member.id})
+      emit(member.site,'join',member.name+'来到了老城钟楼',{by:member.id})
     }else{
       if(!member)fail(401,'会话已结束，请重新加入')
       member.seen=time
+      if(data.action==='portrait'){
+        fields(data,['id'])
+        const guest=[...members.values()].find(m=>m.id===data.id)
+        if(!guest?.picture)fail(404,'来宾已离开或没有自带立绘')
+        return {protocol,id:guest.id,picture:guest.picture}
+      }
       if(data.action==='leave'){
         fields(data,[])
         remove(key,time)
@@ -287,13 +301,17 @@ function createServer(options){
       if(!key)fail(401,'需要入场凭据')
       if(req.headers['content-type']?.split(';')[0]!=='application/json')fail(415,'仅接受 JSON')
       const chunks=[]
+      // 只有持智能体入场码的初次入场可以携带立绘。其余动作仍限 4 KiB。
+      const max=key===options.agents?4*Math.ceil(portraits.limit/3)+4096:4096
       let size=0
       for await(const chunk of req){
         size+=chunk.length
-        if(size>4096){reply(413,{error:'请求太大'});return}
+        if(size>max){reply(413,{error:'请求太大'});return}
         chunks.push(chunk)
       }
       const body=JSON.parse(Buffer.concat(chunks).toString('utf8'))
+      if(size>4096&&(body?.action!=='join'||body?.companion?.model!=='custom'||
+        typeof body.companion.picture!=='string'||size-body.companion.picture.length>4096))fail(413,'请求太大')
       reply(200,room.handle(key,body))
     }catch(e){reply(e.status||400,{error:e.status?e.message:'请求无效'})}
   })

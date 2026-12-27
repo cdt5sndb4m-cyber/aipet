@@ -82,9 +82,13 @@
       ${dark?box(0,0,480,256,'#3615421e'):''}
     </svg>`
   }
-  function interior(b,now,rain,stock,local=true){
+  function interior(b,now,rain,stock,local=true,ms=Date.now()){
+    if(b.id==='chaoxi21'||b.id==='dengshou2'){
+      const minute=Math.floor(ms/60000)+480
+      return root.bayCoast(now,rain,root.createBayShifts.gauge(minute,rain).level,b.id==='dengshou2')
+    }
     if(b.bazaar||b.orchard)return produce(b,now,rain,stock)
-    if(b.park||['zhonglou1','tushu26','chaoxi21','chaoxi15','dengshou9','yunshang12','beike30'].includes(b.id)){
+    if(b.park||['zhonglou1','tushu26','chaoxi15','dengshou9','yunshang12','beike30'].includes(b.id)){
       return `<img class="backdrop" src="${BayScenery.print(b,now,false,local)}" alt="">`
     }
     const dark=BayScenery.phase(now)==='night'

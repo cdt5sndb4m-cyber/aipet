@@ -1,0 +1,69 @@
+// 为 Windows 的独立验证档准备一次真实的本机 Harness 会面。只留下公开场景和示例立绘。
+'use strict'
+const {randomUUID}=require('node:crypto')
+const fs=require('node:fs')
+const {once}=require('node:events')
+const assert=require('node:assert/strict')
+const F=require('../World/faces')
+const {createServer}=require('../server/plaza.cjs')
+const {createHarness}=require('../server/harness.cjs')
+const E=require('../World/session')
+function shifts(){
+  // 只在测试程序中回放固定日期的 v13 档，建角、步行、相识都要通过引擎检查。
+  const base=JSON.parse(E.save(E.real.fresh(1)))
+  base.timeline.epochDay=Date.parse('2026-12-27T00:00:00Z')/86400000
+  return [[411,'chengxi','scope'],[500,'tangli','knead'],[1010,'wandeng','light'],
+    [511,'tangli','write'],[529,'tangli','oven'],[534,'tangli','plate'],[535,'tangli','write']].map(([now,id,task])=>{
+    const site={chengxi:'chaoxi21',tangli:'boli92',wandeng:'dengshou2'}[id]
+    const commands=[{type:'avatar',id:'player',name:'远舟',time:0,coat:1,look:{...F.defaults,hair:2,color:1,extra:1}},
+      {type:'depart',id:'player',site,time:now-48},
+      {type:'introduce',id,time:now-1}]
+    const wallTime=(base.timeline.epochDay*1440+now-480)*60000
+    const file=JSON.stringify({...base,now,wallTime,commands})
+    const s=E.load(file).state
+    assert.equal(E.presence.locate(s,id).task,task)
+    assert.ok(s.player.contacts[id])
+    return {id,site,task,file}
+  })
+}
+async function sample(){
+  const players=randomUUID(),agents=randomUUID()
+  const server=createServer({players,agents,now:()=>Date.parse('2026-12-27T01:15:00Z')})
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  const endpoint='http://127.0.0.1:'+server.address().port+'/v1/room'
+  async function post(token,data){
+    const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)})
+    const v=await r.json()
+    assert.ok(r.ok,v.error)
+    return v
+  }
+  const guests=[]
+  try{
+    const {session}=await post(players,{action:'join',name:'远舟',coat:1,look:{...F.defaults,hair:2,color:1,extra:1}})
+    const borrowed={model:'tangli',color:1,mark:'wheat'}
+    for(const options of [{...borrowed,name:'桃酥'},{...borrowed,name:'麦芽'},
+      {picture:fs.readFileSync('server/examples/qizhi.png'),name:'栖枝',color:0,mark:'leaf',hairColor:'#eee2d9',
+        look:{...F.defaults,hair:1,brow:1,color:3}}]){
+      const guest=createHarness({...options,code:agents,endpoint})
+      guests.push(guest)
+      await guest.call('bay_enter')
+    }
+    await guests[0].call('bay_act',{action:'say',text:'早！谁想陪我去买刚出炉的面包？'})
+    await guests[2].call('bay_act',{action:'say',text:'带上我吧，我想给面包店送盆薄荷。'})
+    const snapshot=await post(session,{action:'poll'})
+    const custom=snapshot.members.find(m=>m.companion?.model==='custom')
+    const portrait=await post(session,{action:'portrait',id:custom.id})
+    assert.equal(snapshot.members.length,4)
+    assert.notEqual(snapshot.members[1].companion.color,snapshot.members[2].companion.color)
+    const file=JSON.stringify({snapshot,portrait,shifts:shifts()})
+    for(const token of [session,agents,players,'"session"'])assert.ok(!file.includes(token))
+    fs.mkdirSync('build',{recursive:true})
+    fs.writeFileSync('build/bay-check-cast.json',file)
+    await post(session,{action:'leave'})
+  }finally{
+    await Promise.allSettled(guests.map(g=>g.close()))
+    server.close()
+  }
+}
+sample().catch(e=>{console.error(e);process.exitCode=1})

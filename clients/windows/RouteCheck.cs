@@ -131,7 +131,7 @@ internal static class RouteCheck
         await Save(core,"bay-transfer-phone.png");
         await Check(core,"""
             const $=id=>document.getElementById(id),dialog=$('dialog')
-            $('dialogInner').innerHTML='<div class="detail"><h2>联机街区</h2><button data-action="close">关闭</button></div><div class="onlineLayout"><section>'+BayPromenade.html+'<div id="visitors" class="visitors"></div></section><section>'+BayCommons.html+'<div id="streetPanel"><div id="roomActions"><div id="streetNPC"></div><input id="publicText"><button id="pose"></button></div><div id="onRoad"></div></div></section></div>'
+            $('dialogInner').innerHTML='<div class="detail"><h2>联机街区</h2><button data-action="close">关闭</button></div><div class="onlineLayout"><section>'+BayPromenade.html+'</section><section>'+BayCommons.html+'<div id="streetPanel"><div id="roomActions"><div id="streetNPC"></div><input id="publicText"><button id="pose"></button></div><div id="onRoad"></div></div></section></div>'
             let action
             const draw=BayPromenade.mount(data=>action=data,t=>BayWorld.clock(Math.floor(BayDistrict.minutes(t))),String)
             window.renderRoad=draw

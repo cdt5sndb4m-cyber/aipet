@@ -1,23 +1,3 @@
-.creator,.parts{display:grid;gap:12px;min-width:0}
-.creator{padding:0}
-.portrait{display:grid;align-items:center;grid-template-columns:40% 1fr;border-radius:16px;overflow:hidden;background:linear-gradient(130deg,#fdedcd,#c3dfd4)}
-.portrait>div:last-child{display:grid;gap:6px;padding:12px 14px 12px 3px}
-.portrait label{font-size:12px;gap:4px}
-.portrait button{padding:5px;background:#ffffffa6;font-size:13px}
-.portrait input{padding:6px 9px;background:#fffef8;border-color:#c4cec2;font-size:15px;max-width:100%}
-#facePreview{align-self:end}
-#facePreview svg{display:block;width:100%;height:auto}
-.parts{max-height:39vh;overflow:auto;scrollbar-width:thin;gap:7px}
-.part{display:flex;align-items:center;flex-wrap:wrap;min-width:0;gap:5px;padding:5px 0 9px;margin:0;border:0;border-bottom:1px solid var(--rule)}
-.part legend{font-size:13px;color:var(--sub);padding:0}
-.part label{display:block;position:relative;cursor:pointer}
-.part label input{position:absolute;inset:0;opacity:0;cursor:pointer}
-.part label span{display:block;border-radius:9px;background:#f1f4ec;padding:5px 10px;font-size:13px}
-.part label input:checked+span{background:var(--ink);color:white}
-.part label input:focus-visible+span{outline:2px solid #dc8c45}
-.part span.paint{font-size:0;padding:5px}
-.part .paint:before{content:'';display:block;width:25px;height:25px;background:var(--swatch);border-radius:6px}
-.part [type=range]{margin:0;width:100%;height:21px;padding:0;accent-color:var(--ink)}
 .welcome .portrait-mini{position:absolute;right:4%;bottom:0;height:90%;width:35%;z-index:-1}
 .portrait-mini svg{max-width:100%;height:100%;position:static}
 .livebar{display:flex;flex-wrap:wrap;align-items:center;padding:12px 14px;gap:7px}
@@ -32,7 +12,6 @@
 .visitors{display:flex;gap:6px;overflow:auto}
 .visitors>span{display:grid;justify-items:center;min-width:68px;font-size:12px}
 .visitors svg{width:54px}
-@media(max-height:620px){.parts{max-height:30vh}.portrait{grid-template-columns:32% 1fr}}
 @media(max-width:460px){.livebar{padding:10px}.livebar button{font-size:12px;padding:9px 7px}.clock span{font-size:11px}.clock strong{white-space:nowrap;font-size:12px}}
 dialog:has(#district){width:min(960px,96vw);max-height:94vh}
 dialog:has(#district) #dialogInner{gap:8px}
@@ -48,10 +27,10 @@ dialog:has(#district) #dialogInner{gap:8px}
 #destination{min-width:0;padding:8px 10px;font-size:14px}
 #companions{display:grid;gap:6px}
 #companions:empty{display:none}
-#district+.visitors button{display:grid;flex:none;justify-items:center;font-size:13px;padding:5px 12px;max-width:130px}
-#district+.visitors small,#district+.visitors b{max-width:105px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#district+.visitors small{font-size:11px}
-#district+.visitors svg{width:45px}
+#district .visitors button{display:grid;flex:none;justify-items:center;font-size:13px;padding:5px 12px;max-width:130px}
+#district .visitors small,#district .visitors b{max-width:105px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#district .visitors small{font-size:11px}
+#district .visitors svg{width:45px}
 .souvenir{background:#fffdf7;margin:0 3px 5px;padding:7px;border:1px solid #e4dfd2;box-shadow:0 2px 5px #18302210}
 .souvenir>div{position:relative;--glass:#ffe09e;--glow:#ffdf9a66}
 .souvenir .photo-scene{width:100%;display:block}

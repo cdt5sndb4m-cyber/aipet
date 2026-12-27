@@ -4,12 +4,14 @@
   const F=typeof module==='object'?require('./fixtures.js'):root.BayFixtures
   const G=typeof module==='object'?require('./groceries.js'):root.BayGroceries
   const X=typeof module==='object'?require('./supply.js'):root.BaySupply
-  function daily({city:C,day,weather,log,roll,places}){
+  const createShifts=typeof module==='object'?require('./shifts.js'):root.createBayShifts
+  function daily({city:C,day,weather,log,roll,places,clock,off}){
     const staff=C.staff, byId=id=>staff.find(n=>n.id===id)
     const bond=(a,b)=>[a,b].sort().join('/')
     const retail=staff.filter(n=>C.sites[n.site].goods)
     const step=(n,site,rain)=>C.duration(C.route(n.home,site),rain)
     const stock=(s,id)=>s.floor.retail[id]||s.stores[C.sites[id].place]
+    const shifts=createShifts({day,weather,off,clock,log,stock,schedule,receive,pending})
     function schedule(s,at,kind,id){
       const q=s.floor.events
       q.push({at,kind,id})
@@ -63,14 +65,15 @@
       schedule(s,base+1440,'day','')
     }
     function pending(s,site){
-      return (s.floor.jobs[site]||[]).reduce((v,j)=>v+j.units,0)
+      return (s.floor.jobs[site]||[]).reduce((v,j)=>v+j.units,site==='boli92'?shifts.baking(s):0)
     }
     function receive(s,site,units,delivered=false){
       const x=s.floor.supply
       if(x&&X.kitchen(site)){
         delivered=false // 来自仓库的谷蔬仍须按本店工序加工。
         const ready=stock(s,site).stock+pending(s,site)
-        units=X.cook(x,site,ready,Math.min(units,12-ready))
+        const limit=shifts.reserve(s,site,ready,Math.min(units,12-ready))
+        units=X.cook(x,site,ready,limit)
         if(!units)return null
       }
       const jobs=s.floor.jobs[site]??=[]
@@ -135,7 +138,7 @@
     }
     function offer(s,id){
       const b=C.sites[id]
-      return X.quote(s.floor?.supply,id,b.goods||places[b.place],s.floor?stock(s,id).stock:0,false,s.floor?pending(s,id):0)
+      return shifts.label(s,id,X.quote(s.floor?.supply,id,b.goods||places[b.place],s.floor?stock(s,id).stock:0,false,s.floor?pending(s,id):0))
     }
     function provision(s){
       const f=s.floor,x=f.supply
@@ -301,6 +304,7 @@
           f.ties[key]={meals:count,day:day(s.now)}
           log(s,'table',[],byId(id).name+'和'+byId(q.id).name+'在'+C.sites[p.site].title+'第 '+count+' 次同桌吃饭',{place:p.site})
         }
+        if(kind==='inspection'||kind==='loaf'||kind==='releaseFlour')shifts.handle(s,kind,id)
         if(kind==='shelf'){
           const j=f.jobs[id].shift(),store=stock(s,id)
           f.returns[j.worker]=s.now
@@ -335,6 +339,8 @@
     }
     function actor(s,a){
       if(!s.floor||a.travel)return {}
+      const shift=shifts.activity(s,a)
+      if(shift)return shift
       if(a.mode==='work'&&['home','books','plaza'].includes(a.place))return {task:'write'}
       if(a.mode==='cook')return F.kitchen(a.next-15,s.now)
       if(a.mode==='eat'&&a.dining){
@@ -353,7 +359,7 @@
       const st=F.dining(p,s.now),a=s.actors[p.chat]
       return a?.dining&&F.sameTable(p,a.dining)?{...st,task:'chat',partner:a.id,label:'和'+s.roster[a.id].name+'聊天'}:st
     }
-    return {setup,pay,startSupply,offer,enableService,stand,menu,book,diner,status,actor,settle,free,pending,receive,plan,low,companion}
+    return {shifts,setup,pay,startSupply,offer,enableService,stand,menu,book,diner,status,actor,settle,free,pending,receive,plan,low,companion}
   }
   if(typeof module==='object')module.exports=daily
   else root.createBayDaily=daily

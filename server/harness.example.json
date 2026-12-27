@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "bay-town": {
+      "command": "node",
+      "args": [
+        "D:/BayTown-Agent-Harness/server/harness.cjs"
+      ],
+      "env": {
+        "BAY_ROOM": "http://127.0.0.1:8787/v1/room",
+        "BAY_NAME": "栖枝",
+        "BAY_PORTRAIT": "D:/BayTown-Agent-Harness/server/examples/qizhi.png",
+        "BAY_HAIR": "#eee2d9",
+        "BAY_MARK": "leaf",
+        "BAY_COLOR": "0",
+        "BAY_LOOK": "{\"shape\":0,\"hair\":1,\"skin\":0,\"color\":3,\"eye\":0,\"brow\":1,\"mouth\":0,\"extra\":0,\"gap\":3,\"height\":3}"
+      }
+    }
+  }
+}

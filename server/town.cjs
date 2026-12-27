@@ -5,7 +5,7 @@ const F=require('../World/fixtures.js')
 const D=require('../World/district.js')
 const G=require('../World/groceries.js')
 const X=require('../World/supply.js')
-const {defaults}=require('../World/faces.js')
+const {staffLook}=require('../World/faces.js')
 const {result,hands}=require('../World/social.js')
 const day=1440
 const minute=ms=>Math.floor(ms/60000)+480
@@ -334,7 +334,7 @@ function person(s,p){
     p.mode==='meal'?'吃饭':p.mode==='walk'?({work:'上班途中',home:'回家途中',packed:'回家吃便当',meal:'去吃饭',relax:p.seeking?'去找朋友':'出门逛逛'})[p.plan]:
     partner?'和街坊聊天':pastimes.find(([id])=>id===p.site)?.[1]||'逛店'
   return {id:p.id,name:n.name,site:p.site,trip:p.trip&&{...p.trip},mode:p.mode,label,...used,...(partner?{partner:partner.id}:{}),
-    coat:i%4,look:{...defaults,shape:i%3,hair:(i+1)%4,skin:i%4,color:(i*5)%6,extra:i%4,eye:(i+1)%3},
+    ...staffLook(i),
     interest:hobby(p)[1],friends:friends(s,p).map(b=>b.id),memory:p.memory,last:p.last,shifts:p.shifts}
 }
 // 只发布来宾当前街区的班次、车辆和车内常驻乘客。私人门牌及家庭账本不在这张表里。

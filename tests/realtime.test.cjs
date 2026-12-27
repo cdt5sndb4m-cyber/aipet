@@ -10,7 +10,7 @@ function worldAt(utc){
   const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path')
   const machine=vm.createContext({Date:class extends Date{static now(){return millis}},
     performance:{now:()=>monotonic},URL,atob})
-  for(const file of ['catalog','addresses','city','fixtures','routes','transit','supper','groceries','supply','daily','week','presence','archive','agents','sketches','time','faces','social','engine','session']){
+  for(const file of ['catalog','addresses','city','fixtures','routes','transit','supper','groceries','supply','shifts','daily','week','presence','archive','agents','sketches','time','identity','faces','social','engine','session']){
     vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../World/'+file+'.js'),'utf8'),machine)
   }
   return {api:machine.BayWorld,wait:m=>{millis+=m*60000;monotonic+=m*60000},moveSystem:m=>{millis+=m*60000}}
@@ -56,7 +56,7 @@ test('新建角色五官和外套跨端还原，拒绝未来档、非法形象�
     assert.throws(()=>F.validate({...character.look,[k]:'0'}))
   }
   const v=JSON.parse(E.save(s))
-  assert.equal(v.version,12)
+  assert.equal(v.version,13)
   for(const x of [{timeline:null},{wallTime:0},{timeline:{...v.timeline,count:2}},{timeline:{...v.timeline,epochDay:-1}}])
     assert.throws(()=>E.load(JSON.stringify({...v,...x})))
   const ahead=worldAt('2037-06-05T12:15:00Z').api
@@ -126,7 +126,8 @@ test('公共场所本地居民能独立交流猜拳，只有参与方记得结�
 
 test('本地玩家走到食堂选座，餐费与库存只结一次，等餐时跨端读档接着送餐，收桌后才开放',()=>{
   const {api:e,wait}=worldAt('2026-12-27T11:10:00Z')
-  const s=e.real.fresh(1),site='tushu20'
+  // 十二位居民中，这一天两次点单都有库存，可以单独检验清桌时间。
+  const s=e.real.fresh(13),site='tushu20'
   e.command(s,character)
   assert.throws(()=>e.command(s,{type:'dine',site,seat:3}),/先走到/)
   e.command(s,{type:'depart',site})
@@ -150,6 +151,7 @@ test('本地玩家走到食堂选座，餐费与库存只结一次，等餐时�
   wait(16);e.real.sync(copy)
   assert.equal(copy.player.busy,null)
   assert.equal(e.daily.menu(copy,site)[3].dirty,true)
+  assert.ok(e.counter(copy,site).stock>0)
   assert.throws(()=>e.command(copy,{type:'dine',site,seat:3}),/收拾/)
   wait(1);e.real.sync(copy)
   assert.equal(e.presence.locate(copy,'npc6').task,'wipe')
@@ -198,7 +200,7 @@ test('v7 结算过的购物和余额原样带入，v9 可在采购途中重放�
   wait(380);e.real.sync(copy)
   assert.ok(copy.floor.supply.truck)
   const raw=e.save(copy),data=JSON.parse(raw)
-  assert.equal(data.version,12)
+  assert.equal(data.version,13)
   assert.equal(e.save(e.load(raw).state),raw)
   for(const chain of [null,{count:4,start:550},{count:3,start:-1},{count:3,start:931}])
     assert.throws(()=>e.load(JSON.stringify({...data,chain})),/启用时间/)
@@ -218,7 +220,7 @@ test('乘车须赶上真实班次，途中站点、车内和下车后存档重�
   const clean=value=>JSON.parse(JSON.stringify(value))
   assert.deepEqual(clean(s.player.trip),clean({...trip,seat:1,missed:0,ranks:[0],legs:[{...trip.legs[0],seat:1,missed:0,ranks:[0]}]}))
   const raw=JSON.parse(e.save(s))
-  assert.equal(raw.version,12)
+  assert.equal(raw.version,13)
   assert.throws(()=>e.load(JSON.stringify({...raw,version:10})),/不符/)
   for(const moment of [trip.wait,trip.leave,trip.off,trip.off+1]){
     wait(moment-s.now);e.real.sync(s)
@@ -359,7 +361,7 @@ test('本地玩家走到集市共用库存，在家炒菜吃饭，旧版不能�
   assert.equal(copy.player.greens,0)
   assert.throws(()=>e.command(copy,dinner))
   const data=JSON.parse(e.save(copy))
-  assert.equal(data.version,12)
+  assert.equal(data.version,13)
   const other=e.load(JSON.stringify(data)).state
   data.version=8
   assert.throws(()=>e.load(JSON.stringify(data)),/不符/)
@@ -369,4 +371,168 @@ test('本地玩家走到集市共用库存，在家炒菜吃饭，旧版不能�
   assert.equal(other.player.suppers,1)
   assert.throws(()=>e.command(other,dinner),/买/)
   assert.equal(e.load(e.save(other)).state.player.suppers,1)
+})
+
+test('十二位居民自然相识。早班观潮、咖啡店试烤、晚班巡灯都有作息、私聊和独立周作品',()=>{
+  const {api:e,wait}=worldAt('2026-12-27T00:00:00Z'),s=e.real.fresh(1)
+  e.command(s,character)
+  assert.equal(s.ids.length,12)
+  assert.equal(new Set(s.ids.map(id=>s.roster[id].name)).size,12)
+  const shifts=[['chengxi','chaoxi21','水尺'],['tangli','boli92','面包'],['wandeng','dengshou2','夜航']]
+  for(const [id,site,topic] of shifts){
+    const p=s.roster[id],a=s.actors[id]
+    assert.equal(a.messages.length,0)
+    const chat={type:'chat',id,text:topic}
+    assert.throws(()=>e.command(s,chat),/还不认识/)
+    const meet={type:'introduce',id}
+    assert.throws(()=>e.command(s,meet))
+    wait(Math.max(0,p.start-s.now))
+    e.real.sync(s)
+    e.command(s,{type:'depart',site})
+    wait(s.player.trip.until-s.now)
+    e.real.sync(s)
+    assert.equal(e.presence.locate(s,id).site,site)
+    assert.equal(a.mode,'work')
+    e.command(s,meet)
+    assert.equal(s.player.contacts[id].site,site)
+    assert.ok(a.messages.at(-1).text.includes(p.intro))
+    assert.throws(()=>e.command(s,meet),/已经认识/)
+    e.command(s,chat)
+    assert.equal(a.messages.at(-1).text,p.answer)
+    assert.equal(e.load(e.save(s,true)).state.actors[id].messages.at(-1).text,p.answer)
+    assert.ok(!e.save(s).includes(p.answer))
+  }
+  wait(14*1440)
+  e.real.sync(s)
+  for(const [id] of shifts){
+    const a=s.actors[id]
+    assert.ok(a.earned>0&&a.skill>0)
+    assert.equal(a.album.length,2)
+  }
+  assert.equal(new Set(shifts.map(([id])=>s.actors[id].album[0].title)).size,3)
+  assert.equal(e.save(e.load(e.save(s,true)).state,true),e.save(s,true))
+})
+
+test('v12 进城时才安排新邻居，不覆写旧名、地址、联系人或私聊，过滤私聊后仍只入住一次',()=>{
+  const {api:e,wait}=worldAt('2026-12-27T02:00:00Z')
+  const old=JSON.parse(e.save(e.real.fresh(1),true))
+  delete old.arrivals
+  old.version=12
+  const resident={type:'moveIn',name:'澄汐',home:'chaoxi7_306',model:'kimi',tint:0,template:'doubao',job:'gpt',bio:'老邻居'}
+  old.commands=[{...character,id:'player',time:0},{...resident,id:'guest1',time:1},
+    {type:'depart',id:'player',site:'chaoxi21',time:500},{type:'introduce',id:'shen',time:550},
+    {type:'note',id:'shen',time:551,text:'私密备忘'},{type:'chat',id:'shen',time:552,text:'私密来信',online:false}]
+  const s=e.load(JSON.stringify(old)).state
+  assert.equal(s.ids.length,10)
+  assert.equal(JSON.parse(e.save(s)).version,12)
+  const before=JSON.stringify([s.actors.shen,s.player,s.stores,s.roster.guest1]),fund=s.floor.fund
+  assert.equal(e.real.sync(s),true)
+  assert.equal(e.real.sync(s),false)
+  assert.equal(s.ids.length,13)
+  assert.equal(s.arrivals.start,600)
+  assert.equal(s.arrivals.count,6)
+  assert.equal(s.floor.fund,fund-24)
+  assert.equal(JSON.stringify([s.actors.shen,s.player,s.stores,s.roster.guest1]),before)
+  assert.equal(s.roster.guest1.home,'chaoxi7_306')
+  assert.equal(s.roster.chengxi.name,'澄汐·2')
+  assert.ok(s.roster.chengxi.intro.includes('澄汐·2'))
+  assert.equal(s.roster.chengxi.home,'chaoxi7_305')
+  assert.equal(s.actors.shen.note,'私密备忘')
+  assert.equal(e.command(s,{...resident,home:'boli88_2105',name:'小苗',model:'tangli',template:'chengxi',job:'wandeng'}),'guest2')
+  wait(32);e.real.sync(s)
+  for(const privateData of [true,false]){
+    const save=e.save(s,privateData),data=JSON.parse(save)
+    assert.equal(data.version,13)
+    assert.equal(data.arrivals.count,privateData?6:4)
+    assert.equal(save.includes('私密'),privateData)
+    const copy=e.load(save).state
+    assert.equal(copy.ids.length,14)
+    assert.equal(copy.player.contacts.shen.since,550)
+    assert.equal(copy.roster.guest2.model,'tangli')
+    assert.equal(copy.floor.fund,s.floor.fund)
+    assert.equal(e.save(copy,privateData),save)
+    for(const x of [{start:0,count:2},{start:633,count:2},{start:600,count:91},{start:450,count:-1}])
+      assert.throws(()=>e.load(JSON.stringify({...data,arrivals:x})))
+  }
+})
+
+test('居民和玩家消耗同一批晚餐。最后一份售出后，收桌也不会凭空补回库存',()=>{
+  const {api:e,wait}=worldAt('2026-12-27T11:10:00Z')
+  const s=e.real.fresh(1),site='tushu20',order={type:'dine',site,seat:3}
+  e.command(s,character)
+  e.command(s,{type:'depart',site})
+  wait(45);e.real.sync(s)
+  assert.equal(e.counter(s,site).stock,1)
+  e.command(s,order)
+  wait(20);e.real.sync(s)
+  assert.equal(e.counter(s,site).stock,0)
+  assert.equal(e.daily.menu(s,site)[3].taken,false)
+  const cash=s.player.cash
+  assert.throws(()=>e.command(s,order),/售罄/)
+  assert.equal(s.player.cash,cash)
+  assert.equal(e.counter(e.load(e.save(s)).state,site).stock,0)
+})
+
+test('试烤从实收原料预留一份，面板、库存与动作同步，售出不再出现。轮休不留料',()=>{
+  const {api:e,wait}=worldAt('2026-12-26T16:00:00Z')
+  let s=e.real.fresh(1)
+  const M=require('../World/motion'),W=require('../World/identity'),X=require('../World/supply')
+  e.command(s,character)
+  const until=at=>{wait(at-s.now);e.real.sync(s)}
+  const inspect=(id,spot,task,prop)=>{
+    const loc=e.presence.locate(s,id)
+    assert.equal(loc.spot,spot)
+    assert.equal(loc.task,task)
+    const html=M.draw(W.local(s.roster[id]),loc)
+    assert.ok(html.includes('data-task="'+task+'"')&&html.includes(prop))
+  }
+  const site='boli92',store=()=>e.counter(s,site),flour=()=>s.floor.supply.bins[site].stock[0]
+  until(411)
+  inspect('chengxi','rail','scope','bay-telescope')
+  until(425)
+  assert.match(s.actors.chengxi.shiftNote.text,/石阶第 [1-7] 级/)
+  until(480)
+  e.command(s,{type:'depart',site})
+  until(494)
+  const available=store().stock,used=s.floor.supply.used[0]
+  assert.equal(flour(),1)
+  assert.ok(available>0)
+  assert.equal(s.floor.bake.start,undefined)
+  until(495)
+  inspect('tangli','bench','knead','bay-dough')
+  assert.equal(flour(),0)
+  assert.equal(s.floor.supply.used[0],used+1)
+  assert.equal(store().supply.batch,1)
+  assert.equal(store().stock,available)
+  until(510)
+  assert.match(e.presence.locate(s,'tangli').label,/醒发/)
+  const raw=e.save(s)
+  s=e.load(raw).state
+  assert.equal(e.save(s),raw)
+  until(529)
+  inspect('tangli','bench','oven','bay-wick')
+  until(534)
+  inspect('tangli','bench','plate','bay-crate')
+  assert.equal(store().item,'热三明治')
+  until(535)
+  assert.equal(store().stock,available+1)
+  assert.equal(store().item,'辫子面包三明治')
+  const cash=s.player.cash,price=store().price
+  assert.throws(()=>e.command(s,{type:'purchase',site,expected:'热三明治/'+price}),/菜单/)
+  e.command(s,{type:'purchase',site,expected:store().item+'/'+price})
+  assert.equal(s.player.cash,cash-price)
+  assert.equal(s.player.items.at(-1).item,'辫子面包三明治')
+  assert.equal(store().item,'热三明治')
+  assert.equal(store().stock,available)
+  until(1010)
+  inspect('wandeng','lantern','light','bay-lantern')
+  until(1020)
+  assert.match(s.actors.wandeng.shiftNote.text,/防波堤/)
+  until(1440*3+810)
+  assert.ok(e.week.isOff(s,'tangli',3))
+  assert.notEqual(s.floor.bake.day,3)
+  assert.notEqual(s.actors.tangli.mode,'work')
+  assert.equal(s.stores.cafe.stock+s.stores.cafe.sold,s.stores.cafe.received)
+  assert.ok(X.valid(s.floor.supply,s.now,true))
+  assert.equal(e.save(e.load(e.save(s)).state),e.save(s))
 })
