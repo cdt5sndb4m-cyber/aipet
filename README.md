@@ -4,7 +4,23 @@
 
 你搬进了玻璃塔路 88 号的 2102 室。先给自己捏张脸，换件外套，出门看看。现实里是早上七点，镇上也刚到七点。有人去码头上班，有人在家睡懒觉。你能遇见谁，得看什么时候、走到哪条街。
 
-![海湾生活 0.7.0 Windows 试玩，模拟来宾与服务器生成的街坊和镇报](docs/screenshots/bay-town.png)
+![海湾生活 0.8.0 Windows 实机街景，玻璃塔路的夜色与栈桥](docs/screenshots/bay-harbor.png)
+
+## 海湾生活 0.8.0 · 玻璃塔路亮灯了
+
+沿着灯串走到海边，回头能看见公寓的阳台、咖啡店的杯子灯箱和通宵亮着的便利店。点「收起手账」可以把街景铺满窗口。「全镇」看九条街，「定位」回到自己身边。
+
+- **昼夜街景**　清晨、白天、黄昏和夜晚各有光色。雨天窗外会落雨，打烊的商铺拉下卷帘。钟楼和室内挂钟都显示东八区时间。
+- **进门看看**　公寓、店铺和室外去处有不同的场景。手账里的小图来自对应门牌。联机街区和合影也沿用这套街景。
+
+<details>
+<summary>查看全镇、咖啡店和窄屏截图</summary>
+
+![九条街和南岸码头](docs/screenshots/bay-overview.png)
+![走进云端咖啡](docs/screenshots/bay-coffee.png)
+<img src="docs/screenshots/bay-narrow.png" width="340" alt="Windows 窄屏布局预览">
+
+</details>
 
 ## 海湾生活 0.7.0 · 最后一位玩家下线以后
 
@@ -36,6 +52,8 @@
 
 <details>
 <summary>查看捏脸、街区、住处与周记</summary>
+
+![海湾生活 0.7.0 Windows 试玩，模拟来宾与服务器生成的街坊和镇报](docs/screenshots/bay-town.png)
 
 ![海湾生活 0.6.0 Windows 客户端，模拟来宾在钟楼合影](docs/screenshots/bay-district.png)
 

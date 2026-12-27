@@ -171,6 +171,71 @@ internal sealed class TownWindow : Form
                     await Task.Delay(3500);
                     using (var pic = File.Create("bay-desktop.png"))
                         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, pic);
+                    async Task CaptureStreet(string name)
+                    {
+                        await Task.Delay(320);
+                        using var capture = File.Create(name);
+                        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, capture);
+                    }
+                    result = await core.ExecuteScriptAsync("""
+                        (() => {
+                          if(!document.querySelector('#paintedTown')?.dataset.light ||
+                             document.querySelectorAll('.addresses [data-site]').length!==41)return false
+                          const walker=document.createElement('div')
+                          walker.className='pin resident'
+                          walker.innerHTML=BayView.sprite({id:'gpt'},'walk')
+                          document.querySelector('#pins').append(walker)
+                          const frame=getComputedStyle(walker.querySelector('.walking'))
+                          const fits=frame.backgroundSize==='600% 100%' && frame.width==='43px'
+                          walker.remove()
+                          if(!fits)return false
+                          document.querySelector('#fold').click()
+                          return document.body.classList.contains('folded')
+                        })()
+                        """);
+                    if(result!="true")throw new Exception("Street painting or focus mode failed");
+                    await Task.Delay(200);
+                    await core.ExecuteScriptAsync("document.querySelector('[data-map=focus]').click()");
+                    await CaptureStreet("bay-quay.png");
+                    await core.ExecuteScriptAsync("document.querySelector('[data-map=all]').click()");
+                    await CaptureStreet("bay-island.png");
+                    await core.ExecuteScriptAsync("document.querySelector('#fold').click()");
+                    var savedSize = ClientSize;
+                    ClientSize = new Size(400,850);
+                    await Task.Delay(200);
+                    await core.ExecuteScriptAsync("document.querySelector('[data-map=focus]').click()");
+                    await CaptureStreet("bay-phone.png");
+                    ClientSize=savedSize;
+                    await Task.Delay(180);
+                    await core.ExecuteScriptAsync("document.querySelector('[data-map=focus]').click()");
+                    foreach (var place in new [] { "boli88", "boli92", "chaoxi21" })
+                    {
+                        await core.ExecuteScriptAsync($"document.querySelector('#terrain [data-site={place}]').dispatchEvent(new MouseEvent('click',{{bubbles:true}}))");
+                        result = await core.ExecuteScriptAsync("!!document.querySelector('dialog[open] .room .backdrop')");
+                        if (result!="true") throw new Exception("Room art failed "+place);
+                        await CaptureStreet("bay-"+place+".png");
+                        await core.ExecuteScriptAsync("document.querySelector('#dialog [data-action=close]').click()");
+                    }
+                    // Render isolated palette samples. No changes to the world clock or live state.
+                    result=await core.ExecuteScriptAsync("""
+                      (() => {
+                        const sample=document.createElement('canvas')
+                        const image=document.createElement('canvas')
+                        image.width=1400;image.height=840
+                        image.id='streetFixture'
+                        image.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;background:#15253e;z-index:99'
+                        document.body.append(image)
+                        const g=image.getContext('2d')
+                        for(const [i,mins] of [390,720,1060,1230].entries()){
+                          BayScenery.paint(sample,mins,i===3)
+                          g.drawImage(sample,800,796,700,420,i%2*700,Math.floor(i/2)*420,700,420)
+                        }
+                        return image.getContext('2d').getImageData(0,0,1,1).data[3]===255
+                      })()
+                      """);
+                    if(result!="true")throw new Exception("Street palette sample failed");
+                    await CaptureStreet("bay-palette.png");
+                    await core.ExecuteScriptAsync("document.querySelector('#streetFixture').remove()");
                     if (File.Exists("bay-check-town.json"))
                     {
                         var sample = JsonSerializer.Serialize(File.ReadAllText("bay-check-town.json"));

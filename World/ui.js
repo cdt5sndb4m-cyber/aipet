@@ -43,6 +43,7 @@
     }catch(err){
       if($('sync').textContent!=='请检查设备时间')notify(err.message)
       $('sync').textContent='请检查设备时间'
+      $('sync').classList.add('alert')
     }
   }
   function act(type,opts={},id=selected) {
@@ -53,10 +54,18 @@
   }
   const street=BayStreets({state:()=>state,modal,act,choose,notice:notify,esc,
     afterTravel:render})
+  function fold(hide){
+    document.body.classList.toggle('folded',hide)
+    $('fold').textContent=hide?'打开手账':'收起手账'
+    $('fold').setAttribute('aria-expanded',String(!hide))
+  }
+  $('fold').onclick=()=>fold(!document.body.classList.contains('folded'))
   function choose(id){
     if(id&&!P.known(state,id)) throw Error('请先认识这位居民')
     if(dialog.open)dialog.close()
+    fold(false)
     selected=id;tab='life';journalDay=null
+    $('journal').scrollTop=0
     render()
     BayView.control('focus',state,id)
   }
@@ -67,6 +76,7 @@
     $('map').className='map'+(hour<6||hour>=19?' night':'')+(rain?' rain':'')
     $('time').textContent=E.real.label(state)
     $('sync').textContent='东八区 · 实时'
+    $('sync').classList.remove('alert')
     $('weather').textContent=E.weather(state)+' · '+(rain?'雨天慢行':'栖澜市')
     BayView.render(state,selected)
     $('people').innerHTML='<button data-action="outside" class="myself">我 · 出门</button>'+Object.keys(state.player.contacts).map(id=>`<button class="${state.actors[id].date?'booked':''}" aria-pressed="${id===selected}" data-person="${id}">${card(state.roster[id],'px_head')}<span>${state.roster[id].name}</span></button>`).join('')
@@ -333,7 +343,7 @@
       }
       if(street.click({...d,selected}))return
       if(d.person)choose(d.person)
-      else if(d.tab){tab=d.tab;journalDay=null;render()}
+      else if(d.tab){tab=d.tab;journalDay=null;$('journal').scrollTop=0;render()}
       else if(d.day!==undefined){journalDay=Number(d.day);render()}
       else if(d.route!==undefined){
         const route=Number(d.route)

@@ -29,7 +29,7 @@
       const desc=live.map(id=>P.known(s,id)?s.roster[id].name+' · '+s.actors[id].reason:'一位还没认识的居民').concat(crew.map(n=>n.name+' · '+C.status(n,s.now,rain()).label))
       if(s.player.room===room.key)desc.unshift('你在这里')
       const greet=!there?'':live.filter(id=>!P.known(s,id)).map(id=>`<button data-meet="${id}" class="primary">向${s.actors[id].mode==='work'?'值班的':'身旁的'}居民打招呼</button>`).join('')
-      return `<div class="room ${b.kind}"><div class="window ${s.now%1440<360||s.now%1440>1140?'dark':''}"></div><div class="rack"></div><div class="desk"></div><div class="present">${present}</div></div>
+      return `<div class="room ${b.kind}">${BayRoomArt(b,s.now%1440,rain(),b.kind==='shop'?E.counter(s,b.id).stock:null)}<div class="present">${present}</div></div>
         <small>${desc.join('　')||'这里看起来很安静。'}</small>${greet}`
     }
     function task(p){

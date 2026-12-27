@@ -15,10 +15,11 @@
   function dashboard(s){
     const p=s.player,known=Object.keys(p.contacts)
     const going=p.trip||p.busy
+    const thumb=site=>'<img alt="" src="'+BayScenery.print(C.sites[site],s.now%1440,true)+'">'
     const spot=(ref,title,sub)=>{
       const b=C.sites[ref]
       const time=going?'':p.site===ref?'就在这里':P.plan(s,ref).minutes+' 分钟'
-      return `<button class="entry-row" data-site="${ref}"><span><b>${title}</b><small>${b.address} · ${sub}</small></span><i>${time} ›</i></button>`
+      return `<button class="entry-row" data-site="${ref}">${thumb(ref)}<span><b>${title}</b><small>${b.address} · ${sub}</small></span><i>${time} ›</i></button>`
     }
     const publicSites=[...new Set(s.ids.map(id=>s.actors[id]).filter(a=>a.place!=='home'&&!a.travel&&
       ['work','practice','eat','rest'].includes(a.mode)&&E.open(a.place,s.now)).map(a=>C.venues[a.place]))]
@@ -32,9 +33,9 @@
       <h2>${p.name}</h2><button data-action="rename">${p.look?'调整形象':'创建角色'}</button></div>${p.look?'<div class="portrait-mini">'+BayFaces.draw(p)+'</div>':skyline}</section>
       <div class="where"><strong>${P.describe(s)}</strong><small>${p.cash} 金币　·　认识了 ${known.length} 位居民</small>
       ${going?'<small>还需 '+(going.until-s.now)+' 分钟 · 离线期间继续</small>':''}</div>
-      <section class="outings"><h3>出门逛逛</h3><small>点门牌规划路线。到现场后，试着和有空的人打个招呼。</small>
+      <section class="outings"><h3>出门逛逛</h3><small>点选目的地查看步行路线。</small>
       ${nearby||spot('zhonglou1','老城钟楼','到广场散步')}
-      ${job}<button class="entry-row" data-room="${home.key}"><span><b>海湾公寓 · 我家</b><small>${C.sites[home.site].address} · ${home.door} 室，换房号拜访邻居</small></span><i>›</i></button>
+      ${job}<button class="entry-row" data-room="${home.key}">${thumb(home.site)}<span><b>海湾公寓 · 我家</b><small>${C.sites[home.site].address} · ${home.door} 室，换房号拜访邻居</small></span><i>›</i></button>
       </section>
       <button class="story-link" data-action="sketchbook"><span>我的街景手账 · ${p.pages.length} / 9<small>每幅 ${E.sketches.minutes(s)} 分钟 · 攒够三张给潮汐书屋投稿</small></span><b>翻开 ›</b></button>
       <section class="outings"><h3>通讯录</h3>${known.map(id=>{

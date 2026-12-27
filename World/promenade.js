@@ -9,23 +9,18 @@
   }
   function photo(e,clock){
     if(!D.valid(e.site)||!Array.isArray(e.sitters)||e.sitters.length!==2)return ''
-    const building=$('terrain').querySelector('[data-site="'+e.site+'"]').innerHTML
-    const hour=Math.floor((e.at+8*3600000)/3600000)%24
-    const night=hour<6||hour>=19,evening=hour>=17
-    const sky=night?'#344f71':evening?'#f9bd8b':'#a0dadd'
-    const view=`<svg class="photo-scene" viewBox="0 0 460 240" aria-hidden="true">
-      <rect width="460" height="240" fill="${sky}"/>
-      <circle cx="90" cy="55" r="26" fill="#ffe7a2"/>
-      <path d="M0 165Q130 88 230 140T460 100V240H0Z" fill="${night?'#275259':'#699a74'}"/>
-      <path d="M0 172H460V240H0Z" fill="#c8bba2"/><path d="M0 185H460V240H0Z" fill="#798788"/>
-      <path d="M0 218H460" stroke="#ffeaac" stroke-width="5" stroke-dasharray="33 14"/>
-      <g transform="translate(321 166) scale(${['zhonglou1','dengshou2'].includes(e.site)?.71:1})">${building}</g>
-    </svg>`
+    clock(e.at)
+    const time=Math.floor(e.at/60000+480)%1440
+    const view='<img class="photo-scene" alt="" src="'+BayScenery.print(C.sites[e.site],time)+'">'
     return `<figure class="souvenir"><div>${view}<div class="sitters">${e.sitters.map(face).join('')}</div></div>
       <figcaption>${C.sites[e.site].address} · ${clock(e.at)}<br>${e.sitters.map(m=>m.name).join(' & ')} · ${C.sites[e.site].title}</figcaption></figure>`
   }
   function mount(send,clock,esc){
-    const map=$('districtMap'),svg=$('terrain').firstElementChild.cloneNode(true)
+    const map=$('districtMap'),svg=$('terrain').querySelector('.addresses').cloneNode(true)
+    const base=document.createElement('canvas'),crop=document.createElement('canvas')
+    crop.width=1140;crop.height=593
+    map.append(crop)
+    svg.setAttribute('preserveAspectRatio','none')
     const select=$('destination')
     let all=false,last=null,focusId=null,here=null
     for(const g of svg.querySelectorAll('[data-site]')){
@@ -78,6 +73,10 @@
       const x=clamp(p.x-475,0,C.width-950),y=clamp(p.y-297,0,C.height-494)
       svg.setAttribute('viewBox',all?`0 0 ${C.width} ${C.height}`:`${x} ${y} 950 494`)
       $('districtView').textContent=all?'回到身边':'查看全镇'
+      BayScenery.clock(svg,Math.floor(r.now/60000+480)%1440)
+      BayScenery.paint(base,Math.floor(r.now/60000+480)%1440,false)
+      BayScenery.view(crop,base,...(all?[0,0,C.width,C.height]:[x,y,950,494]))
+      map.classList.toggle('far',all)
       const route=path?.points.map(q=>q.x+','+q.y).join(' ')
       let ink=route?`<polyline points="${route}" stroke="#fef6c4" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
         <polyline points="${route}" stroke="#d46334" stroke-width="6" stroke-dasharray="10 12" fill="none"/>`:''

@@ -58,6 +58,7 @@
     function interact(e){
       const b=e.target.closest('button')
       if(!b)return
+      e.stopPropagation()
       const {stopAt,npc,trade,showShops}=b.dataset
       if(stopAt)route(stopAt)
       if(npc){choose('street');send({action:'greet',npc})}
