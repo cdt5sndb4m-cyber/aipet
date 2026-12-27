@@ -210,9 +210,11 @@
         }
         a.dining={id:a.id,site,seat,sat:s.now}
       }
-      const ok=buy(s,a,a.id)
+      const before=a.ate,ok=buy(s,a,a.id)
       if(!ok)delete a.dining
-      set(a,ok?'eat':'empty',a.place,s.now+(ok?activityMinutes.meal:5),ok?'在吃'+places[a.place].item:'没买到，准备回家')
+      else if(a.dining)api.daily.book(s,a.dining,s.now+activityMinutes.meal)
+      if(a.dining?.served)a.ate=before
+      set(a,ok?'eat':'empty',a.place,s.now+(ok?activityMinutes.meal:5),a.dining?.served?'正在等餐':ok?'在吃'+places[a.place].item:'没买到，准备回家')
       a.missedFood=!ok
       if (!ok) log(s,'empty',[a.id],p.name+'没买到'+places[a.place].item+'，打算回家做饭')
       encounter(s,a)

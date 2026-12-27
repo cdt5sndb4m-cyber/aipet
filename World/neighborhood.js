@@ -16,6 +16,7 @@
     const action=BayMotion.pose({mode,site,...st},p.id)
     if(action.action==='walk'||action.action==='eat')mode=action.action
     if(action.action==='talk')action.left=left
+    if(action.task==='wait')mode='idle'
     const name=p.model||p.id
     const pose=mode==='sleep'?'_sleep':mode==='eat'?'_eat':''
     const img=p.picture?'<img alt="" src="'+p.picture+'">':mode==='walk'&&frameWidths[name]?`<span class="walking" style="--frame:${Math.round(frameWidths[name]*65/224)}px;background-image:url('${name}_px_walk.png')"></span>`:

@@ -31,8 +31,8 @@
           art:p=>V.sprite(s.roster[id],p.mode,p.left??(st.partner?id>st.partner:!!s.player.busy),b.id,p)})
       }
       const stock=b.kind==='shop'?E.counter(s,b.id).stock:null
-      const scene=BayVenue.render(b,s.now%1440,rain(),stock,cast,Date.now())
-      const desc=live.map(id=>P.known(s,id)?s.roster[id].name+' · '+s.actors[id].reason:'一位还没认识的居民').concat(crew.map(n=>n.name+' · '+E.daily.status(s,n).label))
+      const scene=BayVenue.render(b,s.now%1440,rain(),stock,cast,Date.now(),true,BayFixtures.dirty(s.floor?.orders||[],b.id,s.now))
+      const desc=live.map(id=>P.known(s,id)?s.roster[id].name+' · '+(E.daily.actor(s,s.actors[id]).label||s.actors[id].reason):'一位还没认识的居民').concat(crew.map(n=>n.name+' · '+E.daily.status(s,n).label))
       if(s.player.room===room.key)desc.unshift('你在这里')
       const greet=!there?'':live.filter(id=>!P.known(s,id)).map(id=>`<button data-meet="${id}" class="primary">向${s.actors[id].mode==='work'?'值班的':'身旁的'}居民打招呼</button>`).join('')
       return `<div class="room ${b.kind}">${scene}</div>
@@ -60,11 +60,20 @@
       const person=C.occupied(s,room.key)
       const list=b.rooms.map(r=>`<option value="${r.key}" ${r.key===room.key?'selected':''}>${C.roomLabel(r)} · ${roomName(r)}</option>`).join('')
       const jobEnd=s.floor?.jobs[ref]?.[0]?.end
+      const seats=E.daily.menu(s,ref)
+      const meal=busy?.kind==='dine'&&busy.site===ref?
+        `<button data-job="stand" data-ref="${ref}">提前离座 · 不退餐费</button>`:
+        !minutes&&offer?.staff&&seats.length?`<strong>堂食 · 选座后用餐 18 分钟</strong>
+          <div class="meal-grid">${seats.map(({seat,dirty,taken,served})=>{
+            const hint=dirty?'待收桌':taken?'有人':!offer.stock?'售罄':!served?'暂忙':E.clock(served)+' 上菜'
+            return `<button data-dine="${seat}" data-ref="${ref}" ${!served||!offer.stock||s.player.cash<offer.price?'disabled':''}
+              ${dirty?'data-dirty':''}>${seat<2?'一':'二'}桌 · ${seat%2?'右':'左'}<small>${hint}</small></button>`
+          }).join('')}</div>`:''
       const checkout=offer?`<div class="prom"><div class="detail"><strong>${offer.item} · ${offer.price} 金币</strong><span>余 ${offer.stock} 份</span></div>
         ${jobEnd?`<small>${E.clock(jobEnd)} 预计上架 · 在途货物暂不出售</small>`:''}
         ${offer.staff?`<button data-npc="${offer.staff.id}">${offer.staff.name} 当班 · 查看班次</button>`:'<small>已打烊，下个班次再来吧。</small>'}
         <small>累计营业额 ${offer.sales} · 你的零钱 ${s.player.cash}</small>
-        ${!minutes&&offer.staff&&offer.stock?`<button data-buy="${ref}" class="primary">买一份</button>`:''}</div>`:''
+        ${!minutes&&offer.staff&&offer.stock?`<button data-buy="${ref}" class="primary">${seats.length?'外带一份':'买一份'}</button>`:''}${meal}</div>`:''
       const job=s.player.errand
       const canAccept=offer?.staff && b.place && offer.stock<=2 && !job && s.player.lastDelivery!==E.day(s.now)
       const action=canAccept?['acceptJob','接下补货委托 · 5 金币']:
@@ -207,6 +216,10 @@
       else if(d.vacant)newcomer(d.vacant)
       else if(d.job){
         const line=act(d.job,{site:d.ref})
+        afterTravel();visit(d.ref,null,line)
+      }
+      else if(d.dine!==undefined){
+        const line=act('dine',{site:d.ref,seat:Number(d.dine)})
         afterTravel();visit(d.ref,null,line)
       }
       else if(d.buy){

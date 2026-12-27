@@ -2,7 +2,7 @@ using Microsoft.Web.WebView2.Core;
 
 namespace BayTown;
 
-// The staged batch and clock belong to an isolated, unsaved engine. Never touch the player's timeline.
+// The staged meal and clock belong to an isolated, unsaved engine. Never touch the player's timeline.
 internal static class MotionCheck
 {
     internal static async Task Capture(CoreWebView2 core)
@@ -20,15 +20,26 @@ internal static class MotionCheck
               E.daily.setup(s)
               const meal=Object.values(s.floor.plans).find(p=>p.site===site&&p.friend)
               if(!meal)return 'missing table'
-              const begin=meal.arrive-1
+              const begin=meal.arrive+3
               E.advance(s,begin)
-              const job=E.daily.receive(s,site,2)
+              Object.assign(s.player,{site,room:C.sites[site].rooms[0].key,look:{...BayFaces.defaults,hair:3,extra:1,skin:1},coat:1})
               const initial=s.stores.canteen.stock
+              const panel=document.createElement('div')
+              panel.hidden=true
+              document.body.prepend(panel)
+              const ui=BayStreets({state:()=>s,act:(type,data)=>E.command(s,{type,...data}),
+                modal:(_,body)=>{panel.innerHTML=body},afterTravel:()=>{},esc:String})
+              ui.click({site})
+              const lastSeat=panel.querySelector('[data-dine="3"]')
+              if(!lastSeat||lastSeat.disabled||!panel.querySelector('[data-dine="0"]:disabled'))return 'seat menu'
+              ui.click(lastSeat.dataset)
+              if(!panel.querySelector('[data-job="stand"]')||s.player.busy?.seat!==3)return 'dinner order'
+              panel.remove()
               const room=sample.querySelector('.room')
               const takes=[
-                [0,8,'许姨走向灶台'],[1,9,'范叔进门找座位'],[3,9,'若南坐到范叔对面'],
-                [5,13,'两人吃饭，许姨备餐'],[7,14,'成品装箱，搬到右侧货架'],
-                [8,10,'正在上架，暂不可售'],[9,9,'上架完成，可以购买'],[21,18,'饭后聊一会儿']
+                [0,16,'点了番茄面，绕到二桌右座'],[1,16,'许姨从柜台端餐过来'],[2,10,'面到了，趁热吃'],
+                [7,9,'两桌各吃各的'],[16,8,'隔桌的老朋友聊起了天'],[18,10,'我吃完了，留下空碗'],
+                [19,9,'许姨过来收碗、擦桌'],[20,8,'空碗送回柜台，座位重新开放'],[21,4,'二桌已经收拾好']
               ]
               window.sampleMotion=i=>{
                 try{
@@ -38,15 +49,21 @@ internal static class MotionCheck
                   const crew=C.staff.map(p=>({...p,...E.presence.locate(s,p.id)})).filter(p=>p.site===site)
                   const stock=s.stores.canteen.stock
                   const cast=crew.map(p=>({state:p,name:p.name,link:'data-npc="'+p.id+'"',art:q=>V.citizen(p,q)}))
-                  room.innerHTML=BayVenue.render(C.sites[site],s.now%1440,false,stock,cast,frame*60000/n)
+                  if(s.player.busy)cast.push({state:E.presence.locate(s),name:'我',art:q=>V.walker({...s.player,id:'player'},q)})
+                  const dirty=BayFixtures.dirty(s.floor.orders,site,s.now)
+                  room.innerHTML=BayVenue.render(C.sites[site],s.now%1440,false,stock,cast,frame*60000/n,true,dirty)
                   sample.querySelector('#testTime').textContent=E.clock(s.now)
                   sample.querySelector('#testStep').textContent=title
-                  sample.querySelector('#testGoods').textContent='货架余量　'+stock+' 份'
-                  if(stock!==initial+(s.now>=job.end?2:0)||Number(room.querySelector('[data-units]').dataset.units)!==stock)return 'inventory'
-                  if(minute===5&&(!room.querySelector('[data-spot=stove] [data-task=cook]')||!room.querySelector('.burner')))return 'stove'
-                  if(minute===7&&!room.querySelector('[data-spot=shelf] [data-task=carry]'))return 'carry'
-                  if(minute===21&&room.querySelectorAll('.diner [data-task=chat]').length!==2)return 'conversation'
-                  if(minute>3&&room.querySelectorAll('.tenant.diner').length!==2)return 'chairs'
+                  sample.querySelector('#testGoods').textContent='二桌右座　'+(dirty.includes(3)?'待收桌':minute>=20?'空闲':minute<2?'等餐':'用餐中')
+                  if(stock!==initial-1||Number(room.querySelector('[data-units]').dataset.units)!==stock)return 'inventory'
+                  const has=selector=>!!room.querySelector(selector)
+                  if(minute===0&&(!has('[data-spot=seat3].crossing')||!room.getAnimations({subtree:true}).some(a=>a.animationName?.startsWith('bay-route-'))))return 'path'
+                  if(minute===1&&(!has('[data-spot=tray3] [data-task=serveDish]')||!has('[data-spot=seat3] [data-task=wait]')))return 'serving'
+                  if(minute===2&&!has('[data-spot=seat3] [data-task=dine]'))return 'food'
+                  if(minute===16&&room.querySelectorAll('.diner [data-task=chat]').length!==2)return 'conversation'
+                  if(has('[data-dirty="3"]')!==(minute===18||minute===19))return 'dish'
+                  if(minute===19&&!has('[data-task=wipe]'))return 'wipe'
+                  if(minute===20&&(!has('[data-task=clear]')||E.daily.menu(s,site)[3].taken))return 'clear'
                   for(const el of room.querySelectorAll('[data-motion]')){
                     el.style.setProperty('--beat','-'+(i*100+(el.closest('[data-spot=seat1]')?1800:0))+'ms')
                   }
@@ -68,7 +85,7 @@ internal static class MotionCheck
             result=await core.ExecuteScriptAsync($"sampleMotion({i})");
             if(result!="\"ok\"")throw new Exception($"Room check failed {i}: {result}");
             await Task.Delay(i==0?200:45);
-            using var capture=File.Create($"bay-table-{i:00}.png");
+            using var capture=File.Create($"bay-service-{i:00}.png");
             await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,capture);
         }
         await core.ExecuteScriptAsync("document.querySelector('#motionFixture').remove();delete window.sampleMotion;document.documentElement.style.overflow=''");

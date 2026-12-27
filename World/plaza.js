@@ -46,7 +46,7 @@
       c.round=r.round
       const mine=r.waiting?.id===r.self
       $('round').textContent=mine?'已出拳，等待对手 · '+clock(r.waiting.until)+' 截止':r.waiting?'有人发起猜拳，选一手应战':'猜拳 · 选一手发起新的一局'
-      for(const b of document.querySelectorAll('[data-hand]'))b.disabled=mine
+      for(const b of document.querySelectorAll('[data-hand]'))b.disabled=mine||r.members.find(m=>m.id===r.self)?.seat!=null
       $('roomHint').textContent=''
     }
     async function update(c,data){

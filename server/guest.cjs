@@ -4,9 +4,19 @@ const {randomInt}=require('node:crypto')
 const {defaults}=require('../World/faces.js')
 const {sites}=require('../World/city.js')
 
-function decide({self,now,round,waiting,pose,events,members},since){
+function decide({self,now,round,waiting,pose,events,members,town},since){
   const me=members.find(m=>m.id===self)
   if(!me||me.trip)return null
+  if(me.seat!=null){
+    const peer=members.find(m=>m.role==='player'&&m.site===me.site&&m.seat===(me.seat^1))
+    if(peer&&events.some(e=>e.kind==='say'&&e.by===peer.id&&e.seq>since&&/好吃|吃饭|你好|便当/.test(e.text)))
+      return {action:'say',text:peer.name+'，我带了便当。你常来'+sites[me.site].title+'吃饭吗？'}
+    return null
+  }
+  const shop=town?.shops?.find(b=>b.site===me.site)
+  const meal=members.find(m=>m.role==='player'&&m.site===me.site&&m.invite&&m.until>now+2*60000&&
+    Number.isInteger(m.seat)&&shop?.tables?.[m.seat^1]==='free'&&shop.clerk)
+  if(meal)return {action:'dine',seat:meal.seat^1,packed:true,with:meal.id}
   const host=members.find(m=>m.role==='player'&&m.trip?.from===me.site&&m.trip?.inviteUntil>now)
   if(host)return {action:'follow',leader:host.id}
   if(pose&&pose.id!==self&&members.some(m=>m.id===pose.id&&m.role==='player'))
@@ -61,7 +71,9 @@ async function visitor({endpoint,code,name='小林',policy=decide,signal}){
         if(district===1&&choice?.action==='walk')await post({action:'walk',to:choice.to,invite:choice.invite===true})
         if(district===1&&choice?.action==='follow')await post({action:'follow',leader:choice.leader})
         if(town&&choice?.action==='greet')await post({action:'greet',npc:choice.npc})
-        if(town&&['load','deliver','buy'].includes(choice?.action))await post({action:choice.action})
+        if(town&&choice?.action==='dine')await post({action:'dine',seat:choice.seat,packed:choice.packed===true,
+          invite:choice.invite===true,with:choice.with})
+        if(town&&['load','deliver','buy','stand'].includes(choice?.action))await post({action:choice.action})
         if(district===1&&choice?.action==='pose')await post({action:'pose',ticket:choice.ticket})
       }catch(e){
         if(e.message!=='房间返回 409')throw e

@@ -1,9 +1,58 @@
 // 室内坐标与 room-art 的 480 × 256 场景对齐。位置来自世界分配的工位和餐椅。
 (function(root){
   'use strict'
-  const F=BayFixtures
+  const F=typeof module==='object'?require('./fixtures'):BayFixtures
   const marks={till:[212,149],dock:[111,141],brew:[127,141],stove:[116,133],
-    shelf:[332,142],entry:[240,231],seat0:[62,222],seat1:[151,222],seat2:[329,222],seat3:[418,222]}
+    shelf:[332,142],entry:[240,231],seat0:[62,222],seat1:[151,222],seat2:[329,222],seat3:[418,222],
+    tray0:[98,214],tray1:[115,214],tray2:[365,214],tray3:[382,214]}
+  // 以脚底为锚点。柜台背面是操作区，椅背到柜台之间留过道，桌脚挡住前方。
+  function floor(shop,seated,second){
+    const blocks=[]
+    if(shop||seated)blocks.push([23,151,250,167])
+    if(shop)blocks.push([293,151,458,167])
+    if(seated)for(const x of second?[106,373]:[106]){
+      blocks.push([x-91,223,x+91,240])
+      for(const dx of [-44,45])blocks.push([x+dx-31,184,x+dx+31,224])
+    }
+    return blocks
+  }
+  // 线段在矩形内部有非零长度的交集才算撞上。允许沿已预留人物宽度的边界走。
+  function clear(a,b,blocks){
+    return !blocks.some(rect=>{
+      let low=0,high=1
+      for(let axis=0;axis<2;axis++){
+        const d=b[axis]-a[axis],lo=rect[axis]-a[axis],hi=rect[axis+2]-a[axis]
+        if(!d){if(lo>=0||hi<=0)return false;continue}
+        low=Math.max(low,Math.min(lo/d,hi/d))
+        high=Math.min(high,Math.max(lo/d,hi/d))
+      }
+      return high>low
+    })
+  }
+  const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
+  function path(from,to,blocks){
+    // 从椅背一侧拉开指定座椅，最后一段才入座。其余椅子始终是障碍物。
+    const start=marks[from],end=marks[to],chair=to.startsWith('seat')
+    const goal=chair?[end[0],181]:end
+    const points=[start,goal,...blocks.flatMap(([x,y,r,b])=>[[x,y],[r,y],[r,b],[x,b]])]
+    const best=points.map(()=>Infinity),prev=[],seen=new Set()
+    best[0]=0
+    while(true){
+      let k=-1
+      for(let i=0;i<points.length;i++)if(!seen.has(i)&&best[i]<(best[k]??Infinity))k=i
+      if(k<0)return []
+      if(k===1)break
+      seen.add(k)
+      for(let j=0;j<points.length;j++){
+        if(seen.has(j))continue
+        const d=best[k]+distance(points[k],points[j])
+        if(d<best[j]&&clear(points[k],points[j],blocks)){best[j]=d;prev[j]=k}
+      }
+    }
+    const line=chair?[end]:[]
+    for(let k=1;k!=null;k=prev[k])line.unshift(points[k])
+    return line
+  }
   const box=(x,y,w,h,c,r=1)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`
   const oval=(x,y,w,h,c)=>`<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${h}" fill="${c}"/>`
   const svg=(name,body)=>`<svg class="furniture ${name}" viewBox="0 0 480 256" aria-hidden="true">${body}</svg>`
@@ -61,12 +110,13 @@
       oval(x-5,183,6,4,'#89b655')+oval(x+4,182,5,6,'#568c58')+oval(x,179,4,4,'#ffbd52')
   }
   // 只有固定坐标表内的工位可进入 DOM。来宾和未分配工位的人保持可横向浏览。
-  function render(b,t,rain,stock,cast,ms,local=true){
+  function render(b,t,rain,stock,cast,ms,local=true,dirty=[]){
     const home=b.kind==='home'||b.kind==='neighbor',shop=b.kind==='shop'
     const seated=F.food.includes(b.id)||home
     const kitchen=home?'stove':F.takes(b.id)
     const age=Number.isFinite(ms)?Math.floor(ms%60000):0
-    let back='',front='',actors='',visitors=''
+    const blocks=floor(shop,seated,F.tables(b.id)>1)
+    let back='',front='',actors='',visitors='',css=''
     if(shop||seated){
       back=equipment(kitchen,cast.some(p=>p.state.task==='cook'))
       if(shop)back+=shelf(stock||0)
@@ -74,6 +124,14 @@
     if(seated){
       for(let i=0;i<F.tables(b.id)*2;i++)back+=chair(marks['seat'+i][0],i)
       front=table(106,false)+(F.tables(b.id)>1?table(373,true):'')
+      for(let i=0;i<F.tables(b.id)*2;i++){
+        const x=marks['seat'+i][0]
+        if(dirty.includes(i)){
+          front+=`<g data-dirty="${i}">`+oval(x,202,21,4,'#673a36')+
+            oval(x,199,18,4,cream)+box(x-12,190,24,10,slate,5)+oval(x,190,13,4,cream)+
+            oval(x,190,10,2,'#b59675')+oval(x+21,200,2,2,wood)+oval(x+25,204,2,1,wood)+'</g>'
+        }
+      }
     }
     for(const {state,link,art,name} of cast){
       const {spot,from}=state
@@ -85,15 +143,29 @@
         continue
       }
       const [x,y]=marks[spot],walking=typeof from==='string'&&Object.hasOwn(marks,from)
-      const [u,v]=walking?marks[from]:marks[spot]
+      const [u]=walking?marks[from]:marks[spot]
       const chair=spot.startsWith('seat')
       const left=walking?u>x:chair?spot==='seat1'||spot==='seat3':spot==='stove'||spot==='brew'
-      const style=`--x:${x/4.8}%;--y:${y/2.56}%;--u:${u/4.8}%;--v:${v/2.56}%;--age:-${age}ms`
-      actors+=draw(`class="tenant ${chair?'diner':'staffer'} ${walking?'crossing':''}" data-spot="${spot}" style="${style}"`,{...state,left,indoors:true})
+      let style=`--x:${x/4.8}%;--y:${y/2.56}%;--age:-${age}ms`
+      if(walking){
+        const line=path(from,spot,blocks)
+        const length=[0]
+        for(let i=1;i<line.length;i++)length.push(length[i-1]+distance(line[i-1],line[i]))
+        if(length.at(-1)>0){
+          const key=`bay-route-${shop?1:0}-${seated?F.tables(b.id):0}-${from}-${spot}`
+          style+=';--route:'+key
+          css+='@keyframes '+key+'{'+line.map(([x,y],i)=>
+            `${100*length[i]/length.at(-1)}%{left:${x/4.8}%;top:${y/2.56}%;z-index:${y<=151?1:3}}`).join('')+'}'
+        }
+      }
+      const serving=spot.startsWith('tray')||walking&&from.startsWith('tray')
+      actors+=draw(`class="tenant ${chair?'diner':'staffer'} ${walking?'crossing':''} ${serving?'server':''}" data-spot="${spot}" style="${style}"`,{...state,left:!walking&&serving?spot==='tray0'||spot==='tray2':left,indoors:true})
     }
     const counter=shop||seated?svg('worktop',worktop(kitchen,shop)):''
-    return BayRoomArt(b,t,rain,stock,local)+svg('behind',back)+actors+counter+svg('infront',front)+
+    return (css?'<style>'+css+'</style>':'')+BayRoomArt(b,t,rain,stock,local)+svg('behind',back)+actors+counter+svg('infront',front)+
       `<div class="present ${home?'living':seated?'aisle':''}">${visitors}</div>`
   }
-  root.BayVenue={render,marks}
+  const api={render,marks,floor,path,clear}
+  if(typeof module==='object')module.exports=api
+  else root.BayVenue=api
 })(globalThis)

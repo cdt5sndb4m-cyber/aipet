@@ -5,7 +5,7 @@
   const faces=node?require('./faces.js'):root.BayFaces
   const kitchen=['tushu20','chaoxi3','zhonglou17','beike26','xingang55']
   const actions={serve:'idle',wait:'idle',write:'write',approach:'walk',cook:'pan',pour:'pour',fetch:'lift',carry:'walk',place:'lift',
-    dine:'eat',chat:'talk',serveDish:'walk'}
+    dine:'eat',chat:'talk',serveDish:'walk',clear:'walk',wipe:'wipe'}
   function pose({mode,site,point,partner,trip,task,left,spot,indoors},id=''){
     if(typeof task==='string'&&Object.hasOwn(actions,task))
       return {action:actions[task],id,task,spot,indoors,left:typeof left==='boolean'?left:!!partner&&id>partner}
@@ -71,6 +71,17 @@
     const arm=d=>line(d,coat,12)
     const steam=group('bay-steam',line('M44 76q-5-4 0-9t0-8M54 76q-4-5 1-9','#fffce6',2.8))
     const rim='#fff6d9',shadow='#254562',gold='#ffc359'
+    if(action==='tray'||action==='clear'){
+      const full=action==='tray'
+      const bowl=path('M28 78H72Q68 99 50 98Q32 99 28 78',shadow)+
+        path('M31 80H69Q62 102 39 92Z',rim)+dot(50,78,22,rim,5)+dot(50,78,18,full?'#df8d3c':'#937953',3)+
+        (full?steam+dot(48,76,13,'#ffeec0',5)+dot(50,75,6,gold,4)+dot(39,76,5,'#559963',3):'')
+      return arm('M31 76L19 96M69 76L81 96')+bowl+box(12,94,76,6,'#7f3b2a',3)+
+        box(10,93,80,3,gold)+hand(21,97)+hand(79,97)
+    }
+    if(action==='wipe')return arm('M35 76L23 92M65 76L77 88')+hand(24,92)+
+      group('bay-scrub',group('bay-cloth',line('M57 81L79 88',coat,13)+
+        box(59,89,45,11,'#277174',4)+box(63,88,39,5,'#8bdacd',3)+hand(81,85)))
     if(action==='eat'){
       const bowl=path('M27 82H69Q68 102 48 101Q29 100 27 82',shadow)+
         path('M29 83H67Q64 99 48 98Q33 97 29 83',rim)+line('M34 92Q48 98 62 92','#38a7a1',3)+
@@ -123,7 +134,7 @@
     const seat=action==='eat'&&!p.spot?path('M22 94H78V118H72V101H28V118H22Z','#703632')+box(20,94,60,6,'#d08046'):''
     const mouth=['eat','talk'].includes(action)?group('bay-mouth',dot(50,58,5,ink,4)+dot(50,60,3,'#f37870',1.8)):''
     const eyes=group('bay-head',head+mouth)
-    const prop=p.task==='carry'?'lift':p.task==='serveDish'?'eat':action
+    const prop=p.task==='carry'?'lift':p.task==='serveDish'?'tray':p.task==='clear'?'clear':action
     const body=group('bay-body',group('bay-head',hairBack)+torso+eyes+tools(prop,art,p.indoors))
     const feet=leg(40,-1,'bay-leg-a')+leg(60,1,'bay-leg-b')
     return `<g data-motion="${action}" data-task="${p.task||''}" style="${phase(p)}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${seat+feet+body}</g></g>`

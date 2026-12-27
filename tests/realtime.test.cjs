@@ -56,7 +56,7 @@ test('新建角色五官和外套跨端还原，拒绝未来档、非法形象�
     assert.throws(()=>F.validate({...character.look,[k]:'0'}))
   }
   const v=JSON.parse(E.save(s))
-  assert.equal(v.version,6)
+  assert.equal(v.version,7)
   for(const x of [{timeline:null},{wallTime:0},{timeline:{...v.timeline,count:2}},{timeline:{...v.timeline,epochDay:-1}}])
     assert.throws(()=>E.load(JSON.stringify({...v,...x})))
   const ahead=worldAt('2037-06-05T12:15:00Z').api
@@ -122,4 +122,61 @@ test('公共场所本地居民能独立交流猜拳，只有参与方记得结�
     for(const id of s.ids)if(!g.who.includes(id))assert.ok(!s.actors[id].memory.some(x=>x.id===g.id))
   }
   assert.deepEqual(e.load(e.save(s)).state,s)
+})
+
+test('本地玩家走到食堂选座，餐费与库存只结一次，等餐时跨端读档接着送餐，收桌后才开放',()=>{
+  const {api:e,wait}=worldAt('2026-12-27T11:10:00Z')
+  const s=e.real.fresh(1),site='tushu20'
+  e.command(s,character)
+  assert.throws(()=>e.command(s,{type:'dine',site,seat:3}),/先走到/)
+  e.command(s,{type:'depart',site})
+  wait(44);e.real.sync(s)
+  const initial=e.counter(s,site),cash=s.player.cash
+  for(const seat of [0,1,'2',-1,5])assert.throws(()=>e.command(s,{type:'dine',site,seat}))
+  assert.equal(s.player.cash,cash)
+  e.command(s,{type:'dine',site,seat:3})
+  assert.equal(s.player.cash,cash-initial.price)
+  assert.equal(e.counter(s,site).stock,initial.stock-1)
+  assert.equal(s.player.items.length,0)
+  assert.throws(()=>e.command(s,{type:'depart',site:'boli66'}))
+  assert.throws(()=>e.command(s,{type:'dine',site,seat:2}))
+  wait(1);e.real.sync(s)
+  assert.equal(e.presence.locate(s).task,'wait')
+  const saved=e.save(s),copy=e.load(saved).state
+  assert.equal(e.save(copy),saved)
+  assert.equal(e.presence.locate(copy,'npc6').task,'serveDish')
+  wait(1);e.real.sync(copy)
+  assert.equal(e.presence.locate(copy).task,'dine')
+  wait(16);e.real.sync(copy)
+  assert.equal(copy.player.busy,null)
+  assert.equal(e.daily.menu(copy,site)[3].dirty,true)
+  assert.throws(()=>e.command(copy,{type:'dine',site,seat:3}),/收拾/)
+  wait(1);e.real.sync(copy)
+  assert.equal(e.presence.locate(copy,'npc6').task,'wipe')
+  wait(1);e.real.sync(copy)
+  assert.equal(e.daily.menu(copy,site)[3].taken,false)
+  assert.equal(e.presence.locate(copy,'npc6').task,'clear')
+  e.command(copy,{type:'dine',site,seat:3})
+  e.command(copy,{type:'stand',site})
+  assert.equal(copy.player.busy,null)
+  assert.equal(e.daily.menu(copy,site)[3].dirty,true)
+  assert.equal(e.save(e.load(e.save(copy)).state),e.save(copy))
+})
+test('v6 先按旧规则重算到最后一条指令，再启用堂食，v7 不接受倒退边界',()=>{
+  const {api:e,wait}=worldAt('2026-12-27T11:10:00Z')
+  const s=e.real.fresh(7)
+  e.command(s,character)
+  e.command(s,{type:'depart',site:'boli66'})
+  wait(34);e.real.sync(s)
+  const old={...JSON.parse(e.save(s)),version:6}
+  delete old.service
+  const converted=e.load(JSON.stringify(old)).state
+  assert.equal(converted.floor.service.start,converted.now)
+  assert.equal(converted.floor.service.count,2)
+  assert.equal(converted.floor.orders.length,0)
+  e.command(converted,{type:'purchase',site:'boli66'})
+  const raw=e.save(converted)
+  assert.equal(e.save(e.load(raw).state),raw)
+  for(const service of [null,{start:0,count:10},{start:converted.now+1,count:2},{start:-1,count:2}])
+    assert.throws(()=>e.load(JSON.stringify({...JSON.parse(raw),service})),/启用时间/)
 })

@@ -18,6 +18,23 @@ function fixtures(s){
     if(taken.has(key))return false
     taken.add(key)
   }
+  if(!Array.isArray(s.orders)||s.orders.length>F.food.length*5)return false
+  const reserved=new Set()
+  for(const o of s.orders){
+    if(!o||!F.food.includes(o.site)||!natural(o.seat)||o.seat>=4||
+       ![o.sat,o.until,o.clean].every(Number.isSafeInteger)||o.sat>s.minute||o.until<o.sat||o.until>o.sat+32||
+       o.clean<o.until||o.clean>o.until+2880||o.clean+3<=s.minute||
+       o.send!==null&&(!Number.isSafeInteger(o.send)||o.send<=o.sat||o.send>o.sat+10||o.send+2>o.clean))return false
+    if(o.clean+2<=s.minute)continue
+    const key=o.site+'/'+o.seat
+    if(reserved.has(key)||taken.has(key)&&!s.people.some(p=>p.site===o.site&&p.seat===o.seat&&
+      p.sat===o.sat&&p.next===o.until&&!o.guest))return false
+    reserved.add(key)
+  }
+  for(const site of F.food){
+    const spans=F.windows(s.orders,site,s.stores[site].job?[s.stores[site].job]:[])
+    if(spans.some(([a],i)=>i>0&&a<spans[i-1][1]))return false
+  }
   return T.venues.every(id=>{
     const b=s.stores[id],j=b.job
     if(j==null)return true
@@ -65,8 +82,11 @@ function openWorld(file,now){
   if(file)fs.mkdirSync(path.dirname(file),{recursive:true})
   const saved=file&&fs.existsSync(file)
   const state=saved?JSON.parse(fs.readFileSync(file,'utf8')):T.fresh(now)
+  if(state&&state.orders===undefined)state.orders=[]
   if(!valid(state))throw Error('联机世界记录无效，停止以保护原文件')
   // 临时来宾不跨重启。未兑换的工钱回到合作社，不保存来宾身份。
+  const diners=state.orders.filter(o=>o.guest)
+  for(const o of diners)T.stand(state,o)
   const returned=state.credit
   state.fund+=returned
   state.credit=0
@@ -89,7 +109,7 @@ function openWorld(file,now){
     if(T.minute(time)<state.minute)throw Object.assign(Error('请房主核对服务器时钟'),{status:503})
     if(T.advance(state,time)||force)save()
   }
-  tick(now,!saved||!!returned)
+  tick(now,!saved||!!returned||diners.length>0)
   return {state,tick,save}
 }
 module.exports={openWorld,lockWorld}
