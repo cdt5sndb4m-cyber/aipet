@@ -32,10 +32,10 @@
   }
   function createWeek(api,catalog) {
     const {DAY,day,stamp,log,message,set,roll,weather,pair}=api
-    const {roster,places}=catalog
-    const isOff=(s,id,d)=>d>=s.weekStart && (d-s.weekStart)%7===plans[id][0]
+    const {places}=catalog
+    const isOff=(s,id,d)=>d>=s.weekStart && (d-s.weekStart)%7===plans[s.roster[id].template||id][0]
     const round=(s,d)=>Math.floor((d-s.weekStart)/7)
-    const option=(a)=>plans[a.id][3][a.project.route]
+    const option=(a)=>plans[a.template || a.id][3][a.project.route]
     function begin(s,a) {
       if (a.day<s.weekStart) return
       const week=round(s,a.day)
@@ -45,13 +45,13 @@
       }
       if (isOff(s,a.id,a.day)) {
         a.worked=true
-        log(s,'off',[a.id],roster[a.id].name+'今天轮休，空出了原来的班次')
+        log(s,'off',[a.id],s.roster[a.id].name+'今天轮休，空出了原来的班次')
       }
       if (a.project.done && (!a.guided || a.learned)) a.practiced=true
     }
     function planPractice(s,a) {
       const pr=a.project
-      if(!pr || !pr.steps.length || pr.done) return roster[a.id].hobby
+      if(!pr || !pr.steps.length || pr.done) return s.roster[a.id].hobby
       if(pr.route===null) {
         const last=a.album.at(-1)
         pr.route=last ? 1-last.route : roll(s,'topic/'+a.id+'/'+pr.week,2)
@@ -67,21 +67,21 @@
       const [name]=option(a)
       message(a,s.now,'我想看你做「'+name+'」。','user')
       message(a,s.now,'好，我试试看。做完先拿给你看。')
-      log(s,'idea',[a.id],roster[a.id].name+'采纳了你的建议，准备做「'+name+'」')
+      log(s,'idea',[a.id],s.roster[a.id].name+'采纳了你的建议，准备做「'+name+'」')
       return '约好做「'+name+'」'
     }
     function progress(s,a) {
       const pr=a.project
       if (!pr || pr.done) return
-      const name=roster[a.id].name, index=pr.steps.length
+      const name=s.roster[a.id].name, index=pr.steps.length
       const complete=index>=3 || index>=2 && pr.review
       let line
-      if (!index) line=plans[a.id][2]
+      if (!index) line=plans[a.template || a.id][2]
       else {
         const [title,place,second,third,reveal]=option(a)
         if (complete) {
           pr.done=true
-          const help=pr.review ? '，'+roster[pr.review.id].name+'帮忙看过草稿' : ''
+          const help=pr.review ? '，'+s.roster[pr.review.id].name+'帮忙看过草稿' : ''
           line='完成了《'+title+'》'+help
           a.album.push({title,time:s.now,route:pr.route,review:pr.review?.id||null,suggested:pr.suggested,reveal})
           if(a.album.length>6) a.album.shift()
@@ -97,7 +97,7 @@
     function planVisit(s,a,b,source,priorBond) {
       const d=day(s.now)+1
       const canJoin=(x,t)=>{
-        const p=roster[x.id]
+        const p=s.roster[x.id]
         return x.project && !x.project.done && x.project.steps.length && x.project.steps.length<3 &&
           !x.project.review && !x.visit && x.mode!=='review' &&
           (!x.date || Math.abs(x.date.at-(d*DAY+t))>=70) &&
@@ -109,7 +109,7 @@
       const label=pair(a.id,b.id)+'/'+d
       const at=d*DAY+free[roll(s,'meetTime/'+label,free.length)]
       const place=weather(s,at)==='雨'?'books':roll(s,'spot/'+label,2)?'plaza':'pier'
-      const description=roster[a.id].name+'和'+roster[b.id].name+'约好'+stamp(at)+'在'+places[place].name+'互看草稿'
+      const description=s.roster[a.id].name+'和'+s.roster[b.id].name+'约好'+stamp(at)+'在'+places[place].name+'互看草稿'
       const booking=log(s,'peerPlan',[a.id,b.id],description,{source:source.id,place,at})
       a.visit={id:b.id,at,place,booking:booking.id}
       b.visit={id:a.id,at,place,booking:booking.id}
@@ -120,19 +120,19 @@
     function cancelVisit(s,a) {
       if (!a.visit) return
       const b=s.actors[a.visit.id]
-      log(s,'peerCancel',[a.id,b.id],roster[a.id].name+'和'+roster[b.id].name+'没能碰面，草稿下次再看',{source:a.visit.booking})
+      log(s,'peerCancel',[a.id,b.id],s.roster[a.id].name+'和'+s.roster[b.id].name+'没能碰面，草稿下次再看',{source:a.visit.booking})
       a.visit=null; b.visit=null
     }
     function arrive(s,a) {
       const v=a.visit, b=s.actors[v.id]
-      set(a,'peerWait',a.place,v.at+10,'在等'+roster[b.id].name+'带草稿过来')
+      set(a,'peerWait',a.place,v.at+10,'在等'+s.roster[b.id].name+'带草稿过来')
       if (b.mode!=='peerWait' || b.place!==a.place || b.visit?.id!==a.id) return
-      const record=log(s,'review',[a.id,b.id],roster[a.id].name+'和'+roster[b.id].name+'在'+places[v.place].name+'互看了草稿',{source:v.booking,place:v.place})
+      const record=log(s,'review',[a.id,b.id],s.roster[a.id].name+'和'+s.roster[b.id].name+'在'+places[v.place].name+'互看了草稿',{source:v.booking,place:v.place})
       for (const [x,y] of [[a,b],[b,a]]) {
         x.visit=null
         if (!x.project.done) x.project.review={id:y.id,event:record.id}
         x.met.push(y.id)
-        set(x,'review',v.place,s.now+20,'和'+roster[y.id].name+'交换修改意见')
+        set(x,'review',v.place,s.now+20,'和'+s.roster[y.id].name+'交换修改意见')
       }
       const key=pair(a.id,b.id)
       s.bonds[key]=Math.min(100,(s.bonds[key]||0)+1)
@@ -142,9 +142,9 @@
       if (!pr) return null
       let nextOff=day(s.now)
       while(!isOff(s,a.id,nextOff)) nextOff++
-      return {goal:plans[a.id][1],topic:pr.route===null?null:option(a)[0],done:pr.done,
-        recentStep:pr.steps.at(-1)?.detail,reviewer:pr.review?roster[pr.review.id].name:null,
-        nextOff:nextOff+1,visit:a.visit?{with:roster[a.visit.id].name,when:stamp(a.visit.at),where:places[a.visit.place].name}:null}
+      return {goal:plans[a.template || a.id][1],topic:pr.route===null?null:option(a)[0],done:pr.done,
+        recentStep:pr.steps.at(-1)?.detail,reviewer:pr.review?s.roster[pr.review.id].name:null,
+        nextOff:nextOff+1,visit:a.visit?{with:s.roster[a.visit.id].name,when:stamp(a.visit.at),where:places[a.visit.place].name}:null}
     }
     return {plans,isOff,begin,planPractice,progress,suggest,planVisit,cancelVisit,arrive,finishReview,summary}
   }

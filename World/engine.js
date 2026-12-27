@@ -3,7 +3,8 @@
   'use strict'
   const node = typeof module === 'object'
   const catalog = node ? require('./catalog.js') : root.BayCatalog
-  const { roster, ids, shops, places } = catalog
+  const {shops,places}=catalog
+  const city=node?require('./city.js'):root.BayCity
   const DAY = 1440, INF = Number.MAX_SAFE_INTEGER
   const day = t => Math.floor(t / DAY)
   const clock = t => String(Math.floor(t % DAY / 60)).padStart(2,'0') + ':' + String(t % 60).padStart(2,'0')
@@ -57,8 +58,9 @@
     a.mode=mode; a.place=place; a.next=next; a.reason=reason
     a.travel=null
   }
-  function minutes(s,from,to) {
+  function minutes(s,from,to,a) {
     if (from===to) return 0
+    if(a && s.now>=s.cityAt) return city.duration(city.trip(s,a,from,to),weather(s)==='雨')
     return weather(s)==='雨' ? 24 : 12
   }
   const activityMinutes={practice:55,visit:35,meal:22,cook:15}
@@ -70,18 +72,23 @@
   }
   function walk(s,a,dest,task,arrive) {
     const from=a.place
-    const duration=minutes(s,from,dest)
+    const duration=minutes(s,from,dest,a)
     if (!duration) return enter(s,a,task)
     set(a,'walk',from,arrive ?? s.now+duration,'去'+places[dest].name)
     a.travel={ from, dest, since:s.now, task }
   }
   function location(s,id) {
     const a=s.actors[id]
+    if (s.now>=s.cityAt) {
+      if (a.travel) return city.position(s,a).street+' · 前往'+places[a.travel.dest].name+'，预计 '+clock(a.next)+' 到'
+      const room=city.roomFor(s,id,a.place)
+      return places[a.place].name+' · '+city.sites[room.site].address+' · '+a.reason
+    }
     if (a.travel) return '去'+places[a.travel.dest].name+'的路上，预计 '+clock(a.next)+' 到'
     return places[a.place].name+' · '+a.reason
   }
   function wake(s,a) {
-    const p=roster[a.id]
+    const p=s.roster[a.id]
     a.day=day(s.now)
     a.woke=s.now; a.ate=s.now-150; a.effort=0
     a.worked=false; a.practiced=false; a.nightTried=false; a.portions=0
@@ -104,6 +111,10 @@
       a.follow=null
     }
     set(a,'free','home',s.now+1,'刚起床')
+    if (s.now>=s.cityAt) for (const id of s.ids) {
+      const other=s.actors[id]
+      if(other.favor?.id===a.id && ['rest','free'].includes(other.mode)) offerHelp(s,other)
+    }
     if (a.inbox.length) {
       const q=a.inbox.at(-1)
       a.inbox=[]
@@ -111,40 +122,42 @@
     }
     choose(s,a)
   }
-  function duty(a) { return a.day*DAY+roster[a.id].start }
-  function bedtime(a) { return a.day*DAY+roster[a.id].sleep }
-  function nextWake(id,t) {
-    const next=day(t)*DAY+roster[id].wake
+  function duty(s,a) { return a.day*DAY+s.roster[a.id].start }
+  function bedtime(s,a) { return a.day*DAY+s.roster[a.id].sleep }
+  function nextWake(s,id,t) {
+    const next=day(t)*DAY+s.roster[id].wake
     return next>t ? next : next+DAY
   }
   function supply(s,id,count) {
     const shop=s.stores[id]
-    const received=Math.min(count, 12-shop.stock)
+    const received=Math.max(0,Math.min(count, 12-shop.stock))
     shop.stock+=received; shop.received+=received
     if (received) log(s,'delivery',[],places[id].name+'补了 '+received+' 份'+places[id].item,{place:id,units:received})
   }
   function buy(s,a,recipient) {
     const shop=s.stores[a.place], item=places[a.place]
+    const clerk=city.onDuty(city.venues[a.place],s.now)
+    if (s.now>=s.cityAt && !clerk) return false
     if (!shop || !open(a.place,s.now) || a.cash<item.price || shop.stock<1) return false
     shop.stock--; shop.sold++; shop.sales+=item.price; shop.today+=item.price
     a.cash-=item.price
     if (recipient!=='player') s.actors[recipient].ate=s.now
-    const dest=recipient==='player'?'给你带了一份':recipient===a.id?'买了一份':'给'+roster[recipient].name+'带了一份'
+    const dest=recipient==='player'?'给你带了一份':recipient===a.id?'买了一份':'给'+s.roster[recipient].name+'带了一份'
     log(s,'sale',recipient==='player'||recipient===a.id?[a.id]:[a.id,recipient],
-      roster[a.id].name+'在'+item.name+dest+item.item,{place:a.place, paid:item.price, recipient})
+      s.roster[a.id].name+'在'+item.name+dest+item.item,{place:a.place, paid:item.price, recipient,...(s.now>=s.cityAt?{clerk:clerk.id}:{})})
     return true
   }
   // 先共同在场，再按实际互动更新关系。不是每位路人都成为好友。
   function encounter(s,a) {
     if (a.place==='home') return
-    const present=ids.map(id=>s.actors[id]).filter(b=>b!==a && b.place===a.place &&
+    const present=s.ids.map(id=>s.actors[id]).filter(b=>b!==a && b.place===a.place &&
       !['walk','sleep','work'].includes(b.mode) && b.next>s.now && !a.met.includes(b.id))
     present.sort((b,c)=>(s.bonds[pair(a.id,c.id)]||0)-(s.bonds[pair(a.id,b.id)]||0))
     const b=present[0]
     if (!b) return
     const key=pair(a.id,b.id), bond=s.bonds[key]||0
     if (!bond && roll(s,'talk'+a.day+key+a.place,4)===0) return
-    const names=roster[a.id].name+'和'+roster[b.id].name
+    const names=s.roster[a.id].name+'和'+s.roster[b.id].name
     const record=log(s,'meet',[a.id,b.id],names+'在'+places[a.place].name+'聊了一会儿',{place:a.place})
     s.bonds[key]=Math.min(100,bond+1)
     a.met.push(b.id); b.met.push(a.id)
@@ -157,13 +170,16 @@
     }
   }
   function enter(s,a,task) {
-    const p=roster[a.id]
+    const p=s.roster[a.id]
     a.missedFood=false
     if (task==='work') {
       set(a,'work',p.work,a.finish,p.job)
       return
     }
-    if (task==='home') return choose(s,a)
+    if (task==='home') {
+      if(s.now>=s.cityAt)offerHelp(s,a)
+      return choose(s,a)
+    }
     if (task==='peer') return a.visit ? week.arrive(s,a) : choose(s,a)
     if (task==='cook') {
       set(a,'cook','home',s.now+activityMinutes.cook,'在厨房做饭')
@@ -188,24 +204,25 @@
     const practicing=task==='practice'
     set(a,practicing?'practice':'rest',a.place,s.now+duration(a,task),practicing?p.goal:'歇一会儿')
     if (task==='visit' || practicing) encounter(s,a)
+    if (task==='visit' && s.now>=s.cityAt)offerHelp(s,a)
   }
   function choose(s,a) {
-    const t=s.now, p=roster[a.id], base=a.day*DAY
+    const t=s.now, p=s.roster[a.id], base=a.day*DAY
     const {hunger,energy}=needs(s,a)
     const travel=minutes(s,'home','store')
-    const start=duty(a)
-    const leaveForWork=start-minutes(s,a.place,p.work)
-    const leaveForDate=a.date ? a.date.at-minutes(s,a.place,a.date.place) : INF
-    const leaveForVisit=a.visit ? a.visit.at-minutes(s,a.place,a.visit.place) : INF
+    const start=duty(s,a)
+    const leaveForWork=start-minutes(s,a.place,p.work,a)
+    const leaveForDate=a.date ? a.date.at-minutes(s,a.place,a.date.place,a) : INF
+    const leaveForVisit=a.visit ? a.visit.at-minutes(s,a.place,a.visit.place,a) : INF
     if (t>=leaveForVisit) {
-      if(t+minutes(s,a.place,a.visit.place)>=a.visit.at+10) {
+      if(t+minutes(s,a.place,a.visit.place,a)>=a.visit.at+10) {
         week.cancelVisit(s,a)
         return choose(s,a)
       }
       return walk(s,a,a.visit.place,'peer')
     }
     if (a.date && t>=leaveForDate) {
-      const arrival=t+minutes(s,a.place,a.date.place)
+      const arrival=t+minutes(s,a.place,a.date.place,a)
       if (arrival>=a.date.at+15 || a.date.needsConfirmation) {
         message(a,t,a.date.needsConfirmation?'这次先不出门了，有空再约。':'我这里耽误了，赶不上了。我们另约吧。')
         log(s,'cancel',[a.id],p.name+(a.date.needsConfirmation?'没收到出发确认':'来不及赶到约定地点'))
@@ -217,12 +234,12 @@
     }
     if (!a.worked && t>=leaveForWork && t<a.finish)
       return walk(s,a,p.work,'work',start>t?start:undefined)
-    if (t>=bedtime(a) || (energy<10 && a.worked && t>=bedtime(a)-50 && leaveForDate>bedtime(a))) {
+    if (t>=bedtime(s,a) || (energy<10 && a.worked && t>=bedtime(s,a)-50 && leaveForDate>bedtime(s,a))) {
       if (a.place!=='home') return walk(s,a,'home','home')
-      set(a,'sleep','home',nextWake(a.id,t),'睡着了')
+      set(a,'sleep','home',nextWake(s,a.id,t),'睡着了')
       return
     }
-    const deadline=Math.min(!a.worked?leaveForWork:INF, leaveForDate, leaveForVisit, bedtime(a))
+    const deadline=Math.min(!a.worked?leaveForWork:INF, leaveForDate, leaveForVisit, bedtime(s,a))
     const room=deadline-t
     // 给玩家留饭是一段有结束时间的实际活动，工作和其他约定仍然优先。
     if (a.portions===2 && a.place==='home' && t<a.woke+105) {
@@ -232,7 +249,7 @@
     const night=p.sleep>DAY+60 && t>=base+1390 && t<base+1430
     if (room>=travel*2+activityMinutes.meal && (hunger>=68 || (night && !a.nightTried && hunger>=32))) {
       if (night) a.nightTried=true
-      const choices=shops.filter(k=>open(k,t+minutes(s,a.place,k)) && a.cash>=places[k].price)
+      const choices=shops.filter(k=>open(k,t+minutes(s,a.place,k,a)) && a.cash>=places[k].price)
       const score=k=>(k===(night?'store':p.food)?6:0)+(k===a.place?3:0)-places[k].price/3
       choices.sort((b,c)=>score(c)-score(b))
       if (!choices.length || (weather(s)==='雨' && a.place==='home' && p.id!=='glm') ||
@@ -244,7 +261,7 @@
       const hobby=week.planPractice(s,a)
       const indoors=['cafe','books','canteen','home'].includes(hobby)
       const where=(!indoors && weather(s)==='雨') || t>=base+1320 ||
-        (a.project && !open(hobby,t+minutes(s,a.place,hobby))) ? 'home' : hobby
+        (a.project && !open(hobby,t+minutes(s,a.place,hobby,a))) ? 'home' : hobby
       return walk(s,a,where,'practice')
     }
     if (a.place!=='home' && room>=travel*2) return walk(s,a,'home','home')
@@ -256,7 +273,7 @@
     set(a,'rest',a.place,Math.min(t+35,deadline,snack),energy<30?'安静休息':a.date && room<40?'准备赴约':'自由时间')
   }
   function finish(s,a) {
-    const p=roster[a.id], t=s.now
+    const p=s.roster[a.id], t=s.now
     if (a.mode==='sleep') return wake(s,a)
     if (a.mode==='walk') {
       const {dest, task}=a.travel
@@ -294,21 +311,25 @@
       message(a,t,'我先走了，改天见。')
       log(s,'elapsed',[a.id],p.name+'结束了等待')
     } else if (a.mode==='rest') a.effort=Math.max(0,a.effort-4)
+    offerHelp(s,a)
+    choose(s,a)
+  }
+  function offerHelp(s,a) {
+    const p=s.roster[a.id]
     if (a.favor && a.day>=a.favor.after) {
       const b=s.actors[a.favor.id]
       if (b.mode!=='sleep') {
-        log(s,'offer',[a.id,b.id],p.name+'还记得上回没买到饭的事，问'+roster[b.id].name+'今天要不要带一份',{source:a.favor.source})
+        log(s,'offer',[a.id,b.id],p.name+'还记得上回没买到饭的事，问'+s.roster[b.id].name+'今天要不要带一份',{source:a.favor.source})
         if (shops.includes(a.place) && needs(s,b).hunger>=48 && s.stores[a.place].stock && a.cash>=places[a.place].price &&
             b.place===a.place && b.mode!=='walk') buy(s,a,b.id)
         a.favor=null
       }
     }
-    choose(s,a)
   }
   function advance(s,until) {
     if (!Number.isSafeInteger(until) || until<s.now || until>DAY*3650) throw Error('目标时间超出范围')
     for (;;) {
-      const tick=Math.min(s.delivery,...ids.map(id=>s.actors[id].next))
+      const tick=Math.min(s.delivery,...s.ids.map(id=>s.actors[id].next))
       if (tick>until) break
       if (tick<=s.now) throw Error('日程未向前推进')
       s.now=tick
@@ -325,24 +346,42 @@
         }
       }
       // encounter 只匹配尚未到期的人，避免把相邻的两次访问当作见面。
-      for (const id of ids) if(s.actors[id].next===tick) finish(s,s.actors[id])
+      for (const id of s.ids) if(s.actors[id].next===tick) finish(s,s.actors[id])
     }
     s.now=until
     return s
   }
-  function create(seed=77,weekStart=0) {
+  function actor(id,init) {
+    return {id,cash:8,earned:0,skill:0,guided:false,learned:false,ate:240,woke:240,effort:0,memory:[],messages:[],
+      journal:[],visit:null,date:null,met:[],favor:null,follow:null,note:'',inbox:[],caution:false,kept:0,portions:0,missedFood:false,...init}
+  }
+  function moveIn(s,profile) {
+    const id=profile.id,p=s.roster[id]=profile
+    s.ids.push(id)
+    const a=s.actors[id]=actor(id,{template:profile.template,ate:s.now-90,woke:s.now})
+    const t=s.now%DAY
+    if(t<p.wake || t>=p.sleep) set(a,'sleep','home',nextWake(s,id,s.now),'搬家后歇下了')
+    else {
+      a.day=day(s.now);a.finish=a.day*DAY+p.end;a.salary=8
+      a.worked=t+24>p.start;a.practiced=false;a.nightTried=false
+      week.begin(s,a)
+      set(a,'rest','home',s.now+1,'刚搬进来，收拾行李')
+    }
+    log(s,'move',[id],p.name+'入住了'+city.address(city.doors[p.home]))
+    message(a,s.now,'你好，我是'+p.name+'。刚搬到'+city.sites[city.doors[p.home].site].address+'，以后多关照。')
+  }
+  function create(seed=77,weekStart=0,cityAt=0) {
     if (!Number.isInteger(seed) || seed<1 || seed>0x7fffffff) throw Error('世界种子无效')
     if (!Number.isSafeInteger(weekStart) || weekStart<0 || weekStart>3651) throw Error('周计划时间无效')
-    const s={seed,weekStart,now:240,serial:0,events:[],delivery:300,actors:{},stores:{},bonds:{'glm/kimi':5},commands:[]}
+    const s={seed,weekStart,cityAt,ids:[...catalog.ids],roster:{...catalog.roster},player:{site:'boli88',cash:60,items:[],ledger:{}},now:240,serial:0,events:[],delivery:300,actors:{},stores:{},bonds:{'glm/kimi':5},commands:[]}
     for(const k of shops) s.stores[k]={stock:0,received:0,sold:0,sales:0,today:0}
-    for(const id of ids) {
-      const a=s.actors[id]={id,cash:8,earned:0,skill:0,guided:false,learned:false,ate:240,woke:240,effort:0,memory:[],messages:[],
-        journal:[],visit:null,date:null,met:[],favor:null,follow:null,note:'',inbox:[],caution:false,kept:0,portions:0,missedFood:false}
-      set(a,'sleep','home',roster[id].wake,'睡着了')
+    for(const id of s.ids) {
+      const a=s.actors[id]=actor(id)
+      set(a,'sleep','home',s.roster[id].wake,'睡着了')
     }
     return advance(s, 21*60+40)
   }
-  const api={create,advance,needs,weather,clock,stamp,day,location,open,minutes,freeAt,log,message,encounter,buy,set,pair,own,DAY}
+  const api={create,city,moveIn,advance,needs,weather,clock,stamp,day,location,open,minutes,freeAt,log,message,encounter,buy,set,pair,own,DAY}
   const week=(node?require('./week.js'):root.createBayWeek)({...api,roll},catalog)
   api.week=week
   // reply 在下一个模块注册，醒来时只处理确实留在该角色收件箱的消息。

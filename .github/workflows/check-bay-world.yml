@@ -11,6 +11,8 @@ on:
       - 'AIPet/BayWorldView.swift'
       - 'AIPet/ContentView.swift'
       - 'Shared/Personas.swift'
+      - 'Shared/AddressBook.swift'
+      - 'tools/sync_streets.py'
       - 'AIPet/TownMapBay.json'
       - 'Assets.xcassets/**'
       - 'project.yml'
@@ -27,7 +29,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test tests/world.test.cjs
+      - run: python3 tools/sync_streets.py --check
+      - run: node --test tests/world.test.cjs tests/streets.test.cjs
       - run: python3 tools/pack_world.py
   ios:
     needs: simulation

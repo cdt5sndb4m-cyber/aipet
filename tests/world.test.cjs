@@ -50,7 +50,7 @@ test('玩家选题会改变实际练习地点、作品和回信，换端后保�
 })
 
 test('朋友先碰面再预约，双方真的到场才互看草稿，遇到玩家邀约会明确拒绝',()=>{
-  const s=E.create(2), a=s.actors.grok
+  const s=E.create(1), a=s.actors.grok
   E.advance(s,2*E.DAY-60)
   const plan=a.journal.find(e=>e.kind==='peerPlan')
   const b=s.actors[a.visit.id]
@@ -84,7 +84,7 @@ test('v1 旧档在原存档时点保持原版本结果，下一次起床再启�
   assert.deepEqual(s.stores.store,{stock:1,received:46,sold:45,sales:180,today:16})
   assert.equal(s.actors.kimi.project,undefined)
   const next=E.save(s,false)
-  assert.equal(JSON.parse(next).version,2)
+  assert.equal(JSON.parse(next).version,3)
   const copy=E.load(next).state
   E.advance(s,8*E.DAY+735)
   E.advance(copy,8*E.DAY+735)
@@ -129,7 +129,7 @@ test('陪练占用双方时间，独立实践后才掌握方法，后续练习�
 
 test('赴约要算上在途活动的耗时，错过出发时间不会让时钟倒退',()=>{
   const s=E.create(64)
-  E.advance(s,E.DAY+425)
+  E.advance(s,E.DAY+421)
   const a=s.actors.claude
   assert.equal(a.travel.task,'practice')
   assert.match(invite(s,'claude',480,'pier'),/来不及/)
@@ -264,7 +264,7 @@ test('出发途中跨端续档，不重领工资或重复扣款',()=>{
 test('存档版本、类型、时间、角色和未知指令均受约束，坏档不写当前世界',()=>{
   const s=E.create()
   const raw=E.save(s,false,0)
-  for(const patch of [{version:3},{weekStart:undefined},{weekStart:100},{now:-1},{now:Infinity},{seed:'unset'},
+  for(const patch of [{version:4},{cityAt:undefined},{weekStart:undefined},{weekStart:100},{now:-1},{now:Infinity},{seed:'unset'},
     {commands:[{time:1300,id:'__proto__',type:'miss'}]},
     {commands:[{time:1300,id:'kimi',type:'sell'}]},
     {commands:[{time:1300,id:'kimi',type:'note',text:'x'}]},

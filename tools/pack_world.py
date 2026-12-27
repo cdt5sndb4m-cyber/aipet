@@ -14,7 +14,8 @@ def package(dest):
     assets = ROOT / "Assets.xcassets"
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
-    for name in ("index.html", "world.css", "catalog.js", "week.js", "engine.js", "session.js", "ui.js"):
+    for name in ("index.html", "world.css", "streets.css", "catalog.js", "addresses.js", "city.js",
+                 "week.js", "engine.js", "session.js", "neighborhood.js", "streets.js", "ui.js"):
         shutil.copyfile(source / name, dest / name)
     homes = json.loads((ROOT / "AIPet/TownMapBay.json").read_bytes())["homes"]
     pins = {row["id"]: [row["x"], row["y"]] for row in homes}
@@ -28,7 +29,9 @@ def package(dest):
     (dest / "homes.js").write_text("globalThis.BayHomes = " + json.dumps(pins) +
         ";\nglobalThis.BayVoices = " + json.dumps(voices,ensure_ascii=False),encoding="utf-8")
     for character in pins:
-        for pose in ("idle", "px_head"):
+        for pose in ("idle", "px_head", "px", "px_walk", "px_sleep", "px_eat"):
+            if character == "doubao" and pose == "px_walk":
+                continue
             key = character + "_" + pose
             shutil.copyfile(assets / (key + ".imageset") / (key + ".png"), dest / (key + ".png"))
     shutil.copyfile(assets / "town_map.imageset/town_map.jpg", dest / "bay.jpg")

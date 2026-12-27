@@ -7,6 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https:; base-uri 'none'; form-action 'none'">
 <title>海湾小镇 · AI 娘</title>
 <link rel="stylesheet" href="world.css">
+<link rel="stylesheet" href="streets.css">
 </head>
 <body>
 <header>
@@ -17,14 +18,14 @@
 <main>
   <section class="island">
     <div class="map" id="map">
-      <img class="land" src="bay.jpg" alt="海湾小镇手绘地图">
-      <div class="shade"></div>
-      <div class="map-caption"><span id="region">栖澜市　/　海湾区</span><strong id="phase"></strong></div>
-      <div id="pins"></div>
+      <div id="viewport"><div id="town"><div id="terrain"></div><div id="pins"></div></div></div>
+      <button id="directory" data-action="directory">街道索引 ▾</button>
+      <div class="compass"><button data-map="plus" aria-label="放大">＋</button><button data-map="minus" aria-label="缩小">−</button><button data-map="all">全镇</button><button data-map="focus">定位</button></div>
       <div id="forecast"></div>
     </div>
-    <div class="timebar"><span id="pace">本地时间流逝</span><button data-step="15">+15 分钟</button><button data-step="60">+1 小时</button><button id="jump" class="primary">到明天</button></div>
+    <div class="timebar"><button id="pace" data-action="pace">▶ 看街景</button><button data-step="15">+15 分钟</button><button data-step="60">+1 小时</button><button id="jump" class="primary">到明天</button></div>
     <div class="people" id="people" aria-label="选择居民"></div>
+    <div class="residents"><button data-action="newcomer">＋ 新居民</button><button data-action="neighbors">街坊与店员</button><button data-action="bag">我的口袋</button></div>
   </section>
   <section class="paper">
     <nav id="tabs"><button data-tab="life">近况</button><button data-tab="week">周记</button><button data-tab="chat">私聊</button><button data-tab="history">镇上见闻</button><button data-tab="market">店铺</button></nav>
@@ -35,6 +36,6 @@
 <input type="file" id="importFile" accept=".json,.aipet,application/json" hidden>
 <div role="status" id="notice" hidden></div>
 <script src="catalog.js"></script><script src="homes.js"></script>
-<script src="week.js"></script><script src="engine.js"></script><script src="session.js"></script><script src="ui.js"></script>
+<script src="addresses.js"></script><script src="city.js"></script><script src="week.js"></script><script src="engine.js"></script><script src="session.js"></script><script src="neighborhood.js"></script><script src="streets.js"></script><script src="ui.js"></script>
 </body>
 </html>

@@ -100,7 +100,8 @@ internal sealed class TownWindow : Form
                 var obj = message.RootElement;
                 if (obj.GetProperty("kind").GetString() == "pet")
                 {
-                    companion?.UpdateCharacter(obj.GetProperty("id").GetString(), obj.GetProperty("caption").GetString());
+                    companion?.UpdateCharacter(obj.GetProperty("id").GetString(), obj.GetProperty("caption").GetString(),
+                        obj.TryGetProperty("picture", out var p) ? p.GetString() : null);
                     return;
                 }
                 if (obj.GetProperty("kind").GetString() != "export") return;
@@ -123,11 +124,71 @@ internal sealed class TownWindow : Form
                     await Task.Delay(480);
                     using (var pic = File.Create("bay-desktop.png"))
                         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, pic);
+                    var townCheck = await core.ExecuteScriptAsync("""
+                      (() => {
+                        const click = q => document.querySelector(q).click()
+                        try {
+                          const save=localStorage.getItem('aipet.bay.v1')
+                          window.sample=save
+                          click('#directory')
+                          click('#roadIndex [data-site="boli66"]')
+                          click('[data-go]')
+                          click('[data-job="acceptJob"]')
+                          click('#dialog [data-site="xingang70"]')
+                          click('[data-go]')
+                          click('[data-job="collect"]')
+                          click('#dialog [data-site="boli66"]')
+                          click('[data-go]')
+                          click('[data-job="deliver"]')
+                          click('[data-buy="boli66"]')
+                          if(!document.getElementById('dialog').textContent.includes('余 2 份')) throw Error('delivery')
+                          click('#dialog [data-action="close"]')
+                          click('[data-action="newcomer"]')
+                          document.getElementById('fullName').value='小禾'
+                          document.getElementById('homeKey').value='boli88_2105'
+                          document.getElementById('tint').value='180'
+                          const canvas=document.createElement('canvas')
+                          canvas.width=128;canvas.height=144
+                          canvas.getContext('2d').drawImage(document.querySelector('.hero img'),0,0,128,144)
+                          canvas.toBlob(blob=>{
+                            const dt=new DataTransfer()
+                            dt.items.add(new File([blob],'sample.png',{type:'image/png'}))
+                            const field=document.getElementById('portrait')
+                            field.files=dt.files
+                            field.dispatchEvent(new Event('change'))
+                          })
+                          return 'ok'
+                        } catch(e) { return e.stack || String(e) }
+                      })()
+                      """);
+                    if(townCheck!="\"ok\"") throw new Exception(townCheck);
+                    for(int i=0;i<40;i++){
+                        if(await core.ExecuteScriptAsync("!!document.getElementById('portrait')?.dataset.url")=="true") break;
+                        await Task.Delay(100);
+                    }
+                    townCheck = await core.ExecuteScriptAsync("""
+                      (() => {
+                        const click = q => document.querySelector(q).click()
+                        try {
+                          click('#settle .primary')
+                          if(!document.querySelector('.hero').textContent.includes('小禾')) throw Error('guest missing')
+                          click('.home-line')
+                          const game=BayWorld.load(localStorage.getItem('aipet.bay.v1')).state
+                          if(game.ids.length!==10 || game.player.cash!==61 || !game.roster.guest1.picture) throw Error('replay')
+                          return 'ok'
+                        } catch(e) { return e.stack || String(e) }
+                      })()
+                      """);
+                    if(townCheck!="\"ok\"") throw new Exception(townCheck);
+                    await Task.Delay(300);
+                    using(var pic=File.Create("bay-house.png"))
+                        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,pic);
+                    await core.ExecuteScriptAsync("bayImport(window.sample);document.querySelector('#accept').click()");
                     var result = await core.ExecuteScriptAsync("""
                       (() => {
                         const click = q => document.querySelector(q).click()
                         try {
-                          if(document.querySelectorAll('.pin').length !== 9) throw Error('map')
+                          if(document.querySelectorAll('.resident').length !== 9 || document.querySelectorAll('.front').length!==41) throw Error('map')
                           click('[data-tab="week"]')
                           click('[data-route="1"]')
                           click('[data-choose="1"]')
