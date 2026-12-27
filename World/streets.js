@@ -22,16 +22,20 @@
       const here=C.staff.map(n=>({...n,...P.locate(s,n.id)})).filter(n=>n.room===room.key)
       const crew=BayMotion.groups(here).flat()
       const there=s.player.site===b.id&&!s.player.busy
-      const self=s.player.look&&s.player.room===room.key?'<div>'+V.walker({...s.player,id:"player"},P.locate(s))+'<b>我</b></div>':''
-      const present=self+live.map(id=>{
-        const known=P.known(s,id),st=BayMotion.local(s,s.actors[id])
+      const cast=crew.map(n=>({state:n,name:n.name,link:`data-npc="${n.id}"`,art:st=>V.citizen(n,st)}))
+      if(s.player.look&&s.player.room===room.key)cast.push({state:P.locate(s),name:'我',art:st=>V.walker({...s.player,id:'player'},st)})
+      for(const id of live){
+        const known=P.known(s,id),a=s.actors[id],st={...BayMotion.local(s,a),...E.daily.actor(s,a)}
         const link=known?'data-person="'+id+'"':there?'data-meet="'+id+'"':'disabled'
-        return `<button ${link}>${V.sprite(s.roster[id],st.mode,st.partner?id>st.partner:!!s.player.busy,b.id)}<b>${known?s.roster[id].name:there?'打招呼':'路人'}</b></button>`
-      }).join('')+crew.map(n=>`<button data-npc="${n.id}" ${BayMotion.station(n)}>${V.citizen(n,n)}<b>${n.name}</b></button>`).join('')
-      const desc=live.map(id=>P.known(s,id)?s.roster[id].name+' · '+s.actors[id].reason:'一位还没认识的居民').concat(crew.map(n=>n.name+' · '+C.status(n,s.now,rain()).label))
+        cast.push({state:st,link,name:known?s.roster[id].name:there?'打招呼':'路人',
+          art:p=>V.sprite(s.roster[id],p.mode,p.left??(st.partner?id>st.partner:!!s.player.busy),b.id,p)})
+      }
+      const stock=b.kind==='shop'?E.counter(s,b.id).stock:null
+      const scene=BayVenue.render(b,s.now%1440,rain(),stock,cast,Date.now())
+      const desc=live.map(id=>P.known(s,id)?s.roster[id].name+' · '+s.actors[id].reason:'一位还没认识的居民').concat(crew.map(n=>n.name+' · '+E.daily.status(s,n).label))
       if(s.player.room===room.key)desc.unshift('你在这里')
       const greet=!there?'':live.filter(id=>!P.known(s,id)).map(id=>`<button data-meet="${id}" class="primary">向${s.actors[id].mode==='work'?'值班的':'身旁的'}居民打招呼</button>`).join('')
-      return `<div class="room ${b.kind}">${BayRoomArt(b,s.now%1440,rain(),b.kind==='shop'?E.counter(s,b.id).stock:null)}<div class="present">${present}</div></div>
+      return `<div class="room ${b.kind}">${scene}</div>
         <small>${desc.join('　')||'这里看起来很安静。'}</small>${greet}`
     }
     function task(p){
@@ -55,10 +59,12 @@
       const route=Array.from(new Set(path.points.map(p=>p.street).filter(Boolean))).join(' → ')
       const person=C.occupied(s,room.key)
       const list=b.rooms.map(r=>`<option value="${r.key}" ${r.key===room.key?'selected':''}>${C.roomLabel(r)} · ${roomName(r)}</option>`).join('')
+      const jobEnd=s.floor?.jobs[ref]?.[0]?.end
       const checkout=offer?`<div class="prom"><div class="detail"><strong>${offer.item} · ${offer.price} 金币</strong><span>余 ${offer.stock} 份</span></div>
+        ${jobEnd?`<small>${E.clock(jobEnd)} 预计上架 · 在途货物暂不出售</small>`:''}
         ${offer.staff?`<button data-npc="${offer.staff.id}">${offer.staff.name} 当班 · 查看班次</button>`:'<small>已打烊，下个班次再来吧。</small>'}
         <small>累计营业额 ${offer.sales} · 你的零钱 ${s.player.cash}</small>
-        ${!minutes&&offer.staff?`<button data-buy="${ref}" class="primary">买一份</button>`:''}</div>`:''
+        ${!minutes&&offer.staff&&offer.stock?`<button data-buy="${ref}" class="primary">买一份</button>`:''}</div>`:''
       const job=s.player.errand
       const canAccept=offer?.staff && b.place && offer.stock<=2 && !job && s.player.lastDelivery!==E.day(s.now)
       const action=canAccept?['acceptJob','接下补货委托 · 5 金币']:
@@ -82,22 +88,30 @@
     function neighbors(){
       const s=state()
       const list=C.staff.map(n=>{
-        const st=C.status(n,s.now,rain())
+        const st=E.daily.status(s,n)
         return `<button data-npc="${n.id}" class="entry-row">${V.citizen(n,st)}<span>${n.name} · ${C.sites[n.site].title}<small>${st.label}　${E.clock(n.start)}–${E.clock(n.end)}</small></span></button>`
       })
       modal('街坊与店员','<small>选一位街坊，看看当班、回家和约饭时都在做什么。</small><div id="crewList" class="street-index">'+list.join('')+'</div>')
     }
     function npc(id){
-      const s=state(),n=C.staff.find(n=>n.id===id),st=C.status(n,s.now,rain()),ref=n.site
+      const s=state(),n=C.staff.find(n=>n.id===id),st=E.daily.status(s,n),ref=n.site
       const b=C.sites[ref], sale=E.counter(s,ref)
+      const plan=s.floor?.plans[id],friend=C.staff.find(p=>p.id===plan?.friend)
+      const key=friend&&[friend.id,id].sort().join('/')
+      const meals=s.floor?.ties[key]?.meals||0
+      const table=plan&&s.now<plan.leave?`<button data-site="${plan.site}">${E.clock(plan.arrive)} · ${C.sites[plan.site].title}
+        <small>${friend?'约了'+friend.name+' · 累计同桌 '+meals+' 次':'今天自己吃'} · ${E.clock(plan.leave)} 前离店</small></button>`:''
       const line=st.mode==='work'?(sale.stock?'今天还有 '+sale.stock+' 份'+sale.item+'，一份 '+sale.price+' 金币。':'今天已经卖完啦。'):
+        st.mode==='queue'?'还没空桌，我再等一会儿。':
         st.mode==='meal'?'我在'+C.sites[st.site].title+'，今天带了便当。':
         st.mode==='talk'?'吃好了，在'+C.sites[st.site].title+st.label+'呢。':
+        st.mode==='home'&&st.spot?'没等到位子，我回来自己做点吃的。':
         st.mode==='home'?'我下班了。想找我可以等到 '+E.clock(n.start)+' 再来店里。':'我在'+st.point.street+'，还在路上。'
       V.focus(st.point||C.sites[st.site],true)
       modal(n.name,`<div class="entry-row">${V.citizen(n,st)}<span>${st.site?C.sites[st.site].title:st.point.street} · ${st.label}<small>${E.clock(n.start)}–${E.clock(n.end)} · ${b.title}</small></span></div>
         <p data-crew="${id}">“${line}”</p>
-        ${st.partner||st.mode==='meal'?`<button data-site="${st.site}" class="primary">看看现场 · ${C.sites[st.site].title}</button>`:
+        ${table}
+        ${st.partner||st.mode==='meal'||st.mode==='queue'?`<button data-site="${st.site}" class="primary">看看现场 · ${C.sites[st.site].title}</button>`:
           st.point?'<button data-action="close" class="primary">在街上看</button>':''}
         <button data-site="${ref}">去店里看看</button>
         <button data-room="${n.homeRoom.key}">住处 · ${C.address(n.homeRoom)}</button>

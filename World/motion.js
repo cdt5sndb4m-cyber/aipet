@@ -4,7 +4,11 @@
   const node=typeof module==='object'
   const faces=node?require('./faces.js'):root.BayFaces
   const kitchen=['tushu20','chaoxi3','zhonglou17','beike26','xingang55']
-  function pose({mode,site,point,partner,trip},id=''){
+  const actions={serve:'idle',wait:'idle',write:'write',approach:'walk',cook:'pan',pour:'pour',fetch:'lift',carry:'walk',place:'lift',
+    dine:'eat',chat:'talk',serveDish:'walk'}
+  function pose({mode,site,point,partner,trip,task,left,spot,indoors},id=''){
+    if(typeof task==='string'&&Object.hasOwn(actions,task))
+      return {action:actions[task],id,task,spot,indoors,left:typeof left==='boolean'?left:!!partner&&id>partner}
     const action=trip||mode==='walk'?'walk':
       mode==='meal'||mode==='eat'||mode==='share'?'eat':
       mode==='talk'||mode==='attend'||mode==='review'||mode==='coach'?'talk':
@@ -59,14 +63,10 @@
     const seed=Array.from(p.id).reduce((n,c)=>(n*31+c.charCodeAt(0))%2371,0)
     return `--beat:-${Math.round(t)+(p.action==='talk'?(p.left?1800:0):seed)}ms`
   }
-  function station(person){
-    const p=pose(person,person.id)
-    return p.action==='lift'?`class="bay-hauler" style="${phase(p)}"`:''
-  }
   const group=(cls,art)=>`<g class="${cls}">${art}</g>`
   const box=(x,y,w,h,c,r=1)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`
   // 手与道具一起运动。锚点采用捏脸人偶的 100 × 122 坐标。
-  function tools(action,{skin,coat,ink,paper,dot,line,path}){
+  function tools(action,{skin,coat,ink,paper,dot,line,path},atStove=false){
     const hand=(x,y)=>dot(x,y,6,skin)
     const arm=d=>line(d,coat,12)
     const steam=group('bay-steam',line('M44 76q-5-4 0-9t0-8M54 76q-4-5 1-9','#fffce6',2.8))
@@ -94,10 +94,11 @@
     }
     if(action==='pan'){
       const food=[0,1,2,3,4,5].map(i=>dot(48+i*6,82-i%2*5,4,['#e76c38',gold,'#77b456'][i%3])).join('')
-      return arm('M34 75L24 90M66 76L78 86')+hand(78,86)+
-        group('bay-wok',line('M20 87L44 92',ink,7)+hand(28,89)+steam+
+      const wok=group('bay-wok',line('M20 87L44 92',ink,7)+hand(28,89)+steam+
           group('bay-toss',food)+path('M37 85H89Q84 104 60 102Q44 101 37 85',shadow)+
           line('M37 85H88','#7c9fba',4)+line('M47 92Q53 98 65 98','#7695a2',2))
+      if(atStove)return arm('M34 75L24 90M65 75L69 85')+hand(24,90)+group('bay-pot-grip',wok)
+      return arm('M34 75L24 90M66 76L78 86')+hand(78,86)+wok
     }
     if(action==='pour'){
       const pot=line('M24 77Q10 76 14 87Q14 93 24 92',ink,5)+
@@ -119,12 +120,13 @@
     const {action}=p
     const leg=(x,side,cls)=>group(cls,line(`M${x} 95v16`,'#334558',11)+
       line(`M${x} 112h${side*6}`,ink,11)+line(`M${x-4*side} 117h${side*14}`,'#fff2ce',2.5))
-    const seat=action==='eat'?path('M22 94H78V118H72V101H28V118H22Z','#703632')+box(20,94,60,6,'#d08046'):''
+    const seat=action==='eat'&&!p.spot?path('M22 94H78V118H72V101H28V118H22Z','#703632')+box(20,94,60,6,'#d08046'):''
     const mouth=['eat','talk'].includes(action)?group('bay-mouth',dot(50,58,5,ink,4)+dot(50,60,3,'#f37870',1.8)):''
     const eyes=group('bay-head',head+mouth)
-    const body=group('bay-body',group('bay-head',hairBack)+torso+eyes+tools(action,art))
+    const prop=p.task==='carry'?'lift':p.task==='serveDish'?'eat':action
+    const body=group('bay-body',group('bay-head',hairBack)+torso+eyes+tools(prop,art,p.indoors))
     const feet=leg(40,-1,'bay-leg-a')+leg(60,1,'bay-leg-b')
-    return `<g data-motion="${action}" style="${phase(p)}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${seat+feet+body}</g></g>`
+    return `<g data-motion="${action}" data-task="${p.task||''}" style="${phase(p)}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${seat+feet+body}</g></g>`
   }
   function draw(person,state){
     const p=pose(state,person.id)
@@ -132,9 +134,9 @@
   }
   // 像素居民保留原画与六帧步态。把活动道具绘在相同动作坐标上。
   function overlay(p){
-    if(['walk','idle'].includes(p.action))return ''
+    if(['walk','idle'].includes(p.action)&&p.task!=='serveDish')return ''
     return faces.draw({look:faces.defaults,coat:2},false,art=>
-      `<g data-motion="${p.action}" style="${phase(p)}">${tools(p.action,art)}</g>`)
+      `<g data-motion="${p.action}" data-task="${p.task||''}" style="${phase(p)}">${tools(p.task==='serveDish'?'eat':p.action,art,p.indoors)}</g>`)
   }
   // 调整同行者在镜头内的间隔，不改路线或进度。侧身相向的行人各让半步。
   function spread(points,gap,standing=[]){
@@ -192,7 +194,7 @@
     update()
     if(!timer&&paths.size)timer=setInterval(update,125)
   }
-  const api={pose,draw,local,overlay,follow,groups,slots,spread,station}
+  const api={pose,draw,local,overlay,follow,groups,slots,spread}
   if(node)module.exports=api
   else root.BayMotion=api
 })(globalThis)

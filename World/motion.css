@@ -65,26 +65,10 @@
 .room .present .clerk{width:clamp(65px,20vw,96px);height:auto;aspect-ratio:100/122}
 .clerk svg,#districtMap svg:has(>[data-motion]){overflow:visible}
 .present .clerk svg{filter:drop-shadow(0 2px 1px #4c233966)}
-/* 来回搬货时整个点击区域、影子和名字随脚步移动。多人同处时缩短步幅。 */
-.room .present .bay-hauler{--reach:7px;animation:bay-aisle 10.8s linear infinite var(--beat)}
-.room .present .bay-hauler:only-child{--reach:clamp(26px,9vw,58px)}
-.room .present [data-motion=lift] :is(.bay-leg-a,.bay-leg-b){animation:bay-haul 10.8s ease-in-out infinite}
-.room .present [data-motion=lift] .bay-leg-a{--stride:33deg;--toe:-4px;--heel:0}
-.room .present [data-motion=lift] .bay-leg-b{--stride:-33deg;--toe:0;--heel:-4px}
-@keyframes bay-aisle{
-  0%,34%,100%{transform:translateX(calc(-1 * var(--reach)))}
-  42%,92%{transform:translateY(-3px)}
-  50%,84%{transform:translateX(var(--reach))}
-}
-@keyframes bay-haul{
-  0%,34%,42%,50%,84%,92%,100%{transform:none}
-  36%,44%,86%,94%{transform:translateY(var(--toe)) rotate(var(--stride))}
-  40%,48%,90%,98%{transform:translateY(var(--heel)) rotate(calc(-1 * var(--stride)))}
-}
 .present b{white-space:nowrap;color:#503443}
 #atDoor summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0}
 @media(prefers-reduced-motion:reduce){
-  [data-motion],[data-motion] g,.bay-hauler,.body-sprite:has([data-motion])>img{animation:none!important}
+  [data-motion],[data-motion] g,.body-sprite:has([data-motion])>img{animation:none!important}
   [data-motion=walk] .bay-leg-a{transform:rotate(25deg)}
   [data-motion=walk] .bay-leg-b{transform:rotate(-25deg)}
   .bay-flow{opacity:0}

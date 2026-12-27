@@ -158,7 +158,7 @@
     const site=C.sites[ref]
     if(!site||site.kind!=='shop')return null
     const goods=site.goods||places[site.place], ledger=s.player.ledger[ref]
-    const stock=site.goods?6-(ledger?.day===day(s.now)?ledger.sold:0):s.stores[site.place].stock
+    const stock=site.goods?s.floor?.retail[ref]?.stock??(6-(ledger?.day===day(s.now)?ledger.sold:0)):s.stores[site.place].stock
     return {item:goods.item,price:goods.price,stock,staff:C.onDuty(ref,s.now),sales:site.goods?ledger?.sales||0:s.stores[site.place].sales}
   }
   function streetAction(s,c){
@@ -183,15 +183,17 @@
     if(c.type==='deliver'){
       if(!p.errand?.loaded || p.errand.site!==c.site)throw Error('还没有取到这家店的货')
       const store=s.stores[site.place]
-      store.received+=3;store.stock+=3
+      if(s.floor)api.daily.receive(s,site.id,3,true)
+      else {store.received+=3;store.stock+=3}
       p.cash+=5;p.lastDelivery=day(s.now);p.errand=null
       const line=offer.staff.name+'签收了 3 份'+offer.item+'，付给你 5 金币'
-      log(s,'delivery',[],line,{place:site.place,units:3,clerk:offer.staff.id})
-      return line
+      log(s,s.floor?'receipt':'delivery',[],line,{place:site.place,units:3,clerk:offer.staff.id})
+      return line+(s.floor?'，搬到货架后开卖。':'')
     }
     if(!offer.stock||p.cash<offer.price)throw Error('已售罄或零钱不足')
     const {item,price,staff}=offer
     if(site.goods){
+      if(s.floor)s.floor.retail[c.site].stock--
       const ledger=p.ledger[c.site]??={day:day(s.now),sold:0,sales:0}
       if(ledger.day!==day(s.now)){ledger.day=day(s.now);ledger.sold=0}
       ledger.sold++; ledger.sales+=price
@@ -199,6 +201,7 @@
       const store=s.stores[site.place]
       store.stock--;store.sold++;store.sales+=price;store.today+=price
     }
+    if(s.floor)api.daily.low(s,c.site)
     p.cash-=price
     p.items.push({item,time:s.now,site:c.site,clerk:staff.name,price})
     const line=staff.name+'在'+site.title+'把'+item+'交给了你'

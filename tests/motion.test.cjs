@@ -15,46 +15,64 @@ test('同行者保持间距，转弯和迎面交会不改变实际路点',()=>{
   assert.equal(pair[1].y,50)
   const [pass]=M.spread([pair[0]],54,[pair[0]])
   assert.equal(pass.y,104)
-  assert.ok(M.station({id:'npc0',mode:'work',site:'boli66'}).includes('bay-hauler'))
-  assert.equal(M.station({id:'npc0',mode:'meal',site:'boli66'}),'')
+  assert.equal(M.pose({mode:'work',task:'serve'}).action,'idle')
+  assert.equal(M.pose({mode:'work',task:'carry'}).action,'walk')
 })
-
-test('晴雨四天逐分钟检查班次、餐桌和散场，走路可在分钟内连续取点',()=>{
-  for(const rain of [false,true])for(const n of C.staff){
-    let previous=C.status(n,0,rain),meals=0,chats=0
-    for(let t=0;t<4*1440;t++){
-      const st=C.status(n,t,rain)
+function world(seed=1){
+  const s=E.create(seed,0,0,0)
+  E.daily.setup(s)
+  return s
+}
+test('跨八天逐分钟查岗、核对座位唯一和双方同桌状态，走路可在分钟内连续取点',()=>{
+  const s=world(2),meals=new Set(),chats=new Set(),weather=new Set()
+  for(let t=0;t<8*1440;t++){
+    E.advance(s,t)
+    weather.add(E.weather(s))
+    const seats=new Set()
+    for(const n of C.staff){
+      const st=E.daily.status(s,n)
       assert.equal(st.mode==='work',C.onDuty(n.site,t)===n)
-      if(st.mode!==previous.mode)assert.ok([previous.mode,st.mode].includes('walk')||previous.mode==='meal'&&st.mode==='talk')
-      if(st.mode==='meal'||st.mode==='talk')assert.ok(C.onDuty(st.site,t))
-      if(st.mode==='meal')meals++
+      if(st.mode==='meal'||st.mode==='talk'){
+        assert.ok(C.onDuty(st.site,t))
+        const key=st.site+'/'+st.seat
+        assert.ok(!seats.has(key))
+        seats.add(key);meals.add(n.id)
+      }
       if(st.mode==='talk'){
-        const other=C.status(C.staff.find(p=>p.id===st.partner),t,rain)
+        const other=E.daily.status(s,C.staff.find(p=>p.id===st.partner))
         assert.equal(other.partner,n.id)
         assert.equal(other.site,st.site)
-        chats++
+        assert.equal(other.seat,st.seat^1)
+        chats.add(n.id)
       }
       if(st.mode==='walk'){
         assert.equal(st.site,undefined)
-        const pt=C.status(n,t+.5,rain).point
+        const pt=E.daily.status(s,n,t+.5).point
         assert.ok(Math.hypot(pt.x-st.point.x,pt.y-st.point.y)>0)
       }
-      previous=st
     }
-    assert.ok(meals>=4*20)
-    assert.equal(chats,4*17)
+    for(const a of Object.values(s.actors).filter(a=>a.mode==='eat')){
+      const key=a.dining.site+'/'+a.dining.seat
+      assert.ok(!seats.has(key))
+      seats.add(key)
+    }
   }
+  assert.ok(weather.has('雨')&&weather.has('晴'))
+  assert.equal(meals.size,20)
+  assert.equal(chats.size,20)
 })
-test('门牌、地图和在场名单使用同一份街坊动作，离店即从房间消失',()=>{
-  const s=E.create()
-  for(const [t,mode,site] of [[899,'walk',null],[900,'work','boli92'],[1175,'meal','boli92'],[1202,'talk','boli92'],[1208,'walk',null]]){
-    s.now=t
-    const n=C.staff[t<1000?4:0],st=E.presence.locate(s,n.id)
+test('门牌、地图和在场名单使用同一份动作，餐桌到点释放',()=>{
+  const s=world(),n=C.staff[19],p=s.floor.plans[n.id]
+  for(const [t,mode,site] of [[p.arrive-1,'walk',null],[p.arrive,'meal',p.site],
+    [p.arrive+23,'talk',p.site],[p.leave,'walk',null],[p.leave+p.travel,'home',n.home]]){
+    E.advance(s,t)
+    const st=E.presence.locate(s,n.id)
     assert.equal(st.mode,mode)
     assert.equal(st.site,site)
-    assert.equal(st.room,site?C.sites[site].rooms[0].key:null)
-    assert.deepEqual(M.pose(st,n.id),M.pose(C.status(n,t,E.weather(s)==='雨'),n.id))
+    assert.equal(st.room,mode==='home'?n.homeRoom.key:site?C.sites[site].rooms[0].key:null)
+    assert.deepEqual(M.pose(st,n.id),M.pose(E.daily.status(s,n),n.id))
   }
+  assert.equal(p.seat,undefined)
 })
 test('不同工种、吃饭、说话、步态有独立的身体部位和道具，照片静止',()=>{
   const p={id:'npc4',coat:3,look:{...F.defaults,extra:1}}

@@ -3,18 +3,40 @@ const fs=require('node:fs')
 const path=require('node:path')
 const {randomUUID}=require('node:crypto')
 const C=require('../World/city.js')
+const F=require('../World/fixtures.js')
 const T=require('./town.cjs')
 const natural=n=>Number.isSafeInteger(n)&&n>=0
+function fixtures(s){
+  const taken=new Set()
+  for(const p of s.people){
+    if(p.mode==='queue'&&(![2,4,6].includes(p.waited)||!F.food.includes(p.site)))return false
+    if(p.seat==null&&p.sat==null)continue
+    if(p.mode!=='meal'||!Number.isSafeInteger(p.sat)||p.sat>s.minute||p.sat+24!==p.next||
+      !natural(p.seat)||p.seat>=F.tables(p.site)*2)return false
+    if(!F.food.includes(p.site))continue
+    const key=p.site+'/'+p.seat
+    if(taken.has(key))return false
+    taken.add(key)
+  }
+  return T.venues.every(id=>{
+    const b=s.stores[id],j=b.job
+    if(j==null)return true
+    if(!Number.isSafeInteger(j.at)||j.at>s.minute||j.end<=s.minute||j.units!==1||b.stock>=3||
+      typeof j.delivered!=='boolean'||!s.people.some(p=>p.mode==='work'&&p.id===j.worker&&p.site===id))return false
+    const expected=F.shift(id,j.worker,j.at,1,j.delivered)
+    return expected&&Object.keys(expected).every(k=>j[k]===expected[k])
+  })
+}
 function valid(s){
   return s?.version===1&&Number.isSafeInteger(s.minute)&&Number.isSafeInteger(s.opened)&&s.opened<=s.minute&&
     natural(s.credit)&&natural(s.fund)&&Array.isArray(s.news)&&s.news.length<=64&&
     s.people?.length===C.staff.length&&C.staff.every(({id},i)=>{
       const p=s.people[i]
       return p.id===id&&natural(p.cash)&&natural(p.shifts)&&natural(p.meals)&&Number.isSafeInteger(p.next)&&
-        p.next>s.minute&&p.next<=s.minute+1440&&['walk','meal','work','home','relax'].includes(p.mode)&&
+        p.next>s.minute&&p.next<=s.minute+1440&&['walk','queue','meal','work','home','relax'].includes(p.mode)&&
         (p.mode==='walk'?p.site===null&&C.sites[p.trip.from]&&C.sites[p.trip.to]&&p.trip.until===T.wall(p.next):C.sites[p.site])
     })&&T.venues.every(id=>natural(s.stores[id].stock)&&s.stores[id].stock<=3&&natural(s.stores[id].sold))&&
-    Object.values(s.today).every(natural)&&s.bonds&&T.total(s)===680
+    Object.values(s.today).every(natural)&&s.bonds&&T.total(s)===680&&fixtures(s)
 }
 // 单机自托管。先取得锁再读档，避免误开第二个进程时回收仍在线的来宾余额。
 function lockWorld(file){

@@ -217,12 +217,10 @@ internal sealed class TownWindow : Form
                         {
                             result=await core.ExecuteScriptAsync("""
                               (() => {
-                                const indoor=document.querySelector('dialog[open] .present [data-motion=lift]')
+                                const indoor=document.querySelector('dialog[open] .tenant.staffer [data-task]')
                                 const clerk=indoor?.closest('[data-npc]')?.dataset.npc
-                                if(!clerk||!document.querySelector('#pins [data-npc="'+clerk+'"] [data-motion=lift]'))return false
-                                if(matchMedia('(prefers-reduced-motion: reduce)').matches)return true
-                                const names=indoor.closest('[data-npc]').getAnimations({subtree:true}).map(a=>a.animationName)
-                                return ['bay-haul','bay-aisle','bay-lift'].every(name=>names.includes(name))
+                                return !!clerk&&document.querySelector('#pins [data-npc="'+clerk+'"] [data-task]')?.dataset.task===indoor.dataset.task
+                                  &&!!document.querySelector('dialog[open] [data-fixture=shelf]')
                               })()
                               """);
                             if(result!="true")throw new Exception("Storekeeper in map and room");
@@ -250,7 +248,7 @@ internal sealed class TownWindow : Form
                     if(result!="true")throw new Exception("Street palette sample failed");
                     await CaptureStreet("bay-palette.png");
                     await core.ExecuteScriptAsync("document.querySelector('#streetFixture').remove()");
-                    ClientSize=new Size(760,560);
+                    ClientSize=new Size(820,570);
                     await Task.Delay(200);
                     await MotionCheck.Capture(core);
                     ClientSize=savedSize;

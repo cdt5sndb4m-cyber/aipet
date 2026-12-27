@@ -130,6 +130,11 @@
   }
   function supply(s,id,count) {
     const shop=s.stores[id]
+    if(s.floor){
+      const site=city.venues[id],units=Math.min(count,12-shop.stock-api.daily.pending(s,site))
+      if(units>0)api.daily.receive(s,site,units)
+      return
+    }
     const received=Math.max(0,Math.min(count, 12-shop.stock))
     shop.stock+=received; shop.received+=received
     if (received) log(s,'delivery',[],places[id].name+'补了 '+received+' 份'+places[id].item,{place:id,units:received})
@@ -140,6 +145,7 @@
     if (s.now>=s.cityAt && !clerk) return false
     if (!shop || !open(a.place,s.now) || a.cash<item.price || shop.stock<1) return false
     shop.stock--; shop.sold++; shop.sales+=item.price; shop.today+=item.price
+    if(s.floor)api.daily.low(s,city.venues[a.place])
     a.cash-=item.price
     if (recipient!=='player') s.actors[recipient].ate=s.now
     const dest=recipient==='player'?'给你带了一份':recipient===a.id?'买了一份':'给'+s.roster[recipient].name+'带了一份'
@@ -195,7 +201,17 @@
       return
     }
     if (task==='meal') {
+      if(s.floor){
+        const site=city.venues[a.place],friend=api.daily.companion(s,a,site,s.now)
+        const seat=api.daily.free(s,site,friend?.id)
+        if(seat<0){
+          if(a.mode==='queue')return walk(s,a,'home','cook')
+          return set(a,'queue',a.place,s.now+2,'在门口等空位')
+        }
+        a.dining={id:a.id,site,seat,sat:s.now}
+      }
       const ok=buy(s,a,a.id)
+      if(!ok)delete a.dining
       set(a,ok?'eat':'empty',a.place,s.now+(ok?activityMinutes.meal:5),ok?'在吃'+places[a.place].item:'没买到，准备回家')
       a.missedFood=!ok
       if (!ok) log(s,'empty',[a.id],p.name+'没买到'+places[a.place].item+'，打算回家做饭')
@@ -251,7 +267,8 @@
     if (room>=travel*2+activityMinutes.meal && (hunger>=68 || (night && !a.nightTried && hunger>=32))) {
       if (night) a.nightTried=true
       const choices=shops.filter(k=>open(k,t+minutes(s,a.place,k,a)) && a.cash>=places[k].price)
-      const score=k=>(k===(night?'store':p.food)?6:0)+(k===a.place?3:0)-places[k].price/3
+      const score=k=>(k===(night?'store':p.food)?6:0)+(k===a.place?3:0)-places[k].price/3+
+        (s.floor&&s.stores[k].stock&&api.daily.companion(s,a,city.venues[k],t+minutes(s,a.place,k,a))?8:0)
       choices.sort((b,c)=>score(c)-score(b))
       if (!choices.length || (weather(s)==='雨' && a.place==='home' && p.id!=='glm') ||
           (t>=base+1425 && p.sleep>DAY+60) || energy<18)
@@ -275,6 +292,8 @@
   }
   function finish(s,a) {
     const p=s.roster[a.id], t=s.now
+    if(a.mode==='queue')return enter(s,a,'meal')
+    delete a.dining
     if (a.mode==='sleep') return wake(s,a)
     if (a.mode==='walk') {
       const {dest, task}=a.travel
@@ -330,10 +349,11 @@
   function advance(s,until) {
     if (!Number.isSafeInteger(until) || until<s.now || until>DAY*3650) throw Error('目标时间超出范围')
     for (;;) {
-      const tick=Math.min(s.delivery,s.player.trip?.until??INF,s.player.busy?.until??INF,...s.ids.map(id=>s.actors[id].next))
+      const tick=Math.min(s.floor?.events[0]?.at??INF,s.delivery,s.player.trip?.until??INF,s.player.busy?.until??INF,...s.ids.map(id=>s.actors[id].next))
       if (tick>until) break
       if (tick<=s.now) throw Error('日程未向前推进')
       s.now=tick
+      if(s.floor)api.daily.settle(s)
       api.presence.settle(s)
       if (tick===s.delivery) {
         if (tick%DAY===300) {
@@ -384,6 +404,7 @@
     return advance(s,startAt)
   }
   const api={create,city,moveIn,advance,needs,weather,clock,stamp,day,location,open,minutes,freeAt,log,message,encounter,buy,set,pair,own,DAY}
+  api.daily=(node?require('./daily.js'):root.createBayDaily)({...api,roll})
   api.social=(node?require('./social.js'):root.createBaySocial)({...api,roll},catalog)
   api.presence=(node?require('./presence.js'):root.createBayPresence)(api)
   api.sketches=(node?require('./sketches.js'):root.createBaySketches)(api)
