@@ -15,7 +15,7 @@ def package(dest):
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
     for name in ("index.html", "world.css", "streets.css", "catalog.js", "addresses.js", "city.js",
-                 "week.js", "engine.js", "session.js", "neighborhood.js", "streets.js", "ui.js"):
+                 "week.js", "presence.js", "archive.js", "agents.js", "sketches.js", "engine.js", "session.js", "neighborhood.js", "streets.js", "explore.js", "ui.js"):
         shutil.copyfile(source / name, dest / name)
     homes = json.loads((ROOT / "AIPet/TownMapBay.json").read_bytes())["homes"]
     pins = {row["id"]: [row["x"], row["y"]] for row in homes}

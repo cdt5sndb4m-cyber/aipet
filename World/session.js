@@ -3,10 +3,9 @@
   const node=typeof module==='object'
   const api=node?require('./engine.js'):root.BayWorld
   const base=node?require('./catalog.js'):root.BayCatalog
-  const C=api.city
+  const C=api.city, P=api.presence
   const {places,shops}=node?require('./catalog.js'):root.BayCatalog
   const {clock,day,stamp,location,needs,weather,advance,log,message,buy,set,DAY}=api
-  const formats='aipet-bay'
   const redacted='（旧备忘已移除）'
   const safePlace=['store','cafe','pier','canteen','books']
   const privateTypes=['note','chat','answer']
@@ -47,7 +46,7 @@
   }
   function context(s,id) {
     const a=s.actors[id]
-    return {speaker:s.roster[id].name, time:stamp(s.now), weather:weather(s), where:location(s,id),
+    return {speaker:s.roster[id].name, player:s.player.name, acquaintance:s.player.contacts[id]?.since??null, time:stamp(s.now), weather:weather(s), where:location(s,id),
       personalGoal:s.roster[id].goal, practice:a.skill, kept:a.kept,
       week:api.week.summary(s,a),
       address:a.travel?C.position(s,a).street:C.address(C.roomFor(s,id,a.place)),
@@ -58,6 +57,12 @@
   }
   function reply(s,a,text) {
     const f=context(s,a.id)
+    if(/速写|我画|初次见|怎么认识|第一次见/.test(text)){
+      const page=s.player.pages.find(x=>x.who.includes(a.id))
+      const met=s.player.contacts[a.id]
+      if(page)return '还记得你在'+C.sites[page.site].title+'画《'+page.title+'》的时候，我就在旁边。'
+      if(met?.site)return '我们是'+stamp(met.since)+'在'+C.sites[met.site].title+'认识的。'
+    }
     if (s.now>=s.cityAt && /住哪|你家|门牌|几楼/.test(text)) return '我家在'+C.address(C.roomFor(s,a.id,'home'))+'。'
     if (s.now>=s.cityAt && /哪条街|地址|哪一栋/.test(text)) return '我现在在'+f.address+'。'
     if (s.roster[a.id].custom && /自我介绍|你是谁/.test(text)) return '我是'+f.speaker+'，平时'+s.roster[a.id].job+'，有空喜欢'+f.personalGoal+'。'
@@ -92,7 +97,7 @@
     if (/你好|在吗|嗨/.test(text)) return a.id==='glm'?'在。说吧。':a.id==='kimi'?'嗯。我在。':'在呢，刚才在'+a.reason+'。'
     return '这句我没太听懂。'
   }
-  function socialize(s,a,mode) {
+  function socialize(s,a,mode,legacy) {
     const place=a.date.place, p=s.roster[a.id]
     a.date=null
     if (mode==='miss') {
@@ -121,12 +126,12 @@
     }
     a.follow={kind}
     message(a,s.now,line)
-    set(a,kind==='shared'?'together':'empty',place,s.now+15,'和你一起坐一会儿')
+    set(a,!legacy||kind==='shared'?'together':'empty',place,s.now+15,'和你一起坐一会儿')
   }
   function newcomer(s,c) {
     const validId=k=>base.ids.includes(k)
     if(typeof c.name!=='string'||!/^[\p{L}\p{N}·]{1,10}$/u.test(c.name))throw Error('名字请用 1 到 10 个汉字、字母或数字')
-    if(s.ids.some(k=>s.roster[k].name===c.name)||C.staff.some(n=>n.name===c.name))throw Error('镇上已经有人用这个名字了')
+    if(s.player.name===c.name||s.ids.some(k=>s.roster[k].name===c.name)||C.staff.some(n=>n.name===c.name))throw Error('镇上已经有人用这个名字了')
     if(!validId(c.model)||!validId(c.job)||!validId(c.template)||![0,45,105,180,250,310].includes(c.tint)) throw Error('请选择外观、工作和爱好')
     if(!C.vacancies.includes(c.home)||C.occupied(s,c.home))throw Error('请选一间还没人住的房子')
     if(typeof c.bio!=='string'||c.bio.length>180) throw Error('角色设定最多 180 字')
@@ -152,13 +157,9 @@
   function streetAction(s,c){
     const p=s.player,site=C.sites[c.site]
     if(typeof c.site!=='string'||!Object.hasOwn(C.sites,c.site)) throw Error('门牌无效')
-    if(c.type==='go'){
-      const path=C.route(p.site,c.site)
-      advance(s,s.now+C.duration(path,weather(s)==='雨'))
-      p.site=c.site
-      return '已到达'+site.address
-    }
-    if(p.site!==c.site)throw Error('请先走到这家店')
+    if(c.type==='go'||c.type==='depart')return P.depart(s,c.site,c.type==='go')
+    P.ensureFree(s)
+    if(p.site!==c.site||p.room!==site.rooms[0].key)throw Error('请先走到这家店')
     if(c.type==='collect'){
       if(c.site!=='xingang70'||!p.errand || p.errand.loaded)throw Error('没有需要领取的货物')
       if(s.now%DAY<360 || s.now%DAY>=1380)throw Error('仓库收发时间为 06:00–23:00')
@@ -197,16 +198,31 @@
     log(s,'sale',[],line,{place:site.place||site.id,paid:price,clerk:staff.id})
     return line
   }
-  function apply(s,c) {
+  function apply(s,c,legacy) {
+    if(c.type==='sketch')return api.sketches.start(s,c.site)
+    if(c.type==='publish')return api.sketches.submit(s)
+    if(c.type==='name'){
+      if(typeof c.name!=='string'||!/^[\p{L}\p{N}·]{1,10}$/u.test(c.name))throw Error('请用 1 到 10 个汉字、字母或数字取名')
+      if(s.ids.some(id=>s.roster[id].name===c.name)||C.staff.some(n=>n.name===c.name))throw Error('镇上已经有人用这个名字了')
+      if(![0,1,2,3].includes(c.coat))throw Error('请选择外套')
+      s.player.coat=c.coat
+      s.player.name=c.name
+      return '大家会叫你'+c.name
+    }
     if(c.type==='moveIn')return newcomer(s,c)
     if(c.id==='player')return streetAction(s,c)
     const a=s.actors[c.id], p=s.roster[c.id], t=s.now
+    if(legacy && c.type==='contact')return
+    if(c.type==='introduce')return P.introduce(s,c.id)
+    if(!legacy&&!P.known(s,c.id))throw Error('还不认识，先在镇上当面打个招呼吧。')
     switch(c.type) {
       case 'suggest': return api.week.suggest(s,a,c.route)
       case 'coach': {
         const reason=lessonConflict(s,a.id)
         if (reason) throw Error(reason)
+        if(!legacy)P.requireHere(s,a.id)
         set(a,'coach',a.place,t+lessonMinutes,'和你一起'+p.lesson)
+        if(!legacy)P.engage(s,a,'coach')
         return '开始练习'
       }
       case 'invite': {
@@ -238,12 +254,16 @@
         return '已取消，不影响关系'
       case 'attend': case 'miss':
         if (a.mode!=='wait' || !a.date) throw Error('还没到碰面时间')
-        socialize(s,a,c.type)
+        if(!legacy&&c.type==='attend')P.requireHere(s,a.id)
+        socialize(s,a,c.type,legacy)
+        if(!legacy&&c.type==='attend')P.engage(s,a,'attend')
         return a.messages.at(-1).text
       case 'share':
         if (a.portions<2 || a.mode!=='holding') throw Error('她现在没在家留饭')
+        if(!legacy)P.requireHere(s,a.id)
         a.portions=0; a.ate=t
         set(a,'together','home',Math.min(t+15,a.next),'在家和你一起吃饭')
+        if(!legacy)P.engage(s,a,'share')
         log(s,'share',[a.id],p.name+'把特意多做的那份饭分给你')
         message(a,t,'这下两个人都吃上了。')
         return '一起吃过了'
@@ -261,32 +281,40 @@
         return ''
       case 'answer':
         if (a.mode==='sleep'||a.messages.at(-1)?.role!=='user') throw Error('这条回复已过期')
+        if(c.proposal){
+          const packet=api.agents.observe(s,a.id)
+          const {protocol,actorId,requestId}=packet
+          c.proposal=api.agents.validate(packet,{protocol,actorId,requestId,text:c.text,proposal:c.proposal}).proposal
+        }
         message(a,t,c.text)
+        if(c.proposal)a.messages.at(-1).proposal={...c.proposal}
         return ''
       default: throw Error('不认识的操作')
     }
   }
   // 只接受有限的玩家输入。跨端导入时由相同版本的规则重算，存档不能直接写余额或事件。
-  function command(s,input) {
+  function record(s,input,legacy=false) {
     if (!input || typeof input.type!=='string') throw Error('角色或操作无效')
-    const town=['go','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
+    const town=['sketch','publish','name','depart','go','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
     if(!town && !s.ids.includes(input.id)) throw Error('角色或操作无效')
     const c={time:s.now,id:town?'player':input.id,type:input.type}
     if(c.type==='moveIn'){
       c.id='guest'+(s.ids.length-base.ids.length+1)
       for(const field of ['name','model','tint','job','template','home','bio'])c[field]=input[field]
       if(input.picture!==undefined)c.picture=input.picture
-    }else if(town)c.site=input.site
+    }else if(c.type==='name'){c.name=input.name;c.coat=input.coat??s.player.coat}
+    else if(town&&c.type!=='publish')c.site=input.site
     if (privateTypes.includes(c.type)) {
       if (typeof input.text!=='string' || input.text.length>(c.type==='note'?200:1500)) throw Error('文字过长')
       c.text=input.text.trim()
       if (!c.text && c.type!=='note') throw Error('消息为空')
       if(c.type==='chat') c.online=input.online===true
+      if(c.type==='answer'&&!legacy&&input.proposal)c.proposal=input.proposal
     }
     if (c.type==='invite') { c.place=input.place; c.minute=input.minute }
     if (c.type==='suggest') c.route=input.route
     if(s.commands.length>=20000) throw Error('试用版操作记录已满，请先导出')
-    const result=apply(s,c)
+    const result=apply(s,c,legacy)
     if (c.type==='note') {
       for(let i=s.commands.length-1;i>=0;i--) {
         const old=s.commands[i]
@@ -299,32 +327,9 @@
     s.commands.push(c)
     return result
   }
-  function save(s,personal=false,wallTime=Date.now()) {
-    const commands=personal?s.commands:s.commands.filter(c=>!privateTypes.includes(c.type))
-    return JSON.stringify({format:formats,version:3,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,commands})
-  }
-  function load(raw) {
-    if (typeof raw!=='string' || raw.length>4000000) throw Error('存档太大')
-    const data=JSON.parse(raw)
-    if (!data || data.format!==formats || ![1,2,3].includes(data.version) || !Number.isInteger(data.seed) ||
-        !Number.isSafeInteger(data.now) ||
-        !Array.isArray(data.commands) || data.commands.length>20000 ||
-        !Number.isSafeInteger(data.wallTime)||data.wallTime<0 || typeof data.personal!=='boolean') throw Error('仅支持海湾生活 v1 至 v3 存档')
-    // v1 的历史按当时规则完整重放。居民在导入后的下个清晨才开始安排项目和轮休。
-    const start=data.version===1?day(data.now)+1:data.weekStart
-    if(!Number.isSafeInteger(start)||start>day(data.now)+1) throw Error('缺少周计划的启用时间')
-    const cityAt=data.version===3?data.cityAt:data.now+1
-    if(!Number.isSafeInteger(cityAt)||cityAt<0||cityAt>data.now+1)throw Error('街区启用时间无效')
-    const s=api.create(data.seed,start,cityAt)
-    for (const c of data.commands) {
-      if (!c || (!data.personal && privateTypes.includes(c.type)) ||
-        (data.version<3 && ['moveIn','go','purchase','acceptJob','collect','deliver'].includes(c.type))) throw Error('存档内容与声明不符')
-      advance(s,c.time)
-      command(s,c)
-    }
-    advance(s,data.now)
-    return {state:s,personal:data.personal,wallTime:data.wallTime,version:data.version}
-  }
-  Object.assign(api,{context,reply,command,counter,upcoming,availability,save,load,slots,safePlace,lessonConflict,lessonMinutes})
+  const command=(s,input)=>record(s,input)
+  Object.assign(api,{context,reply,command,counter,upcoming,availability,slots,safePlace,lessonConflict,lessonMinutes})
+  api.agents=(node?require('./agents.js'):root.createBayAgents)(api,base)
+  Object.assign(api,(node?require('./archive.js'):root.createBayArchive)(api,record,privateTypes))
   if (node) module.exports=api
 })(globalThis)

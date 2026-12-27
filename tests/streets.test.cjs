@@ -41,6 +41,7 @@ test('新居民独立入住、通勤、领薪、完成作品和私聊，导入�
   assert.throws(()=>E.command(s,resident('heishi4_105','小禾')))
   assert.throws(()=>E.command(s,resident('heishi4_105','<img>')))
   assert.throws(()=>E.command(s,{...resident('heishi4_105','冬'),model:'__proto__'}))
+  E.command(s,{id,type:'introduce'})
   E.command(s,{id,type:'note',text:'私人备忘测试'})
   assert.doesNotMatch(E.save(s),/私人备忘测试/)
   assert.match(E.reply(s,s.actors[id],'你家在哪'),/2105/)
@@ -58,7 +59,11 @@ test('新居民独立入住、通勤、领薪、完成作品和私聊，导入�
 
 test('同一库存由玩家和居民消费，店员换班，委托可在途中换设备，不能重复领钱',()=>{
   const normal=E.create(), helped=E.create()
-  for(const s of [normal,helped])E.command(s,{type:'invite',id:'kimi',minute:1410,place:'store'})
+  for(const s of [normal,helped]){
+    act(s,'go','zhonglou1')
+    E.command(s,{type:'introduce',id:'kimi'})
+    E.command(s,{type:'invite',id:'kimi',minute:1410,place:'store'})
+  }
   assert.throws(()=>act(helped,'purchase','boli66'))
   assert.throws(()=>act(helped,'go','__proto__'))
   act(helped,'go','boli66')
@@ -78,6 +83,7 @@ test('同一库存由玩家和居民消费，店员换班，委托可在途中�
   assert.equal(s.player.items[0].clerk,'阿诚')
   assert.equal(s.stores.store.stock,2)
   for (const g of [normal,s]){
+    act(g,'go','boli66')
     E.advance(g,1410)
     E.command(g,{type:'attend',id:'kimi'})
     assert.equal(g.stores.store.received-g.stores.store.sold,g.stores.store.stock)
@@ -114,6 +120,7 @@ test('v2 回放至原时刻，旧角色、约定和交易均保留，之后启�
   assert.equal(s.actors.kimi.travel.task,'appointment')
   assert.equal(s.actors.kimi.travel.since,1398)
   assert.equal(s.cityAt,1403)
+  act(s,'go','boli66')
   E.advance(s,1410)
   E.command(s,{type:'attend',id:'kimi'})
   E.command(s,resident())

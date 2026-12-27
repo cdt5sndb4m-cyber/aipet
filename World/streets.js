@@ -1,6 +1,7 @@
 (function(root){
   'use strict'
   const C=BayCity,V=BayView,E=BayWorld,B=BayCatalog
+  const P=E.presence
   const $=id=>document.getElementById(id)
   const siteButton=b=>`<button data-site="${b.id}">${b.title}<small>${b.address}</small></button>`
   const roadIndex=query=>C.streets.map(r=>{
@@ -16,19 +17,20 @@
     }
     function inside(b,key){
       const s=state(), room=C.doors[key]||b.rooms[0]
-      const live=s.ids.filter(id=>{
-        const a=s.actors[id]
-        return !a.travel && C.roomFor(s,id,a.place).key===room.key
-      })
-      const crew=C.staff.filter(n=>{
-        const st=C.status(n,s.now,rain())
-        return st.mode==='work'?n.site===b.id:st.mode==='home'&&n.homeRoom.key===room.key
-      })
-      const present=live.map(id=>`<button data-person="${id}">${V.sprite(s.roster[id],s.actors[id].mode)}<b>${s.roster[id].name}</b></button>`).join('')+
-        crew.map(n=>`<button data-npc="${n.id}">${V.citizen(n)}<b>${n.name}</b></button>`).join('')
-      const desc=live.map(id=>s.roster[id].name+' · '+s.actors[id].reason).concat(crew.map(n=>n.name+' · '+C.status(n,s.now,rain()).label))
+      const live=s.ids.filter(id=>P.locate(s,id).room===room.key&&(b.kind!=='home'||P.known(s,id)))
+      const crew=C.staff.filter(n=>P.locate(s,n.id).room===room.key)
+      const there=s.player.site===b.id&&!s.player.busy
+      const self=s.player.room===room.key?'<div>'+V.walker(s.player)+'<b>我</b></div>':''
+      const present=self+live.map(id=>{
+        const known=P.known(s,id)
+        const link=known?'data-person="'+id+'"':there?'data-meet="'+id+'"':'disabled'
+        return `<button ${link}>${V.sprite(s.roster[id],s.actors[id].mode)}<b>${known?s.roster[id].name:there?'打招呼':'路人'}</b></button>`
+      }).join('')+crew.map(n=>`<button data-npc="${n.id}">${V.citizen(n)}<b>${n.name}</b></button>`).join('')
+      const desc=live.map(id=>P.known(s,id)?s.roster[id].name+' · '+s.actors[id].reason:'一位还没认识的居民').concat(crew.map(n=>n.name+' · '+C.status(n,s.now,rain()).label))
+      if(s.player.room===room.key)desc.unshift('你在这里')
+      const greet=!there?'':live.filter(id=>!P.known(s,id)).map(id=>`<button data-meet="${id}" class="primary">向${s.actors[id].mode==='work'?'值班的':'身旁的'}居民打招呼</button>`).join('')
       return `<div class="room ${b.kind}"><div class="window ${s.now%1440<360||s.now%1440>1140?'dark':''}"></div><div class="rack"></div><div class="desk"></div><div class="present">${present}</div></div>
-        <small>${desc.join('　')||'当前没有人在这里。'}</small>`
+        <small>${desc.join('　')||'这里看起来很安静。'}</small>${greet}`
     }
     function task(p){
       if(!p.errand)return ''
@@ -42,16 +44,17 @@
       const s=state(), b=C.sites[ref], room=C.doors[key]||b.rooms[0]
       const roomName=r=>{
         const occupant=C.occupied(s,r.key)
-        return occupant?s.roster[occupant].name+'家':r.title
+        return occupant?(P.known(s,occupant)?s.roster[occupant].name+'家':'邻居'):r.title
       }
       V.focus(b,true)
-      const offer=E.counter(s,ref), path=C.route(s.player.site,ref)
-      const minutes=C.duration(path,rain())
+      const busy=s.player.trip||s.player.busy
+      const offer=E.counter(s,ref), path=C.route(s.player.site||s.player.trip.to,ref)
+      const minutes=busy?Infinity:C.duration(path,rain())
       const route=Array.from(new Set(path.points.map(p=>p.street).filter(Boolean))).join(' → ')
       const person=C.occupied(s,room.key)
       const list=b.rooms.map(r=>`<option value="${r.key}" ${r.key===room.key?'selected':''}>${C.roomLabel(r)} · ${roomName(r)}</option>`).join('')
       const checkout=offer?`<div class="prom"><div class="detail"><strong>${offer.item} · ${offer.price} 金币</strong><span>余 ${offer.stock} 份</span></div>
-        ${offer.staff?`<button data-npc="${offer.staff.id}">${offer.staff.name} 当班 · 打个招呼</button>`:'<small>已打烊，下个班次再来吧。</small>'}
+        ${offer.staff?`<button data-npc="${offer.staff.id}">${offer.staff.name} 当班 · 查看班次</button>`:'<small>已打烊，下个班次再来吧。</small>'}
         <small>累计营业额 ${offer.sales} · 你的零钱 ${s.player.cash}</small>
         ${!minutes&&offer.staff?`<button data-buy="${ref}" class="primary">买一份</button>`:''}</div>`:''
       const job=s.player.errand
@@ -60,13 +63,17 @@
         job && ref==='xingang70' && !job.loaded?['collect','领取店铺货物']:
         job?.loaded && ref===job.site?['deliver','交给店员 · 领取 5 金币']:null
       const request=action&&!minutes?`<button data-job="${action[0]}" data-ref="${ref}" class="primary">${action[1]}</button>`:''
-      const travel=minutes?`<small>${route} · 约 ${path.meters} 米</small><button data-go="${ref}" class="primary">走到这里 · ${minutes} 分钟</button>`:'<small>你现在就在这里。</small>'
-      const personInfo=person?`<button data-person="${person}">找${s.roster[person].name} · ${E.location(s,person)}</button>`:
+      const travel=busy?'<small>'+P.describe(s)+'</small><button data-action="finish">到 '+E.clock(busy.until)+'</button>':minutes?`<small>${route} · 约 ${path.meters} 米</small><button data-go="${ref}" class="primary">走到这里 · ${minutes} 分钟</button><button data-depart="${ref}">边走边看</button>`:b.kind==='home'&&room.key!==s.player.room?'<small>你就在这栋楼，可以换房号拜访邻居。</small>':'<small>你现在就在这里。</small>'
+      const personInfo=person&&!P.known(s,person)?(!minutes?`<button data-meet="${person}" class="primary">敲门 · ${room.door} 室</button>`:''):person?`<button data-person="${person}">找${s.roster[person].name} · ${E.location(s,person)}</button>`:
         room.kind==='vacant'?`<button data-vacant="${room.key}">安排一位新居民入住</button>`:''
+      const page=E.sketches.views[ref]
+      const draw=!minutes&&page&&!s.player.pages.some(x=>x.site===ref)?
+        `<button data-sketch="${ref}">街边速写 · 《${page[0]}》 · ${E.sketches.minutes(s)} 分钟</button>`:''
+      const submit=!minutes&&ref===E.sketches.shop&&offer.staff?'<button data-action="publish">交三幅街景 · 8 金币</button>':''
       modal(b.title,`<small>${C.roads[b.road].block} · ${b.address}</small>
         <select id="door" aria-label="楼层和房号">${list}</select>${inside(b,room.key)}
-        <p>${person && room.kind==='vacant'?esc(s.roster[person].bio)||'新搬来的邻居。':room.detail}</p>
-        ${receipt?'<strong>'+receipt+'</strong>':''}${travel}${request}${checkout}${personInfo}${!request?task(s.player):""}
+        <p>${person&&!P.known(s,person)?'这里住着一位邻居。08:00 到 22:00 可以来敲门。':person && room.kind==='vacant'?esc(s.roster[person].bio)||'新搬来的邻居。':room.detail}</p>
+        ${receipt?'<strong>'+receipt+'</strong>':''}${travel}${draw}${submit}${request}${checkout}${personInfo}${!request?task(s.player):""}
         <div class="actions"><button data-action="directory">其他街道</button><button data-action="bag">我的口袋</button></div>`)
       $('door').onchange=e=>visit(ref,e.target.value)
     }
@@ -91,7 +98,7 @@
     }
     function bag(){
       const p=state().player
-      modal('我的口袋',`<h2>${p.cash} 金币</h2>${task(p)}<small>当前位置 · ${C.sites[p.site].address}。从地图点进商店，步行到店后可以向当班店员买东西。</small>
+      modal('我的口袋',`<h2>${p.cash} 金币</h2>${task(p)}<small>当前位置 · ${P.describe(state())}。从地图点进商店，步行到店后可以向当班店员买东西。</small>
         <div class="street-index">${p.items.slice().reverse().map(x=>`<button data-site="${x.site}" class="entry-row"><span>${x.item} · ${x.price} 金币<small>${E.stamp(x.time)} · ${x.clerk} · ${C.sites[x.site].title}</small></span></button>`).join('')||'还没有购物记录。'}</div><button data-action="directory">去逛街</button>`)
     }
     function newcomer(key){
@@ -156,10 +163,23 @@
     function settle(){
       const id=act('moveIn',{name:$('fullName').value.trim(),model:$('modelId').value,tint:Number($('tint').value),
         home:$('homeKey').value,job:$('job').value,template:$('hobby').value,bio:$('bio').value.trim(),picture:$('portrait').dataset.url})
-      choose(id);notice('新居民已入住')
+      const r=C.roomFor(state(),id,'home')
+      visit(r.site,r.key);notice('新居民已入住，有空可以来拜访。')
     }
     function click(d){
-      if(d.site)visit(d.site)
+      if(d.meet){
+        const line=act('introduce',{},d.meet)
+        choose(d.meet);notice(line)
+      }
+      else if(d.sketch){
+        const line=act('sketch',{site:d.sketch})
+        choose(null);notice(line)
+      }
+      else if(d.depart){
+        const line=act('depart',{site:d.depart})
+        choose(null);afterTravel();notice(line)
+      }
+      else if(d.site)visit(d.site)
       else if(d.room)visit(C.doors[d.room].site,d.room)
       else if(d.map)V.control(d.map,state(),d.selected)
       else if(d.npc)npc(d.npc)
@@ -171,7 +191,7 @@
       else if(d.go||d.buy){
         const ref=d.go||d.buy
         const line=act(d.go?'go':'purchase',{site:ref})
-        afterTravel();visit(ref,null,line)
+        afterTravel();visit(ref,$('door')?.value,line)
       } else return false
       return true
     }

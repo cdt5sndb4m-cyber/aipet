@@ -301,7 +301,7 @@
     } else if (a.mode==='holding') {
       a.portions=0
       a.ate=t
-    } else if (a.mode==='empty') return walk(s,a,'home','cook')
+    } else if (a.mode==='empty'||(a.mode==='together'&&a.missedFood)) return walk(s,a,'home','cook')
     else if (a.mode==='cook') {
       a.ate=t
       log(s,'cook',[a.id],p.name+'回家给自己做了顿饭')
@@ -329,10 +329,11 @@
   function advance(s,until) {
     if (!Number.isSafeInteger(until) || until<s.now || until>DAY*3650) throw Error('目标时间超出范围')
     for (;;) {
-      const tick=Math.min(s.delivery,...s.ids.map(id=>s.actors[id].next))
+      const tick=Math.min(s.delivery,s.player.trip?.until??INF,s.player.busy?.until??INF,...s.ids.map(id=>s.actors[id].next))
       if (tick>until) break
       if (tick<=s.now) throw Error('日程未向前推进')
       s.now=tick
+      api.presence.settle(s)
       if (tick===s.delivery) {
         if (tick%DAY===300) {
           for (const k of shops) {
@@ -373,7 +374,7 @@
   function create(seed=77,weekStart=0,cityAt=0) {
     if (!Number.isInteger(seed) || seed<1 || seed>0x7fffffff) throw Error('世界种子无效')
     if (!Number.isSafeInteger(weekStart) || weekStart<0 || weekStart>3651) throw Error('周计划时间无效')
-    const s={seed,weekStart,cityAt,ids:[...catalog.ids],roster:{...catalog.roster},player:{site:'boli88',cash:60,items:[],ledger:{}},now:240,serial:0,events:[],delivery:300,actors:{},stores:{},bonds:{'glm/kimi':5},commands:[]}
+    const s={seed,weekStart,cityAt,ids:[...catalog.ids],roster:{...catalog.roster},player:api.presence.player(),migration:null,now:240,serial:0,events:[],delivery:300,actors:{},stores:{},bonds:{'glm/kimi':5},commands:[]}
     for(const k of shops) s.stores[k]={stock:0,received:0,sold:0,sales:0,today:0}
     for(const id of s.ids) {
       const a=s.actors[id]=actor(id)
@@ -382,6 +383,8 @@
     return advance(s, 21*60+40)
   }
   const api={create,city,moveIn,advance,needs,weather,clock,stamp,day,location,open,minutes,freeAt,log,message,encounter,buy,set,pair,own,DAY}
+  api.presence=(node?require('./presence.js'):root.createBayPresence)(api)
+  api.sketches=(node?require('./sketches.js'):root.createBaySketches)(api)
   const week=(node?require('./week.js'):root.createBayWeek)({...api,roll},catalog)
   api.week=week
   // reply 在下一个模块注册，醒来时只处理确实留在该角色收件箱的消息。

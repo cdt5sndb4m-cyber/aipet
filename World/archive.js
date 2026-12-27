@@ -1,0 +1,58 @@
+(function(root){
+  'use strict'
+  function archive(api,record,privateTypes){
+    const format='aipet-bay'
+    const supported=[1,2,3,4]
+    function save(s,personal=false,wallTime=Date.now()){
+      let migration=s.migration,commands=s.commands
+      if(!personal){
+        commands=[]
+        const seen=new Set()
+        for(const [i,c] of s.commands.entries()){
+          const legacy=migration&&i<s.migration.count
+          if(!privateTypes.includes(c.type))commands.push(c)
+          else if(legacy&&!seen.has(c.id))commands.push({id:c.id,time:c.time,type:'contact'})
+          if(c.type!=='moveIn')seen.add(c.id)
+          if(legacy&&i+1===s.migration.count)migration={time:migration.time,count:commands.length}
+        }
+      }
+      return JSON.stringify({format,version:4,migration,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,commands})
+    }
+    function load(raw){
+      if(typeof raw!=='string'||raw.length>4000000)throw Error('存档太大')
+      const data=JSON.parse(raw)
+      if(!data||data.format!==format||!supported.includes(data.version)||!Number.isInteger(data.seed)||
+        !Number.isSafeInteger(data.now)||!Array.isArray(data.commands)||data.commands.length>20000||
+        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('仅支持海湾生活 v1 至 v4 存档')
+      const start=data.version===1?api.day(data.now)+1:data.weekStart
+      if(!Number.isSafeInteger(start)||start>api.day(data.now)+1)throw Error('缺少周计划的启用时间')
+      const cityAt=data.version>=3?data.cityAt:data.now+1
+      if(!Number.isSafeInteger(cityAt)||cityAt<0||cityAt>data.now+1)throw Error('街区启用时间无效')
+      // 同一分钟内可能有旧操作和新操作，必须同时保存时间和命令边界。
+      const migration=data.version<4?{time:data.now,count:data.commands.length}:data.migration
+      if(migration!==null&&(!Number.isSafeInteger(migration?.count)||migration.count<0||migration.count>data.commands.length||
+         !Number.isSafeInteger(migration.time)||migration.time>data.now))throw Error('存档升级位置无效')
+      const s=api.create(data.seed,start,cityAt)
+      for(let i=0;i<=data.commands.length;i++){
+        if(i===migration?.count){
+          api.advance(s,migration.time)
+          api.presence.migrate(s)
+          s.migration={time:migration.time,count:i}
+        }
+        if(i===data.commands.length)break
+        const c=data.commands[i],legacy=!!migration&&i<migration.count
+        if(!c||(!data.personal&&privateTypes.includes(c.type))||
+          (legacy&&['introduce','depart','name','sketch','publish'].includes(c.type))||
+          (data.version<4&&c.type==='contact')||
+          (data.version<3&&['moveIn','go','purchase','acceptJob','collect','deliver'].includes(c.type)))throw Error('存档内容与声明不符')
+        api.advance(s,c.time)
+        record(s,c,legacy)
+      }
+      api.advance(s,data.now)
+      return {state:s,personal:data.personal,wallTime:data.wallTime,version:data.version}
+    }
+    return {save,load}
+  }
+  if(typeof module==='object')module.exports=archive
+  else root.createBayArchive=archive
+})(globalThis)
