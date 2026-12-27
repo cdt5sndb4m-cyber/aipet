@@ -1,0 +1,47 @@
+name: Check BayTown
+on:
+  pull_request:
+    paths:
+      - 'World/**'
+      - 'tests/**'
+      - 'docs/saves/**'
+      - 'tools/pack_world.py'
+      - 'AIPet/BayWorldView.swift'
+      - 'AIPet/ContentView.swift'
+      - 'Shared/Personas.swift'
+      - 'AIPet/TownMapBay.json'
+      - 'Assets.xcassets/**'
+      - 'project.yml'
+      - '.github/workflows/check-bay-world.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  simulation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/world.test.cjs
+      - run: python3 tools/pack_world.py
+  ios:
+    needs: simulation
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Build simulator app and check bundled world
+        run: |
+          set -eu
+          xcodebuild -project AIPet.xcodeproj -scheme AIPet -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/check-ios \
+            CODE_SIGNING_ALLOWED=NO build
+          app="build/check-ios/Build/Products/Debug-iphonesimulator/AIPet.app"
+          test -d "$app/PlugIns/AIPetWidgets.appex"
+          python3 tools/pack_world.py build/world
+          diff -r build/world "$app/BayWorld"

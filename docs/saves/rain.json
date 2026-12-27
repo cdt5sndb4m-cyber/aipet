@@ -1,0 +1,17 @@
+{
+  "format": "aipet-bay",
+  "version": 1,
+  "seed": 1,
+  "now": 1402,
+  "wallTime": 0,
+  "personal": false,
+  "commands": [
+    {
+      "time": 1300,
+      "id": "kimi",
+      "type": "invite",
+      "place": "store",
+      "minute": 1410
+    }
+  ]
+}

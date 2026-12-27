@@ -40,6 +40,20 @@ targets:
     dependencies:
       - target: AIPetWidgets
         embed: true
+    postBuildScripts:
+      - name: Package offline BayTown
+        inputFiles:
+          - "$(SRCROOT)/tools/pack_world.py"
+          - "$(SRCROOT)/World"
+          - "$(SRCROOT)/Assets.xcassets"
+          - "$(SRCROOT)/AIPet/TownMapBay.json"
+          - "$(SRCROOT)/Shared/Personas.swift"
+        outputFiles:
+          - "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/BayWorld"
+        basedOnDependencyAnalysis: false
+        script: |
+          set -eu
+          python3 "$SRCROOT/tools/pack_world.py" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/BayWorld"
 
   AIPetWidgets:
     type: app-extension
