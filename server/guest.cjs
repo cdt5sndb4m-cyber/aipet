@@ -52,14 +52,16 @@ async function visitor({endpoint,code,name='小林',policy=decide,signal}){
   let seen=initial.events.at(-1)?.seq||0
   try{
     while(!signal.aborted){
-      const {self,now,round,waiting,pose,events,members,district}=await post({action:'poll'})
-      const choice=await policy({self,now,round,waiting,pose,events,members,district},seen)
+      const {self,now,round,waiting,pose,events,members,district,town}=await post({action:'poll'})
+      const choice=await policy({self,now,round,waiting,pose,events,members,district,town},seen)
       seen=Math.max(seen,events.at(-1)?.seq||0)
       try{
         if(choice?.action==='say')await post({action:'say',text:choice.text})
         if(choice?.action==='play')await post({action:'play',hand:choice.hand,round})
         if(district===1&&choice?.action==='walk')await post({action:'walk',to:choice.to,invite:choice.invite===true})
         if(district===1&&choice?.action==='follow')await post({action:'follow',leader:choice.leader})
+        if(town&&choice?.action==='greet')await post({action:'greet',npc:choice.npc})
+        if(town&&['load','deliver','buy'].includes(choice?.action))await post({action:choice.action})
         if(district===1&&choice?.action==='pose')await post({action:'pose',ticket:choice.ticket})
       }catch(e){
         if(e.message!=='房间返回 409')throw e

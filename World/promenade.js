@@ -24,7 +24,7 @@
     return `<figure class="souvenir"><div>${view}<div class="sitters">${e.sitters.map(face).join('')}</div></div>
       <figcaption>${C.sites[e.site].address} · ${clock(e.at)}<br>${e.sitters.map(m=>m.name).join(' & ')} · ${C.sites[e.site].title}</figcaption></figure>`
   }
-  function mount(send,clock){
+  function mount(send,clock,esc){
     const map=$('districtMap'),svg=$('terrain').firstElementChild.cloneNode(true)
     const select=$('destination')
     let all=false,last=null,focusId=null,here=null
@@ -67,6 +67,11 @@
       if(here.site&&m.site&&m.site!==here.site)select.value=m.site
       all=false;draw(last)
     }
+    const commons=BayCommons.mount(send,clock,esc,site=>{
+      if(!here.site||site===here.site||!D.valid(site))return
+      select.value=site;all=true;focusId=null;draw(last)
+      if(matchMedia('(max-width:784px)').matches)map.scrollIntoView({block:'center'})
+    })
     function scene(r,path){
       const target=r.members.find(m=>m.id===focusId)||here
       const p=D.point(target,r.now)
@@ -93,7 +98,7 @@
           <rect x="${-width/2}" y="1" width="${width}" height="27" rx="10" fill="${fill}"/>
           <text x="0" y="21" fill="white" font-weight="bold" font-size="19" text-anchor="middle">${label}</text></g>`
       }
-      layer.innerHTML=ink
+      layer.innerHTML=ink+BayCommons.markers(r.town,r.now,counts)
     }
     function draw(r){
       if(!r)return
@@ -102,6 +107,7 @@
       if(!me)throw Error('在线角色不存在')
       if(me.site!==here?.site){focusId=null;$('publicText').value=''}
       last=r;here=me
+      commons(r.town,me)
       const walking=!!me.trip,site=me.site
       if(!walking&&select.value===site)select.value=site===D.start?'zhonglou9':D.start
       for(const opt of select.options)opt.disabled=opt.value===site
@@ -115,7 +121,7 @@
       $('chooseRoad').hidden=walking
       $('roomActions').hidden=walking
       $('onRoad').hidden=!walking
-      $('hereCount').textContent=walking?'同行和街坊':'身边有 '+(nearby.length-1)+' 人'
+      $('hereCount').textContent=walking?'同行和街坊':'身边有 '+(nearby.length-1)+' 位来宾'+(r.town?' · '+r.town.people.filter(p=>p.site===site).length+' 位街坊':'')
       const hosts=walking?[]:r.members.filter(m=>m.trip?.from===site&&m.trip.inviteUntil>r.now)
       $('companions').innerHTML=hosts.map(m=>`<button type="button" data-follow="${m.id}">跟${m.name}去${spot(m.trip.to)} · ${clock(m.trip.inviteUntil)} 前</button>`).join('')
       const mine=r.pose?.id===r.self

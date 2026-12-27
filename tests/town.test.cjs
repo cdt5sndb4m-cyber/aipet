@@ -1,0 +1,247 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const os=require('node:os')
+const path=require('node:path')
+const {randomUUID}=require('node:crypto')
+const {once}=require('node:events')
+const {createRoom,createServer}=require('../server/plaza.cjs')
+const {openWorld,lockWorld}=require('../server/world-store.cjs')
+const T=require('../server/town.cjs')
+const C=require('../World/city.js')
+const {defaults:look}=require('../World/faces.js')
+const midnight=Date.parse('2026-12-27T00:00:00+08:00'),day=86400000,minute=60000
+const stranger={cash:0,goods:[],cargo:false}
+const join=name=>({action:'join',name,look,coat:1})
+function temp(t){
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bay-test-'))
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
+  return path.join(dir,'world.json')
+}
+
+test('同一台主机上的第二份服务不能打开同一个运行中的世界',t=>{
+  const file=temp(t)
+  const release=lockWorld(file)
+  assert.throws(()=>lockWorld(file),/已经/)
+  release()
+  lockWorld(file)()
+})
+
+test('全年无人来访，所有店员有收支、货架可补充、商铺有顾客，合作社与居民总额守恒',()=>{
+  const s=T.fresh(midnight)
+  for(let n=1;n<=365;n++){
+    const before=s.fund
+    const units=()=>Object.values(s.stores).reduce((v,b)=>v+b.stock,0)
+    const atStart=units()
+    T.advance(s,midnight+n*day-minute)
+    const {sales,wages,dues,made,sold}=s.today
+    assert.ok(wages>=57&&sales>0&&sold>0&&made>0)
+    assert.equal(units(),atStart+made-sold)
+    assert.equal(s.fund,before+sales+dues-wages)
+    assert.equal(T.total(s),680)
+    assert.ok(s.fund>=120&&s.credit===0)
+    assert.ok(Object.values(s.stores).every(b=>b.stock>=0&&b.stock<=3))
+    assert.ok(s.people.every(p=>p.cash>=0))
+  }
+  assert.ok(s.people.every(p=>p.shifts>=364&&p.meals>0&&p.memory))
+  assert.ok(Object.values(s.stores).every(b=>b.sold>0))
+  assert.equal(s.news.length,64)
+  assert.equal(T.snapshot(s,stranger).shops.length,16)
+})
+
+test('每分钟查岗与门牌营业时段一致，真实同行路线有时长，凌晨夜班不会漏算或多付',()=>{
+  const s=T.fresh(midnight)
+  for(let i=0;i<=2880;i++){
+    const ms=midnight+i*minute
+    T.advance(s,ms)
+    for(const [j,p] of s.people.entries()){
+      const n=C.staff[j]
+      assert.equal(p.mode==='work',C.onDuty(n.site,i)?.id===p.id,n.name+' '+i)
+      if(p.mode==='work')assert.equal(p.site,n.site)
+      if(p.trip){
+        const {from,to,since,until}=p.trip
+        assert.equal(p.site,null)
+        assert.ok(since<=ms&&until>ms)
+        assert.equal(until-since,minute*C.duration(C.route(from,to),false))
+      }
+    }
+    if(i===1440){
+      assert.equal(s.people[2].shifts,1)
+      assert.equal(s.people[0].mode,'work')
+      assert.equal(s.today.sold,0)
+    }
+  }
+  assert.ok(s.people.every(p=>p.shifts===2))
+})
+
+test('只有在同一处实际相聚才会交朋友，后来会主动寻找老朋友',()=>{
+  const s=T.fresh(midnight)
+  let pursued=0,met=0
+  for(let i=0;i<21*1440;i++){
+    T.advance(s,midnight+i*minute)
+    for(const p of s.people)if(p.trip?.since===T.wall(s.minute)&&p.seeking){
+      assert.equal(p.plan,'relax')
+      const b=s.people.find(b=>b.id===p.seeking)
+      assert.ok(s.bonds[[p.id,b.id].sort().join('/')].count>=2)
+      assert.equal(p.trip.to,b.site||b.trip.to)
+      pursued++
+    }
+    if(s.news.at(-1)?.at===T.wall(s.minute)){
+      for(const [pair,bond] of Object.entries(s.bonds))if(bond.at===T.wall(s.minute)){
+        const both=pair.split('/').map(id=>s.people.find(p=>p.id===id))
+        assert.ok(both.every(p=>p.site===bond.site&&p.mode==='relax'&&s.minute-p.arrived>=10))
+        assert.equal(both[0].memory,both[1].memory)
+        met++
+      }
+    }
+  }
+  assert.ok(met>20&&pursued>0)
+  assert.ok(T.snapshot(s,stranger).friendships>0)
+})
+
+test('关闭所有窗口后，服务器定时推进。崩溃重开与持续运行相同，倒退和坏档不覆盖原文件',t=>{
+  const file=temp(t)
+  let now=midnight+5*minute
+  const opts={file,players:randomUUID(),agents:randomUUID(),now:()=>now}
+  const first=createRoom(opts)
+  const a=first.handle(opts.players,join('小小路人'))
+  first.handle(a.session,{action:'say',text:'未持久化的发言'})
+  first.handle(a.session,{action:'leave'})
+  now+=3*day
+  first.expire()
+  const data=fs.readFileSync(file,'utf8')
+  assert.ok(!data.includes(a.session)&&!data.includes(opts.players)&&!data.includes('小小路人')&&!data.includes('未持久化的发言'))
+  assert.ok(JSON.parse(data).people[0].shifts===3)
+  now+=6*day+1078*minute
+  const restarted=openWorld(file,now)
+  const expected=T.fresh(midnight)
+  T.advance(expected,now)
+  assert.deepEqual(restarted.state,expected)
+  assert.deepEqual(openWorld(file,now).state,expected)
+  const bytes=fs.readFileSync(file,'utf8')
+  assert.throws(()=>openWorld(file,midnight),/时钟/)
+  assert.equal(fs.readFileSync(file,'utf8'),bytes)
+  fs.writeFileSync(file,'{"version":1}')
+  assert.throws(()=>openWorld(file,now))
+  assert.equal(fs.readFileSync(file,'utf8'),'{"version":1}')
+})
+
+function fixture(t){
+  const file=temp(t)
+  let now=midnight+8*60*minute
+  const opts={players:randomUUID(),agents:randomUUID(),file,now:()=>now}
+  const {handle}=createRoom(opts)
+  const player=handle(opts.players,join('路人甲'))
+  const agent=handle(opts.agents,join('路人乙'))
+  const as=(m,action,data={})=>handle(m.session,{action,...data})
+  function send(action,data={}){
+    now+=1500
+    return as(player,action,data)
+  }
+  function walk(to){
+    const start=send('walk',{to})
+    assert.throws(()=>send('load'),/步行/)
+    now=start.members[0].trip.until
+    return send('poll')
+  }
+  return {file,opts,send,as,walk,player,agent,handle}
+}
+test('走到仓库领货再送店，工钱与交易计入公共库存，拒绝越权、重复交货和透支',t=>{
+  const {send,walk,handle,opts,file,player}=fixture(t)
+  assert.throws(()=>handle(opts.players,join('阿远')))
+  assert.throws(()=>send('load'),/仓库/)
+  assert.throws(()=>send('greet',{npc:'npc1'}))
+  assert.throws(()=>send('deliver',{cash:100}))
+  walk('xingang70')
+  assert.equal(send('load').town.purse.cargo,true)
+  assert.throws(()=>send('load'))
+  const before=walk('boli66')
+  const store=r=>r.town.shops.find(b=>b.site==='boli66')
+  assert.equal(store(before).clerk,'npc1')
+  assert.match(send('greet',{npc:'npc1'}).events.at(-1).text,/小姚/)
+  assert.throws(()=>send('buy'),/不足/)
+  const paid=send('deliver')
+  assert.equal(paid.town.purse.cash,5)
+  assert.equal(store(paid).stock,store(before).stock+1)
+  assert.throws(()=>send('deliver'))
+  assert.throws(()=>send('buy',{price:0}))
+  const bought=send('buy')
+  assert.deepEqual(bought.town.purse,{cash:2,cargo:false,goods:['饭团']})
+  assert.equal(store(bought).stock,store(before).stock)
+  assert.equal(bought.town.fund,before.town.fund-2)
+  const peek=handle(opts.agents,join('小路'))
+  assert.deepEqual(peek.town.purse,stranger)
+  const disk=()=>JSON.parse(fs.readFileSync(file))
+  assert.equal(T.total(disk()),680)
+  assert.equal(disk().credit,2)
+  assert.ok(!JSON.stringify(disk()).includes(player.session))
+  send('leave')
+  assert.equal(disk().credit,0)
+  assert.equal(disk().fund,before.town.fund)
+})
+
+test('来宾提前一分钟买走最后一个牛角包，在路上的岚姐会改吃便当，不再被扣钱',()=>{
+  const s=T.fresh(midnight)
+  T.advance(s,midnight+589*minute)
+  const visitor={...stranger,goods:[],site:'xingang70'}
+  T.trade(s,visitor,'load')
+  visitor.site='zhonglou9'
+  T.trade(s,visitor,'deliver')
+  const original=structuredClone(s)
+  const customer=s.people[15],cash=customer.cash
+  assert.equal(customer.trip.to,'boli92')
+  assert.equal(s.stores.boli92.stock,1)
+  visitor.site='boli92'
+  T.trade(s,visitor,'buy')
+  assert.equal(visitor.cash,0)
+  assert.throws(()=>T.trade(s,visitor,'buy'))
+  T.advance(s,midnight+590*minute)
+  T.advance(original,midnight+590*minute)
+  assert.match(customer.last,/售罄.*便当/)
+  assert.equal(customer.cash,cash)
+  assert.equal(original.people[15].cash,cash-5)
+  assert.equal(original.people[15].meals,customer.meals+1)
+  assert.equal(s.stores.boli92.stock,0)
+  assert.equal(T.total(s),T.total(original))
+})
+
+test('意外重启只回收一次未花的来宾工钱，保留已送货物和交易痕迹',t=>{
+  const {opts,walk,send,player}=fixture(t)
+  walk('xingang70')
+  send('load')
+  walk('boli66')
+  const paid=send('deliver')
+  for(let i=0;i<2;i++){
+    const {handle}=createRoom(opts)
+    assert.throws(()=>handle(player.session,{action:'poll'}))
+    const joined=handle(opts.agents,join('小访客'))
+    assert.equal(joined.town.fund,paid.town.fund+5)
+    assert.deepEqual(joined.town.purse,stranger)
+    assert.deepEqual(joined.town.shops,paid.town.shops)
+    assert.equal(joined.town.today.loads,1)
+  }
+})
+
+test('服务器处于空房间时自行写盘，无需请求。下一位 HTTP 来宾能看见之前的经营和关系',async t=>{
+  const file=temp(t)
+  let now=midnight
+  const opts={file,players:randomUUID(),agents:randomUUID(),now:()=>now}
+  t.mock.timers.enable({apis:['setInterval']})
+  const server=createServer(opts)
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(()=>server.close())
+  now+=14*day+21*60*minute
+  t.mock.timers.tick(15000)
+  const saved=JSON.parse(fs.readFileSync(file))
+  assert.ok(saved.people[0].shifts>=14&&saved.today.sold>0)
+  const r=await fetch('http://127.0.0.1:'+server.address().port+'/v1/room',{method:'POST',
+    headers:{Authorization:'Bearer '+opts.agents,'Content-Type':'application/json'},body:JSON.stringify(join('旅客'))})
+  const view=await r.json()
+  assert.equal(view.members.length,1)
+  assert.equal(view.town.people.length,20)
+  assert.equal(view.town.fund,saved.fund)
+  assert.ok(view.town.friendships>0)
+  assert.equal(view.town.people[0].shifts,saved.people[0].shifts)
+  assert.ok(view.town.news.some(n=>n.kind==='meet'))
+})

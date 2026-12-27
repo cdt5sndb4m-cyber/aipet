@@ -171,6 +171,11 @@ internal sealed class TownWindow : Form
                     await Task.Delay(3500);
                     using (var pic = File.Create("bay-desktop.png"))
                         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, pic);
+                    if (File.Exists("bay-check-town.json"))
+                    {
+                        var sample = JsonSerializer.Serialize(File.ReadAllText("bay-check-town.json"));
+                        await core.ExecuteScriptAsync($"window.testTown=JSON.parse({sample})");
+                    }
                     result = await core.ExecuteScriptAsync("""
                       (() => {
                         const $=q=>document.querySelector(q)
@@ -187,7 +192,7 @@ internal sealed class TownWindow : Form
                               p.trip=BayDistrict.trip(p.site,data.to,Date.now(),data.invite)
                               p.site=null
                             }
-                            const r={protocol:'bay-plaza/1',district:1,now:Date.now(),session:'example',round:1,self:'one',
+                            const r={protocol:'bay-plaza/1',district:1,town:window.testTown,now:Date.now(),session:'example',round:1,self:'one',
                               members:[window.testPlayer,{id:'two',name:'小林',role:'agent',look:BayFaces.defaults,coat:3,site:'zhonglou1',trip:null}],
                               events:[{kind:'say',name:'小林',role:'agent',text:'来猜拳吧！',at:Date.now()}]}
                             if(data.action==='play')r.waiting={id:'one',until:Date.now()+60000}
@@ -231,6 +236,32 @@ internal sealed class TownWindow : Form
                     await Task.Delay(350);
                     using(var pic=File.Create("bay-district.png"))
                         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, pic);
+                    if (File.Exists("bay-check-town.json"))
+                    {
+                        result=await core.ExecuteScriptAsync("""
+                          (() => {
+                            const $=q=>document.querySelector(q)
+                            const click=k=>$('[data-section="'+k+'"]').click()
+                            click('people')
+                            if(document.querySelectorAll('#townPanel .citizenName').length!==20)return 'people'
+                            click('shops')
+                            if(document.querySelectorAll('#townPanel .wares').length!==16)return 'shops'
+                            $('#townPanel [data-stop-at="xingang70"]').click()
+                            if($('#destination').value!=='xingang70')return 'warehouse'
+                            $('#districtView').click()
+                            $('#destination').value='zhonglou9'
+                            $('#destination').dispatchEvent(new Event('change'))
+                            click('paper')
+                            if(!$('.townReport')||!$('.townStory'))return 'paper'
+                            return 'ok'
+                          })()
+                          """);
+                        if(result!="\"ok\"")throw new Exception("Town panel failed "+result);
+                        await Task.Delay(330);
+                        using var pic=File.Create("bay-town.png");
+                        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, pic);
+                        await core.ExecuteScriptAsync("document.querySelector('[data-section=street]').click()");
+                    }
                     result=await core.ExecuteScriptAsync("""
                       (() => {
                         if(document.querySelectorAll('.sitters svg').length!==2||!document.querySelector('.photo-scene'))return false

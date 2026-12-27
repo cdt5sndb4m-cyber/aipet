@@ -1,0 +1,143 @@
+// 公开街坊和店铺与临时来宾分开，避免把居民当成在线账号。
+(function(root){
+  'use strict'
+  const C=BayCity,D=BayDistrict,$=id=>document.getElementById(id)
+  const byId=id=>C.staff.find(n=>n.id===id)
+  const siteName=id=>D.valid(id)?C.sites[id].title:'住处'
+  const html=`<div id="townTabs" role="group" aria-label="联机街区" hidden>
+    <button data-section="street" aria-pressed="true">现场</button>
+    <button data-section="people">街坊</button><button data-section="shops">商铺</button>
+    <button data-section="paper">镇报</button></div><div id="townPanel" hidden></div>`
+  function validate(town){
+    if(!Array.isArray(town.people)||town.people.length!==C.staff.length||
+      !Array.isArray(town.shops)||town.shops.length>30||!Array.isArray(town.news)||town.news.length>64||
+      !Array.isArray(town.purse.goods)||!town.shops.every(s=>D.valid(s.site)))throw Error('街区资料无效')
+    for(const p of town.people){
+      const n=byId(p.id),valid=v=>v===n.home||D.valid(v)
+      if(!n||p.name!==n.name||![0,1,2,3].includes(p.coat)||!Array.isArray(p.friends))throw Error('街坊资料无效')
+      if(p.trip){
+        const {from,to,since,until}=p.trip
+        if(p.site!==null||!valid(from)||!valid(to)||from===to||!Number.isSafeInteger(since)||
+          until-since!==C.duration(C.route(from,to),false)*60000)throw Error('街坊行程无效')
+      }else if(!valid(p.site))throw Error('街坊地点无效')
+    }
+  }
+  function markers(town,now,counts){
+    if(!town)return ''
+    let ink=''
+    for(const p of town.people){
+      if(!p.trip&&!D.valid(p.site))continue
+      const t=p.trip
+      const q=t?C.point(C.route(t.from,t.to),(now-t.since)/(t.until-t.since)):C.sites[p.site]
+      const key=p.site||[Math.round(q.x/50),Math.round(q.y/50)].join('/')
+      const k=counts.get(key)||0
+      counts.set(key,k+1)
+      if(k>=3)continue
+      const offset=[0,65,-65][k],w=Math.max(56,p.name.length*18+14)
+      ink+=`<g transform="translate(${q.x+offset} ${q.y+(t?10:65)})">
+        <ellipse rx="21" ry="7" fill="#183c4944"/>
+        ${BayFaces.draw(p).replace('<svg ','<svg x="-33" y="-80" width="66" height="82" ')}
+        <rect x="${-w/2}" y="1" width="${w}" height="25" rx="8" fill="#fff0cb"/>
+        <text y="20" text-anchor="middle" font-size="18" font-weight="bold" fill="#624530">${p.name}</text></g>`
+    }
+    return ink
+  }
+  function mount(send,clock,esc,route){
+    const tabs=$('townTabs'),panel=$('townPanel')
+    let section='street',current,last
+    function choose(tab){
+      section=tab
+      for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.section===tab))
+      $('streetPanel').hidden=tab!=='street'
+      panel.hidden=tab==='street'
+      panel.scrollTop=0
+      last=null
+      if(current)draw(...current)
+    }
+    tabs.onclick=e=>{if(e.target.dataset.section)choose(e.target.dataset.section)}
+    function interact(e){
+      const b=e.target.closest('button')
+      if(!b)return
+      const {stopAt,npc,trade,showShops}=b.dataset
+      if(stopAt)route(stopAt)
+      if(npc){choose('street');send({action:'greet',npc})}
+      if(trade){choose('street');send({action:trade})}
+      if(showShops)choose('shops')
+    }
+    panel.onclick=$('streetNPC').onclick=interact
+    const routeBtn=(site,me,label='路线')=>me.site&&D.valid(site)&&site!==me.site?
+      `<button data-stop-at="${site}">${label}</button>`:''
+    const greet=p=>`<button data-npc="${p.id}">和${p.name}打招呼</button>`
+    function market(shop,me,town){
+      const {site,clerk,price,stock,until,item}=shop
+      const name=byId(clerk)?.name
+      const there=site===me.site
+      const desc=name?name+'当班至 '+clock(until).slice(0,5):'已打烊'
+      return `<article class="townCard">
+        <div class="detail"><b>${siteName(site)}</b>${routeBtn(site,me)}</div>
+        <small>${C.sites[site].address} · ${desc}</small>
+        <div class="wares"><span>${esc(item)} · ${esc(price)} 枚</span>
+        <em>${stock?'余 '+esc(stock)+' 份':'售罄'}</em></div>
+        ${there&&name?`<div class="actions">
+          <button data-trade="buy" ${!stock||price>town.purse.cash?'disabled':''}>买一份</button>
+          <button data-trade="deliver" ${!town.purse.cargo||stock>=3?'disabled':''}>送货领 5 枚</button></div>`:''}
+      </article>`
+    }
+    function dock(me,town){
+      const {cash,cargo,goods}=town.purse
+      return `<article class="townCard wallet"><b>联机零钱 · ${esc(cash)} 枚${cargo?'　带着一箱物资':''}</b>
+        <small>从建材仓库领货，送到当班且库存不足 3 份的店。交货赚 5 枚，最多随身带 15 枚。</small>
+        ${goods.length?'最近买过 '+goods.map(esc).join('、'):''}
+        ${me.site==='xingang70'?`<button class="primary" data-trade="load" ${cargo?'disabled':''}>${cargo?'已经领货':'领一箱周转物资'}</button>`:
+          !cargo?routeBtn('xingang70',me,'查看去仓库的路线'):''}
+        <small>退出后零钱归还合作社，货物和购买记录清空。</small></article>`
+    }
+    function bio(p,me){
+      const at=me.site&&p.site===me.site
+      const status=p.trip?p.label:p.label+' · '+siteName(p.site)
+      const names=p.friends.map(id=>byId(id)?.name).filter(Boolean)
+      return `<article class="townCard">
+        <div class="citizenName">${BayFaces.draw(p)}<div><strong>${p.name}</strong>
+        <small>${esc(status)}</small></div>${at?greet(p):routeBtn(p.site,me)}</div>
+        <small>喜欢${esc(p.interest)} · 已交班 ${esc(p.shifts)} 次</small>
+        ${names.length?'<small>朋友　'+names.join('、')+'</small>':''}
+        ${p.memory?'<p>'+esc(p.memory)+'</p>':p.last?'<p>'+esc(p.last)+'</p>':''}</article>`
+    }
+    function paper(town){
+      const {wages,sales,sold,met,dues,made}=town.today
+      const line=(n,k)=>`<div><b>${esc(n)}</b><small>${k}</small></div>`
+      const stamp=t=>new Date(t+28800000).toISOString().slice(5,10)+' '+clock(t).slice(0,5)
+      return `<div class="townReport"><strong>海湾合作社 · 今日</strong>
+        <div>${line(sold,'卖出 / 份')}${line(sales,'营收 / 枚')}${line(wages,'发薪 / 枚')}</div>
+        <small>周转金 ${esc(town.fund)} 枚 · 补货 ${esc(made)} 份 · 食宿 ${esc(dues)} 枚</small>
+        <small>街坊相聚 ${esc(met)} 次 · 已结交 ${esc(town.friendships)} 对朋友</small></div>
+        <b>街头见闻</b>
+        ${town.news.slice().reverse().map(e=>`<div class="townStory"><small>${stamp(e.at)}　${siteName(e.site)}</small><p>${esc(e.text)}</p></div>`).join('')||'<small>今夜刚开镇，还没有新消息。</small>'}`
+    }
+    function draw(town,me){
+      if(!town)return
+      validate(town)
+      current=[town,me]
+      tabs.hidden=false
+      const nearby=town.people.filter(p=>me.site&&p.site===me.site)
+      const local=town.shops.find(s=>s.site===me.site)
+      const buttons=nearby.map(greet).join('')+
+        (local||me.site==='xingang70'?'<button data-show-shops="yes">'+(local?'逛店与交货':'去仓库领货')+'</button>':'')
+      if($('streetNPC').innerHTML!==buttons)$('streetNPC').innerHTML=buttons
+      if(section==='street')return
+      const key=JSON.stringify([town,me.site])
+      if(last===key)return
+      last=key
+      const before=panel.scrollTop
+      const order=p=>me.site&&p.site===me.site?-1:p.mode==='home'?2:p.mode==='work'?1:0
+      if(section==='people')panel.innerHTML=`<small>${town.people.length} 位常驻街坊 · 金色名字标在地图上</small>`+
+        town.people.slice().sort((a,b)=>order(a)-order(b)).map(p=>bio(p,me)).join('')
+      if(section==='shops')panel.innerHTML=dock(me,town)+town.shops.slice().sort((a,b)=>
+        Number(b.site===me.site)-Number(a.site===me.site)||Number(!!b.clerk)-Number(!!a.clerk)).map(b=>market(b,me,town)).join('')
+      if(section==='paper')panel.innerHTML=paper(town)
+      panel.scrollTop=before
+    }
+    return draw
+  }
+  root.BayCommons={mount,html,markers}
+})(globalThis)
