@@ -467,11 +467,11 @@ test('货车已装两种原料时重启，沿原路线送达，账目不重复�
 })
 test('旧社区服从存量开账，领走的谷蔬在退出或重启时归仓，重复重启不能多拿',t=>{
   const file=temp(t),s=T.fresh(midnight)
-  delete s.supply;s.version=1
+  delete s.supply;delete s.groceries;s.version=1
   delete s.today.sourcing;delete s.today.rent
   fs.writeFileSync(file,JSON.stringify(s))
   const first=openWorld(file,midnight)
-  assert.equal(first.state.version,2)
+  assert.equal(first.state.version,3)
   assert.equal(first.state.supply.opening,14)
   assert.deepEqual(first.state.stores,s.stores)
   const m={...stranger,site:'xingang70'}
@@ -518,4 +518,38 @@ test('联机购物和堂食遇到旧报价都会拒绝，不能用客户端报�
   assert.equal(after.town.purse.cash,5)
   assert.equal(store(after).stock,store(paid).stock)
   assert.equal(store(after).tables[seat],'free')
+})
+
+test('社区 v2 原地升级，配送中重启、来宾和街坊共用菜摊；伪造余粮会停止加载',t=>{
+  const file=temp(t),s=T.fresh(midnight),G=require('../World/groceries')
+  delete s.groceries;s.version=2
+  fs.writeFileSync(file,JSON.stringify(s))
+  const a=openWorld(file,midnight+minute*660)
+  assert.equal(a.state.version,3)
+  const z=C.zones[2],run=a.state.groceries.rows[2].run
+  const before=openWorld(file,T.wall(run.until)-1)
+  assert.deepEqual(before.state.groceries.rows[2].run,run)
+  assert.equal(before.state.groceries.rows[2].stock,0)
+  const store=openWorld(file,T.wall(run.until))
+  const world=store.state,r=world.groceries.rows[2]
+  assert.equal(r.stock,run.units)
+  const m={site:z.market,goods:[],cash:5}
+  world.credit+=5;world.fund-=5
+  const snap=T.snapshot(world,m)
+  assert.equal(snap.bazaar.stock,r.stock)
+  assert.ok(!JSON.stringify(snap).includes('pantry'))
+  assert.throws(()=>T.trade(world,m,'buy','时蔬篮/0'),/价格/)
+  assert.equal(m.cash,5)
+  const cost=G.price(r)
+  T.trade(world,m,'buy','时蔬篮/'+cost)
+  assert.equal(m.cash,5-cost)
+  assert.equal(r.stock,run.units-1)
+  assert.equal(T.total(world),680)
+  store.save()
+  const again=openWorld(file,T.wall(run.until)).state
+  assert.equal(again.groceries.rows[2].stock,r.stock)
+  assert.equal(T.total(again),680)
+  again.groceries.rows[2].homes[0].pantry++
+  fs.writeFileSync(file,JSON.stringify(again))
+  assert.throws(()=>openWorld(file,T.wall(run.until)),/记录无效/)
 })

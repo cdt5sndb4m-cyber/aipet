@@ -59,5 +59,31 @@
       </details>
     </section>`
   }
-  root.BayMarket={board,tag,crew,local}
+  function fair(q,here,cash,online=false,held=0,walk=null){
+    const z=C.zones[q.n]
+    if(!z?.n||!Number.isInteger(q.stock)||q.stock<0||q.stock>46||![1,2,3].includes(q.price))throw Error('集市报价无效')
+    const time=t=>String(Math.floor(t%1440/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')
+    const link=online?'data-stop-at':'data-site'
+    const info=q.run?`${esc(q.run.units)} 篮在途 · ${time(q.run.until)} 上架`:'11:00、16:50 从果蔬站发货'
+    const price=q.stock===0?'暂时售罄':q.price===1?'丰收价':q.price===3?'余货紧张':'今日菜价'
+    const entries=q.history.slice().reverse().map(e=>{
+      const name=e.who===-1?C.sites[z.orchard].title:e.who===-2?'顾客':z.locals[e.who]?.name
+      const who=!online&&z.locals[e.who]?`<button data-room="${z.locals[e.who].room}">${esc(name)}</button>`:esc(name)
+      return `<small><time>${time(e.at)}</time>${who}${e.who===-1?'送来':('花 '+esc(e.cost)+' 枚买走')} ${esc(e.units)} 篮</small>`
+    }).join('')
+    const disabled=!q.stock||cash<q.price||held>=3
+    return `<section class="baySupply fair" data-fair="${z.n}">
+      <div class="supplyTitle"><b>${C.sites[z.market].title}</b><span>自助结账</span></div>
+      <div class="fairPrice"><div><strong>时蔬篮</strong><small>${price}${q.stock?' · '+q.price+' 枚':''}</small></div><b>${q.stock} <small>篮</small></b></div>
+      <small class="fairRoute">${info}</small>
+      ${q.short?'<small>缺货 '+esc(q.short)+' 户 · 下一趟增配</small>':''}
+      <div class="supplyNotes">${entries||'<small>等今天的第一车菜。</small>'}</div>
+      <div class="fairTotals"><span>售出 ${esc(q.sold)} 篮</span><span>街坊开火 ${esc(q.cooked)} 次</span></div>
+      <div class="fairLinks"><button ${link}="${z.orchard}">看果蔬站</button>
+        ${walk?`<button class="primary" data-depart="${z.market}">步行 ${walk} 分钟</button>`:here?`<button class="primary" ${online?'data-trade="buy"':'data-greens="'+z.market+'"'} data-expected="时蔬篮/${q.price}" ${disabled?'disabled':''}>${!q.stock?'等补货':held>=3?'菜篮已满':cash<q.price?'零钱不足':'买一篮 · '+q.price+' 枚'}</button>`:
+          `<button ${link}="${z.market}">集市路线</button>`}</div>
+      ${online?'':held?`<button class="bayDepot" data-room="boli88_2102">随身 ${held} / 3 篮 · 回家做饭 <b>›</b></button>`:'<small>买菜后可以回海湾公寓 2102 室做饭</small>'}
+    </section>`
+  }
+  root.BayMarket={fair,board,tag,crew,local}
 })(globalThis)

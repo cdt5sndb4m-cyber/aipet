@@ -53,7 +53,37 @@
       oval(0,h+9,11,10,ivory)+path(`M-24 ${h+9}Q-13 ${h-12} 0 ${h-5}Q14 ${h-12} 24 ${h+9}Z`,'#287174')+
       box(-24,h+8,48,4,gold,2)+oval(0,h+13,65,65,'url(#bayLamp)'))
   }
+  // 市集摊位有两层木箱，架面上的蔬果数直接取自库存。
+  function produce(b,now,rain,stock){
+    const dark=BayScenery.phase(now)==='night'
+    const canopy=b.bazaar?'#c84d39':'#3a8162'
+    const vegetable=i=>{
+      const tomato=oval(0,0,6,6,'#9e3527')+oval(0,-2,5,5,'#f45b34')+oval(-2,-3,2,1,'#ffb967')+path('M0 -8l4 3l-8 1Z','#42764a')
+      const carrot=path('M-4 -3L0 7L5 -2Z','#fdad39')+oval(2,-5,2,4,'#62984d')+oval(-1,-4,3,2,'#9cba4e')
+      const greens=oval(-2,-1,5,6,'#4c8240')+oval(2,-2,5,6,'#80b647')+oval(-2,-4,3,4,'#addd63')+oval(0,1,3,4,'#c4d878')
+      return [greens,tomato,carrot][Math.floor((i%12)/4)]
+    }
+    const crates=repeat(6,i=>group(306+(i%3)*50,66+Math.floor(i/3)*40,
+      box(-2,-2,48,39,ink,3)+box(0,0,44,33,wood)+box(0,21,44,12,oak)+box(0,20,44,3,trim)+box(12,26,20,3,wood,1)))
+    const goods=repeat(Math.min(46,Math.max(0,stock||0)),i=>group(311+i%12*12.5,73+Math.floor(i/12)*12+Math.floor(i/24)*16,vegetable(i)))
+    return `<svg class="backdrop" aria-hidden="true" viewBox="0 0 480 256">
+      ${box(0,0,480,256,dark?'#244254':'#67a39b')+windowView(dark,rain)}
+      ${repeat(16,i=>box(i*31,0,2,176,'#24313529'))}
+      ${box(0,157,480,99,'#af6a48')+repeat(5,i=>repeat(7,j=>box(-50+(i%2)*36+j*81,157+i*20,79,18,(i+j)%2?'#cf8755':'#da9660')))}
+      ${box(286,18,185,143,wood,4)+box(292,26,173,124,'#483830')}
+      <g data-fixture="vegetables" data-units="${stock||0}">${crates+goods}</g>
+      ${box(29,119,212,55,wood,4)+box(300,143,163,29,wood,3)+repeat(11,i=>box(35+i*18,127,16,42,oak))+box(25,119,218,9,trim,3)}
+      ${box(50,80,93,33,'#143f37',4)+box(53,83,87,27,'#21594d',3)}
+      <text x="96" y="102" text-anchor="middle" font-weight="bold" font-size="14" fill="#ffdf89">${b.bazaar?'今日时蔬':'采摘分装'}</text>
+      ${repeat(20,i=>box(i*24,-6,24,38,i%2?ivory:canopy,5)+oval(i*24+12,31,12,8,i%2?ivory:canopy))}
+      ${box(0,0,480,6,wood)+box(140,9,200,36,wood,5)+box(143,12,194,30,'#194f49',4)}
+      <text x="240" y="33" text-anchor="middle" font-weight="bold" font-size="18" letter-spacing="3" fill="#fff1ba">${b.title}</text>
+      ${plant(20,188,1.15)+plant(455,191,1.3)+bulb(265,48)+bulb(158,40)}
+      ${dark?box(0,0,480,256,'#3615421e'):''}
+    </svg>`
+  }
   function interior(b,now,rain,stock,local=true){
+    if(b.bazaar||b.orchard)return produce(b,now,rain,stock)
     if(b.park||['zhonglou1','tushu26','chaoxi21','chaoxi15','dengshou9','yunshang12','beike30'].includes(b.id)){
       return `<img class="backdrop" src="${BayScenery.print(b,now,false,local)}" alt="">`
     }

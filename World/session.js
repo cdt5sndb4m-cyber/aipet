@@ -4,7 +4,7 @@
   const api=node?require('./engine.js'):root.BayWorld
   const base=node?require('./catalog.js'):root.BayCatalog
   const X=node?require('./supply.js'):root.BaySupply
-  const C=api.city, P=api.presence
+  const C=api.city, P=api.presence, G=api.groceries
   const faces=node?require('./faces.js'):root.BayFaces
   const {places,shops}=node?require('./catalog.js'):root.BayCatalog
   const {clock,day,stamp,location,needs,weather,advance,log,message,buy,set,DAY}=api
@@ -170,7 +170,25 @@
     if(c.type==='stand'&&c.site===p.site)return api.daily.stand(s)
     if(c.type==='go'||c.type==='depart')return P.depart(s,c.site,c.type==='go')
     P.ensureFree(s)
+    if(c.type==='supper'){
+      if(!s.groceries||c.site!==C.doors[P.home].site||p.site!==c.site)throw Error('请先回到海湾公寓')
+      if(!p.greens)throw Error('先到便民集市买一篮时蔬')
+      if(s.now+22>DAY*3650)throw Error('时间超出范围')
+      p.room=P.home
+      p.greens--
+      p.busy={kind:'supper',since:s.now,until:s.now+22}
+      return '时蔬下锅了，'+clock(s.now+10)+' 开饭'
+    }
     if(p.site!==c.site||p.room!==site.rooms[0].key)throw Error('请先走到这家店')
+    if(c.type==='greens'){
+      if(!s.groceries||!G.market(c.site))throw Error('请到便民集市')
+      if(p.greens>=3)throw Error('最多携带三篮菜')
+      const price=G.buy(s.groceries,c.site,p.cash,c.expected)
+      p.greens=(p.greens||0)+1
+      p.cash-=price;s.floor.fund+=price
+      p.items.push({item:G.item,site:c.site,price,time:s.now,clerk:site.title})
+      return '买了时蔬篮，花了 '+price+' 枚。回家可以开火了。'
+    }
     if(c.type==='collect'){
       if(c.site!=='xingang70'||!p.errand || p.errand.loaded)throw Error('没有需要领取的货物')
       if(s.now%DAY<360 || s.now%DAY>=1380)throw Error('仓库收发时间为 06:00–23:00')
@@ -332,7 +350,7 @@
       if(['name','go','clock'].includes(input.type))throw Error('实时小镇不支持这项操作')
       if(!s.player.look&&input.type!=='avatar')throw Error('请先创建你的角色')
     }else if(input.type==='avatar')throw Error('此存档尚未切换到实时模式')
-    const town=['avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
+    const town=['greens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
     if(!town && !s.ids.includes(input.id)) throw Error('角色或操作无效')
     const c={time:s.now,id:town?'player':input.id,type:input.type}
     if(c.type==='moveIn'){
@@ -352,7 +370,7 @@
       if(c.type==='answer'&&!legacy&&input.proposal)c.proposal=input.proposal
     }
     if(c.type==='dine')c.seat=input.seat
-    if(['dine','purchase'].includes(c.type)&&input.expected!==undefined)c.expected=input.expected
+    if(['greens','dine','purchase'].includes(c.type)&&input.expected!==undefined)c.expected=input.expected
     if (c.type==='invite') { c.place=input.place; c.minute=input.minute }
     if (c.type==='suggest') c.route=input.route
     if(s.commands.length>=20000) throw Error('试用版操作记录已满，请先导出')

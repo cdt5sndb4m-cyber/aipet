@@ -22,9 +22,9 @@
       }else if(!valid(p.site))throw Error('街坊地点无效')
     }
   }
-  function neighbors(area,now){
+  function neighbors(area,now,town){
     const ms=v=>(v-480)*60000
-    return C.locals(area,Math.floor(now/60000)+480).filter(p=>p.mode!=='home').map(p=>{
+    return BayGroceries.people(area,Math.floor(now/60000)+480,false,town?.baskets?.[area]).filter(p=>p.site!==p.home).map(p=>{
       if(p.trip)p.trip={...p.trip,since:ms(p.trip.since),until:ms(p.trip.until)}
       return p
     })
@@ -32,7 +32,7 @@
   function markers(town,now,counts,track,area=0){
     if(!town)return ''
     let ink=''
-    const people=[...town.people,...BayMarket.crew(town.supply?.workers,true),...neighbors(area,now)].filter(p=>{
+    const people=[...town.people,...BayMarket.crew(town.supply?.workers,true),...neighbors(area,now,town)].filter(p=>{
       const t=p.trip
       return C.area(t?C.point(C.route(t.from,t.to),(now-t.since)/(t.until-t.since)):C.sites[p.site])===area
     })
@@ -63,10 +63,10 @@
     door.hidden=!me.site
     if(!me.site){stage.replaceChildren();delete stage.dataset.snapshot;return}
     const b=C.sites[me.site],minute=Math.floor(r.now/60000+480)%1440
-    const shop=r.town?.shops.find(shop=>shop.site===me.site),stock=shop?.stock
+    const shop=r.town?.shops.find(shop=>shop.site===me.site),stock=b.bazaar?r.town?.bazaar?.stock:shop?.stock
     const dirty=[0,1,2,3].filter(i=>shop?.tables?.[i]==='dirty')
     const locals=BayMotion.groups((r.town?.people||[]).filter(p=>p.site===me.site)).flat()
-    const cast=[...locals,...neighbors(b.zone,r.now).filter(p=>p.site===me.site),...BayMarket.crew(r.town?.supply?.workers,true).filter(p=>p.site===me.site),...guests.filter(p=>p.site===me.site)]
+    const cast=[...locals,...neighbors(b.zone,r.now,r.town).filter(p=>p.site===me.site),...BayMarket.crew(r.town?.supply?.workers,true).filter(p=>p.site===me.site),...guests.filter(p=>p.site===me.site)]
     const key=JSON.stringify([me.site,minute,stock,cast,dirty])
     if(stage.dataset.snapshot===key)return
     stage.dataset.snapshot=key
@@ -183,8 +183,9 @@
       tabs.hidden=false
       const nearby=town.people.filter(p=>me.site&&p.site===me.site)
       const local=town.shops.find(s=>s.site===me.site)
+      const fair=me.site&&town.bazaar&&C.zones[town.bazaar.n]?.market===me.site
       const buttons=(me.seat!=null?`<small>${me.seat<2?'一':'二'}桌 · ${me.task==='wait'?'等餐至 '+clock(me.served):'用餐至 '+clock(me.until)}</small><button data-trade="stand">提前离座 · 不退餐费</button>`:'')+nearby.map(greet).join('')+
-        (local||me.site==='xingang70'?'<button data-show-shops="yes">'+(local?.tables?'堂食与商店':local?'逛店与交货':'去仓库领货')+'</button>':'')
+        (fair||local||me.site==='xingang70'?'<button data-show-shops="yes">'+(fair?'逛便民集市':local?.tables?'堂食与商店':local?'逛店与交货':'去仓库领货')+'</button>':'')
       if($('streetNPC').innerHTML!==buttons)$('streetNPC').innerHTML=buttons
       if(section==='street')return
       const key=JSON.stringify([town,me.site,members])
@@ -194,7 +195,7 @@
       const order=p=>me.site&&p.site===me.site?-1:p.mode==='home'?2:p.mode==='work'?1:0
       if(section==='people')panel.innerHTML=`<small>${town.people.length} 位常驻街坊 · 金色名字标在地图上</small>`+
         town.people.slice().sort((a,b)=>order(a)-order(b)).map(p=>bio(p,me)).join('')
-      if(section==='shops')panel.innerHTML=dock(me,town)+BayMarket.board(town.supply,town.fund,clock,true)+town.shops.slice().sort((a,b)=>
+      if(section==='shops')panel.innerHTML=(town.bazaar?BayMarket.fair(town.bazaar,!!fair,town.purse.cash,true):'')+dock(me,town)+BayMarket.board(town.supply,town.fund,clock,true)+town.shops.slice().sort((a,b)=>
         Number(b.site===me.site)-Number(a.site===me.site)||Number(!!b.clerk)-Number(!!a.clerk)).map(b=>market(b,me,town,members)).join('')
       if(section==='paper')panel.innerHTML=paper(town)
       panel.scrollTop=before

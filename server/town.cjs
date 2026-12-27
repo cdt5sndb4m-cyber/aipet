@@ -2,6 +2,7 @@
 'use strict'
 const C=require('../World/city.js')
 const F=require('../World/fixtures.js')
+const G=require('../World/groceries.js')
 const X=require('../World/supply.js')
 const {defaults}=require('../World/faces.js')
 const {result,hands}=require('../World/social.js')
@@ -33,7 +34,7 @@ function note(s,site,kind,text){
 }
 function fresh(now){
   const base=Math.floor(minute(now)/day)*day
-  const s={version:2,minute:base,opened:base,supply:{...X.fresh(base),opening:2*food.length},fund:480,credit:0,people:[],stores:{},orders:[],bonds:{},news:[],today:stats()}
+  const s={version:3,groceries:G.fresh(base),minute:base,opened:base,supply:{...X.fresh(base),opening:2*food.length},fund:480,credit:0,people:[],stores:{},orders:[],bonds:{},news:[],today:stats()}
   for(const id of venues)s.stores[id]={stock:2,sold:0}
   for(const n of staff){
     const p={id:n.id,site:n.home,cash:10,shifts:0,meals:0,last:null}
@@ -313,7 +314,7 @@ function advance(s,now){
     const priority=p=>p.mode==='work'?0:p.mode==='walk'&&p.plan==='work'?1:p.mode==='meal'?2:p.mode==='queue'?3:4
     for(const p of due.sort((a,b)=>priority(a)-priority(b)||(b.waited||0)-(a.waited||0)))act(s,p)
   }
-  return dirty
+  return G.advance(s.groceries,target)||dirty
 }
 function person(s,p){
   const i=index(p),n=roster[p.id],t=s.minute%day
@@ -343,7 +344,9 @@ function snapshot(s,m){
       ready:s.stores[site].job?wall(s.stores[site].job.end):null,
       clerk:worker?.id||null,until:worker?wall(worker.end):null,sold:s.stores[site].sold}
   })
-  return {since:wall(s.opened),supply:X.report(s.supply,s.minute,wall),fund:s.fund,today:{...s.today},shops,people:s.people.map(p=>person(s,p)),
+  const zone=C.sites[m.site]?.zone
+  const baskets=s.groceries.rows.map(r=>r&&G.flags(r,s.minute))
+  return {baskets,bazaar:G.report(s.groceries,zone),since:wall(s.opened),supply:X.report(s.supply,s.minute,wall),fund:s.fund,today:{...s.today},shops,people:s.people.map(p=>person(s,p)),
     friendships:Object.values(s.bonds).filter(b=>b.count>=2).length,news:s.news.slice(-24),
     purse:{cash:m.cash,cargo:m.cargo,goods:m.goods.slice()}}
 }
@@ -354,6 +357,15 @@ function checkQuote(s,site,expected){
 }
 function trade(s,m,action,expected){
   const site=m.site
+  if(action==='buy'&&G.market(site)){
+    let cost
+    try{cost=G.buy(s.groceries,site,m.cash,expected)}catch(e){refuse(e.message)}
+    s.credit-=cost;m.cash-=cost;s.fund+=cost
+    m.goods.push(G.item)
+    if(m.goods.length>4)m.goods.shift()
+    note(s,site,'sale','来宾花 '+cost+' 枚买了时蔬篮。')
+    return '花 '+cost+' 枚买了时蔬篮。'
+  }
   if(action==='load'){
     if(site!=='xingang70'||m.cargo)refuse('先到建材仓库，每趟只能领一箱周转物资')
     X.load(s.supply,1)

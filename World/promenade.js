@@ -172,7 +172,7 @@
       $('chooseRoad').hidden=walking||me.seat!=null
       $('roomActions').hidden=walking
       $('onRoad').hidden=!walking
-      $('hereCount').textContent=walking?'同行和街坊':'身边有 '+(nearby.length-1)+' 位来宾'+(r.town?' · '+(r.town.people.filter(p=>p.site===site).length+C.locals(C.sites[site].zone,Math.floor(r.now/60000)+480).filter(p=>p.site===site).length)+' 位街坊':'')
+      $('hereCount').textContent=walking?'同行和街坊':'身边有 '+(nearby.length-1)+' 位来宾'+(r.town?' · '+(r.town.people.filter(p=>p.site===site).length+BayGroceries.people(C.sites[site].zone,Math.floor(r.now/60000)+480,false,r.town.baskets?.[C.sites[site].zone]).filter(p=>p.site===site).length)+' 位街坊':'')
       const hosts=walking||me.seat!=null?[]:r.members.filter(m=>m.trip?.from===site&&m.trip.inviteUntil>r.now)
       $('companions').innerHTML=hosts.map(m=>`<button type="button" data-follow="${m.id}">跟${m.name}去${spot(m.trip.to)} · ${clock(m.trip.inviteUntil)} 前</button>`).join('')
       const mine=r.pose?.id===r.self

@@ -5,6 +5,7 @@ const {randomUUID}=require('node:crypto')
 const C=require('../World/city.js')
 const F=require('../World/fixtures.js')
 const T=require('./town.cjs')
+const G=require('../World/groceries.js')
 const X=require('../World/supply.js')
 const natural=n=>Number.isSafeInteger(n)&&n>=0
 function fixtures(s){
@@ -52,7 +53,7 @@ function portions(s){
   },0)
 }
 function valid(s){
-  return s?.version===2&&Number.isSafeInteger(s.minute)&&Number.isSafeInteger(s.opened)&&s.opened<=s.minute&&
+  return s?.version===3&&G.valid(s.groceries,s.minute,false)&&Number.isSafeInteger(s.minute)&&Number.isSafeInteger(s.opened)&&s.opened<=s.minute&&
     natural(s.credit)&&natural(s.fund)&&Array.isArray(s.news)&&s.news.length<=64&&
     s.people?.length===C.staff.length&&C.staff.every(({id},i)=>{
       const p=s.people[i]
@@ -91,11 +92,16 @@ function openWorld(file,now){
   const saved=file&&fs.existsSync(file)
   const state=saved?JSON.parse(fs.readFileSync(file,'utf8')):T.fresh(now)
   if(state&&state.orders===undefined)state.orders=[]
-  const upgrade=state?.version===1&&state.supply===undefined
+  let upgrade=state?.version===1&&state.supply===undefined
   if(upgrade){
     state.version=2
     state.supply={...X.fresh(state.minute),opening:portions(state)}
     state.today={sourcing:0,rent:0,...state.today}
+  }
+  if(state?.version===2&&state.groceries===undefined&&Number.isSafeInteger(state.minute)){
+    state.groceries=G.fresh(state.minute)
+    state.version=3
+    upgrade=true
   }
   if(!valid(state))throw Error('联机世界记录无效，停止以保护原文件')
   // 临时来宾不跨重启。未兑换的工钱回到合作社，不保存来宾身份。

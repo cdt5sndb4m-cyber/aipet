@@ -386,6 +386,7 @@
       // encounter 只匹配尚未到期的人，避免把相邻的两次访问当作见面。
       for (const id of s.ids) if(s.actors[id].next===tick) finish(s,s.actors[id])
     }
+    if(s.groceries)groceries.advance(s.groceries,until,t=>weather(s,t)==='雨')
     s.now=until
     return s
   }
@@ -420,7 +421,8 @@
     }
     return advance(s,startAt)
   }
-  const api={create,city,moveIn,advance,needs,weather,clock,stamp,day,location,open,minutes,freeAt,log,message,encounter,buy,set,pair,own,DAY}
+  const groceries=node?require('./groceries.js'):root.BayGroceries
+  const api={groceries,create,city,moveIn,advance,needs,weather,clock,stamp,day,location,open,minutes,freeAt,log,message,encounter,buy,set,pair,own,DAY}
   api.daily=(node?require('./daily.js'):root.createBayDaily)({...api,roll,places})
   api.social=(node?require('./social.js'):root.createBaySocial)({...api,roll},catalog)
   api.presence=(node?require('./presence.js'):root.createBayPresence)(api)

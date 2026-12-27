@@ -45,3 +45,23 @@ dialog:has(#atlas) #dialogInner{gap:11px;padding:16px}
 @media(max-width:385px){.atlasLand button{font-size:12px;padding:5px 6px}.atlasTrip{padding:7px}.atlasFacts,.atlasTrip{font-size:13px}}
 
 .atlasSketch{font-size:13px;background:#e9f0df;color:#315545;padding:8px;line-height:1.4}
+
+.fair .fairPrice,.fair .fairTotals,.fair .fairLinks{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.fairPrice{padding:11px 15px;background:#20594f;color:#fff8db;border-radius:10px}
+.fairPrice strong{font-size:19px;display:block;letter-spacing:.08em}
+.fairPrice small{color:#ffdc91;font-size:13px}
+.fairPrice b{font-size:31px;color:#fff6cf;white-space:nowrap}
+@media(max-width:465px){
+  .fairPrice{padding:9px 10px}
+  .fairPrice b{font-size:24px}
+  .fairPrice small{font-size:12px;display:inline-block;white-space:nowrap}
+  .fair .supplyNotes small{line-height:1.6}
+}
+.fair .fairRoute{display:block;margin-top:9px;color:#346761}
+.fairTotals{color:#704925;border-top:1px dashed #d9be94;padding-top:7px;font-size:12px}
+.fair .fairLinks{margin:9px 0 4px}
+.fair .fairLinks button{padding:9px 6px;flex:1;font-size:13px}
+.fair>small:last-child{font-size:12px;color:#84603c}
+.bayRecipe button{margin:6px 0 3px;padding:6px 12px;font-size:13px}
+
+.fair .supplyNotes button{font-size:13px;padding:3px 6px;margin:0 3px 0 0;background:#d7ead8;color:#1c5344;border-radius:6px;text-decoration:underline;text-underline-offset:2px}

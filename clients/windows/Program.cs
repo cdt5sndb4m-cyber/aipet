@@ -231,6 +231,19 @@ internal sealed class TownWindow : Form
                     result=await core.ExecuteScriptAsync("""
                       (() => {
                         const $=q=>document.querySelector(q)
+                        $('#atlas [data-site="'+BayCity.zones[63].market+'"]').click()
+                        const tag=$('#dialog .fairPrice b')
+                        if(!tag||tag.offsetHeight>45)return false
+                        return !!$('#dialog [data-fair="63"]')&&!!$('#dialog [data-fixture=vegetables]')&&
+                          !$('#dialog [data-greens]')&&$('#dialog').scrollWidth<=$('#dialog').clientWidth+1
+                      })()
+                      """);
+                    if(result!="true")throw new Exception("Market door and stock failed");
+                    await CaptureStreet("bay-fair-phone.png");
+                    await core.ExecuteScriptAsync("document.querySelector('#dialog [data-action=close]').click();document.querySelector('#directory').click()");
+                    result=await core.ExecuteScriptAsync("""
+                      (() => {
+                        const $=q=>document.querySelector(q)
                         $('#atlas [data-preview]').click()
                         if(BayView.area()!==63||document.querySelectorAll('#terrain [data-site]').length!==36||$('#pins .walker'))return false
                         $('#directory').click()
@@ -293,6 +306,7 @@ internal sealed class TownWindow : Form
                     await Task.Delay(200);
                     await MotionCheck.Capture(core);
                     await SupplyCheck.Capture(core);
+                    await BasketCheck.Capture(core);
                     ClientSize=savedSize;
                     await Task.Delay(180);
                     if (File.Exists("bay-check-town.json"))

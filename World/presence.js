@@ -15,6 +15,11 @@
           const path=C.route(trip.from,trip.to)
           return {mode:'walk',site:null,room:null,point:C.point(path,(s.now-trip.since)/(trip.until-trip.since))}
         }
+        if(busy?.kind==='supper'){
+          const dt=s.now-busy.since
+          const state=dt<9?{mode:'cook',task:'cook',spot:'stove'}:dt===9?{mode:'meal',task:'serveDish',from:'stove',spot:'seat0'}:{mode:'meal',task:'dine',spot:'seat0'}
+          return {...state,site,room,point:C.sites[site]}
+        }
         return {mode:busy?.kind||'free',site,room,point:C.sites[site],...(busy?.kind==='dine'?api.daily.diner(s,busy):busy?.kind==='share'?{spot:'seat0',task:'dine'}:{})}
       }
       const a=s.actors[id]
@@ -33,6 +38,7 @@
       if(p.trip)return locate(s).point.street+' · 前往'+C.sites[p.trip.to].title+'，'+clock(p.trip.until)+' 到'
       const here=p.room?C.address(C.doors[p.room]):C.sites[p.site].address+' · 楼下'
       if(!p.busy)return here
+      if(p.busy.kind==='supper')return here+(s.now<p.busy.since+10?' · 正在炒时蔬':' · 正在吃饭')+'，'+clock(p.busy.until)+' 吃完'
       if(p.busy.kind==='dine')return here+' · '+(p.busy.seat<2?'一':'二')+'桌 · '+api.daily.diner(s,p.busy).label+
         (s.now<p.busy.served?'，'+clock(p.busy.served)+' 上菜':'，'+clock(p.busy.until)+' 吃完')
       if(p.busy.kind==='sketch')return here+' · 正在画《'+api.sketches.views[p.site][0]+'》，'+clock(p.busy.until)+' 完成'
@@ -78,6 +84,10 @@
       if(p.trip?.until===s.now)arrive(p,p.trip.to)
       if(p.busy?.until===s.now){
         if(p.busy.kind==='sketch')api.sketches.finish(s,p.busy)
+        else if(p.busy.kind==='supper'){
+          p.suppers=(p.suppers||0)+1
+          log(s,'supper',[],p.name+'在 2102 室做了一份清炒时蔬，吃完收好了碗筷。',{site:p.site})
+        }
         else if(C.sites[p.site].kind==='home')p.room=null
         p.busy=null
       }
