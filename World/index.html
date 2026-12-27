@@ -8,6 +8,7 @@
 <title>海湾小镇 · AI 娘</title>
 <link rel="stylesheet" href="world.css">
 <link rel="stylesheet" href="streets.css">
+<link rel="stylesheet" href="live.css">
 </head>
 <body>
 <header>
@@ -23,7 +24,7 @@
       <div class="compass"><button data-map="plus" aria-label="放大">＋</button><button data-map="minus" aria-label="缩小">−</button><button data-map="all">全镇</button><button data-map="focus">定位</button></div>
       <div id="forecast"></div>
     </div>
-    <div class="timebar"><button id="pace" data-action="pace">▶ 看街景</button><button data-step="15">+15 分钟</button><button data-step="60">+1 小时</button><button id="jump" class="primary">到明天</button></div>
+    <div class="livebar"><span id="sync">东八区 · 实时</span><button data-action="gather">街坊闲聊</button><button data-action="plaza" class="primary">联机会客厅</button></div>
     <div class="people" id="people" aria-label="我认识的人"></div>
     <div class="residents"><button data-action="newcomer">＋ 新居民</button><button data-action="neighbors">街坊与店员</button><button data-action="bag">我的口袋</button></div>
   </section>
@@ -36,6 +37,6 @@
 <input type="file" id="importFile" accept=".json,.aipet,application/json" hidden>
 <div role="status" id="notice" hidden></div>
 <script src="catalog.js"></script><script src="homes.js"></script>
-<script src="addresses.js"></script><script src="city.js"></script><script src="week.js"></script><script src="presence.js"></script><script src="archive.js"></script><script src="agents.js"></script><script src="sketches.js"></script><script src="engine.js"></script><script src="session.js"></script><script src="neighborhood.js"></script><script src="streets.js"></script><script src="explore.js"></script><script src="ui.js"></script>
+<script src="addresses.js"></script><script src="city.js"></script><script src="week.js"></script><script src="presence.js"></script><script src="archive.js"></script><script src="agents.js"></script><script src="sketches.js"></script><script src="time.js"></script><script src="faces.js"></script><script src="social.js"></script><script src="engine.js"></script><script src="session.js"></script><script src="neighborhood.js"></script><script src="streets.js"></script><script src="explore.js"></script><script src="creator.js"></script><script src="plaza.js"></script><script src="ui.js"></script>
 </body>
 </html>

@@ -1,0 +1,43 @@
+// 墙钟只在设备边界读取，回放永远使用已经记录的世界分钟。
+(function(root){
+  'use strict'
+  function realtime(E,advance){
+    const day=1440, minute=60000, east=480
+    const begin=Date.now(), mono=performance.now()
+    function local(){
+      const utc=Date.now()
+      if(Math.abs(utc-begin-(performance.now()-mono))>90000)
+        throw Error('检测到设备时钟变化，请核对系统时间后重新打开。')
+      return Math.floor(utc/minute)+east
+    }
+    function fresh(seed){
+      const now=local()
+      const s=E.create(seed,0,0,0)
+      s.timeline={epochDay:Math.floor(now/day),start:0,count:0,fresh:true}
+      advance(s,now%day)
+      return s
+    }
+    function sync(s){
+      const now=local()
+      if(!s.timeline){
+        // 旧档先按历史规则回放，向前对齐一次，绝不倒放已经发生的事。
+        const start=s.now+((now-s.now)%day+day)%day
+        advance(s,start)
+        s.timeline={epochDay:(now-start)/day,start,count:s.commands.length,fresh:false}
+      }
+      const until=now-s.timeline.epochDay*day
+      if(until<s.now)throw Error('设备时间早于存档，请校准设备后再打开。')
+      const changed=until!==s.now
+      if(changed)advance(s,until)
+      return changed
+    }
+    function wall(s){return (s.timeline.epochDay*day+s.now-east)*minute}
+    function label(s){
+      const date=new Date(wall(s)+east*minute).toISOString()
+      return date.slice(5,10).replace('-','月')+'日 '+date.slice(11,16)
+    }
+    return {fresh,sync,wall,label}
+  }
+  if(typeof module==='object')module.exports=realtime
+  else root.createBayTime=realtime
+})(globalThis)

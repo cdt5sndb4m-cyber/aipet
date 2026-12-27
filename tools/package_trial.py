@@ -30,12 +30,18 @@ def verify_trial():
                 if content != apk.read("assets/" + f.name) or content != (win / "world" / f.name).read_bytes():
                     raise ValueError("Stale resource in native build: " + f.name)
                 bundle.writestr("Windows/world/" + f.name, content)
-            for sample in sorted((ROOT / "docs/saves").glob("*.json")):
-                bundle.write(sample, "saves/" + sample.name)
+            bundle.write(ROOT / "docs/海湾生活试用.md", "试玩说明.md")
         with ZipFile(temp) as check:
             if check.testzip():
                 raise ValueError("Corrupted Windows zip")
         temp.replace(output)
+        host = build / "BayTown-Community-Server.zip"
+        with ZipFile(Path(tmp) / host.name, "w", ZIP_DEFLATED) as bundle:
+            for name in ("server/plaza.cjs", "server/guest.cjs", "server/README.md",
+                         "World/faces.js", "World/social.js", "tests/plaza.test.cjs"):
+                bundle.write(ROOT / name, name)
+        (Path(tmp) / host.name).replace(host)
+        print(f"Created {host}")
         print(f"{len(files)} matching resources in both clients. Created {output}")
 
 

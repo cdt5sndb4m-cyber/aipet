@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - 'World/**'
+      - 'server/**'
       - 'tests/**'
       - 'docs/saves/**'
       - 'tools/pack_world.py'

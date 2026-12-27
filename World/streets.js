@@ -20,7 +20,7 @@
       const live=s.ids.filter(id=>P.locate(s,id).room===room.key&&(b.kind!=='home'||P.known(s,id)))
       const crew=C.staff.filter(n=>P.locate(s,n.id).room===room.key)
       const there=s.player.site===b.id&&!s.player.busy
-      const self=s.player.room===room.key?'<div>'+V.walker(s.player)+'<b>我</b></div>':''
+      const self=s.player.look&&s.player.room===room.key?'<div>'+V.walker(s.player)+'<b>我</b></div>':''
       const present=self+live.map(id=>{
         const known=P.known(s,id)
         const link=known?'data-person="'+id+'"':there?'data-meet="'+id+'"':'disabled'
@@ -63,7 +63,7 @@
         job && ref==='xingang70' && !job.loaded?['collect','领取店铺货物']:
         job?.loaded && ref===job.site?['deliver','交给店员 · 领取 5 金币']:null
       const request=action&&!minutes?`<button data-job="${action[0]}" data-ref="${ref}" class="primary">${action[1]}</button>`:''
-      const travel=busy?'<small>'+P.describe(s)+'</small><button data-action="finish">到 '+E.clock(busy.until)+'</button>':minutes?`<small>${route} · 约 ${path.meters} 米</small><button data-go="${ref}" class="primary">走到这里 · ${minutes} 分钟</button><button data-depart="${ref}">边走边看</button>`:b.kind==='home'&&room.key!==s.player.room?'<small>你就在这栋楼，可以换房号拜访邻居。</small>':'<small>你现在就在这里。</small>'
+      const travel=busy?'<small>'+P.describe(s)+' · 还需 '+(busy.until-s.now)+' 分钟</small>':minutes?`<small>${route} · 约 ${path.meters} 米</small><button data-depart="${ref}" class="primary">步行出发 · ${minutes} 分钟</button>`:b.kind==='home'&&room.key!==s.player.room?'<small>你就在这栋楼，可以换房号拜访邻居。</small>':'<small>你现在就在这里。</small>'
       const personInfo=person&&!P.known(s,person)?(!minutes?`<button data-meet="${person}" class="primary">敲门 · ${room.door} 室</button>`:''):person?`<button data-person="${person}">找${s.roster[person].name} · ${E.location(s,person)}</button>`:
         room.kind==='vacant'?`<button data-vacant="${room.key}">安排一位新居民入住</button>`:''
       const page=E.sketches.views[ref]
@@ -188,14 +188,18 @@
         const line=act(d.job,{site:d.ref})
         afterTravel();visit(d.ref,null,line)
       }
-      else if(d.go||d.buy){
-        const ref=d.go||d.buy
-        const line=act(d.go?'go':'purchase',{site:ref})
+      else if(d.buy){
+        const ref=d.buy
+        const line=act('purchase',{site:ref})
         afterTravel();visit(ref,$('door')?.value,line)
       } else return false
       return true
     }
-    return {directory,newcomer,neighbors,bag,click,settle}
+    function refresh(){
+      const r=C.doors[$('door')?.value]
+      if($('dialog').open&&r)visit(r.site,r.key)
+    }
+    return {directory,newcomer,neighbors,bag,click,settle,refresh}
   }
   root.BayStreets=streets
 })(globalThis)

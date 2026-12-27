@@ -8,7 +8,7 @@
   const android=window.BayAndroid
   const win=window.chrome?.webview
   const key='aipet.bay.v1'
-  let state, selected=null, tab='life', base=Date.now(), timer, request=null
+  let state, selected=null, tab='life', timer, request=null
   let locked=false, lastGood=null, journalDay=null
   function notify(text) {
     $('notice').textContent=text; $('notice').hidden=false
@@ -18,7 +18,7 @@
   function persist() {
     if (locked) return
     try {
-      const raw=E.save(state,true,base)
+      const raw=E.save(state,true)
       if (raw.length>4000000) throw Error('存档空间不足')
       localStorage.setItem(key,raw)
       if (ios) ios.postMessage({kind:'persist',data:raw})
@@ -26,35 +26,33 @@
     } catch { notify('自动保存失败，请先导出进度。') }
   }
   function replace(next) {
+    E.real.sync(next)
     if (lastGood) localStorage.setItem(key+'.previous',lastGood)
     else if(locked && localStorage.getItem(key)) localStorage.setItem(key+'.previous',localStorage.getItem(key))
     request?.abort(); request=null
-    models.clear();stopWatch()
-    state=next; base=Date.now(); locked=false; selected=null; tab='life'; journalDay=null
+    models.clear();plaza.leave()
+    state=next; locked=false; selected=null; tab='life'; journalDay=null
     persist(); render()
   }
-  function step(until) {
-    if (locked) return notify('请先恢复一份可读存档或另开新档。')
-    E.advance(state,until);base=Date.now();journalDay=null;persist();render()
-  }
   function tick() {
-    if (!state || locked || $('dialog').open || request) return
-    const now=Date.now(), delta=Math.floor((now-base)/60000)
-    if (delta<=0) return
-    E.advance(state,state.now+Math.min(delta,7*1440))
-    base=now-(now-base)%60000; persist()
-    render(document.activeElement?.id==='draft')
+    if(!state||locked)return
+    try{
+      if(!E.real.sync(state))return
+      persist();render(document.activeElement?.id==='draft')
+      street.refresh()
+    }catch(err){
+      if($('sync').textContent!=='请检查设备时间')notify(err.message)
+      $('sync').textContent='请检查设备时间'
+    }
   }
   function act(type,opts={},id=selected) {
     if (locked) throw Error('请先从设置恢复存档')
-    const before=state.now
     const result=E.command(state,{...opts,type,id})
-    if(state.now!==before)base=Date.now()
     persist()
     return result
   }
   const street=BayStreets({state:()=>state,modal,act,choose,notice:notify,esc,
-    afterTravel:()=>{base=Date.now();persist();render()}})
+    afterTravel:render})
   function choose(id){
     if(id&&!P.known(state,id)) throw Error('请先认识这位居民')
     if(dialog.open)dialog.close()
@@ -67,16 +65,14 @@
   function drawMap() {
     const hour=Math.floor(state.now%1440/60), rain=E.weather(state)==='雨'
     $('map').className='map'+(hour<6||hour>=19?' night':'')+(rain?' rain':'')
-    $('time').textContent=E.stamp(state.now)
+    $('time').textContent=E.real.label(state)
+    $('sync').textContent='东八区 · 实时'
     $('weather').textContent=E.weather(state)+' · '+(rain?'雨天慢行':'栖澜市')
     BayView.render(state,selected)
     $('people').innerHTML='<button data-action="outside" class="myself">我 · 出门</button>'+Object.keys(state.player.contacts).map(id=>`<button class="${state.actors[id].date?'booked':''}" aria-pressed="${id===selected}" data-person="${id}">${card(state.roster[id],'px_head')}<span>${state.roster[id].name}</span></button>`).join('')
     const dates=state.ids.filter(id=>state.actors[id].date).sort((a,b)=>state.actors[a].date.at-state.actors[b].date.at)
     const next=dates.length?state.actors[dates[0]]:null
     $('forecast').textContent=next?state.roster[next.id].name+' · '+E.stamp(next.date.at)+' · '+places[next.date.place].name+(next.date.needsConfirmation?' · 待确认':''):P.describe(state)
-    const travel=state.player.trip
-    $('jump').textContent=travel?'走到目的地':next?(next.mode==='wait'||next.date.needsConfirmation?'查看约定':'去等她'):'明天中午'
-    $('jump').dataset.personId=next?.id||''
     if(win) win.postMessage(selected?{kind:'pet',id:state.roster[selected].model||selected,picture:state.roster[selected].picture||null,caption:state.roster[selected].name+' · '+E.location(state,selected)}:{kind:'player'})
   }
   function events(rows) {
@@ -88,24 +84,30 @@
   function walkLabel(a,label){
     if(state.player.trip||state.player.busy)return label
     const {minutes}=P.plan(state,P.locate(state,a.id).site)
-    return minutes?'走 '+minutes+' 分钟 · '+label:label
+    return minutes?'步行前往 · '+minutes+' 分钟':label
   }
   function together(kind){
     const a=state.actors[selected],to=P.locate(state,selected).site
     const {minutes,arrival}=P.plan(state,to)
     if(minutes&&arrival>=a.next)throw Error('步行需要 '+minutes+' 分钟，赶不上了。')
-    if(minutes){act('go',{site:to});render()}
-    const result=act(kind)
+    const result=minutes?act('depart',{site:to}):act(kind)
     if(dialog.open)dialog.close()
-    if(kind==='coach')step(a.next)
-    else {notify(result);render()}
+    notify(minutes?result+'，抵达后再确认。':result)
+    render()
   }
   function booking(a) {
     if (!a.date) return ''
     const controls=a.mode==='wait'?button('attend',walkLabel(a,'赴约'),true)+button('miss','这次不去'):
       a.travel?.task==='appointment'?'<small>已经出发，等她抵达后就能见面。</small>':
         (a.date.needsConfirmation?button('confirm','确认出发',true):'')+button('invite','改期')+button('cancel','取消约定')
-    return '<div class="prom"><strong>'+E.stamp(a.date.at)+' · '+places[a.date.place].name+'</strong><div class="actions">'+controls+'</div></div>'
+    const to=E.city.venues[a.date.place]
+    let route=''
+    if(!a.date.needsConfirmation&&a.mode!=='wait'&&!state.player.busy&&!state.player.trip&&state.player.site!==to){
+      const walk=P.plan(state,to)
+      const when=walk.arrival>a.date.at?'现在出发会迟到':'建议最迟 '+E.stamp(P.leaveBy(state,to,a.date.at))+' 出发'
+      route='<small>'+when+'</small><button data-depart="'+to+'">前往约定地点 · '+walk.minutes+' 分钟</button>'
+    }
+    return '<div class="prom"><strong>'+E.stamp(a.date.at)+' · '+places[a.date.place].name+'</strong>'+route+'<div class="actions">'+controls+'</div></div>'
   }
   function details(a,p) {
     const n=E.needs(state,a)
@@ -179,7 +181,7 @@
       el.hidden=!a&&['week','chat'].includes(el.dataset.tab)
       if(el.dataset.tab==='life')el.textContent=a?'近况':'我的一天'
     }
-    $('panel').innerHTML=tab==='life'?(a?details(a,p):BayExplore(state)):tab==='week'?journal(a,p):tab==='chat'?chat(a,p):tab==='market'?market():
+    $('panel').innerHTML=!state.player.look&&tab==='life'?'<div class="welcome"><h2>欢迎来到栖澜市</h2><p>先创建角色，再出门认识街坊。</p></div>'+button('rename','创建角色',true):tab==='life'?(a?details(a,p):BayExplore(state)):tab==='week'?journal(a,p):tab==='chat'?chat(a,p):tab==='market'?market():
       '<div class="subhead"><h2>镇上见闻</h2><small>最近的相遇、工作与生活记录</small></div>'+
       events(state.events.filter(e=>['intro','sketch','publish','meet','review','workpiece','pay','skill','empty','cook','offer','share','kept'].includes(e.kind)&&e.who.every(id=>P.known(state,id))).slice(-45).reverse())
     if ($('messages')) $('messages').scrollTop=$('messages').scrollHeight
@@ -194,10 +196,10 @@
     else notify(e.message || '操作失败')
   }
   function settings() {
-    modal('本地存档','<small>新世界独立保存，与旧版 iOS 养成数据分开。当前为 '+E.stamp(state.now)+'，每分钟自动前进，离线最多补算七天。</small>'+
+    modal('本地存档','<small>东八区 · '+E.real.label(state)+'。离线时小镇照常运转，行程和活动按实际时间结束。旧版存档首次打开时会向前对齐到当前时刻。</small>'+
       (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':'')+
       '<label class="check"><input type="checkbox" id="history"> 同时导出私聊和私人记忆</label>'+
-      '<small>可读 v1 至 v4。导出 v4，含玩家称呼、自定义角色和人物设定，请用 0.4.0 或更新版本打开。</small>'+
+      '<small>可读 v1 至 v5。导出 v5，含玩家称呼、自定义角色和人物设定，请用 0.5.0 或更新版本打开。</small>'+
       '<small>导出文件为明文，包含自定义立绘与设定、约定及游戏经历。模型密钥不会导出。</small>'+
       '<div class="actions">'+button('export','导出存档',true)+button('import','导入存档')+'</div><hr>'+
       '<div class="actions">'+(selected?button('model','智能体设置'):'')+button('new','另开新档')+'</div>'+
@@ -206,13 +208,14 @@
   function importData(text) {
     try {
       const next=E.load(text)
+      E.real.sync(next.state)
       modal('确认更换存档','<p>本机　'+E.stamp(state.now)+'</p><p>导入　'+E.stamp(next.state.now)+'</p><p>共 '+next.state.commands.length+' 次操作，'+(next.personal?'包含':'不含')+'私人记录。</p><small>确认后保留当前进度为本机最近一份备份。两个档案不会自动合并。</small><button id="accept" class="primary">确认导入</button>')
-      $('accept').onclick=()=>{try{replace(next.state);dialog.close();notify('已切换到导入的存档')}catch(e){error(e)}}
-    } catch {error(Error('文件损坏或格式不兼容，原进度未改动。'))}
+      $('accept').onclick=()=>{try{replace(next.state);dialog.close();if(!state.player.look)actions.rename();notify('已切换到导入的存档')}catch(e){error(e)}}
+    } catch(err){error(Error(/设备时间|时钟/.test(err.message)?err.message:'文件损坏或格式不兼容，原进度未改动。'))}
   }
   window.bayImport=importData
   function exportData() {
-    const data=E.save(state,$('history').checked,base)
+    const data=E.save(state,$('history').checked)
     if(ios) ios.postMessage({kind:'export',data})
     else if(android) android.exportFile(data)
     else if(win) win.postMessage({kind:'export',data})
@@ -255,42 +258,31 @@
       if (request===controller) {request=null;render(document.activeElement?.id==='draft')}
     }
   }
-  let watch=null
-  function stopWatch(){
-    clearInterval(watch);watch=null
-    $('pace').textContent='▶ 看街景';$('pace').setAttribute('aria-pressed','false')
-  }
-  function toggleWatch(){
-    if(watch)return stopWatch()
-    if(locked)throw Error('请先恢复存档')
-    const walking=!!state.player.trip
-    let left=120
-    $('pace').textContent='Ⅱ 暂停';$('pace').setAttribute('aria-pressed','true')
-    watch=setInterval(()=>{
-      if(document.hidden || request || dialog.open || document.activeElement?.id==='draft'||left--<=0)return stopWatch()
-      step(state.now+1)
-      if((walking&&!state.player.trip)||state.ids.some(id=>state.actors[id].mode==='wait'))stopWatch()
-    },780)
+  const plaza=BayPlaza({modal,notify,player:()=>state.player,esc})
+  function gather(){
+    const rows=state.events.filter(e=>['talk','play'].includes(e.kind)).slice(-18).reverse()
+    const html=rows.map(e=>{
+      const person=i=>P.known(state,e.who[i])?state.roster[e.who[i]].name:'居民'+(i?'乙':'甲')
+      const lines=e.lines.map((line,i)=>'<p>'+person(i%2)+'　'+esc(line)+'</p>').join('')
+      const game=e.hands?'<strong>'+e.hands.map((h,i)=>person(i)+'出'+E.social.hands[h]).join('，')+' · '+
+        (e.winner?person(e.who.indexOf(e.winner))+'赢了':'平手')+'</strong>':''
+      return '<article class="exchange"><time>'+E.stamp(e.time)+' · '+places[e.place].name+'</time>'+lines+game+'</article>'
+    }).join('')
+    modal('街坊闲聊','<small>本地居民在公共场所相遇时的交谈和对局。认识后会显示名字。</small><div class="street-index">'+(html||'暂时没人碰面，等街坊出门再来看看。')+'</div>')
   }
   const actions={
-    pace:toggleWatch,directory:street.directory,neighbors:street.neighbors,newcomer:street.newcomer,bag:street.bag,
+    gather,plaza:()=>state.player.look?plaza.open():actions.rename(),directory:street.directory,neighbors:street.neighbors,newcomer:street.newcomer,bag:street.bag,
     close:()=>dialog.close(),chat:()=>{tab='chat';render()},
     outside:()=>choose(null),
-    finish:()=>{
-      const until=(state.player.trip||state.player.busy)?.until
-      if(dialog.open)dialog.close()
-      if(until)step(until)
-      BayView.control('focus',state,null)
-    },
     sketchbook:()=>modal('我的街景手账',BayExplore.book(state)),
     publish:()=>{const line=act('publish');dialog.close();render();notify(line)},
-    rename:()=>modal('你希望大家怎么称呼你？','<form id="rename"><input aria-label="玩家称呼" id="nick" maxlength="10" value="'+state.player.name+'" required><label>外套<select id="coat">'+['橘红','松绿','靛蓝','莓紫'].map((v,i)=>'<option value="'+i+'" '+(state.player.coat===i?'selected':'')+'>'+v+'</option>').join('')+'</select></label><button class="primary">保存</button></form>'),
+    rename:()=>BayCreator.open(state.player,modal),
     attend:()=>together('attend'),share:()=>together('share'),
     coach:()=>{
       const reason=E.lessonConflict(state,selected), p=state.roster[selected]
       P.ensureFree(state)
       modal('陪'+p.name+'练习',reason?'<p>'+reason+'</p>':
-        '<p>'+walkLabel(state.actors[selected],'和她一起')+p.lesson+'。镇上也会过去 '+E.lessonMinutes+' 分钟。等她下次自己练习时，再看看有什么变化。</p>'+button('beginLesson','一起练 '+E.lessonMinutes+' 分钟',true))
+        '<p>和她一起'+p.lesson+'，需要 '+E.lessonMinutes+' 分钟。到场后才能开始，离线时练习会继续。</p>'+button('beginLesson',walkLabel(state.actors[selected],'一起练 '+E.lessonMinutes+' 分钟'),true))
     },
     beginLesson:()=>together('coach'),
     proposal:()=>{
@@ -307,13 +299,13 @@
     export:exportData, import:()=>{if(android)android.importFile();else $('importFile').click()},
     restore:()=>importData(localStorage.getItem(key+'.previous')),
     new:()=>modal('另开新档','<p>将重新生成天气和工作安排。本机保留最近一次被替换的存档，如需长期保留请先导出。</p>'+button('reset','确认另开新档',true)),
-    reset:()=>{replace(E.create(1+Math.floor(Math.random()*2147483646)));dialog.close()}
+    reset:()=>{replace(E.real.fresh(1+Math.floor(Math.random()*2147483646)));dialog.close();actions.rename()}
   }
   document.addEventListener('submit',e=>{
     e.preventDefault()
     try {
       switch(e.target.id) {
-        case 'rename':notify(act('name',{name:$('nick').value.trim(),coat:Number($('coat').value)}));break
+        case 'avatar':act('avatar',BayCreator.read(e.target));plaza.leave();break
         case 'settle':street.settle();return
         case 'invite':notify(act('invite',{minute:Number($('when').value),place:$('where').value}));break
         case 'compose':send($('draft').value).catch(error);return
@@ -336,7 +328,9 @@
     const d=el.dataset
     try {
       if(request && !d.person && !d.tab && !d.place) throw Error('正在等待回复，请稍候')
-      if(watch && (d.action!=='pace' && !d.map))stopWatch()
+      if(!state.player.look&&el.closest('main')&&el.id!=='settings'&&!d.map&&d.action!=='gather'){
+        actions.rename();return
+      }
       if(street.click({...d,selected}))return
       if(d.person)choose(d.person)
       else if(d.tab){tab=d.tab;journalDay=null;render()}
@@ -351,26 +345,7 @@
         dialog.close();render();notify(result)
       }
       else if(d.place){tab='market';render()}
-      else if(d.step)step(state.now+Number(d.step))
       else if(el.id==='settings') settings()
-      else if(el.id==='jump'){
-        const id=d.personId
-        if(state.player.trip)actions.finish()
-        else if(id){
-          const a=state.actors[id]
-          selected=id;tab='life'
-          if(a.mode==='wait'||a.date.needsConfirmation){render();return}
-          if(state.player.busy)step(state.player.busy.until)
-          if(!a.date)return
-          const at=a.date.at,site=E.city.venues[a.date.place]
-          const departure=P.leaveBy(state,site,at)
-          if(departure>state.now)step(departure)
-          if(!a.date)return
-          if(state.player.site!==site)act('go',{site})
-          step(Math.max(state.now,at))
-        }
-        else step((E.day(state.now)+1)*1440+735)
-      }
       else if(d.action){
         if(actions[d.action]) actions[d.action]()
         else {notify(act(d.action));render()}
@@ -388,14 +363,17 @@
       raw=raw||localStorage.getItem(key)
       if (raw) {
         const restored=E.load(raw)
-        if(restored.version<4 && !localStorage.getItem(key+'.previous')) localStorage.setItem(key+'.previous',raw)
-        state=restored.state; base=restored.wallTime; lastGood=raw
-      } else state=E.create()
-    } catch {locked=true;state=E.create();notify('读档失败，自动保存已暂停。请从设置恢复。')}
-    tick();render();persist()
+        if(restored.version<5 && !localStorage.getItem(key+'.previous'))localStorage.setItem(key+'.previous',raw)
+        E.real.sync(restored.state)
+        state=restored.state;lastGood=raw
+      }else state=E.real.fresh()
+    }catch(err){locked=true;state=E.real.fresh();notify('读档失败，已暂停保存。'+err.message)}
+    render();persist()
+    if(!locked&&!state.player.look)actions.rename()
     window.addEventListener('resize',drawMap)
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()})
-    setInterval(tick,10000)
+    window.addEventListener('focus',tick)
+    setInterval(tick,1000)
   }
   if(ios) {window.bayBoot=boot;ios.postMessage({kind:'load'})}
   else boot()

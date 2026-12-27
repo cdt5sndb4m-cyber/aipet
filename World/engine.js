@@ -161,6 +161,7 @@
     const record=log(s,'meet',[a.id,b.id],names+'在'+places[a.place].name+'聊了一会儿',{place:a.place})
     s.bonds[key]=Math.min(100,bond+1)
     a.met.push(b.id); b.met.push(a.id)
+    if(s.timeline)api.social.exchange(s,a,b,record)
     week.planVisit(s,a,b,record,bond)
     if (bond>=2 && b.missedFood && !a.favor) {
       a.favor={id:b.id,after:a.day+1,source:record.id}
@@ -371,18 +372,19 @@
     log(s,'move',[id],p.name+'入住了'+city.address(city.doors[p.home]))
     message(a,s.now,'你好，我是'+p.name+'。刚搬到'+city.sites[city.doors[p.home].site].address+'，以后多关照。')
   }
-  function create(seed=77,weekStart=0,cityAt=0) {
+  function create(seed=77,weekStart=0,cityAt=0,startAt=1300) {
     if (!Number.isInteger(seed) || seed<1 || seed>0x7fffffff) throw Error('世界种子无效')
     if (!Number.isSafeInteger(weekStart) || weekStart<0 || weekStart>3651) throw Error('周计划时间无效')
-    const s={seed,weekStart,cityAt,ids:[...catalog.ids],roster:{...catalog.roster},player:api.presence.player(),migration:null,now:240,serial:0,events:[],delivery:300,actors:{},stores:{},bonds:{'glm/kimi':5},commands:[]}
+    const s={seed,weekStart,cityAt,ids:[...catalog.ids],roster:{...catalog.roster},player:api.presence.player(),migration:null,now:Math.min(startAt,240),serial:0,events:[],delivery:300,actors:{},stores:{},bonds:{'glm/kimi':5},commands:[]}
     for(const k of shops) s.stores[k]={stock:0,received:0,sold:0,sales:0,today:0}
     for(const id of s.ids) {
       const a=s.actors[id]=actor(id)
       set(a,'sleep','home',s.roster[id].wake,'睡着了')
     }
-    return advance(s, 21*60+40)
+    return advance(s,startAt)
   }
   const api={create,city,moveIn,advance,needs,weather,clock,stamp,day,location,open,minutes,freeAt,log,message,encounter,buy,set,pair,own,DAY}
+  api.social=(node?require('./social.js'):root.createBaySocial)({...api,roll},catalog)
   api.presence=(node?require('./presence.js'):root.createBayPresence)(api)
   api.sketches=(node?require('./sketches.js'):root.createBaySketches)(api)
   const week=(node?require('./week.js'):root.createBayWeek)({...api,roll},catalog)
