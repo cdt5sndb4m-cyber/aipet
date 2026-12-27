@@ -2,6 +2,8 @@
 'use strict'
 const http=require('node:http')
 const {randomBytes}=require('node:crypto')
+const D=require('../World/district.js')
+const {sites}=require('../World/city.js')
 const faces=require('../World/faces.js')
 const {result,hands}=require('../World/social.js')
 const token=()=>randomBytes(24).toString('base64url')
@@ -14,22 +16,96 @@ function fields(data,list){
 function createRoom({players,agents,now=Date.now}){
   if(![players,agents].every(v=>typeof v==='string'&&v.length>=16)||players===agents)
     throw Error('请分别提供两个不同的、至少 16 字符的入场码')
-  const members=new Map(),events=[]
-  let next=0,round=1,waiting=null
-  function emit(kind,text,extra={}){
-    events.push({seq:++next,at:now(),kind,text,...extra})
+  const members=new Map()
+  const blocks=new Map(D.stops.map(id=>[id,{events:[],round:1,waiting:null,pose:null}]))
+  let next=0
+  const profile=({id,name,role,look,coat})=>({id,name,role,look:{...look},coat})
+  function emit(site,kind,text,extra={}){
+    const events=blocks.get(site).events
+    events.push({seq:++next,at:now(),site,kind,text,...extra})
     if(events.length>50)events.shift()
+    return next
+  }
+  function clearOffers(p){
+    const block=blocks.get(p.site)
+    if(block?.waiting?.id===p.id){block.waiting=null;block.round++}
+    if(block?.pose?.id===p.id)block.pose=null
   }
   function remove(key){
-    const person=members.get(key)
-    if(waiting?.id===person.id){waiting=null;round++}
+    const p=members.get(key)
+    clearOffers(p)
     members.delete(key)
-    emit('leave',person.name+'离开了')
+    if(p.site)emit(p.site,'leave',p.name+'离开了',{by:p.id})
   }
   function expire(){
     const time=now()
-    for(const [key,p] of members)if(time-p.seen>=ttl)remove(key)
-    if(waiting&&time>=waiting.until){waiting=null;round++;emit('end','上一局没有人应战，已经结束。')}
+    for(const [key,p] of members){
+      // 手机切到后台可能不再轮询。已经出发的人保留至预计抵达后的宽限期。
+      const deadline=Math.max(p.seen,p.trip?.until||0)+ttl
+      if(time>=deadline){remove(key);continue}
+      if(p.trip&&time>=p.trip.until){
+        const at=p.trip.until
+        p.site=p.trip.to;p.trip=null;p.seen=at
+        emit(p.site,'arrive',p.name+'到了'+sites[p.site].title,{by:p.id,at})
+      }
+    }
+    for(const [id,b] of blocks){
+      if(b.waiting&&time>=b.waiting.until){
+        b.waiting=null;b.round++
+        emit(id,'end','上一局没有人应战，已经结束。')
+      }
+      if(b.pose&&time>=b.pose.until)b.pose=null
+    }
+  }
+  function walk(p,data,time){
+    let to=data.to,invite=false
+    if(data.action==='follow'){
+      fields(data,['leader'])
+      const leader=[...members.values()].find(m=>m.id===data.leader)
+      const t=leader?.trip
+      if(!t||t.from!==p.site||t.inviteUntil===null||time>=t.inviteUntil)fail(409,'同行邀请已失效')
+      to=t.to
+    }else{
+      fields(data,['to','invite'])
+      if(data.invite!==undefined&&typeof data.invite!=='boolean')fail(400,'同行选项无效')
+      invite=data.invite===true
+    }
+    if(!D.valid(to)||to===p.site)fail(400,'请选择另一个公共门牌')
+    const trip=D.trip(p.site,to,time,invite)
+    clearOffers(p)
+    emit(p.site,'walk',p.name+(invite?'邀请大家一起去':'出发去')+sites[to].title,
+      {by:p.id,to,inviteUntil:trip.inviteUntil})
+    p.site=null;p.trip=trip
+  }
+  function play(p,data,time){
+    fields(data,['hand','round'])
+    const b=blocks.get(p.site),a=b.waiting
+    if(![0,1,2].includes(data.hand)||!Number.isSafeInteger(data.round))fail(400,'出拳无效')
+    if(data.round!==b.round)fail(409,'这一局已结束')
+    if(a?.id===p.id)fail(409,'已经出拳，请等待另一位参加者')
+    if(!a){
+      b.waiting={id:p.id,name:p.name,until:time+60000,hand:data.hand}
+      emit(p.site,'offer',p.name+'邀请大家猜拳',{by:p.id})
+    }else{
+      const w=result(a.hand,data.hand)
+      emit(p.site,'play',a.name+'出'+hands[a.hand]+'，'+p.name+'出'+hands[data.hand]+'。'+
+        (w===0?'平手！':(w===1?a.name:p.name)+'赢了！'),{pair:[a.id,p.id],round:b.round,winner:w===0?null:w===1?a.id:p.id})
+      b.waiting=null;b.round++
+    }
+  }
+  function pose(p,data,time){
+    fields(data,['ticket'])
+    const b=blocks.get(p.site)
+    if(data.ticket===null&&!b.pose){
+      const ticket=emit(p.site,'pose',p.name+'邀请一位街坊合影',{by:p.id})
+      b.pose={id:p.id,ticket,until:time+60000}
+      return
+    }
+    if(!b.pose||data.ticket!==b.pose.ticket||b.pose.id===p.id)fail(409,'请刷新后确认合影邀请')
+    const a=[...members.values()].find(m=>m.site===p.site&&m.id===b.pose.id)
+    if(!a)fail(409,'对方已经离开')
+    emit(p.site,'photo',a.name+'和'+p.name+'在'+sites[p.site].title+'拍了合影',{sitters:[profile(a),profile(p)]})
+    b.pose=null
   }
   function handle(key,data){
     if(!data||typeof data!=='object'||Array.isArray(data))fail(400,'请求无效')
@@ -40,16 +116,16 @@ function createRoom({players,agents,now=Date.now}){
       fields(data,['name','look','coat'])
       const role=key===agents?'agent':key===players?'player':null
       if(!role)fail(401,'邀请码无效')
-      if(members.size>=24)fail(409,'会客厅满员了')
+      if(members.size>=24)fail(409,'街区满员了')
       const {name,coat}=data
       if(!faces.validName(name)||![0,1,2,3].includes(coat))fail(400,'角色信息无效')
-      if([...members.values()].some(m=>m.name===name))fail(409,'这个名字在会客厅已有人使用')
+      if([...members.values()].some(m=>m.name===name))fail(409,'这个名字在街区已有人使用')
       let look
       try{look=faces.validate(data.look)}catch{fail(400,'角色外观无效')}
-      member={id:token().slice(0,16),name,role,look,coat,seen:time,last:null}
+      member={id:token().slice(0,16),name,role,look,coat,site:D.start,trip:null,seen:time,last:null}
       key=token()
       members.set(key,member)
-      emit('join',name+'来到了钟楼会客厅',{by:member.id})
+      emit(member.site,'join',name+'来到了老城钟楼',{by:member.id})
     }else{
       if(!member)fail(401,'会话已结束，请重新加入')
       member.seen=time
@@ -61,31 +137,23 @@ function createRoom({players,agents,now=Date.now}){
       if(data.action==='poll')fields(data,[])
       else {
         if(member.last!==null&&time-member.last<1200)fail(429,'稍等一下再发送')
-        if(data.action==='say'){
+        if(member.trip)fail(409,'步行中，请抵达后再互动')
+        if(data.action==='walk'||data.action==='follow')walk(member,data,time)
+        else if(data.action==='pose')pose(member,data,time)
+        else if(data.action==='play')play(member,data,time)
+        else if(data.action==='say'){
           fields(data,['text'])
           if(typeof data.text!=='string'||!data.text.trim()||data.text.length>240)fail(400,'消息需要 1 到 240 个字符')
-          emit('say',data.text.trim(),{by:member.id,name:member.name,role:member.role})
-        }else if(data.action==='play'){
-          fields(data,['hand','round'])
-          if(![0,1,2].includes(data.hand)||!Number.isSafeInteger(data.round))fail(400,'出拳无效')
-          if(data.round!==round)fail(409,'这一局已结束')
-          if(waiting?.id===member.id)fail(409,'已经出拳，请等待另一位参加者')
-          if(!waiting){
-            waiting={id:member.id,name:member.name,until:time+60000,hand:data.hand}
-            emit('offer',member.name+'邀请大家猜拳',{by:member.id})
-          }else{
-            const a=waiting,b=member,w=result(a.hand,data.hand)
-            emit('play',a.name+'出'+hands[a.hand]+'，'+b.name+'出'+hands[data.hand]+'。'+
-              (w===0?'平手！':(w===1?a.name:b.name)+'赢了！'),{pair:[a.id,b.id],round,winner:w===0?null:w===1?a.id:b.id})
-            waiting=null;round++
-          }
+          emit(member.site,'say',data.text.trim(),{by:member.id,name:member.name,role:member.role})
         }else fail(400,'未知操作')
         member.last=time
       }
     }
+    const b=blocks.get(member.site)
     return {protocol,now:time,self:member.id,...(data.action==='join'?{session:key}:{}),
-      members:[...members.values()].map(({id,name,role,look,coat})=>({id,name,role,look,coat})),
-      round,waiting:waiting&&{id:waiting.id,until:waiting.until},events:events.slice()}
+      district:1,members:[...members.values()].map(p=>({...profile(p),site:p.site,trip:p.trip&&{...p.trip}})),
+      round:b?.round??0,waiting:b?.waiting?{id:b.waiting.id,until:b.waiting.until}:null,
+      pose:b?.pose?{...b.pose}:null,events:b?b.events.slice():[]}
   }
   return {handle,expire}
 }
