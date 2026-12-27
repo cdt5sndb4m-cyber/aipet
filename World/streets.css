@@ -54,15 +54,13 @@
 .guest-preview img{height:94px;width:118px;object-fit:contain}
 .home-line{padding:7px 9px;font-size:13px;background:#f5f4eb;text-align:left}
 .avatar img{max-width:100%}
-.room{position:relative;height:192px;border-radius:14px;overflow:hidden;background:repeating-linear-gradient(90deg,#ecdcc4 0 30px,#e4d2b8 30px 32px)}
-.room:after{content:'';position:absolute;bottom:0;left:0;right:0;height:58px;background:repeating-linear-gradient(0deg,#c49068 0 15px,#b67f5a 15px 17px);border-top:6px solid #835f45}
-.room .window{position:absolute;left:9%;top:20px;width:28%;height:74px;background:linear-gradient(160deg,#80bac9,#fff6ce);border:6px solid #fff9e5;box-shadow:0 5px 0 #926349}
-.room .window.dark{background:radial-gradient(circle at 65% 30%,#ffedae 0 9px,transparent 10px),linear-gradient(155deg,#1e335d,#628391)}
-.window:after{content:'';display:block;height:100%;width:4px;background:#fff9ef;margin:auto}
-.room .rack{position:absolute;right:9%;width:32%;top:28px;height:94px;background:repeating-linear-gradient(0deg,#966444 0 6px,transparent 6px 27px),repeating-linear-gradient(90deg,#4d797b 0 8px,#d88d5e 8px 16px,#eecb8c 16px 22px);border:6px solid #905e45}
-.room .desk{position:absolute;z-index:1;left:6%;bottom:47px;width:54%;height:35px;border:4px solid #a36c4e;border-top:7px solid #87553d;background:#dea677;border-radius:5px}
-.room.home .desk{border-radius:16px 16px 4px 4px;background:#597d7c;border-color:#3a6864;box-shadow:0 -15px 0 #729da1}
-.room .present{position:absolute;bottom:12px;inset-inline:0;display:flex;gap:3px;justify-content:center;align-items:flex-end;z-index:2;overflow-x:auto}
+.room{position:relative;width:100%;aspect-ratio:480/256;border-radius:15px;overflow:hidden;background:#473c56}
+.room .backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.room .present>div{display:grid;justify-items:center}
+.room .present b{padding:2px 6px}
+.room .clerk svg{width:100%;height:100%}
+.room .present>button:disabled{opacity:1;cursor:default}
+.room .present{position:absolute;bottom:7px;inset-inline:0;display:flex;gap:3px;justify-content:safe center;align-items:flex-end;z-index:2;overflow-x:auto}
 .present button{padding:0 2px;background:transparent}
 .present b{font-size:12px;background:#fffcdf;border-radius:10px;padding:2px 7px}
 .present .body-sprite,.present img{width:80px;height:98px}

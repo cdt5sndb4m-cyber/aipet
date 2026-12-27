@@ -1,0 +1,150 @@
+/* 海湾街景。地图填满可视区域，手账独立滚动。 */
+:root{--navy:#1d304b;--ink:#1a5262;--sub:#687585;--rule:#e0dfd7;--rail:clamp(313px,34vw,404px);--hud:#15253ef2;--sand:#ffdb94;--edge:14px}
+body{background:#142746;padding:0}
+body.folded{--rail:0px}
+main,.island{display:block;margin:0;padding:0;background:transparent;border:none;border-radius:0;box-shadow:none;max-width:none}
+main{width:100%;height:100vh;height:100dvh}
+.island{position:relative;height:100%;width:calc(100% - var(--rail));overflow:visible}
+.map{position:absolute;inset:0;max-height:none;aspect-ratio:auto;background:none;overflow:visible;isolation:auto}
+#viewport{right:calc(-1 * var(--rail));background:radial-gradient(ellipse,#2b4661,#101e3b)}
+#terrain{background:none;filter:none}
+#paintedTown,#terrain>svg,#districtMap>canvas{position:absolute;inset:0;width:100%;height:100%}
+#paintedTown,#districtMap>canvas{image-rendering:pixelated}
+.night #terrain{filter:none}
+.night #terrain:after,.rain #terrain:after{display:none}
+.rain #viewport:before{content:"";position:absolute;z-index:9;inset:-60px;pointer-events:none;background:repeating-linear-gradient(106deg,transparent 0 48px,#bfe8ff21 49px,transparent 50px 77px);mask-image:repeating-linear-gradient(175deg,#000 0 9px,transparent 10px 113px);animation:rainfall .9s linear infinite}
+@keyframes rainfall{to{transform:translate(-29px,100px)}}
+.sea-light{pointer-events:none;animation:tide 3.8s ease-in-out infinite alternate;opacity:.24}
+@keyframes tide{from{transform:translate(-4px,0);opacity:.17}to{transform:translate(7px,1px);opacity:.74}}
+#viewport:after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 58px 65px -42px #080f2c8c,inset 0 -80px 88px -51px #071532aa}
+.addresses .front:hover,.addresses .front:focus-visible,#districtMap .front:hover{stroke:none;filter:none}
+.addresses .front:hover .awning,.addresses .front:focus-visible .awning{transform:translateY(-4px);filter:drop-shadow(0 1px 4px #ffd374)}
+.addresses .front:focus-visible>rect{stroke:#ffdb82;stroke-width:4}
+.far .awning{display:none}
+.far .streetName{transform:scale(1.45)}
+#districtMap.far .streetName{transform:scale(1.9)}
+#viewport.far .front>rect{pointer-events:all}
+#terrain .addresses .front{touch-action:none}
+#pins .pin b{position:relative;line-height:1.2;font-size:13px;text-shadow:none;box-shadow:0 1px 3px #02091988;border:1px solid #d1e6e08c;padding:2px 6px;margin-top:-2px}
+#pins .clerk{width:47px;height:58px}
+#pins .pin svg{display:block;width:100%;height:100%;filter:drop-shadow(0 2px 2px #1a163999)}
+#pins .body-sprite,#pins .body-sprite img,#pins .walking{width:59px;height:65px}
+/* 标签的 background 简写会把精灵表尺寸重置为 auto。每次只露出一帧。 */
+#pins .pin .walking{background-size:600% 100%;background-repeat:no-repeat;margin-inline:auto;width:var(--frame,52px)}
+#pins .walker b{background:#ffd579;color:#512d26;border:1px solid #fff2ca}
+#pins .walker:before{content:"";position:absolute;top:-12px;left:50%;margin-left:-6px;border:6px solid transparent;border-top:8px solid #ffdd82;filter:drop-shadow(0 2px 2px #622b24);animation:here 1.75s ease-in-out infinite alternate}
+#pins .worker b{color:#e3fcff;background:#14374be8}
+#pins .worker{z-index:4}
+#pins .resident{z-index:5}
+#pins .pin:hover{z-index:12}
+@keyframes here{to{translate:0 -4px}}
+#viewport.far #pins .pin{scale:1.17}
+#viewport.far #pins .walker{scale:1.6}
+#viewport.far #pins .pin:not([aria-pressed=true]) b{display:none}
+header{position:absolute;top:calc(var(--edge) + env(safe-area-inset-top));left:var(--edge);width:calc(100% - var(--rail) - 2 * var(--edge));max-width:none;z-index:14;padding:0;gap:6px;color:#fff9ec;pointer-events:none}
+header button,header .brand,header .clock,#directory,.compass button,.livebar,.residents,#forecast,header button.quiet,.island .people{pointer-events:auto;border-radius:15px;background:var(--hud);border:1px solid #b7d9fd4d;box-shadow:0 4px 12px #0d182f40,inset 0 1px 0 #d3e5ff17;color:#fff9eb}
+header button,header button.quiet,.brand,.clock{height:46px;display:flex;align-items:center;justify-content:center;flex:none;font-size:13px;padding:0 12px}
+.brand{gap:8px;padding:0 13px 0 7px}
+.brand h1{font-size:17px;letter-spacing:.06em;font-weight:750}
+.brand svg{width:31px;height:32px}
+.brand svg rect{fill:#387685}
+header .clock{display:grid;gap:0;align-content:center;margin:0 auto 0 0;line-height:1.35}
+.clock strong{font-size:13px;color:var(--sand);letter-spacing:.035em}
+.clock span{font-size:11px;color:#ccdeee}
+#settings{width:43px;padding:0}
+#fold{color:var(--sand);white-space:nowrap}
+#directory{top:calc(68px + env(safe-area-inset-top));left:var(--edge);font-size:12px;padding:7px 13px;border-radius:12px}
+.compass{right:var(--edge);top:calc(74px + env(safe-area-inset-top));gap:6px}
+.compass button,.compass button:nth-child(n){font-size:12px;width:43px;min-height:39px;padding:3px 4px;border-radius:13px}
+.compass button:nth-child(-n+2){font-size:21px}
+header button:hover,header button.quiet:hover,.compass button:hover,#directory:hover{background:#315271}
+#forecast{left:var(--edge);bottom:90px;font-size:12px;padding:6px 11px;background:#112238db}
+.livebar,.residents,.island .people{position:absolute;z-index:12;bottom:calc(var(--edge) + env(safe-area-inset-bottom));gap:3px;align-items:stretch;padding:5px;flex-wrap:nowrap;min-width:0}
+.livebar{right:var(--edge);width:40%}
+.livebar #sync{display:none}
+.livebar #sync.alert{display:block;position:absolute;bottom:110%;right:0;background:#833425;color:white;border-radius:9px;padding:4px 10px}
+.residents{left:var(--edge);width:calc(60% - 2 * var(--edge) - 8px)}
+.livebar button,.residents button,.island .people button{flex:1;background:transparent;color:#f7f1df;border-radius:11px;padding:8px 2px;font-size:12px;line-height:1.3;white-space:nowrap}
+.livebar button.primary{color:#402f29;background:#ffce78;box-shadow:inset 0 -2px #dca554}
+#directory,.residents button,.livebar button{display:flex;justify-content:center;align-items:center;gap:5px}
+#directory svg,.residents svg,.livebar svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none;pointer-events:none}
+.residents svg,.livebar button:not(.primary) svg{stroke:#ffdb95}
+@media(max-width:580px){.residents button,.livebar button{flex-direction:column;gap:3px}.residents svg,.livebar svg{width:17px;height:17px}}
+.livebar button:hover,.residents button:hover,.island .people button:hover{background:#2a4763;color:white}
+.island .people{left:var(--edge);bottom:calc(75px + env(safe-area-inset-bottom));max-width:calc(100% - 2 * var(--edge));padding:3px}
+.island .people button{padding:4px 9px;min-width:max-content}
+.island .people button[aria-pressed=true]{background:#3f636d}
+.island .people img{width:32px;height:30px}
+.island:has(.people:not([hidden]) .myself:only-child) #forecast{bottom:calc(71px + env(safe-area-inset-bottom))}
+.island:has(.people .myself:not(:only-child)) #forecast{bottom:calc(147px + env(safe-area-inset-bottom))}
+@media(max-width:580px){
+ .island:has(.people .myself:only-child) #forecast{bottom:calc(86px + env(safe-area-inset-bottom))}
+ .island .people{bottom:calc(86px + env(safe-area-inset-bottom))}
+ .island:has(.people .myself:not(:only-child)) #forecast{bottom:calc(155px + env(safe-area-inset-bottom))}
+}
+.paper{z-index:18;position:absolute;top:calc(var(--edge) + env(safe-area-inset-top));bottom:calc(var(--edge) + env(safe-area-inset-bottom));right:var(--edge);width:calc(var(--rail) - var(--edge));overflow:auto;scrollbar-width:thin;scrollbar-color:#d5d2c7 transparent;background:#fffaf0;color:var(--navy);border:1px solid #fff6e7;border-radius:21px;box-shadow:0 9px 40px #0a163957}
+.folded .paper{display:none}
+.paper nav{position:sticky;top:0;z-index:3;background:#fffaf0;padding:0 10px;border-bottom:1px solid #dfd9cb}
+.paper nav button{padding:13px 3px 10px;font-size:13px;color:#6b7381}
+.paper nav button[aria-pressed=true]{color:#194f60;border-color:#cf7736}
+#panel{gap:13px;padding:14px}
+#panel .welcome{background:linear-gradient(120deg,#173452,#3e6583);color:white;border:1px solid #223f56;min-height:120px;border-radius:16px;box-shadow:inset 0 1px 2px #ffe0af8f}
+#panel .welcome:before{content:"";position:absolute;inset:0;z-index:-2;background:radial-gradient(circle at 72% 28%,#ffeabcbf,transparent 2px),radial-gradient(circle at 26% 32%,#ffeabcbf,transparent 1px);background-size:67px 37px,46px 52px}
+#panel .welcome h2{color:white;font-size:24px;margin:3px 0}
+#panel .welcome small{color:#ffe2ae;font-size:12px}
+#panel .welcome button{color:#fff2ce;border:1px solid #fff2ce66;background:#122d458c;padding:4px 11px}
+#panel .welcome .portrait-mini{width:40%;height:96%;right:1%;bottom:3%;background:radial-gradient(closest-side,#ffd08355,transparent)}
+#panel .portrait-mini svg{filter:drop-shadow(0 4px 4px #07132959)}
+.where{font-size:13px;gap:3px}
+.where small{font-size:12px}
+.outings .entry-row{background:#fffcf6;border:1px solid #dfd9ca;border-radius:13px;gap:7px;padding:9px}
+.outings .entry-row b{font-size:14px;color:#20385b}
+.outings .entry-row small,.outings>small{font-size:12px;color:#616f75}
+.outings .entry-row i{color:#ad562b;font-size:12px}
+.outings .entry-row:hover{background:#ffefd1;border-color:#d2a356}
+.outings .entry-row img{width:46px;height:50px;object-fit:cover;border-radius:8px;flex:none}
+@media(max-width:845px){
+ :root{--rail:0px;--edge:10px}
+ main{height:auto}
+ .island{height:72vh;height:72svh;min-height:440px}
+ .folded .island{height:100vh;height:100dvh}
+ .paper{position:relative;inset:auto;width:100%;border-radius:0;box-shadow:none;min-height:44vh}
+ .paper nav{top:env(safe-area-inset-top)}
+ body{background:#fffaf0}
+ .people .myself{display:block}
+}
+@media(max-width:510px){
+ .brand{padding:0 7px;gap:4px}
+ header{gap:4px}
+ .brand h1{font-size:14px}
+ .brand svg{display:block;width:22px}
+ .clock{padding:0 7px}
+ header .clock strong{font-size:11px}
+ .clock span{font-size:10px}
+ #fold{font-size:12px;padding:0 9px}
+ header button,header button.quiet,.brand,.clock{height:41px}
+ #directory,.compass{top:calc(58px + env(safe-area-inset-top))}
+ .compass{grid-template-columns:repeat(4,36px);gap:4px}
+ .compass button:nth-child(n){min-height:34px;font-size:11px}
+ .compass button:nth-child(-n+2){font-size:18px}
+ #settings,.compass button:nth-child(n){width:36px}
+ .livebar{width:37%}
+ .residents{width:calc(63% - 2 * var(--edge) - 6px)}
+ .residents button,.livebar button{font-size:11px;padding:9px 1px}
+}
+@media(max-width:366px){.brand svg{display:none}.clock span{display:none}
+ .brand h1{white-space:nowrap}
+ header .clock strong{line-height:1.15}
+ #fold{padding:0 7px}.clock strong{white-space:normal}.clock{max-width:77px}.livebar,.residents{padding:3px}.livebar button,.residents button{font-size:10px}}
+@media(prefers-reduced-motion:reduce){#pins .walker:before,.sea-light,.rain #viewport:before{animation:none}}
+#panel .story-link{gap:10px}
+#panel .story-link b{white-space:nowrap}
+#panel .outings h3{font-size:16px;color:#193453}
+#panel .outings .entry-row{padding:7px;gap:9px}
+#panel .outings .entry-row img{width:41px;height:48px;image-rendering:auto}
+#panel .outings .entry-row small{margin-top:2px;line-height:1.3}
+#panel .outings .entry-row i{margin-right:3px}
+#panel .outings .entry-row span{min-width:0}
+#panel .where{padding-left:3px}
+#districtMap .addresses .front:hover .awning{filter:none}
+.souvenir .sitters{left:7%;bottom:1%}
