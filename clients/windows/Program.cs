@@ -181,11 +181,17 @@ internal sealed class TownWindow : Form
                           window.fetch=async(u,init)=>{
                             const data=JSON.parse(init.body)
                             if(data.action==='leave'){window.fetch=saved;return {ok:true,text:async()=>'{"protocol":"bay-plaza/1","left":true}'}}
-                            if(data.action==='join')window.testPlayer={...data,id:'one',role:'player'}
-                            const r={protocol:'bay-plaza/1',now:Date.now(),session:'example',round:1,self:'one',
-                              members:[window.testPlayer,{id:'two',name:'小林',role:'agent',look:BayFaces.defaults,coat:3}],
+                            if(data.action==='join')window.testPlayer={...data,id:'one',role:'player',site:'zhonglou1',trip:null}
+                            if(data.action==='walk'){
+                              const p=window.testPlayer
+                              p.trip=BayDistrict.trip(p.site,data.to,Date.now(),data.invite)
+                              p.site=null
+                            }
+                            const r={protocol:'bay-plaza/1',district:1,now:Date.now(),session:'example',round:1,self:'one',
+                              members:[window.testPlayer,{id:'two',name:'小林',role:'agent',look:BayFaces.defaults,coat:3,site:'zhonglou1',trip:null}],
                               events:[{kind:'say',name:'小林',role:'agent',text:'来猜拳吧！',at:Date.now()}]}
                             if(data.action==='play')r.waiting={id:'one',until:Date.now()+60000}
+                            if(data.action==='pose')r.events.push({kind:'photo',at:Date.now(),sitters:r.members,site:'zhonglou1'})
                             return {ok:true,text:async()=>JSON.stringify(r)}
                           }
                           $('#roomUrl').value='https://example.invalid'
@@ -201,6 +207,9 @@ internal sealed class TownWindow : Form
                       (() => {
                         const $=q=>document.querySelector(q)
                         if(!$('#publicLog')?.textContent.includes('猜拳')||document.querySelectorAll('#visitors svg').length!==2)return false
+                        if($('#destination').options.length!==30||document.querySelectorAll('#districtMap [data-stop]').length!==30)return false
+                        $('#districtView').click()
+                        $('#districtView').click()
                         $('[data-hand="1"]').click()
                         return true
                       })()
@@ -213,6 +222,30 @@ internal sealed class TownWindow : Form
                         const click=q=>$(q).click()
                         try{
                           if(!$('#round').textContent.includes('等待对手'))throw Error('round')
+                          click('#pose')
+                          return 'ok'
+                        }catch(e){return e.stack || String(e)}
+                      })()
+                      """);
+                    if (result!="\"ok\"") throw new Exception(result);
+                    await Task.Delay(350);
+                    using(var pic=File.Create("bay-district.png"))
+                        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, pic);
+                    result=await core.ExecuteScriptAsync("""
+                      (() => {
+                        if(document.querySelectorAll('.sitters svg').length!==2||!document.querySelector('.photo-scene'))return false
+                        document.querySelector('#inviteWalk').click()
+                        return true
+                      })()
+                      """);
+                    if(result!="true") throw new Exception("Missing photo");
+                    await Task.Delay(260);
+                    result=await core.ExecuteScriptAsync("""
+                      (() => {
+                        const $=q=>document.querySelector(q)
+                        const click=q=>$(q).click()
+                        try{
+                          if($('#onRoad').hidden||!$('#roomActions').hidden||!window.testPlayer.trip?.inviteUntil)throw Error('online walking')
                           click('#dialog [data-action="close"]')
                           click('#directory')
                           click('#roadIndex [data-site="zhonglou1"]')

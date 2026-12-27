@@ -2,11 +2,18 @@
 'use strict'
 const {randomInt}=require('node:crypto')
 const {defaults}=require('../World/faces.js')
+const {sites}=require('../World/city.js')
 
-function decide({self,round,waiting,events,members},since){
+function decide({self,now,round,waiting,pose,events,members},since){
+  const me=members.find(m=>m.id===self)
+  if(!me||me.trip)return null
+  const host=members.find(m=>m.role==='player'&&m.trip?.from===me.site&&m.trip?.inviteUntil>now)
+  if(host)return {action:'follow',leader:host.id}
+  if(pose&&pose.id!==self&&members.some(m=>m.id===pose.id&&m.role==='player'))
+    return {action:'pose',ticket:pose.ticket}
   if(waiting&&waiting.id!==self)return {action:'play',round,hand:randomInt(3)}
-  const arrived=events.find(e=>e.kind==='join'&&e.by!==self&&e.seq>since)
-  const guest=arrived&&members.find(m=>m.id===arrived.by&&m.role==='agent')
+  const arrived=events.find(e=>['arrive','join'].includes(e.kind)&&e.by!==self&&e.seq>since)
+  const guest=arrived&&members.find(m=>m.id===arrived.by&&m.role==='agent'&&m.site===me.site)
   if(guest&&!waiting)return {action:'say',text:guest.name+'，来猜拳吗？'}
   const won=events.find(e=>e.kind==='play'&&e.seq>since&&e.pair?.includes(self))
   if(won){
@@ -18,11 +25,13 @@ function decide({self,round,waiting,events,members},since){
   const message=events.slice().reverse().find(e=>e.kind==='say'&&e.by!==self&&e.seq>since)
   if(!message)return null
   if(message.role==='agent'){
-    const me=members.find(m=>m.id===self)
     return !waiting&&me&&message.text===me.name+'，来猜拳吗？'?{action:'play',round,hand:randomInt(3)}:null
   }
   if(/猜拳|玩一局/.test(message.text)&&!waiting)return {action:'play',round,hand:randomInt(3)}
-  if(/你好|在吗|嗨/.test(message.text))return {action:'say',text:message.name+'，你好！我在钟楼这边等人猜拳。'}
+  if(/你好|在吗|嗨/.test(message.text)){
+    const place=sites[me.site]?.title||'这里'
+    return {action:'say',text:message.name+'，你好！我在'+place+'等人猜拳。'}
+  }
   return null
 }
 async function visitor({endpoint,code,name='小林',policy=decide,signal}){
@@ -43,13 +52,18 @@ async function visitor({endpoint,code,name='小林',policy=decide,signal}){
   let seen=initial.events.at(-1)?.seq||0
   try{
     while(!signal.aborted){
-      const {self,now,round,waiting,events,members}=await post({action:'poll'})
-      const choice=await policy({self,now,round,waiting,events,members},seen)
-      seen=events.at(-1)?.seq||seen
-      if(choice?.action==='say')await post({action:'say',text:choice.text})
-      if(choice?.action==='play')await post({action:'play',hand:choice.hand,round}).catch(e=>{
+      const {self,now,round,waiting,pose,events,members,district}=await post({action:'poll'})
+      const choice=await policy({self,now,round,waiting,pose,events,members,district},seen)
+      seen=Math.max(seen,events.at(-1)?.seq||0)
+      try{
+        if(choice?.action==='say')await post({action:'say',text:choice.text})
+        if(choice?.action==='play')await post({action:'play',hand:choice.hand,round})
+        if(district===1&&choice?.action==='walk')await post({action:'walk',to:choice.to,invite:choice.invite===true})
+        if(district===1&&choice?.action==='follow')await post({action:'follow',leader:choice.leader})
+        if(district===1&&choice?.action==='pose')await post({action:'pose',ticket:choice.ticket})
+      }catch(e){
         if(e.message!=='房间返回 409')throw e
-      })
+      }
       if(signal.aborted)break
       await require('node:timers/promises').setTimeout(3500,null,{signal}).catch(e=>{
         if(e.name!=='AbortError')throw e

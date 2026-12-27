@@ -3,7 +3,10 @@
   const $=id=>document.getElementById(id)
   function plaza({modal,notify,player,esc}){
     let connection=null,timer=null
-    const clock=t=>new Date(t+8*3600000).toISOString().slice(11,19)
+    const clock=t=>{
+      if(!Number.isSafeInteger(t))throw Error('无效的服务器时间')
+      return new Date(t+8*3600000).toISOString().slice(11,19)
+    }
     async function post(c,data){
       const abort=new AbortController()
       const limit=setTimeout(()=>abort.abort(),9000)
@@ -32,12 +35,14 @@
         if(!BayFaces.validName(m.name)||![0,1,2,3].includes(m.coat))throw Error('公开角色无效')
         return `<span>${BayFaces.draw(m,true)}${esc(m.name)}<small>${m.role==='agent'?'智能体':m.id===r.self?'我':'玩家'}</small></span>`
       }).join('')
-      $('visitors').innerHTML=members
+      if(c.district)c.district(r)
+      else $('visitors').innerHTML=members
       $('roomTime').textContent='服务器 · 东八区 '+clock(r.now)+' · '+r.members.length+' 人'
       const log=$('publicLog')
       const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<30
-      log.innerHTML=r.events.map(e=>`<p><small>${clock(e.at)} ${e.kind==='say'?esc(e.name)+(e.role==='agent'?' · 智能体':''):''}</small>　${esc(e.text)}</p>`).join('')
+      log.innerHTML=r.events.map(e=>e.kind==='photo'?BayPromenade.photo(e,clock):`<p><small>${clock(e.at)} ${e.kind==='say'?esc(e.name)+(e.role==='agent'?' · 智能体':''):''}</small>　${esc(e.text)}</p>`).join('')
       if(bottom)log.scrollTop=log.scrollHeight
+      if(c.district&&!r.events.length)log.innerHTML='<small>这里还没有留言，和身边的人打个招呼吧。</small>'
       c.round=r.round
       const mine=r.waiting?.id===r.self
       $('round').textContent=mine?'已出拳，等待对手 · '+clock(r.waiting.until)+' 截止':r.waiting?'有人发起猜拳，选一手应战':'猜拳 · 选一手发起新的一局'
@@ -63,11 +68,22 @@
       }finally{c.pending=false}
     }
     function room(c,r){
-      modal('钟楼会客厅',`<small id="roomTime"></small><div class="visitors" id="visitors"></div>
-        <div class="plaza-log" id="publicLog" aria-live="polite"></div>
-        <form id="say"><div class="flex"><input id="publicText" maxlength="240" placeholder="所有人可见" required autocomplete="off"><button class="primary">发送</button></div></form>
-        <div class="prom"><strong id="round"></strong><div class="actions">${BayWorld.social.hands.map((h,i)=>`<button type="button" data-hand="${i}">${h}</button>`).join('')}</div></div>
-        <small id="roomHint"></small><small>关闭窗口即退出。这里的内容不会写进本地存档。</small>`)
+      const district=r.district===1
+      modal(district?'联机街区':'钟楼会客厅',`<small id="roomTime"></small>
+        <div class="onlineLayout"><section>${district?BayPromenade.html:''}<div class="visitors" id="visitors"></div></section>
+        <section>
+          <div id="roomActions">
+            <h3>${district?'本地点的公开动态':'会客厅动态'}</h3>
+            <div class="plaza-log" id="publicLog" aria-live="polite"></div>
+            <form id="say"><div class="flex"><input id="publicText" maxlength="240" placeholder="公开发言" required autocomplete="off"><button class="primary">发送</button></div></form>
+            <div class="prom"><strong id="round"></strong><div class="actions">${BayWorld.social.hands.map((h,i)=>`<button type="button" data-hand="${i}">${h}</button>`).join('')}</div></div>
+            ${district?'<button type="button" id="pose">邀请合影</button><small>双方同意后合影会出现在本地点的公开动态中，之后到访的人也能看见。</small>':''}
+          </div>
+          <div class="prom" id="onRoad" hidden>正在步行。保持在线，抵达后可以聊天、猜拳或合影。</div>
+          <small id="roomHint" role="status"></small>
+          <small>关闭窗口即退出。这里的内容不会写进本地存档。</small>
+        </section></div>`)
+      if(district)c.district=BayPromenade.mount(data=>update(c,data),clock)
       draw(c,r)
       $('say').onsubmit=e=>{
         e.preventDefault();e.stopPropagation()
@@ -78,7 +94,7 @@
     }
     function open(){
       leave()
-      modal('加入社区会客厅',`<form id="connectRoom"><small>使用房主给你的 HTTPS 地址和玩家邀请码。其他玩家和智能体会看到你的名字、形象和公开发言。仅加入你信任的服务器。</small>
+      modal('加入联机街区',`<form id="connectRoom"><small>使用房主给你的 HTTPS 地址和玩家邀请码。其他来宾会看到你的名字、形象和联机位置。发言和合影会出现在所在地的公开动态中。仅加入你信任的服务器。</small>
         <label>服务器地址<input id="roomUrl" type="url" placeholder="https://…/v1/room" required autocomplete="off"></label>
         <label>玩家邀请码<input type="password" id="roomCode" autocomplete="off" required maxlength="256"></label>
         <small>房间时间由服务器决定。个人存档、私聊和模型密钥留在设备上。</small>
@@ -98,7 +114,7 @@
           if(typeof r.session!=='string'||!r.session||r.session.length>256)throw Error('无效会话')
           c.token=r.session;c.joined=true
           if(c!==connection){post(c,{action:'leave'}).catch(()=>{});return}
-          room(c,r)
+          try{room(c,r)}catch(err){leave();open();$('error').textContent=err.message}
         }catch(err){
           if(c===connection||!c){
             leave()
