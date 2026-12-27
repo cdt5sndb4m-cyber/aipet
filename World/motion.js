@@ -98,6 +98,14 @@
         group('bay-wave',arm('M76 85L86 72')+hand(87,70)+line('M86 70L84 65M89 70L91 65',skin,3.8))+
         group('bay-say',bubble)
     }
+    if(action==='basket'){
+      const basket=line('M30 87Q50 49 70 87','#80432e',5)+
+        dot(35,78,8,'#44864e',10)+dot(43,76,8,'#a6cb5b',10)+dot(54,79,8,'#c93e2e')+
+        dot(55,76,6,'#ff7243')+dot(64,76,7,'#76a943',10)+line('M64 80L70 69','#dece69',3)+
+        path('M23 81H77L70 104H30Z','#73392b')+path('M26 84H74L68 101H32Z','#c47a36')+
+        line('M24 82H76M30 91H70M33 97H67','#ffd06c',3)+line('M39 86L41 101M61 86L59 101','#84472d',2)
+      return arm('M33 76L22 88M67 76L78 88')+group('bay-crate bay-basket',basket+hand(27,88)+hand(73,88))
+    }
     if(action==='lift'){
       const carton=box(27,74,46,31,'#673a36',2)+box(29,76,42,26,'#ebb264')+
         box(29,76,10,26,'#c87c43')+box(50,76,9,13,paper)+line('M49 95h13m-13 4h8','#824436',2)
@@ -134,13 +142,14 @@
     const seat=action==='eat'&&!p.spot?path('M22 94H78V118H72V101H28V118H22Z','#703632')+box(20,94,60,6,'#d08046'):''
     const mouth=['eat','talk'].includes(action)?group('bay-mouth',dot(50,58,5,ink,4)+dot(50,60,3,'#f37870',1.8)):''
     const eyes=group('bay-head',head+mouth)
-    const prop=p.task==='carry'?'lift':p.task==='serveDish'?'tray':p.task==='clear'?'clear':action
+    const prop=p.basket?'basket':p.task==='carry'?'lift':p.task==='serveDish'?'tray':p.task==='clear'?'clear':action
     const body=group('bay-body',group('bay-head',hairBack)+torso+eyes+tools(prop,art,p.indoors))
     const feet=leg(40,-1,'bay-leg-a')+leg(60,1,'bay-leg-b')
     return `<g data-motion="${action}" data-task="${p.task||''}" style="${phase(p)}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${seat+feet+body}</g></g>`
   }
   function draw(person,state){
     const p=pose(state,person.id)
+    p.basket=!!state.basket
     return faces.draw(person,false,art=>rig(p,art))
   }
   // 像素居民保留原画与六帧步态。把活动道具绘在相同动作坐标上。

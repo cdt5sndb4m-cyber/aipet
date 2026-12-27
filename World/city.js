@@ -102,7 +102,8 @@
         b.park=outside
         r.sites.push(ref)
         if(k===1&&kind===0)zone.source=ref
-        if(k===3&&(j+3*n)%9===4)zone.market=ref
+        if(k===3&&(j+3*n)%9===3){zone.orchard=ref;b.orchard=true}
+        if(k===3&&(j+3*n)%9===4){zone.market=ref;b.bazaar=true}
         for(let a=0;a<(k?1:5);a++){
           const floor=k?1:(a+2),door=k?'001':String(floor*100+1)
           const room={door,floor,site:ref,key:ref+'_'+door,kind:k?'facility':a<3?'resident':'vacant',
@@ -121,7 +122,7 @@
       const site=zone.roads[(j+1+i*2)%9].sites.find(id=>sites[id].style===i+1)
       const room=sites[home].rooms[i]
       room.title=person+'家'
-      const start=j%3===2&&i!==1?780+(ix%7)*15:360+((ix*17)%21)*10
+      const start=site===zone.orchard?600:site===zone.market?815:j%3===2&&i!==1?780+(ix%7)*15:360+((ix*17)%21)*10
       zone.locals.push({id:'city'+ix,name:person,site,home,room:room.key,start,end:start+480,ix})
     }
   }

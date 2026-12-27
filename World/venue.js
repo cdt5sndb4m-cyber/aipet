@@ -2,7 +2,7 @@
 (function(root){
   'use strict'
   const F=typeof module==='object'?require('./fixtures'):BayFixtures
-  const marks={till:[212,149],dock:[111,141],brew:[127,141],stove:[116,133],
+  const marks={stall0:[126,209],stall1:[241,209],stall2:[356,209],till:[212,149],dock:[111,141],brew:[127,141],stove:[116,133],
     shelf:[332,142],entry:[240,231],seat0:[62,222],seat1:[151,222],seat2:[329,222],seat3:[418,222],
     tray0:[98,214],tray1:[115,214],tray2:[365,214],tray3:[382,214]}
   // 以脚底为锚点。柜台背面是操作区，椅背到柜台之间留过道，桌脚挡住前方。
@@ -111,15 +111,15 @@
   }
   // 只有固定坐标表内的工位可进入 DOM。来宾和未分配工位的人保持可横向浏览。
   function render(b,t,rain,stock,cast,ms,local=true,dirty=[]){
-    const home=b.kind==='home'||b.kind==='neighbor',shop=b.kind==='shop'
+    const home=b.kind==='home'||b.kind==='neighbor',shop=b.kind==='shop'||b.bazaar||b.orchard
     const seated=F.food.includes(b.id)||home
     const kitchen=home?'stove':F.takes(b.id)
     const age=Number.isFinite(ms)?Math.floor(ms%60000):0
     const blocks=floor(shop,seated,F.tables(b.id)>1)
     let back='',front='',actors='',visitors='',css=''
     if(shop||seated){
-      back=equipment(kitchen,cast.some(p=>p.state.task==='cook'))
-      if(shop)back+=shelf(stock||0)
+      if(!b.bazaar&&!b.orchard)back=equipment(kitchen,cast.some(p=>p.state.task==='cook'))
+      if(shop&&!b.bazaar&&!b.orchard)back+=shelf(stock||0)
     }
     if(seated){
       for(let i=0;i<F.tables(b.id)*2;i++)back+=chair(marks['seat'+i][0],i)
@@ -144,7 +144,7 @@
       }
       const [x,y]=marks[spot],walking=typeof from==='string'&&Object.hasOwn(marks,from)
       const [u]=walking?marks[from]:marks[spot]
-      const chair=spot.startsWith('seat')
+      const chair=spot.startsWith('seat')||spot.startsWith('stall')
       const left=walking?u>x:chair?spot==='seat1'||spot==='seat3':spot==='stove'||spot==='brew'
       let style=`--x:${x/4.8}%;--y:${y/2.56}%;--age:-${age}ms`
       if(walking){

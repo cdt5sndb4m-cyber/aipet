@@ -120,7 +120,7 @@
       local.push(st)
     }
     const workers=C.staff.map(n=>({n,st:{...E.daily.status(s,n,minute),id:n.id}})).filter(w=>w.st.mode!=='home'&&C.area(w.st.point||C.sites[w.st.site])===area)
-    const freight=BayMarket.local(s).concat(C.locals(area,s.now,rain).filter(p=>p.mode!=='home'))
+    const freight=BayMarket.local(s).concat(E.groceries.local(s,area,rain).filter(p=>p.site!==p.home))
     const seats=BayMotion.slots([...local,...workers.map(w=>w.st),...freight],new Map(),55)
     const pos=(pt,id)=>{
       pt=C.project(pt,area)

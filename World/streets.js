@@ -81,7 +81,7 @@
       const live=BayMotion.groups(visitors.map(id=>({id,site:b.id,...BayMotion.local(s,s.actors[id])}))).flat().map(p=>p.id)
       const here=C.staff.map(n=>({...n,...P.locate(s,n.id)})).filter(n=>n.room===room.key)
       const crew=BayMotion.groups(here).flat()
-      const freight=BayMarket.local(s).concat(C.locals(b.zone,s.now,rain())).filter(p=>p.site===b.id&&(p.mode!=='home'||p.room===room.key))
+      const freight=BayMarket.local(s).concat(E.groceries.local(s,b.zone,rain())).filter(p=>p.site===b.id&&(p.site!==p.home||p.room===room.key))
       const there=s.player.site===b.id&&!s.player.busy
       const cast=crew.map(n=>({state:n,name:n.name,link:`data-npc="${n.id}"`,art:st=>V.citizen(n,st)}))
       for(const p of freight)cast.push({state:p,name:p.name,art:st=>V.walker(p,st)})
@@ -92,7 +92,7 @@
         cast.push({state:st,link,name:known?s.roster[id].name:there?'打招呼':'路人',
           art:p=>V.sprite(s.roster[id],p.mode,p.left??(st.partner?id>st.partner:!!s.player.busy),b.id,p)})
       }
-      const stock=b.kind==='shop'?E.counter(s,b.id).stock:null
+      const stock=b.bazaar?s.groceries?.rows[b.zone].stock||0:b.kind==='shop'?E.counter(s,b.id).stock:null
       const scene=BayVenue.render(b,s.now%1440,rain(),stock,cast,Date.now(),true,BayFixtures.dirty(s.floor?.orders||[],b.id,s.now))
       const desc=live.map(id=>P.known(s,id)?s.roster[id].name+' · '+(E.daily.actor(s,s.actors[id]).label||s.actors[id].reason):'一位还没认识的居民').concat(crew.map(n=>n.name+' · '+E.daily.status(s,n).label))
       for(const p of freight)desc.push(p.name+' · '+p.label)
@@ -147,6 +147,16 @@
       const travel=busy?'<small>'+P.describe(s)+' · 还需 '+(busy.until-s.now)+' 分钟</small>':minutes?`<small>${route} · 约 ${path.meters} 米</small><button data-depart="${ref}" class="primary">步行出发 · ${minutes} 分钟</button>`:b.kind==='home'&&room.key!==s.player.room?'<small>你就在这栋楼，可以换房号拜访邻居。</small>':'<small>你现在就在这里。</small>'
       const depot=s.floor?.supply&&['xingang70',...BaySupply.sources.flat()].includes(ref)?
         BayMarket.board(BaySupply.report(s.floor.supply,s.now),s.floor.fund,E.clock):''
+      const fair=s.groceries&&(b.bazaar||b.orchard)?BayMarket.fair(E.groceries.report(s.groceries,b.zone),!minutes&&b.bazaar,s.player.cash,false,s.player.greens||0,b.bazaar&&!busy?minutes:null):''
+      const z=C.zones[b.zone],i=z.locals.findIndex(p=>p.room===room.key)
+      const h=i>=0&&s.groceries?.rows[b.zone].homes[i]
+      const family=h?`<section class="bayRecipe"><b>${z.locals[i].name}家的厨房 · 余 ${h.pantry} 篮${h.carry?' · 在途 '+h.carry+' 篮':''}</b>
+        <small>下班 ${E.clock(z.locals[i].end)} · 已买 ${h.bought} 篮 · 已做 ${h.meals} 餐</small>
+        <small>现金 ${h.cash} 枚 · 工资 ${h.wages} 枚 · 菜钱 ${h.spent} 枚 · 房租 ${h.rent} 枚</small>
+        <button data-site="${z.market}">看看附近的集市</button></section>`:''
+      const kitchen=room.key===P.home&&s.groceries?`<div class="bayRecipe"><b>我的厨房 · 时蔬 ${s.player.greens||0} 篮</b>
+        <small>已做 ${s.player.suppers||0} 餐 · 炒菜和吃饭需要 22 分钟</small>
+        ${!s.player.greens?'<button data-site="'+C.zones[1].market+'">去银沙买菜</button>':!minutes?'<button class="primary" data-supper="'+ref+'">清炒时蔬 · 用一篮菜</button>':''}</div>`:''
       const personInfo=person&&!P.known(s,person)?(!minutes?`<button data-meet="${person}" class="primary">敲门 · ${room.door} 室</button>`:''):person?`<button data-person="${person}">找${s.roster[person].name} · ${E.location(s,person)}</button>`:
         room.kind==='vacant'?`<button data-vacant="${room.key}">安排一位新居民入住</button>`:''
       const page=E.sketches.views[ref]
@@ -154,9 +164,9 @@
         `<button data-sketch="${ref}">街边速写 · 《${page[0]}》 · ${E.sketches.minutes(s)} 分钟</button>`:''
       const submit=!minutes&&ref===E.sketches.shop&&offer.staff?'<button data-action="publish">交三幅街景 · 8 金币</button>':''
       modal(b.title,`<small>${C.roads[b.road].block} · ${b.address}</small>
-        <select id="door" aria-label="楼层和房号">${list}</select>${inside(b,room.key)}
-        <p>${person&&!P.known(s,person)?'这里住着一位邻居。08:00 到 22:00 可以来敲门。':person && room.kind==='vacant'?esc(s.roster[person].bio)||'新搬来的邻居。':ref==='boli66'?'全天营业，三班店员轮流照看货架。':room.detail}</p>
-        ${receipt?'<strong>'+receipt+'</strong>':''}${travel}${draw}${submit}${request}${depot}${checkout}${personInfo}${!request?task(s.player):""}
+        <select id="door" ${fair?'hidden':''} aria-label="楼层和房号">${list}</select>${inside(b,room.key)}
+        <p ${fair?'hidden':''}>${person&&!P.known(s,person)?'这里住着一位邻居。08:00 到 22:00 可以来敲门。':person && room.kind==='vacant'?esc(s.roster[person].bio)||'新搬来的邻居。':ref==='boli66'?'全天营业，三班店员轮流照看货架。':room.detail}</p>
+        ${receipt?'<strong>'+receipt+'</strong>':''}${fair}${fair&&b.bazaar&&!busy&&minutes?'<small>'+route+' · 约 '+path.meters+' 米</small>':travel}${family}${kitchen}${draw}${submit}${request}${depot}${checkout}${personInfo}${!request?task(s.player):""}
         <div class="actions"><button data-action="directory">其他街道</button><button data-action="bag">我的口袋</button></div>`)
       $('door').onchange=e=>visit(ref,e.target.value)
     }
@@ -195,7 +205,7 @@
     }
     function bag(){
       const p=state().player
-      modal('我的口袋',`<h2>${p.cash} 金币</h2>${task(p)}<small>当前位置 · ${P.describe(state())}。从地图点进商店，步行到店后可以向当班店员买东西。</small>
+      modal('我的口袋',`<h2>${p.cash} 金币</h2><button data-room="${P.home}">我的厨房 · 时蔬 ${p.greens||0} 篮</button>${task(p)}<small>当前位置 · ${P.describe(state())}。从地图点进商店，步行到店后可以向当班店员买东西。</small>
         <div class="street-index">${p.items.slice().reverse().map(x=>`<button data-site="${x.site}" class="entry-row"><span>${x.item} · ${x.price} 金币<small>${E.stamp(x.time)} · ${x.clerk} · ${C.sites[x.site].title}</small></span></button>`).join('')||'还没有购物记录。'}</div><button data-action="directory">去逛街</button>`)
     }
     function newcomer(key){
@@ -290,6 +300,11 @@
       else if(d.dine!==undefined){
         const line=act('dine',{site:d.ref,seat:Number(d.dine),expected:d.expected})
         afterTravel();visit(d.ref,null,line)
+      }
+      else if(d.greens||d.supper){
+        const site=d.greens||d.supper,key=$('door')?.value
+        const line=act(d.greens?'greens':'supper',{site,expected:d.expected})
+        afterTravel();visit(site,key,line)
       }
       else if(d.buy){
         const ref=d.buy

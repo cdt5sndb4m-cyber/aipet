@@ -2,6 +2,7 @@
 (function(root){
   'use strict'
   const F=typeof module==='object'?require('./fixtures.js'):root.BayFixtures
+  const G=typeof module==='object'?require('./groceries.js'):root.BayGroceries
   const X=typeof module==='object'?require('./supply.js'):root.BaySupply
   function daily({city:C,day,weather,log,roll,places}){
     const staff=C.staff, byId=id=>staff.find(n=>n.id===id)
@@ -102,6 +103,7 @@
     }
     function startSupply(s){
       const f=s.floor
+      s.groceries=G.fresh(s.now,t=>weather(s,t)==='雨')
       f.supply=X.fresh(s.now,true)
       f.supply.count=s.commands.length
       f.fund=620
