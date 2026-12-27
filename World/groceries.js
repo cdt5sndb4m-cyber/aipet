@@ -10,6 +10,8 @@
   const time=(a,b,rain)=>C.duration(C.route(a,b),rain)
   const tables=[]
   // 一份班表供全城复用。到货先于同分钟买菜。每户只在到摊后结一次账。
+  const order={deliver:0,pay:1,load:2,buy:3,unpack:4,cook:5}
+  const compare=(a,b)=>order[a.kind]-order[b.kind]||a.index-b.index
   function agenda(rain){
     const key=Number(rain)
     if(tables[key])return tables[key]
@@ -32,11 +34,30 @@
     // 每日只遍历到期时点，离线补算与逐分钟推进使用同一顺序。
     const slots=Array.from({length:day},()=>[])
     for(const event of rows)slots[event.at].push(event)
-    const order={deliver:0,pay:1,load:2,buy:3,unpack:4,cook:5}
-    for(const list of slots)list.sort((a,b)=>order[a.kind]-order[b.kind]||a.index-b.index)
+    for(const list of slots)list.sort(compare)
     return tables[key]=slots
   }
-  function fresh(t,rainAt,socialAt=0){
+  const timing=new WeakMap()
+  function adjusted(rain,late){
+    if(!late)return agenda(rain)
+    if(timing.has(late))return timing.get(late)
+    const base=agenda(rain),slots=base.slice(),changed=new Set()
+    const edit=at=>{
+      if(!changed.has(at)){slots[at]=base[at].slice();changed.add(at)}
+      return slots[at]
+    }
+    for(const list of base)for(const e of list){
+      const delay=late[e.n]?.[e.index]
+      if(!delay||e.kind==='deliver'||e.kind==='load')continue
+      const old=edit(e.at),at=e.at+delay.end-C.zones[e.n].locals[e.index].end
+      old.splice(old.indexOf(e),1)
+      if(at<day&&(!delay.home||e.kind==='pay'))edit(at).push({...e,at})
+    }
+    for(const at of changed)slots[at].sort(compare)
+    timing.set(late,slots)
+    return slots
+  }
+  function fresh(t,rainAt,socialAt=0,routesAt){
     const g={at:Math.floor(t/day)*day-1,rows:[null]}
     for(const z of districts)g.rows.push({
       pool:opening,stock:0,returned:-1,run:null,harvested:0,exported:0,receipts:0,sales:0,
@@ -46,6 +67,7 @@
     })
     S.enable(g,socialAt)
     B.enable(g,B.midnight(t))
+    if(routesAt!==undefined)g.transit.routesAt=Math.max(g.transit.start,routesAt)
     advance(g,t,rainAt)
     return g
   }
@@ -104,14 +126,16 @@
     let dirty=false
     for(let start=g.at+1;start<=t;){
       const base=Math.floor(start/day)*day,end=Math.min(t+1,base+day)
-      const rain=rainAt(base+720),slots=agenda(rain)
+      const rain=rainAt(base+720)
+      const late=g.at>=base&&g.transit.tickets.length?B.delays(B.snapshot(g),rain):undefined
+      const slots=adjusted(rain,late)
       if(start===base)for(const r of g.rows)if(r?.visits.length){r.visits=[];dirty=true}
       for(let at=start;at<end;at++){
         const events=slots[at-base]
         if(events.length)dirty=true
         for(const e of events){
           step(g,e,at,rain)
-          if(e.kind==='buy'&&at>=g.socialAt)S.meet(q,g.rows[e.n],e.n,e.index,at,rain)
+          if(e.kind==='buy'&&at>=g.socialAt)S.meet(q,g.rows[e.n],e.n,e.index,at,rain,late?.[e.n])
         }
         if(S.settle(q,g,at))dirty=true
       }
@@ -172,7 +196,8 @@
     return [bags,empty,cooking,r.run?.units||0,r.returned>=base?r.returned-base:-1,S.flags(r,t)]
   }
   function people(n,t,rain,mask,transit){
-    const cast=C.locals(n,t,rain)
+    const late=B.delays(transit,rain)?.[n]
+    const cast=C.locals(n,t,rain,late)
     if(!n||!mask)return cast
     const z=C.zones[n],m=t%day,base=t-m
     const [bags,empty,meals,units]=mask
@@ -202,7 +227,7 @@
         Object.assign(p,{task:bag?'fetch':'wait',label:bag?'买到时蔬，准备回家':empty&bit?'没买到菜':'挑选时蔬'})
       }else if(p.trip?.from===z.market&&p.trip.to===p.home&&bag){
         Object.assign(p,{task:'carry',basket:true,role:'带菜回家',label:'带菜回家'})
-      }else if(p.mode==='home'&&m>=p.end){
+      }else if(p.mode==='home'&&m>=p.end&&!late?.[i]?.home){
         const since=m-p.end-34-time(z.market,p.home,rain)-2
         if(since<0)Object.assign(p,{basket:bag,label:bag?'把菜收进厨房':'刚刚到家',task:bag?'place':'wait'})
         else if(!(meals&bit))p.label='没有余粮，今晚没能开火'

@@ -364,6 +364,15 @@
   }
   function advance(s,until) {
     if (!Number.isSafeInteger(until) || until<s.now || until>DAY*3650) throw Error('目标时间超出范围')
+    // 晚间邀约会带来新乘客。即使一次离线数小时，也先更新在途人的预计到达时间。
+    if(s.player.trip?.run){
+      const g=s.groceries,B=groceries.transit,p=s.player.trip
+      const event=B.midnight(p.since)+B.decision
+      if(s.now<event&&until>=event&&p.until>event){
+        groceries.advance(g,event,t=>weather(s,t)==='雨')
+        s.player.trip=B.resolve(g,B.plan(p.from,p.to,p.since,g.transit.rain),g.transit.tickets.at(-1))
+      }
+    }
     for (;;) {
       const tick=Math.min(s.floor?.events[0]?.at??INF,s.delivery,s.player.trip?.until??INF,s.player.busy?.until??INF,...s.ids.map(id=>s.actors[id].next))
       if (tick>until) break

@@ -142,19 +142,19 @@
   function appearance(i){
     return {coat:i%4,look:{shape:i%3,hair:i%4,skin:(i>>2)%4,eye:i%3,brow:0,mouth:0,color:i%6,extra:(i>>3)%4,gap:3,height:3}}
   }
-  function locals(n,t,rain=false){
+  function locals(n,t,rain=false,delays){
     const z=zones[n],m=t%1440,rows=[]
     for(const p of z.locals){
-      const {home,site,start,end}=p
+      const {home,site,start}=p,delay=delays?.[p.ix%27],end=delay?.end??p.end
       const trip=(from,to,at,arrive=false)=>{
         const path=route(from,to),minutes=duration(path,rain),since=arrive?at-minutes:at
         if(m>=since&&m<since+minutes)return {from,to,since:t-m+since,until:t-m+since+minutes}
       }
-      const journey=trip(home,site,start,true)||trip(site,z.market,end)||trip(z.market,home,end+34)
-      const work=m>=start&&m<end,market=m>=end&&m<end+34
+      const journey=trip(home,site,start,true)||(!delay?.home&&(trip(site,z.market,end)||trip(z.market,home,end+34)))||null
+      const work=m>=start&&m<end,market=!delay?.home&&m>=end&&m<end+34
       const stop=journey?null:work?site:market?z.market:home
       const task=journey?'approach':work?['fetch','write','serve'][p.ix%3]: 'wait'
-      rows.push({...p,...appearance(p.ix),role:journey?'通勤':work?'当班':market?'赶集':'在家',workplace:site,site:stop,trip:journey,task,mode:journey?'walk':work?'work':market?'shop':'home',
+      rows.push({...p,end,...appearance(p.ix),role:journey?'通勤':work?'当班':market?'赶集':'在家',workplace:site,site:stop,trip:journey,task,mode:journey?'walk':work?'work':market?'shop':'home',
         label:journey?'前往'+sites[journey.to].title:work?'当班':market?'下班买菜':'在家休息'})
     }
     return rows

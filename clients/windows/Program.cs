@@ -168,6 +168,21 @@ internal sealed class TownWindow : Form
                       })()
                       """);
                     if (result!="\"ok\"") throw new Exception(result);
+                    var routesOnly=Environment.GetCommandLineArgs().Contains("--routes-only");
+                    if (routesOnly || File.Exists("bay-check-routes.json"))
+                    {
+                        var oldSize=ClientSize;
+                        ClientSize=new Size(820,570);
+                        await Task.Delay(240);
+                        await RouteCheck.Capture(core);
+                        ClientSize=new Size(390,780);
+                        await Task.Delay(240);
+                        await RouteCheck.Phone(core);
+                        if (routesOnly) { Result=0; Close(); return; }
+                        ClientSize=oldSize;
+                        // The route sheet pans the shared map to the destination. Follow the test player again.
+                        await core.ExecuteScriptAsync("document.querySelector('[data-map=focus]').click()");
+                    }
                     await Task.Delay(3500);
                     using (var pic = File.Create("bay-desktop.png"))
                         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, pic);

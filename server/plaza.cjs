@@ -3,6 +3,7 @@
 const http=require('node:http')
 const {randomBytes}=require('node:crypto')
 const D=require('../World/district.js')
+const B=require('../World/transit.js')
 const {sites,staff}=require('../World/city.js')
 const T=require('./town.cjs')
 const X=require('../World/supply.js')
@@ -40,18 +41,32 @@ function createRoom({players,agents,now=Date.now,file}){
     if(block?.waiting?.id===p.id){block.waiting=null;block.round++}
     if(block?.pose?.id===p.id)block.pose=null
   }
-  function remove(key){
+  function refreshRiders(){
+    for(const p of members.values())if(p.claim&&town.groceries.transit.tickets.includes(p.claim)){
+      const trip=B.resolve(town.groceries,p.route,p.claim)
+      p.trip=D.ride(trip,p.trip.since,p.trip.inviteUntil!==null)
+    }
+  }
+  function remove(key,time){
     const p=members.get(key)
     clearOffers(p)
     if(p.order)T.stand(town,p.order)
     if(p.cash){town.credit-=p.cash;town.fund+=p.cash}
     if(p.cargo)T.returnCargo(town)
-    if(p.cash||p.order||p.cargo)world.save()
+    if(p.claim)B.release(town.groceries,p.claim,D.minutes(time))
+    if(p.cash||p.order||p.cargo||p.claim)world.save()
     members.delete(key)
+    if(p.claim)refreshRiders()
     if(p.site)emit(p.site,'leave',p.name+'离开了',{by:p.id})
   }
   function expire(time=now()){
+    const evening=B.midnight(town.minute)+B.decision
+    if(town.minute<evening&&T.minute(time)>=evening&&town.groceries.transit.tickets.length){
+      world.tick(T.wall(evening))
+      refreshRiders()
+    }
     world.tick(time)
+    refreshRiders()
     for(const [key,p] of members){
       if(p.order&&town.minute>=p.order.until){
         delete p.order;delete p.invite;delete p.beside
@@ -59,9 +74,14 @@ function createRoom({players,agents,now=Date.now,file}){
       }
       // 手机切到后台可能不再轮询。已经出发的人保留至预计抵达后的宽限期。
       const deadline=Math.max(p.seen,p.trip?.until||0)+ttl
-      if(time>=deadline){remove(key);continue}
+      if(time>=deadline){remove(key,time);continue}
       if(p.trip&&time>=p.trip.until){
         const at=p.trip.until
+        if(p.claim){
+          B.release(town.groceries,p.claim,D.minutes(at))
+          delete p.claim;delete p.route
+          world.save()
+        }
         p.site=p.trip.to;p.trip=null;p.seen=at
         emit(p.site,'arrive',p.name+'到了'+sites[p.site].title,{by:p.id,at})
       }
@@ -74,6 +94,27 @@ function createRoom({players,agents,now=Date.now,file}){
       if(b.pose&&time>=b.pose.until)b.pose=null
     }
   }
+  function route(p,to,time){
+    if(!D.valid(to)||to===p.site)fail(400,'请选择另一个公共门牌')
+    if(sites[p.site].zone===sites[to].zone)fail(409,'同一街区请步行')
+    const plan=B.plan(p.site,to,D.minutes(time))
+    if(!plan)fail(409,'已赶不上全程公交，请选择步行')
+    return plan
+  }
+  function ride(p,data,time){
+    fields(data,['to','expected','invite'])
+    if(data.invite!==undefined&&typeof data.invite!=='boolean')fail(400,'同行选项无效')
+    const plan=route(p,data.to,time)
+    if(data.expected!==undefined&&data.expected!==B.code(plan))fail(409,'班次已变，请刷新路线')
+    p.claim=B.book(town.groceries,plan)
+    p.route=plan
+    clearOffers(p)
+    emit(p.site,'ride',p.name+(data.invite?'邀请大家乘车去':'乘车去')+sites[plan.to].title,
+      {by:p.id,to:plan.to,inviteUntil:data.invite?time+60000:null})
+    p.site=null;p.trip=D.ride(plan,time,data.invite)
+    refreshRiders()
+    world.save()
+  }
   function walk(p,data,time){
     let to=data.to,invite=false
     if(data.action==='follow'){
@@ -81,6 +122,7 @@ function createRoom({players,agents,now=Date.now,file}){
       const leader=[...members.values()].find(m=>m.id===data.leader)
       const t=leader?.trip
       if(!t||t.from!==p.site||t.inviteUntil===null||time>=t.inviteUntil)fail(409,'同行邀请已失效')
+      if(t.bus)return ride(p,{to:t.to},time)
       to=t.to
     }else{
       fields(data,['to','invite'])
@@ -148,7 +190,7 @@ function createRoom({players,agents,now=Date.now,file}){
     if(!data||typeof data!=='object'||Array.isArray(data))fail(400,'请求无效')
     const time=now()
     expire(time)
-    let member=members.get(key)
+    let member=members.get(key),preview
     if(data.action==='join'){
       fields(data,['name','look','coat'])
       const role=key===agents?'agent':key===players?'player':null
@@ -168,13 +210,18 @@ function createRoom({players,agents,now=Date.now,file}){
       member.seen=time
       if(data.action==='leave'){
         fields(data,[])
-        remove(key)
+        remove(key,time)
         return {protocol,left:true}
       }
       if(data.action==='poll')fields(data,[])
-      else {
+      else if(data.action==='route'){
+        fields(data,['to'])
+        if(member.trip||member.order)fail(409,'请先抵达或离座')
+        const plan=route(member,data.to,time)
+        preview={expected:B.code(plan),trip:D.ride(B.predict(town.groceries,plan),time)}
+      }else {
         if(member.last!==null&&time-member.last<1200)fail(429,'稍等一下再发送')
-        if(member.trip)fail(409,'步行中，请抵达后再互动')
+        if(member.trip)fail(409,member.trip.bus?'公交行程中，请抵达后再互动':'步行中，请抵达后再互动')
         if(member.order&&!['say','greet','stand'].includes(data.action))fail(409,'你还在用餐，请先离座')
         if(data.action==='dine')sit(member,data)
         else if(data.action==='stand'){
@@ -185,6 +232,7 @@ function createRoom({players,agents,now=Date.now,file}){
           world.save()
           emit(member.site,'table',member.name+'提前离座了',{by:member.id})
         }
+        else if(data.action==='ride')ride(member,data,time)
         else if(data.action==='walk'||data.action==='follow')walk(member,data,time)
         else if(data.action==='pose')pose(member,data,time)
         else if(data.action==='play')play(member,data,time)
@@ -207,7 +255,8 @@ function createRoom({players,agents,now=Date.now,file}){
     }
     const b=blocks.get(member.site)
     return {protocol,now:time,self:member.id,...(data.action==='join'?{session:key}:{}),
-      district:1,town:T.snapshot(town,member),members:[...members.values()].map(p=>({...profile(p),site:p.site,trip:p.trip&&{...p.trip},
+      district:1,...(preview?{preview}:{}),town:T.snapshot(town,member,[...members.values()],time),
+      members:[...members.values()].map(p=>({...profile(p),site:p.site,trip:p.trip&&structuredClone(p.trip),
         ...(p.order?{...T.sitting(town,p,neighbor(p)),invite:p.invite}:{} )})),
       round:b?.round??0,waiting:b?.waiting?{id:b.waiting.id,until:b.waiting.until}:null,
       pose:b?.pose?{...b.pose}:null,events:b?b.events.slice():[]}

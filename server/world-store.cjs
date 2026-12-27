@@ -53,7 +53,7 @@ function portions(s){
   },0)
 }
 function valid(s){
-  return s?.version===5&&G.valid(s.groceries,s.minute,false)&&Number.isSafeInteger(s.minute)&&Number.isSafeInteger(s.opened)&&s.opened<=s.minute&&
+  return s?.version===6&&G.valid(s.groceries,s.minute,false)&&Number.isSafeInteger(s.minute)&&Number.isSafeInteger(s.opened)&&s.opened<=s.minute&&
     natural(s.credit)&&natural(s.fund)&&Array.isArray(s.news)&&s.news.length<=64&&
     s.people?.length===C.staff.length&&C.staff.every(({id},i)=>{
       const p=s.people[i]
@@ -110,11 +110,20 @@ function openWorld(file,now){
   }
   if(state?.version===4&&state.groceries&&Number.isSafeInteger(state.minute)){
     G.transit.enable(state.groceries,G.transit.midnight(state.minute)+1440)
-    state.version=5
+    state.version=6
+    upgrade=true
+  }
+  if(state?.version===5&&state.groceries?.transit&&Number.isSafeInteger(state.minute)){
+    try{G.transit.extend(state.groceries,G.transit.midnight(state.minute)+1440)}
+    catch{throw Error('联机世界记录无效，停止以保护原文件')}
+    state.version=6
     upgrade=true
   }
   if(!valid(state))throw Error('联机世界记录无效，停止以保护原文件')
   // 临时来宾不跨重启。未兑换的工钱回到合作社，不保存来宾身份。
+  // 乘车中的会话与其他来宾一起结束。已经发出的车保持原来的让座和排队结果。
+  const interrupted=state.groceries.transit.tickets.filter(q=>q.cut===undefined)
+  for(const q of interrupted)G.transit.release(state.groceries,q,state.minute)
   const diners=state.orders.filter(o=>o.guest)
   for(const o of diners)T.stand(state,o)
   const cargo=state.supply.held
@@ -141,7 +150,7 @@ function openWorld(file,now){
     if(T.minute(time)<state.minute)throw Object.assign(Error('请房主核对服务器时钟'),{status:503})
     if(T.advance(state,time)||force)save()
   }
-  tick(now,!saved||upgrade||cargo>0||!!returned||diners.length>0)
+  tick(now,!saved||upgrade||cargo>0||!!returned||diners.length>0||interrupted.length>0)
   return {state,tick,save}
 }
 module.exports={openWorld,lockWorld}

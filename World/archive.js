@@ -2,7 +2,7 @@
   'use strict'
   function archive(api,record,privateTypes,advance){
     const format='aipet-bay'
-    const supported=[1,2,3,4,5,6,7,8,9,10,11]
+    const supported=[1,2,3,4,5,6,7,8,9,10,11,12]
     function save(s,personal=false,wallTime=Date.now()){
       let migration=s.migration,commands=s.commands,timeline=s.timeline
       const rooms=s.floor?{start:s.floor.start,count:s.floor.count}:undefined
@@ -24,14 +24,14 @@
           if(legacy&&i+1===s.migration.count)migration={time:migration.time,count:commands.length}
         }
       }
-      return JSON.stringify({format,version:timeline?11:4,socialAt:s.groceries?.socialAt,chain,service,rooms,timeline,migration,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,commands})
+      return JSON.stringify({format,version:timeline?12:4,routesAt:s.groceries?.transit.routesAt,socialAt:s.groceries?.socialAt,chain,service,rooms,timeline,migration,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,commands})
     }
     function load(raw){
       if(typeof raw!=='string'||raw.length>4000000)throw Error('存档太大')
       const data=JSON.parse(raw)
       if(!data||data.format!==format||!supported.includes(data.version)||!Number.isInteger(data.seed)||
         !Number.isSafeInteger(data.now)||!Array.isArray(data.commands)||data.commands.length>20000||
-        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('仅支持海湾生活 v1 至 v11 存档')
+        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('仅支持海湾生活 v1 至 v12 存档')
       const start=data.version===1?api.day(data.now)+1:data.weekStart
       if(!Number.isSafeInteger(start)||start>api.day(data.now)+1)throw Error('缺少周计划的启用时间')
       const cityAt=data.version>=3?data.cityAt:data.now+1
@@ -59,6 +59,10 @@
       const s=api.create(data.seed,start,cityAt,t?.fresh?0:1300)
       // 旧档中的买菜指令已按当时报价成交，不让新饭局追溯改写库存。
       if(t){
+        // v11 及更早的班次按旧运营范围回放，新增客流从下一天开始。
+        const nextDay=api.groceries.transit.midnight(data.now)+1440
+        s.routesAt=data.version<12?nextDay:data.routesAt
+        if(!Number.isSafeInteger(s.routesAt)||s.routesAt<0||s.routesAt>nextDay||s.routesAt%1440)throw Error('公交启用时间无效')
         s.socialAt=data.version<10?data.now+1:data.socialAt
         if(!Number.isSafeInteger(s.socialAt)||s.socialAt<0||s.socialAt>data.now+1)throw Error('邻里往来启用时间无效')
       }
@@ -98,6 +102,7 @@
       }
       advance(s,data.now)
       delete s.socialAt
+      delete s.routesAt
       return {state:s,personal:data.personal,wallTime:data.wallTime,version:data.version}
     }
     return {save,load}

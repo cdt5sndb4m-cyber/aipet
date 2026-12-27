@@ -3,6 +3,8 @@
 const {randomInt}=require('node:crypto')
 const {defaults}=require('../World/faces.js')
 const {sites}=require('../World/city.js')
+const D=require('../World/district.js')
+const B=require('../World/transit.js')
 
 function decide({self,now,round,waiting,pose,events,members,town},since){
   const me=members.find(m=>m.id===self)
@@ -37,6 +39,13 @@ function decide({self,now,round,waiting,pose,events,members,town},since){
   if(message.role==='agent'){
     return !waiting&&me&&message.text===me.name+'，来猜拳吗？'?{action:'play',round,hand:randomInt(3)}:null
   }
+  const call=message.text.match(/^坐公交去(.{2,24})$/)
+  if(call&&town?.transit?.capacity){
+    const to=D.stops.find(id=>sites[id].title===call[1])
+    const plan=to&&B.plan(me.site,to,D.minutes(now))
+    if(plan)return {action:'ride',to,invite:true}
+    return {action:'say',text:'没查到能赶上的跨区班次，请确认公共门牌和发车时间。'}
+  }
   if(/猜拳|玩一局/.test(message.text)&&!waiting)return {action:'play',round,hand:randomInt(3)}
   if(/你好|在吗|嗨/.test(message.text)){
     const place=sites[me.site]?.title||'这里'
@@ -68,6 +77,7 @@ async function visitor({endpoint,code,name='小林',policy=decide,signal}){
       try{
         if(choice?.action==='say')await post({action:'say',text:choice.text})
         if(choice?.action==='play')await post({action:'play',hand:choice.hand,round})
+        if(district===1&&choice?.action==='ride')await post({action:'ride',to:choice.to,invite:choice.invite===true,expected:choice.expected})
         if(district===1&&choice?.action==='walk')await post({action:'walk',to:choice.to,invite:choice.invite===true})
         if(district===1&&choice?.action==='follow')await post({action:'follow',leader:choice.leader})
         if(town&&choice?.action==='greet')await post({action:'greet',npc:choice.npc})

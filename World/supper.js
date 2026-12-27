@@ -65,12 +65,12 @@
     cache.set(g,q)
     return q
   }
-  function meet(q,r,n,i,t,rain){
+  function meet(q,r,n,i,t,rain,rushed){
     const z=C.zones[n],today=Math.floor(t/day)
-    if(paired(r,i))return
+    if(rushed?.[i]||paired(r,i))return
     let best=-1,score=-1
     for(const j of options(z,rain)[i].others){
-      if(paired(r,j))continue
+      if(rushed?.[j]||paired(r,j))continue
       const tie=r.ties[code(i,j)],known=familiarity(tie,t)
       const a=food(r.homes[i]),b=food(r.homes[j])
       const need=(!a&&b===2)||(!b&&a===2)

@@ -33,8 +33,9 @@ test('16 条线路逐车验站，车辆在路面连续移动，停足一分钟�
     }
   }
 })
-test('全市 248 名跨区街坊在晴雨两种路况下均能按时通勤、见到同事和返家',()=>{
-  assert.equal(B.links.length,248)
+test('全市 310 名跨区街坊在晴雨两种路况下均能按时通勤、见到同事和返家',()=>{
+  assert.equal(B.links.length,310)
+  assert.equal(B.links.filter(l=>B.shifts(false)[l.id].there.legs.length===2).length,62)
   assert.equal(new Set(B.links.flatMap(l=>[l.worker.id,l.friend.id])).size,B.links.length*2)
   for(const rain of [true,false])for(const l of B.links){
     const {there,back,visit,home}=B.shifts(rain)[l.id]
@@ -58,7 +59,18 @@ test('全市 248 名跨区街坊在晴雨两种路况下均能按时通勤、见
       assert.equal(B.phase(trip,since).mode,'access')
       assert.equal(B.phase(trip,leave-1).mode,'board')
       assert.equal(B.phase(trip,off).mode,'alight')
-      assert.equal(B.phase(trip,off+1).mode,'egress')
+      assert.equal(B.phase(trip,off+1).mode,trip.legs.length>1?'transfer':'egress')
+      for(const [i,a] of trip.legs.entries()){
+        assert.ok(a.wait<=a.leave-1)
+        if(i){
+          const prev=trip.legs[i-1]
+          assert.equal(a.on,B.change(prev.exit))
+          assert.equal(a.wait-prev.off-1,C.duration(C.route(prev.exit,a.on),rain))
+        }
+        for(const t of [a.wait-.5,a.wait,a.leave-1,a.leave-.5,a.off,a.off+1]){
+          assert.ok(at(B.phase(trip,t-.00001),B.phase(trip,t))<.01,'换乘跳点 '+a.run+' '+t)
+        }
+      }
       assert.equal(B.phase(trip,until).mode,'arrived')
       for(let t=leave-.5;t<off;t+=.25){
         const p=B.phase(trip,t),bus=B.vehicle(run,t)
@@ -118,7 +130,9 @@ test('错过关门时刻要候下一班，末班后无车，不同线不能伪�
   assert.equal(lastChance.run,trip.run)
   assert.equal(B.plan(w.home,f.site,480).leave,trip.leave+12)
   assert.equal(B.plan(w.home,f.site,1430),null)
-  assert.equal(B.plan('boli88',C.zones[9].market,480),null)
+  const across=B.plan('boli88',C.zones[9].market,480)
+  assert.equal(across.legs.length,2)
+  assert.notEqual(across.legs[0].run,across.legs[1].run)
   assert.equal(B.plan(w.home,w.site,480),null)
   assert.equal(B.buses(300,0).length,0)
   assert.ok(B.upcoming(1,1439).every(x=>x.depart===null))

@@ -2,6 +2,7 @@
 'use strict'
 const C=require('../World/city.js')
 const F=require('../World/fixtures.js')
+const D=require('../World/district.js')
 const G=require('../World/groceries.js')
 const X=require('../World/supply.js')
 const {defaults}=require('../World/faces.js')
@@ -34,7 +35,7 @@ function note(s,site,kind,text){
 }
 function fresh(now){
   const base=Math.floor(minute(now)/day)*day
-  const s={version:5,groceries:G.fresh(base),minute:base,opened:base,supply:{...X.fresh(base),opening:2*food.length},fund:480,credit:0,people:[],stores:{},orders:[],bonds:{},news:[],today:stats()}
+  const s={version:6,groceries:G.fresh(base),minute:base,opened:base,supply:{...X.fresh(base),opening:2*food.length},fund:480,credit:0,people:[],stores:{},orders:[],bonds:{},news:[],today:stats()}
   for(const id of venues)s.stores[id]={stock:2,sold:0}
   for(const n of staff){
     const p={id:n.id,site:n.home,cash:10,shifts:0,meals:0,last:null}
@@ -337,21 +338,28 @@ function person(s,p){
     interest:hobby(p)[1],friends:friends(s,p).map(b=>b.id),memory:p.memory,last:p.last,shifts:p.shifts}
 }
 // 只发布来宾当前街区的班次、车辆和车内常驻乘客。私人门牌及家庭账本不在这张表里。
-function transitBoard(s,zone){
-  const bus=G.transit,t=s.minute,data=bus.snapshot(s.groceries)
+function transitBoard(s,zone,members,time){
+  const bus=G.transit,t=D.minutes(time)
+  const data={...bus.snapshot(s.groceries),capacity:bus.capacity}
   if(zone===undefined)return data
   data.zone=zone
   data.arrivals=bus.upcoming(zone,t).map(({stop,end,run,depart,line})=>({
     line:line.id,station:stop.title,direction:end.title,run:run?.id||null,depart
   }))
-  const people=bus.movement(t,false,data)
-  data.vehicles=bus.buses(t,zone).map(p=>({
-    run:p.run.id,vehicle:p.run.vehicle,x:p.x,y:p.y,open:p.open,next:p.target.title,
-    passengers:people.filter(a=>a.point.run===p.run.id).map(a=>a.who.id)
-  }))
+  const people=bus.movement(t,false,data,null,members)
+  data.queue=people.filter(a=>a.point.mode==='wait'&&C.area(a.point)===zone).map(({point:q,who,trip})=>({
+    id:who.id,stop:q.on,direction:q.direction,position:q.position,waiting:q.total,missed:q.full,
+    run:trip.legs[q.leg]?.run||null
+  })).sort((a,b)=>a.stop.localeCompare(b.stop)||a.direction-b.direction||a.position-b.position)
+  data.vehicles=bus.buses(t,zone).map(p=>{
+    const aboard=people.filter(a=>a.point.run===p.run.id).sort((a,b)=>a.point.seat-b.point.seat)
+    const boarding=people.filter(a=>a.point.boarding===p.run.id).length
+    return {run:p.run.id,vehicle:p.run.vehicle,x:p.x,y:p.y,open:p.open,next:p.target.title,boarding,
+      passengers:aboard.map(a=>a.who.id),seats:aboard.map(a=>a.point.seat),free:bus.capacity-aboard.length-boarding}
+  })
   return data
 }
-function snapshot(s,m){
+function snapshot(s,m,members=[],time=wall(s.minute)){
   const shops=venues.map(site=>{
     const worker=clerk(s,site)
     const tables=food.includes(site)?tableState(s,site):undefined
@@ -359,9 +367,9 @@ function snapshot(s,m){
       ready:s.stores[site].job?wall(s.stores[site].job.end):null,
       clerk:worker?.id||null,until:worker?wall(worker.end):null,sold:s.stores[site].sold}
   })
-  const zone=C.sites[m.site]?.zone
+  const zone=m.trip?C.area(D.point(m,time)):C.sites[m.site]?.zone
   const baskets=s.groceries.rows.map(r=>r&&G.flags(r,s.minute))
-  return {baskets,transit:transitBoard(s,zone),bazaar:G.report(s.groceries,zone),since:wall(s.opened),supply:X.report(s.supply,s.minute,wall),fund:s.fund,today:{...s.today},shops,people:s.people.map(p=>person(s,p)),
+  return {baskets,transit:transitBoard(s,zone,members,time),bazaar:G.report(s.groceries,zone),since:wall(s.opened),supply:X.report(s.supply,s.minute,wall),fund:s.fund,today:{...s.today},shops,people:s.people.map(p=>person(s,p)),
     friendships:Object.values(s.bonds).filter(b=>b.count>=2).length,news:s.news.slice(-24),
     purse:{cash:m.cash,cargo:m.cargo,goods:m.goods.slice()}}
 }

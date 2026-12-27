@@ -114,6 +114,46 @@ dialog:has(.visitFriends) .bayRecipe{margin:2px 0}
 .busEnter:hover{background:#236569}
 .busOffer small,.busHead small{color:#d8eedb}
 .busLeg{padding:4px 10px;border-left:4px solid #e1aa40;font-size:14px}
+.rideSteps{display:grid;gap:8px;margin:9px 0 3px;text-align:left;line-height:1.5}
+.rideStep{display:grid;gap:3px;position:relative;margin-left:6px;padding:1px 0 3px 13px;border-left:3px solid var(--line);font-size:13px}
+.rideStep.h{--line:#20887c}
+.rideStep.v{--line:#bd552b}
+.rideStep.walk{--line:#917252}
+.rideStep:before,.rideStep:after{content:"";position:absolute;left:-6px;width:9px;height:9px;border:2px solid var(--line);background:#fff4ce;border-radius:50%}
+.rideStep:before{top:1px}
+.rideStep:after{bottom:6px}
+.rideStep strong{display:inline-block;margin-right:7px;padding:1px 7px;background:var(--line);font-size:13px;font-variant-numeric:tabular-nums;border-radius:6px;color:#fff}
+.rideStep.current{background:#e0efdf;border-radius:0 9px 9px 0}
+.rideStep em,.lastRun{color:#9f4126;font-style:normal;font-weight:bold;font-size:12px}
+.rideEnd{font-size:13px;font-weight:bold}
+.busOffer .rideStep.h{--line:#51cebf}
+.busOffer .rideStep.v{--line:#f9ab65}
+.busOffer .rideStep.walk{--line:#f4d598}
+.busOffer .rideStep strong{color:#133335}
+.busOffer .rideStep em{color:#ffdf86}
+.busOffer .rideStep.current{background:#ffffff14}
+.busDiagram{display:block;width:100%;max-height:74px;background:#fff8e9;border-radius:9px;margin-top:8px}
+.atlasBus{color:#1d4d4c;background:#daeae1;font-size:13px;padding:9px 8px}
+.busLoad{float:right;font-weight:bold;color:#ab4224}
+.busOffer .actions{gap:6px}
+.rideTitle,.stepInfo{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.rideTitle{font-size:15px}
+.rideTitle span{white-space:nowrap;color:#ffdf86;font-size:14px}
+.busOffer .stepInfo,.busLeg .stepInfo{display:flex}
+.stepInfo span{white-space:nowrap}
+.stepInfo span+span{font-weight:bold}
+#currentBus .busDiagram{margin:0;border:1px solid #e6d8b8;max-height:75px}
+@media(max-width:460px){
+  .busOffer{padding:10px}
+  .busOffer button,.rideStep,.rideEnd{font-size:12px}
+  .rideStep{padding-left:10px}
+  .rideSteps{gap:6px}
+  #myStreet{font-size:15px}
+}
+.busOffer .actions button{padding:9px 4px}
+#busProposal:empty{display:none}
+#busProposal .lastRun{display:block;margin:4px 0}
+#onRoad:has(.rideSteps){padding:0;background:transparent}
 dialog:has(.busSchedule){width:min(456px,96vw)}
 dialog:has(.busSchedule) #dialogInner{padding:16px;gap:10px}
 @media(max-width:465px){

@@ -47,7 +47,7 @@
       modal(l.id+' 路',`<div class="busSchedule"><div class="busHead"><b>${l.stops[0].title} ⇄ ${l.stops[7].title}</b>
         <small>两端 05:10 首发 · 22:46 末发 · 站间 ${l.step-1} 分钟</small></div>
         <button data-platform="${l.axis+n}">看${C.stops[l.axis+n].title}街景</button>
-        <small>点门牌查看路线。与当前位置同线、能赶上车时可以选乘公交。</small>${stops}
+        <small>点门牌查看路线。跨线会自动比较两个换乘站，满座后按到站顺序等下一班。</small>${stops}
         <button data-bus="${n}">返回站牌</button></div>`)
     }
     function directory(){
@@ -61,6 +61,8 @@
         const z=C.zones[n],entry=z.market||'zhonglou1'
         const from=s.player.site||s.player.trip.to
         const path=C.route(from,entry)
+        const trip=s.player.trip?.run?s.player.trip:s.groceries&&!s.player.trip&&BayTransit.plan(from,entry,s.now,rain())
+        const routeText=trip?BayBusView.linesOf(trip)+' · '+E.clock(trip.until)+' 到':''
         // 图块位置与路网一致。金色描边是浏览范围，红点是玩家所在的街区。
         const blocks=C.zones.map(q=>{
           const x=q.n%8*60,y=Math.floor(q.n/8)*29
@@ -76,12 +78,13 @@
         atlas.innerHTML=`<div class="atlasFacts"><b>${C.wards.length} 区　${C.zones.length} 街区</b><span>${C.streets.length} 条街 · ${Object.keys(C.sites).length} 栋楼</span></div>
           <div class="atlasLand"><svg viewBox="0 0 480 232" preserveAspectRatio="none" aria-hidden="true">${blocks}
           <path d="M0 114Q80 115 143 120T280 112T410 121L480 117M238 0Q229 40 239 79T238 153T245 232" fill="none" stroke="#458da7" stroke-width="7"/>
-          <path d="M60 106v17M178 109v18M299 104v16M422 112v16M226 58h17M230 174h16" stroke="#fff6db" stroke-width="5"/></svg>
+          <path d="M60 106v17M178 109v18M299 104v16M422 112v16M226 58h17M230 174h16" stroke="#fff6db" stroke-width="5"/>${BayBusView.overlay(trip)}</svg>
           ${C.wards.map(([name],i)=>`<button data-ward="${i}" aria-pressed="${i===z.ward}">${name}区</button>`).join('')}</div>
           <div class="atlasFacts"><b>${z.region} · ${z.theme}</b><span class="atlasHere">我在${C.zones[here].name}</span></div>
           <div class="atlasZones">${C.zones.filter(q=>q.ward===z.ward).map(q=>`<button data-zone="${q.n}" aria-pressed="${q.n===n}">${q.name}</button>`).join('')}</div>
           <div class="atlasTrip"><div><b>${C.sites[entry].title}</b><small>${s.player.trip?'抵达后 · ':''}${path.meters?path.meters+' 米 · 步行 '+C.duration(path,rain())+' 分钟':'你就在这里'}</small></div>
           <button data-preview="${n}">看街景</button><button class="primary" data-site="${entry}">路线</button></div>
+          ${trip?`<button class="atlasBus" ${s.player.trip?'data-watch="me"':'data-site="'+entry+'"'}>${s.player.trip?'跟随我':'公交'}　${routeText} ›</button>`:''}
           <button class="busEnter" data-bus="${n}">城市公交　${z.name}<span>时刻表与跟车 ›</span></button>
           ${s.groceries?'<button class="dinnerLink" data-dinners>街坊晚饭　<span>看全市今天的约饭 ›</span></button>':''}
           <button class="atlasSketch" data-site="${z.source||entry}">写生 · ${C.sites[z.source||entry].title}　《${E.sketches.views[z.source||entry][0]}》 ›</button>`
@@ -353,7 +356,7 @@
         choose(null);afterTravel();notice(line)
       }
       else if(d.bus!==undefined)station(Number(d.bus))
-      else if(d.commuter!==undefined)modal('通勤与串门',BayBusView.detail(state(),BayTransit.links[Number(d.commuter)]))
+      else if(d.commuter!==undefined)modal('通勤与串门',BayBusView.detail(state(),BayTransit.riders[Number(d.commuter)]))
       else if(d.line)lineInfo(Number(d.line),Number(d.zone))
       else if(d.platform){$('dialog').close();V.unwatch();V.focus(C.stops[d.platform],true)}
       else if(d.ride){
@@ -398,7 +401,7 @@
       if(!$('dialog').open)return
       const stationPage=$('dialog').querySelector('[data-station]'),roster=$('dialog').querySelector('[data-roster]')
       if(stationPage)station(Number(stationPage.dataset.station))
-      else if(roster)modal('通勤与串门',BayBusView.detail(state(),BayTransit.links[Number(roster.dataset.roster)]))
+      else if(roster)modal('通勤与串门',BayBusView.detail(state(),BayTransit.riders[Number(roster.dataset.roster)]))
       else if(r)visit(r.site,r.key)
       else if($('visitList')){
         const top=$('visitList').scrollTop
