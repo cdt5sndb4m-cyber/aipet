@@ -174,11 +174,13 @@
   function market() {
     const counters=Object.values(E.city.sites).filter(b=>b.kind==='shop')
     counters.sort((a,b)=>Number(!!b.place)-Number(!!a.place))
-    return '<div class="subhead"><h2>街坊小店</h2><small>三家餐饮店与居民共用库存，05:00 补货，便利店 22:50 加送两份。点店名查看门牌、当班店员和委托。</small></div>'+
+    const supply=state.floor?.supply
+    return '<div class="subhead"><h2>街坊小店</h2><small>点产地看收成，点餐馆查用料、在途食材和现价。</small></div>'+
+      (supply?BayMarket.board(BaySupply.report(supply,state.now),state.floor.fund,E.clock):'')+
       '<div class="street-index">'+counters.map(b=>{
         const sale=E.counter(state,b.id)
         return `<button class="entry-row" data-site="${b.id}"><span>${b.title} · ${sale.staff?sale.staff.name+'当班':'已打烊'}
-           <small>${b.address} · ${sale.item} ${sale.price} 金币</small></span>
+           <small>${b.address} · ${sale.item} ${sale.price} 金币${sale.supply?.alt?' · 换菜':''}</small></span>
            <span class="sales">余 ${sale.stock} 份<small>累计收入 ${sale.sales}</small></span></button>`
       }).join('')+'</div><div><h3>最近的交易</h3>'+events(state.events.filter(e=>(e.kind==='sale'||e.kind==='delivery')&&e.who.every(id=>P.known(state,id))).slice(-9).reverse())+'</div>'
   }
@@ -209,7 +211,7 @@
     modal('本地存档','<small>东八区 · '+E.real.label(state)+'。离线时小镇照常运转，行程和活动按实际时间结束。旧版存档首次打开时会向前对齐到当前时刻。</small>'+
       (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':'')+
       '<label class="check"><input type="checkbox" id="history"> 同时导出私聊和私人记忆</label>'+
-      '<small>可读 v1 至 v7。导出 v7，含场景日程、玩家称呼和自定义角色，请用 0.11.0 或更新版本打开。</small>'+
+      '<small>可读 v1 至 v8。导出 v8，含场景日程、玩家称呼和自定义角色，请用 0.12.0 或更新版本打开。</small>'+
       '<small>导出文件为明文，包含自定义立绘与设定、约定及游戏经历。模型密钥不会导出。</small>'+
       '<div class="actions">'+button('export','导出存档',true)+button('import','导入存档')+'</div><hr>'+
       '<div class="actions">'+(selected?button('model','智能体设置'):'')+button('new','另开新档')+'</div>'+

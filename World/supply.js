@@ -1,0 +1,243 @@
+// 两个世界共用的食材账。按世界分钟执行事件，画面和查询都不会推进生产。
+(function(root){
+  'use strict'
+  const C=typeof module==='object'?require('./city.js'):root.BayCity
+  const hub='xingang70',sites=['yunshang12','chaoxi21'],raw=['谷蔬','海产']
+  const sources=[sites,[C.zones[2].source,C.zones[1].source]]
+  const contract=(x,t)=>Math.floor((day(t)-day(x.start))/6)%2
+  const roles=[['岑禾','种植',sites[0]],['阿汐','捕捞',sites[1]],['苏棠','采购',hub],['陆行','运输',hub]]
+  // 一包按一份分装。常规食材断供时才会采购替代品，已上架的菜不会随报价变名。
+  const recipes={
+    boli66:[0,'鱼丸串'],boli92:[0,'鲜虾沙拉'],tushu20:[0,'清蒸鱼'],
+    chaoxi3:[1,'萝卜汤'],zhonglou17:[1,'阳春面'],beike26:[1,'烤玉米'],xingang55:[0,'海鲜拼盘']
+  }
+  const food=Object.keys(recipes)
+  const kitchen=id=>Object.hasOwn(recipes,id)
+  const sum=pair=>pair[0]+pair[1]
+  const day=t=>Math.floor(t/1440)
+  const shift=[245,260,600,905,920,1150,1305]
+  const nextShift=t=>day(t)*1440+(shift.find(n=>n>t%1440)??1440+shift[0])
+  function fresh(now,local=false){
+    const bins={}
+    for(const id of food)bins[id]={stock:[0,0],dish:recipes[id][0]}
+    // 开镇结转三包仓库谷蔬，用于新手送货。此后所有原料都要经过生产与采购。
+    return {start:now,local,next:nextShift(now),bins,origin:[0,0],reserve:[0,0],source:0,depot:3,held:0,
+      harvested:[0,0],used:[0,0],cash:[0,0,0,0],paid:0,returned:0,runs:0,truck:null,history:[]}
+  }
+  const next=x=>Math.min(x.next,x.truck?.until??Infinity)
+  function record(x,t,text){
+    x.history.push({at:t,text})
+    if(x.history.length>10)x.history.shift()
+  }
+  function move(x,bank,i,money){
+    bank.fund-=money
+    x.cash[i]+=money
+    if(money>0)x.paid+=money
+    else x.returned-=money
+  }
+  function yieldAt(x,t,rain){
+    const d=day(t)-day(x.start),early=t%1440===245
+    // 六日轮换产地。未售存货封存在原产地，已出发的运单始终按原地址送达。
+    if(!x.truck&&x.source!==contract(x,t)){
+      x.source=contract(x,t)
+      const prev=x.origin
+      x.origin=x.reserve
+      x.reserve=prev
+      record(x,t,'本期供货 · '+sources[x.source].map(id=>C.sites[id].title).join('、'))
+    }
+    const fish=d%6===3||d%6===4?0:early?8:5
+    const amount=[early?26:14,fish]
+    for(let i=0;i<2;i++){
+      const n=Math.min((i?14:35)-x.origin[i],rain?Math.floor(amount[i]*.75):amount[i])
+      x.harvested[i]+=n
+      x.origin[i]+=n
+      record(x,t,roles[i][0]+(i&&!fish?'休渔，码头今日没有新货':(i?'卸鱼':'收菜')+'，入库 '+n+' 包'+raw[i]+(rain?' · 雨天减产':'')))
+    }
+  }
+  function plan(x,bank,t,level,rain){
+    if(x.truck)return
+    const lots=[],need=food.map((site,i)=>{
+      const target=x.local?({boli66:7,boli92:9,tushu20:8}[site]||3):4
+      const have=level(site)+sum(x.bins[site].stock)
+      return {site,have,need:target-have,rank:(i+x.runs)%food.length}
+    }).sort((a,b)=>a.have-b.have||a.rank-b.rank)
+    const floor=x.local?6:120
+    let room=30
+    function buy(site,k){
+      const cost=x.origin[k]<=2?2:1
+      if(!room||!x.origin[k]||bank.fund<floor+cost+2)return false
+      move(x,bank,k,cost)
+      x.origin[k]--;room--
+      let lot=lots.find(l=>l.site===site&&l.kind===k)
+      if(!lot){lot={site,kind:k,units:0};lots.push(lot)}
+      lot.units++
+      return true
+    }
+    // 逐轮分货，短缺时先帮空架。先满足主料，再用剩余产量采购替代食材。
+    for(let pass=0;pass<2;pass++){
+      for(let n=0;n<9;n++)for(const q of need){
+        if(q.need>0&&buy(q.site,recipes[q.site][0]^pass))q.need--
+      }
+    }
+    for(let n=x.held+x.depot;n<6;n++)if(!buy(hub,0))break
+    if(!lots.length){
+      if(need.some(q=>q.need>0))record(x,t,bank.fund<=floor+3?'采购暂停，预留工资不足':'产地缺货，等下一批收成')
+      return
+    }
+    move(x,bank,2,1)
+    move(x,bank,3,1)
+    const stops=[...sources[x.source].filter((_,i)=>lots.some(l=>l.kind===i)),...need.filter(q=>lots.some(l=>l.site===q.site)).map(q=>q.site),hub]
+    x.runs++
+    x.truck={lots,stops,loaded:[false,false],rain,from:hub}
+    depart(x,t)
+    record(x,t,'苏棠采购 '+(30-room)+' 包，陆行出发取货')
+  }
+  function depart(x,t){
+    const r=x.truck
+    r.to=r.stops.shift()
+    r.since=t
+    r.until=t+C.duration(C.route(r.from,r.to),r.rain)
+    r.docked=false
+  }
+  function arrive(x,t,receive){
+    const r=x.truck
+    if(!r.docked){r.docked=true;r.until=t+2;return}
+    const i=sources[x.source].indexOf(r.to)
+    if(i>=0){
+      r.loaded[i]=true
+      record(x,t,'陆行在'+C.sites[r.to].title+'取货 · '+raw[i])
+    }else{
+      const lots=r.lots.filter(l=>l.site===r.to)
+      for(const l of lots){
+        if(!r.loaded[l.kind])throw Error('食材还未取走')
+        if(r.to===hub)x.depot+=l.units
+        else x.bins[r.to].stock[l.kind]+=l.units
+      }
+      r.lots=r.lots.filter(l=>l.site!==r.to)
+      if(lots.length){
+        record(x,t,C.sites[r.to].title+'签收 '+lots.map(l=>raw[l.kind]+' × '+l.units).join('、'))
+        if(r.to!==hub)receive(r.to)
+      }
+    }
+    if(r.to===hub)x.truck=null
+    else {r.from=r.to;depart(x,t)}
+  }
+  function tick(x,bank,t,{level,receive,shop,rain=false}){
+    if(x.truck?.until===t)arrive(x,t,receive)
+    if(x.next!==t)return
+    x.next=nextShift(t)
+    const m=t%1440
+    if(m===245||m===905){
+      if(m===245)for(let i=0;i<4;i++){
+        // 使用合作社的土地、船、仓库和周转箱，按昨日结余交租。留够下一顿饭的钱。
+        move(x,bank,i,-Math.max(0,x.cash[i]-6))
+      }
+      yieldAt(x,t,rain)
+    }else if(m===1305){
+      for(let i=0;i<4;i++){
+        const bought=shop(i,x.cash[i])
+        if(bought){
+          x.cash[i]-=bought.price
+          x.returned+=bought.price
+          record(x,t,roles[i][0]+'花 '+bought.price+' 枚买了'+bought.item)
+        }
+      }
+    }else plan(x,bank,t,level,rain)
+  }
+  function select(x,site,ready){
+    const b=x.bins[site],base=recipes[site][0]
+    return ready?b.dish:b.stock[base]?base:b.stock[1-base]?1-base:base
+  }
+  function cook(x,site,ready,max){
+    const b=x.bins[site],k=select(x,site,ready)
+    const units=Math.min(b.stock[k],max)
+    if(units<=0)return 0
+    b.dish=k;b.stock[k]-=units;x.used[k]+=units
+    return units
+  }
+  function quote(x,site,goods,stock,online=false,batch=0){
+    if(!x||!kitchen(site))return {item:goods.item,price:goods.price+(online&&stock===1?1:0)}
+    const b=x.bins[site],k=b.dish,base=recipes[site][0],alt=k!==base
+    const scarce=!x.origin[k]&&!b.stock[k]&&x.harvested[k]>0
+    const low=stock===1,cut=alt&&!k
+    const price=Math.max(1,goods.price+Number(low)+Number(scarce)+(alt?(cut?-1:1):0))
+    const item=alt?recipes[site][1]:goods.item
+    const road=x.truck?.lots.filter(l=>l.site===site).reduce((a,l)=>a+l.units,0)||0
+    const note=[alt?raw[base]+'短缺 · 换菜 '+(cut?'-1':'+1'):'',scarce?raw[k]+'紧缺 +1':'',low?'余一份 +1':'',
+      !stock&&!batch&&!sum(b.stock)?'暂无现货':''].filter(Boolean).join(' · ')
+    return {item,price,supply:{alt,note,batch,stock:b.stock.slice(),road,kind:k,base:goods.item,basePrice:goods.price}}
+  }
+  function load(x,n){
+    if(x.depot<n)throw Object.assign(Error('新港仓库谷蔬不足，请等运输员回仓'),{status:409})
+    x.depot-=n;x.held+=n
+  }
+  function release(x,n,site){
+    if(x.held<n)throw Error('缺少领货记录')
+    x.held-=n
+    if(site&&kitchen(site))x.bins[site].stock[0]+=n
+    else x.depot+=n
+  }
+  function people(x,t,time=v=>v){
+    const m=t%1440,r=x.truck
+    return roles.map(([name,role,site],i)=>{
+      if(i<2)site=sources[m>=180&&!r?contract(x,t):x.source][i]
+      let trip=null,task='serve',label='休息'
+      if(i<2&&((m>=180&&m<245)||(m>=840&&m<905))){
+        const closed=i===1&&[3,4].includes((day(t)-day(x.start))%6)
+        label=closed?'休渔 · 补网':i?'靠岸理货':'收割谷蔬'
+        task=closed?'write':'fetch'
+      }
+      if(i<2&&((m>=245&&m<260)||(m>=905&&m<920))){
+        task='write';label='登记入库'
+      }
+      if(i===2&&shift.some(v=>[260,600,920,1150].includes(v)&&m>=v-15&&m<v+12)){task='write';label='核对采购单'}
+      if(i===3&&r){
+        site=r.docked?r.to:null
+        if(!site)trip={from:r.from,to:r.to,since:time(r.since),until:time(r.until)}
+        task=r.docked?'fetch':r.loaded.some(Boolean)?'carry':'approach'
+        label=(r.docked?'装卸 · ':'前往')+C.sites[r.to].title
+      }
+      return {id:'supply'+i,name,role,site,trip,task,label,mode:trip?'walk':label==='休息'?'rest':'work',cash:x.cash[i]}
+    })
+  }
+  function report(x,t,time=v=>v){
+    const r=x.truck
+    return {source:x.source,workers:people(x,t,time),origin:x.origin.slice(),depot:x.depot,held:x.held,paid:x.paid,returned:x.returned,
+      used:x.used.slice(),harvested:x.harvested.slice(),runs:x.runs,
+      cargo:r?r.lots.map(l=>({...l,loaded:r.loaded[l.kind]})):[],
+      history:x.history.slice(-6).map(e=>({...e,at:time(e.at)}))}
+  }
+  function valid(x,t,local=false){
+    const nat=n=>Number.isSafeInteger(n)&&n>=0
+    const pair=a=>Array.isArray(a)&&a.length===2&&a.every(nat)
+    if(!x||!Number.isSafeInteger(x.start)||x.start>t||x.local!==local||x.next!==nextShift(t)||
+      ![x.held,x.depot,x.paid,x.returned,x.runs].every(nat)||x.held+x.depot>6||
+      ![0,1].includes(x.source)||![x.harvested,x.used,x.origin,x.reserve].every(pair)||x.reserve[0]>35||x.reserve[1]>14||!Array.isArray(x.cash)||x.cash.length!==4||
+      x.origin[0]>35||x.origin[1]>14||!x.cash.every(nat)||x.paid-x.returned!==x.cash.reduce((a,b)=>a+b,0)||
+      !Array.isArray(x.history)||x.history.length>10||x.history.some(e=>!Number.isSafeInteger(e?.at)||typeof e.text!=='string')||
+      !food.every(id=>pair(x.bins?.[id]?.stock)&&[0,1].includes(x.bins[id].dish)))return false
+    const r=x.truck
+    if(r){
+      if(!Array.isArray(r.lots)||r.lots.length>16||!r.lots.every(l=>l&&[...food,hub].includes(l.site)&&nat(l.units)&&l.units>0&&
+        [0,1].includes(l.kind)&&(l.site!==hub||l.kind===0))||
+        r.lots.reduce((n,l)=>n+l.units,0)>30||!Array.isArray(r.loaded)||r.loaded.length!==2||!r.loaded.every(v=>typeof v==='boolean')||
+        !Array.isArray(r.stops)||r.stops.length>10||!Number.isSafeInteger(r.since)||r.since>t||r.until<=t||
+        typeof r.rain!=='boolean'||typeof r.docked!=='boolean')return false
+      const sites=sources[x.source]
+      const route=[r.from,r.to,...r.stops],allowed=[...sites,hub,...food]
+      if(route.at(-1)!==hub||!route.every((id,i)=>allowed.includes(id)&&(!i||route[i-1]!==id))||
+        new Set(route.slice(1)).size!==route.length-1||!r.lots.every(l=>route.slice(1).includes(l.site)&&
+          (r.loaded[l.kind]||route.slice(1).indexOf(sites[l.kind])>=0&&route.indexOf(sites[l.kind],1)<route.indexOf(l.site,1))))return false
+      const arrival=r.since+C.duration(C.route(r.from,r.to),r.rain)
+      if(r.until!==arrival+(r.docked?2:0)||r.docked&&t<arrival)return false
+    }
+    return [0,1].every(i=>{
+      const onRoad=(r?.lots||[]).reduce((a,l)=>a+(l.kind===i?l.units:0),0)
+      const shops=food.reduce((a,id)=>a+x.bins[id].stock[i],0)
+      return x.harvested[i]+(i?0:3)===x.origin[i]+x.reserve[i]+shops+onRoad+x.used[i]+(i?0:x.depot+x.held)
+    })
+  }
+  const api={roles,sites,sources,raw,food,kitchen,fresh,next,tick,select,cook,quote,load,release,people,report,valid}
+  if(typeof module==='object')module.exports=api
+  else root.BaySupply=api
+})(globalThis)

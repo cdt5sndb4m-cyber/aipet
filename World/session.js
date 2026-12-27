@@ -3,6 +3,7 @@
   const node=typeof module==='object'
   const api=node?require('./engine.js'):root.BayWorld
   const base=node?require('./catalog.js'):root.BayCatalog
+  const X=node?require('./supply.js'):root.BaySupply
   const C=api.city, P=api.presence
   const faces=node?require('./faces.js'):root.BayFaces
   const {places,shops}=node?require('./catalog.js'):root.BayCatalog
@@ -118,8 +119,9 @@
     log(s,'kept',[a.id],p.name+'和你在'+places[place].name+'碰面了')
     let line='你来了。坐一会儿？', kind='shared'
     if (shops.includes(place)) {
+      const dish=api.daily.offer(s,C.venues[place]).item
       const you=buy(s,a,'player'), self=buy(s,a,a.id)
-      if (you && self) line='正好，一人一份'+places[place].item+'。'
+      if (you && self) line='正好，一人一份'+dish+'。'
       else {
         a.missedFood=true
         const reason=s.stores[place].stock===0?'卖完了':'今天带的钱不够了'
@@ -127,7 +129,7 @@
         kind=you?'gave':'empty'
         const witness=s.ids.find(id=>a.met.includes(id)&&s.actors[id].place===place&&
           s.actors[id].mode!=='walk'&&s.actors[id].mode!=='work')
-        const fact=log(s,'empty',witness?[a.id,witness]:[a.id],p.name+'没吃上'+places[place].item+'，'+reason)
+        const fact=log(s,'empty',witness?[a.id,witness]:[a.id],p.name+'没吃上'+dish+'，'+reason)
         if (witness && !s.actors[witness].favor) s.actors[witness].favor={id:a.id,after:a.day+1,source:fact.id}
       }
     }
@@ -138,7 +140,7 @@
   function newcomer(s,c) {
     const validId=k=>base.ids.includes(k)
     if(typeof c.name!=='string'||!/^[\p{L}\p{N}·]{1,10}$/u.test(c.name))throw Error('名字请用 1 到 10 个汉字、字母或数字')
-    if(s.player.name===c.name||s.ids.some(k=>s.roster[k].name===c.name)||C.staff.some(n=>n.name===c.name))throw Error('镇上已经有人用这个名字了')
+    if(s.player.name===c.name||s.ids.some(k=>s.roster[k].name===c.name)||C.staff.some(n=>n.name===c.name)||s.floor?.supply&&X.roles.some(([name])=>name===c.name))throw Error('镇上已经有人用这个名字了')
     if(!validId(c.model)||!validId(c.job)||!validId(c.template)||![0,45,105,180,250,310].includes(c.tint)) throw Error('请选择外观、工作和爱好')
     if(!C.vacancies.includes(c.home)||C.occupied(s,c.home))throw Error('请选一间还没人住的房子')
     if(typeof c.bio!=='string'||c.bio.length>180) throw Error('角色设定最多 180 字')
@@ -157,9 +159,10 @@
   function counter(s,ref){
     const site=C.sites[ref]
     if(!site||site.kind!=='shop')return null
-    const goods=site.goods||places[site.place], ledger=s.player.ledger[ref]
+    const ledger=s.player.ledger[ref]
     const stock=site.goods?s.floor?.retail[ref]?.stock??(6-(ledger?.day===day(s.now)?ledger.sold:0)):s.stores[site.place].stock
-    return {item:goods.item,price:goods.price,stock,staff:C.onDuty(ref,s.now),sales:site.goods?ledger?.sales||0:s.stores[site.place].sales}
+    return {...api.daily.offer(s,ref),stock,staff:C.onDuty(ref,s.now),
+      sales:site.goods?(ledger?.sales||0)+(s.floor?.retail[ref]?.sales||0):s.stores[site.place].sales}
   }
   function streetAction(s,c){
     const p=s.player,site=C.sites[c.site]
@@ -171,6 +174,7 @@
     if(c.type==='collect'){
       if(c.site!=='xingang70'||!p.errand || p.errand.loaded)throw Error('没有需要领取的货物')
       if(s.now%DAY<360 || s.now%DAY>=1380)throw Error('仓库收发时间为 06:00–23:00')
+      if(s.floor?.supply)X.load(s.floor.supply,3)
       p.errand.loaded=true
       return '已从仓库领货，请送到'+C.sites[p.errand.site].address
     }
@@ -184,16 +188,22 @@
     if(c.type==='deliver'){
       if(!p.errand?.loaded || p.errand.site!==c.site)throw Error('还没有取到这家店的货')
       const store=s.stores[site.place]
+      if(s.floor?.supply){
+        if(s.floor.fund<5)throw Error('合作社暂时付不起运费')
+        X.release(s.floor.supply,3,c.site)
+        s.floor.fund-=5
+      }
       if(s.floor)api.daily.receive(s,site.id,3,true)
       else {store.received+=3;store.stock+=3}
       p.cash+=5;p.lastDelivery=day(s.now);p.errand=null
-      const line=offer.staff.name+'签收了 3 份'+offer.item+'，付给你 5 金币'
+      const line=offer.staff.name+'签收了'+(s.floor?.supply?' 3 包谷蔬':' 3 份'+offer.item)+'，付给你 5 金币'
       log(s,s.floor?'receipt':'delivery',[],line,{place:site.place,units:3,clerk:offer.staff.id})
-      return line+(s.floor?'，搬到货架后开卖。':'')
+      return line+(s.floor?.supply?'，后厨加工上架后开卖。':s.floor?'，搬到货架后开卖。':'')
     }
     if(!['purchase','dine'].includes(c.type))throw Error('无法在这里进行这项操作')
     if(!offer.stock||p.cash<offer.price)throw Error('已售罄或零钱不足')
     const {item,price,staff}=offer
+    if(c.expected!==undefined&&c.expected!==item+'/'+price)throw Error('菜单或价格刚有变化，请刷新后重新选择')
     if(c.type==='dine'){
       const choice=api.daily.menu(s,c.site).find(p=>p.seat===c.seat)
       if(!choice)throw Error('请选择餐厅内的座位')
@@ -212,6 +222,7 @@
       store.stock--;store.sold++;store.sales+=price;store.today+=price
     }
     if(s.floor)api.daily.low(s,c.site)
+    if(s.floor?.supply)s.floor.fund+=price
     p.cash-=price
     if(c.type!=='dine')p.items.push({item,time:s.now,site:c.site,clerk:staff.name,price})
     const line=c.type==='dine'?'已点'+item+' · '+clock(p.busy.served)+' 送到你的座位':staff.name+'在'+site.title+'把'+item+'交给了你'
@@ -224,7 +235,7 @@
     if(c.type==='avatar'||c.type==='name'){
       if(c.type==='avatar')c.look=faces.validate(c.look)
       if(typeof c.name!=='string'||!/^[\p{L}\p{N}·]{1,10}$/u.test(c.name))throw Error('请用 1 到 10 个汉字、字母或数字取名')
-      if(s.ids.some(id=>s.roster[id].name===c.name)||C.staff.some(n=>n.name===c.name))throw Error('镇上已经有人用这个名字了')
+      if(s.ids.some(id=>s.roster[id].name===c.name)||C.staff.some(n=>n.name===c.name)||s.floor?.supply&&X.roles.some(([name])=>name===c.name))throw Error('镇上已经有人用这个名字了')
       if(![0,1,2,3].includes(c.coat))throw Error('请选择外套')
       if(c.type==='avatar')s.player.look={...c.look}
       s.player.coat=c.coat
@@ -341,6 +352,7 @@
       if(c.type==='answer'&&!legacy&&input.proposal)c.proposal=input.proposal
     }
     if(c.type==='dine')c.seat=input.seat
+    if(['dine','purchase'].includes(c.type)&&input.expected!==undefined)c.expected=input.expected
     if (c.type==='invite') { c.place=input.place; c.minute=input.minute }
     if (c.type==='suggest') c.route=input.route
     if(s.commands.length>=20000) throw Error('试用版操作记录已满，请先导出')

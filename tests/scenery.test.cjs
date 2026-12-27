@@ -6,18 +6,20 @@ require('../World/room-art.js')
 const art=globalThis.BayScenery
 
 test('街景每处门牌仅有一个可点区域，坐标与寻路一致，九条街全都有路牌',()=>{
-  const markup=art.signs()
-  const signs=[...markup.matchAll(/class="front" transform="translate\((\d+) (\d+)\)" data-site="(\w+)"/g)]
-  assert.equal(signs.length,Object.keys(C.sites).length)
-  assert.equal(new Set(signs.map(m=>m[3])).size,signs.length)
-  for(const [,x,y,id] of signs){
-    const b=C.sites[id]
-    assert.equal(+x,b.x)
-    assert.equal(+y,b.y)
-    assert.ok(markup.includes('aria-label="'+b.address+' '+b.title+'"'))
+  for(const {n} of C.zones){
+    const markup=art.signs(n),tile=C.tile(n)
+    const signs=[...markup.matchAll(/class="front" transform="translate\((\d+) (\d+)\)" data-site="(\w+)"/g)]
+    assert.equal(signs.length,Object.keys(tile.sites).length)
+    assert.equal(new Set(signs.map(m=>m[3])).size,signs.length)
+    for(const [,x,y,id] of signs){
+      const b=tile.sites[id]
+      assert.equal(+x,b.x)
+      assert.equal(+y,b.y)
+      assert.ok(markup.includes('aria-label="'+b.address+' '+b.title+'"'))
+    }
+    assert.equal(markup.split('class="streetName"').length-1,tile.streets.length)
+    for(const road of tile.streets)assert.ok(markup.includes('>'+road.name+'<'))
   }
-  assert.equal(markup.split('class="streetName"').length-1,C.streets.length)
-  for(const road of C.streets)assert.ok(markup.includes('>'+road.name+'<'))
 })
 test('日出、黄昏、下雨与交班会更新街景，换班不停业的便利店不熄灯',()=>{
   assert.deepEqual([5,6,9,18,20].map(h=>art.phase(h*60)),['night','dawn','day','dusk','night'])

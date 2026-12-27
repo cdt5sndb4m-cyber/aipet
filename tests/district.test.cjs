@@ -29,15 +29,16 @@ function fixture(){
 }
 
 test('九街三十处公共门牌共享路线和时长，住宅与邻居家不开放',()=>{
-  assert.equal(D.stops.length,30)
-  assert.equal(new Set(D.stops.map(id=>C.sites[id].road)).size,9)
+  const stops=D.stops.filter(id=>!C.sites[id].zone)
+  assert.equal(stops.length,30)
+  assert.equal(new Set(stops.map(id=>C.sites[id].road)).size,9)
   for(const b of Object.values(C.sites)){
     if(['neighbor','home'].includes(b.kind)){
       assert.ok(!D.valid(b.id))
       assert.throws(()=>D.path(D.start,b.id))
     }
   }
-  for(const from of D.stops)for(const to of D.stops){
+  for(const from of stops)for(const to of stops){
     if(from===to)continue
     const start=Date.now(),{route,minutes}=D.path(from,to)
     const trip=D.trip(from,to,start,true)
@@ -176,4 +177,27 @@ test('手机后台暂停轮询仍按原定时间抵达，抵达 90 秒后仍离�
   time=at+90000
   assert.throws(()=>handle(b.session,poll),/会话/)
   assert.equal(handle(a.session,poll).members.length,1)
+})
+
+test('联机玩家和智能体按服务器时钟走到远郊，街区独立保留合影与聊天',()=>{
+  let time=Date.parse('2026-12-26T23:00:00Z')
+  const players=randomUUID(),agents=randomUUID()
+  const room=createRoom({players,agents,now:()=>time})
+  const user=room.handle(players,join('若帆')),bot=room.handle(agents,join('小圆'))
+  const to=C.zones[63].market
+  const r=room.handle(user.session,{action:'walk',to,invite:true})
+  const until=r.members.find(m=>m.id===user.self).trip.until
+  assert.ok(until-time>120*60000)
+  room.handle(bot.session,{action:'follow',leader:user.self})
+  time=until-1
+  assert.throws(()=>room.handle(bot.session,{action:'say',text:'到啦'}),/步行中/)
+  time=until
+  room.handle(bot.session,{action:'say',text:'到啦'})
+  const there=room.handle(user.session,{action:'pose',ticket:null})
+  assert.ok(there.members.every(m=>m.site===to))
+  assert.ok(there.events.some(e=>e.kind==='say'))
+  time+=1300
+  const shot=room.handle(bot.session,{action:'pose',ticket:there.pose.ticket})
+  assert.ok(shot.events.some(e=>e.kind==='photo'&&e.site===to))
+  assert.ok(!room.handle(players,join('夏川')).events.some(e=>e.site===to))
 })

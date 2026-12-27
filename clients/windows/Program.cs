@@ -205,7 +205,48 @@ internal sealed class TownWindow : Form
                     await Task.Delay(200);
                     await core.ExecuteScriptAsync("document.querySelector('[data-map=focus]').click()");
                     await CaptureStreet("bay-phone.png");
+                    result=await core.ExecuteScriptAsync("""
+                      (() => {
+                        document.querySelector('[data-tab=market]').click()
+                        const board=document.querySelector('#panel .baySupply')
+                        if(!board||board.scrollWidth>board.clientWidth+1||board.querySelectorAll('.origins button').length!==2)return false
+                        board.scrollIntoView({block:'start'})
+                        return true
+                      })()
+                      """);
+                    if(result!="true")throw new Exception("Supply card size");
+                    await CaptureStreet("bay-market-phone.png");
+                    await core.ExecuteScriptAsync("document.querySelector('[data-tab=life]').click();window.scrollTo(0,0)");
+                    result=await core.ExecuteScriptAsync("""
+                      (() => {
+                        const $=q=>document.querySelector(q)
+                        $('#directory').click()
+                        $('#atlas [data-ward="7"]').click()
+                        $('#atlas [data-zone="63"]').click()
+                        return $('#atlas [data-preview="63"]') && $('#atlas').scrollWidth<=$('#dialog').clientWidth
+                      })()
+                      """);
+                    if(result!="true")throw new Exception("City directory");
+                    await CaptureStreet("bay-atlas.png");
+                    result=await core.ExecuteScriptAsync("""
+                      (() => {
+                        const $=q=>document.querySelector(q)
+                        $('#atlas [data-preview]').click()
+                        if(BayView.area()!==63||document.querySelectorAll('#terrain [data-site]').length!==36||$('#pins .walker'))return false
+                        $('#directory').click()
+                        const f=$('#finder')
+                        f.value='禾田种苗站';f.dispatchEvent(new Event('input'))
+                        $('#roadIndex [data-site]').click()
+                        if(!$('#dialog .room')||!$('#dialog [data-depart]')||BayView.area()!==2)return false
+                        $('#dialog [data-action=close]').click()
+                        return true
+                      })()
+                      """);
+                    if(result!="true")throw new Exception("City map, search or travel");
                     ClientSize=savedSize;
+                    await Task.Delay(190);
+                    await core.ExecuteScriptAsync("BayView.focus(BayCity.sites[BayCity.zones[2].market],true)");
+                    await CaptureStreet("bay-city.png");
                     await Task.Delay(180);
                     await core.ExecuteScriptAsync("document.querySelector('[data-map=focus]').click()");
                     foreach (var place in new [] { "boli88", "boli92", "boli66", "chaoxi21" })
@@ -251,6 +292,7 @@ internal sealed class TownWindow : Form
                     ClientSize=new Size(820,570);
                     await Task.Delay(200);
                     await MotionCheck.Capture(core);
+                    await SupplyCheck.Capture(core);
                     ClientSize=savedSize;
                     await Task.Delay(180);
                     if (File.Exists("bay-check-town.json"))
@@ -275,10 +317,11 @@ internal sealed class TownWindow : Form
                               p.site=null
                             }
                             const r={protocol:'bay-plaza/1',district:1,town:window.testTown,now:Date.now(),session:'example',round:1,self:'one',
-                              members:[window.testPlayer,{id:'two',name:'小林',role:'agent',look:BayFaces.defaults,coat:3,site:'zhonglou1',trip:null}],
+                              members:[window.testPlayer,{id:'two',name:'小林',role:'agent',look:BayFaces.defaults,coat:3,site:'zhonglou1',trip:null},
+                                {id:'three',name:'青禾',role:'agent',look:BayFaces.defaults,coat:1,site:BayCity.zones[63].market,trip:null}],
                               events:[{kind:'say',by:'two',name:'小林',role:'agent',text:'来猜拳吧！',at:Date.now()}]}
                             if(data.action==='play')r.waiting={id:'one',until:Date.now()+60000}
-                            if(data.action==='pose')r.events.push({kind:'photo',at:Date.now(),sitters:r.members,site:'zhonglou1'})
+                            if(data.action==='pose')r.events.push({kind:'photo',at:Date.now(),sitters:r.members.slice(0,2),site:'zhonglou1'})
                             return {ok:true,text:async()=>JSON.stringify(r)}
                           }
                           $('#roomUrl').value='https://example.invalid'
@@ -293,16 +336,26 @@ internal sealed class TownWindow : Form
                     result=await core.ExecuteScriptAsync("""
                       (() => {
                         const $=q=>document.querySelector(q)
-                        if(!$('#publicLog')?.textContent.includes('猜拳')||document.querySelectorAll('#visitors svg').length!==2)return false
+                        if(!$('#publicLog')?.textContent.includes('猜拳')||document.querySelectorAll('#visitors svg').length!==3)return false
                         if(!$('#doorStage [data-motion=talk]')||!$('#districtMap [data-motion=talk]'))return false
-                        if($('#destination').options.length!==30||document.querySelectorAll('#districtMap [data-stop]').length!==30)return false
+                        if($('#destination').options.length!==BayDistrict.stops.length||document.querySelectorAll('#districtMap [data-stop]').length!==30)return false
+                        $('#visitors [data-visitor="2"]').click()
+                        if(document.querySelectorAll('#districtMap [data-stop]').length!==27||
+                           !$('#districtMap [data-stop="'+BayCity.zones[63].market+'"]'))return 'remote visitor'
+                        $('#visitors [data-visitor="0"]').click()
+                        if(document.querySelectorAll('#districtMap [data-stop]').length!==30)return false
+                        $('#stopSearch').value='泊舟便民集市'
+                        $('#stopSearch').dispatchEvent(new Event('input'))
+                        if($('#destination').value!==BayCity.zones[63].market)return false
+                        $('#stopSearch').value=''
+                        $('#stopSearch').dispatchEvent(new Event('input'))
                         $('#districtView').click()
                         $('#districtView').click()
                         $('[data-hand="1"]').click()
                         return true
                       })()
                       """);
-                    if (result!="true") throw new Exception("Community room failed");
+                    if (result!="true") throw new Exception("Community room failed "+result);
                     await Task.Delay(250);
                     result=await core.ExecuteScriptAsync("""
                       (() => {
@@ -329,6 +382,7 @@ internal sealed class TownWindow : Form
                             if(document.querySelectorAll('#townPanel .citizenName').length!==20)return 'people'
                             click('shops')
                             if(document.querySelectorAll('#townPanel .wares').length!==16)return 'shops'
+                            if(window.testTown.supply&&(!$('#townPanel .baySupply')||document.querySelectorAll('#townPanel .bayRecipe').length!==7))return 'supply'
                             $('#townPanel [data-stop-at="xingang70"]').click()
                             if($('#destination').value!=='xingang70')return 'warehouse'
                             $('#districtView').click()

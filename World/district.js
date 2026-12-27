@@ -4,7 +4,8 @@
   const C=typeof module==='object'?require('./city.js'):root.BayCity
   const start='zhonglou1'
   const stops=Object.keys(C.sites).filter(id=>['shop','facility'].includes(C.sites[id].kind))
-  const valid=id=>typeof id==='string'&&stops.includes(id)
+  const publicStops=new Set(stops)
+  const valid=id=>publicStops.has(id)
   function path(from,to){
     if(!valid(from)||!valid(to)||from===to)throw Error('请选择另一个公共门牌')
     const route=C.route(from,to)

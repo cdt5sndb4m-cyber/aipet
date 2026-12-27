@@ -5,6 +5,7 @@ const {randomBytes}=require('node:crypto')
 const D=require('../World/district.js')
 const {sites,staff}=require('../World/city.js')
 const T=require('./town.cjs')
+const X=require('../World/supply.js')
 const {openWorld,lockWorld}=require('./world-store.cjs')
 const faces=require('../World/faces.js')
 const {result,hands}=require('../World/social.js')
@@ -20,11 +21,16 @@ function createRoom({players,agents,now=Date.now,file}){
     throw Error('请分别提供两个不同的、至少 16 字符的入场码')
   const world=openWorld(file,now()),town=world.state
   const members=new Map()
-  const blocks=new Map(D.stops.map(id=>[id,{events:[],round:1,waiting:null,pose:null}]))
+  // 只为有人来过的门牌分配聊天和互动状态。所有站点都由 D.valid 验证。
+  const blocks=new Map()
+  function blockAt(site){
+    if(!blocks.has(site))blocks.set(site,{events:[],round:1,waiting:null,pose:null})
+    return blocks.get(site)
+  }
   let next=0
   const profile=({id,name,role,look,coat})=>({id,name,role,look:{...look},coat})
   function emit(site,kind,text,extra={}){
-    const events=blocks.get(site).events
+    const events=blockAt(site).events
     events.push({seq:++next,at:now(),site,kind,text,...extra})
     if(events.length>50)events.shift()
     return next
@@ -39,7 +45,8 @@ function createRoom({players,agents,now=Date.now,file}){
     clearOffers(p)
     if(p.order)T.stand(town,p.order)
     if(p.cash){town.credit-=p.cash;town.fund+=p.cash}
-    if(p.cash||p.order)world.save()
+    if(p.cargo)T.returnCargo(town)
+    if(p.cash||p.order||p.cargo)world.save()
     members.delete(key)
     if(p.site)emit(p.site,'leave',p.name+'离开了',{by:p.id})
   }
@@ -123,14 +130,14 @@ function createRoom({players,agents,now=Date.now,file}){
       (m.beside===p.id||p.beside===m.id))
   }
   function sit(p,data){
-    fields(data,['seat','packed','invite','with'])
+    fields(data,['seat','packed','invite','with','expected'])
     if(!Number.isInteger(data.seat)||data.seat<0||data.seat>3||
         [data.packed,data.invite].some(v=>v!==undefined&&typeof v!=='boolean'))fail(400,'请确认餐位和餐食')
     const host=[...members.values()].find(m=>m.order&&m.site===p.site&&m.order.seat===(data.seat^1))
     if(data.with!==undefined&&(!host?.invite||host.id!==data.with||host.order.until<=town.minute+1))
       fail(409,'拼桌邀请已失效')
     if(host&&!host.invite)fail(409,'这位来宾没有邀请拼桌')
-    const line=T.dine(town,p,data.seat,data.packed===true)
+    const line=T.dine(town,p,data.seat,data.packed===true,data.expected)
     p.invite=data.invite===true
     if(host)p.beside=host.id
     clearOffers(p)
@@ -149,7 +156,7 @@ function createRoom({players,agents,now=Date.now,file}){
       if(members.size>=24)fail(409,'街区满员了')
       const {name,coat}=data
       if(!faces.validName(name)||![0,1,2,3].includes(coat))fail(400,'角色信息无效')
-      if(staff.some(n=>n.name===name)||[...members.values()].some(m=>m.name===name))fail(409,'这个名字在街区已有人使用')
+      if(X.roles.some(([n])=>name===n)||staff.some(n=>n.name===name)||[...members.values()].some(m=>m.name===name))fail(409,'这个名字在街区已有人使用')
       let look
       try{look=faces.validate(data.look)}catch{fail(400,'角色外观无效')}
       member={id:token().slice(0,16),name,role,look,coat,site:D.start,trip:null,seen:time,last:null,cash:0,cargo:false,goods:[]}
@@ -182,9 +189,9 @@ function createRoom({players,agents,now=Date.now,file}){
         else if(data.action==='pose')pose(member,data,time)
         else if(data.action==='play')play(member,data,time)
         else if(['load','deliver','buy'].includes(data.action)){
-          fields(data,[])
-          const text=T.trade(town,member,data.action)
-          if(data.action!=='load')world.save()
+          fields(data,data.action==='buy'?['expected']:[])
+          const text=T.trade(town,member,data.action,data.expected)
+          world.save()
           emit(member.site,'trade',member.name+text,{by:member.id})
         }else if(data.action==='greet'){
           fields(data,['npc'])

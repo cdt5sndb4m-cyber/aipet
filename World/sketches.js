@@ -14,6 +14,20 @@
       yunshang12:['梯田的弧线','从木台边缘往下描，田埂一圈一圈铺到了山脚。'],
       xingang70:['仓库外的车辙','我没进收货区，在路边照着地上的轮印画了一条弯道。']
     }
+    const subjects=[
+      ['冰筐','把刚上岸的鱼和筐沿都留成白色，靠两道细线分开。'],
+      ['秧盘','一盘盘嫩苗排成斜线，靠墙那排只剩一小块绿。'],
+      ['旧卷','画到纸张的毛边时，铅笔尖恰好折了。'],
+      ['开场前','等人群往里走了几步，才看清海报上那张脸。'],
+      ['货场','吊钩悬在两摞集装箱之间，地上的影子刚好落在车辙里。'],
+      ['倒影','玻璃外墙把对面的楼折成一段一段，接缝刚好穿过云层。'],
+      ['经纬','从织机上垂下来的几束线，到了布面就看不出头尾了。'],
+      ['船台','木架托住船底，两端的弧线比我以为的要平。']
+    ]
+    for(const z of C.zones.slice(1)){
+      const [subject,note]=subjects[z.ward]
+      views[z.source]=[z.name+' · '+subject,note]
+    }
     const shop='chaoxi11'
     const minutes=s=>12-3*Math.min(2,Math.floor(s.player.pages.length/3))
     function start(s,site){
@@ -35,9 +49,11 @@
       const here=s.player
       const who=witnesses.filter(id=>P.locate(s,id).room===here.room)
       const [title,detail]=views[site]
+      const local=C.locals(C.sites[site].zone,s.now,sky==='雨').find(p=>p.site===site&&p.mode==='work')
+      const line=local?'画完时，'+local.name+'还在'+C.sites[site].title+'当班。':''
       const light=sky==='雨'?'躲在檐下，纸边还是沾到了雨点。':since%1440<360||since%1440>=1140?'借着路灯，铅笔的影子落在纸上。':'这张从最亮的地方开始留白。'
       const event=log(s,'sketch',who,here.name+'在'+C.sites[site].title+'画了《'+title+'》'+(who.length?'，有人停下来看了会儿':''),{site})
-      here.pages.push({site,title,since,sky,detail:light+detail,finished:s.now,event:event.id,who})
+      here.pages.push({site,title,since,sky,detail:light+detail+line,finished:s.now,event:event.id,who})
     }
     function submit(s){
       P.ensureFree(s)
@@ -45,6 +61,10 @@
       if(p.site!==shop||!n)throw Error('请在 10:00 到 20:00 之间把速写送到潮汐书屋')
       if(p.pages.length-p.published<3)throw Error('还需要攒够三张新速写')
       const batch=p.pages.slice(p.published,p.published+3)
+      if(s.floor?.supply){
+        if(s.floor.fund<8)throw Error('书屋周转金不足，请稍后再来')
+        s.floor.fund-=8
+      }
       p.cash+=8;p.published+=3
       const line=n.name+'收下了《'+batch.map(x=>x.title).join('》《')+'》，付了 8 金币稿费'
       log(s,'publish',[],line,{clerk:n.id,site:shop,amount:8,sources:batch.map(x=>x.event)})

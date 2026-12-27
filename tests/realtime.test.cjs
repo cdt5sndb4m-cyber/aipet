@@ -10,7 +10,7 @@ function worldAt(utc){
   const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path')
   const machine=vm.createContext({Date:class extends Date{static now(){return millis}},
     performance:{now:()=>monotonic},URL,atob})
-  for(const file of ['catalog','addresses','city','fixtures','daily','week','presence','archive','agents','sketches','time','faces','social','engine','session']){
+  for(const file of ['catalog','addresses','city','fixtures','supply','daily','week','presence','archive','agents','sketches','time','faces','social','engine','session']){
     vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../World/'+file+'.js'),'utf8'),machine)
   }
   return {api:machine.BayWorld,wait:m=>{millis+=m*60000;monotonic+=m*60000},moveSystem:m=>{millis+=m*60000}}
@@ -56,7 +56,7 @@ test('新建角色五官和外套跨端还原，拒绝未来档、非法形象�
     assert.throws(()=>F.validate({...character.look,[k]:'0'}))
   }
   const v=JSON.parse(E.save(s))
-  assert.equal(v.version,7)
+  assert.equal(v.version,8)
   for(const x of [{timeline:null},{wallTime:0},{timeline:{...v.timeline,count:2}},{timeline:{...v.timeline,epochDay:-1}}])
     assert.throws(()=>E.load(JSON.stringify({...v,...x})))
   const ahead=worldAt('2037-06-05T12:15:00Z').api
@@ -130,7 +130,7 @@ test('本地玩家走到食堂选座，餐费与库存只结一次，等餐时�
   e.command(s,character)
   assert.throws(()=>e.command(s,{type:'dine',site,seat:3}),/先走到/)
   e.command(s,{type:'depart',site})
-  wait(44);e.real.sync(s)
+  wait(45);e.real.sync(s)
   const initial=e.counter(s,site),cash=s.player.cash
   for(const seat of [0,1,'2',-1,5])assert.throws(()=>e.command(s,{type:'dine',site,seat}))
   assert.equal(s.player.cash,cash)
@@ -179,4 +179,27 @@ test('v6 先按旧规则重算到最后一条指令，再启用堂食，v7 不�
   assert.equal(e.save(e.load(raw).state),raw)
   for(const service of [null,{start:0,count:10},{start:converted.now+1,count:2},{start:-1,count:2}])
     assert.throws(()=>e.load(JSON.stringify({...JSON.parse(raw),service})),/启用时间/)
+})
+
+test('v7 结算过的购物和余额原样带入，v8 可在采购途中重放并拒绝伪造的启用点',()=>{
+  const {api:e,wait}=worldAt('2026-12-26T16:00:00Z')
+  const s=e.create(1,0,0,0)
+  s.timeline={...e.real.fresh(1).timeline}
+  e.daily.setup(s,true,false)
+  e.command(s,character)
+  e.command(s,{type:'depart',site:'boli66'})
+  wait(550);e.real.sync(s)
+  e.command(s,{type:'purchase',site:'boli66'})
+  const old={...JSON.parse(e.save(s)),version:7}
+  const copy=e.load(JSON.stringify(old)).state
+  assert.deepEqual(copy.stores,s.stores)
+  assert.deepEqual(copy.player,s.player)
+  assert.equal(copy.floor.supply.start,550)
+  wait(380);e.real.sync(copy)
+  assert.ok(copy.floor.supply.truck)
+  const raw=e.save(copy),data=JSON.parse(raw)
+  assert.equal(data.version,8)
+  assert.equal(e.save(e.load(raw).state),raw)
+  for(const chain of [null,{count:4,start:550},{count:3,start:-1},{count:3,start:931}])
+    assert.throws(()=>e.load(JSON.stringify({...data,chain})),/启用时间/)
 })
