@@ -350,6 +350,7 @@ internal sealed class TownWindow : Form
                         try{
                           click('[data-action="plaza"]')
                           const saved=window.fetch
+                          let waiting,photo
                           window.fetch=async(u,init)=>{
                             const data=JSON.parse(init.body)
                             if(data.action==='leave'){window.fetch=saved;return {ok:true,text:async()=>'{"protocol":"bay-plaza/1","left":true}'}}
@@ -363,8 +364,13 @@ internal sealed class TownWindow : Form
                               members:[window.testPlayer,{id:'two',name:'小林',role:'agent',look:BayFaces.defaults,coat:3,site:'zhonglou1',trip:null},
                                 {id:'three',name:'青禾',role:'agent',look:BayFaces.defaults,coat:1,site:BayCity.zones[63].market,trip:null}],
                               events:[{kind:'say',by:'two',name:'小林',role:'agent',text:'来猜拳吧！',at:Date.now()}]}
-                            if(data.action==='play')r.waiting={id:'one',until:Date.now()+60000}
-                            if(data.action==='pose')r.events.push({kind:'photo',at:Date.now(),sitters:r.members.slice(0,2),site:'zhonglou1'})
+                            if(data.action==='play')waiting={id:'one',until:Date.now()+60000}
+                            if(data.action==='pose')photo={kind:'photo',at:Date.now(),sitters:structuredClone(r.members.slice(0,2)),site:'zhonglou1'}
+                            // Match the room's event history if polling runs while the screenshots are captured.
+                            if(window.testPlayer.site==='zhonglou1'){
+                              if(waiting?.until>r.now)r.waiting=waiting
+                              if(photo)r.events.push(photo)
+                            }else r.events=[]
                             return {ok:true,text:async()=>JSON.stringify(r)}
                           }
                           $('#roomUrl').value='https://example.invalid'
