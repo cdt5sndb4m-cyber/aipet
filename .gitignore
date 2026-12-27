@@ -7,3 +7,4 @@ clients/windows/obj/
 clients/android/.gradle/
 clients/android/local.properties
 __pycache__/
+/data/

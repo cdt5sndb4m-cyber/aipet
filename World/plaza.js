@@ -37,7 +37,7 @@
       }).join('')
       if(c.district)c.district(r)
       else $('visitors').innerHTML=members
-      $('roomTime').textContent='服务器 · 东八区 '+clock(r.now)+' · '+r.members.length+' 人'
+      $('roomTime').textContent='服务器 · 东八区 '+clock(r.now)+' · '+r.members.length+' 位来宾'+(r.town?' · '+r.town.people.length+' 位街坊':'')
       const log=$('publicLog')
       const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<30
       log.innerHTML=r.events.map(e=>e.kind==='photo'?BayPromenade.photo(e,clock):`<p><small>${clock(e.at)} ${e.kind==='say'?esc(e.name)+(e.role==='agent'?' · 智能体':''):''}</small>　${esc(e.text)}</p>`).join('')
@@ -72,18 +72,21 @@
       modal(district?'联机街区':'钟楼会客厅',`<small id="roomTime"></small>
         <div class="onlineLayout"><section>${district?BayPromenade.html:''}<div class="visitors" id="visitors"></div></section>
         <section>
+          ${district?BayCommons.html:''}
+          <div id="streetPanel">
           <div id="roomActions">
+            <div id="streetNPC"></div>
             <h3>${district?'本地点的公开动态':'会客厅动态'}</h3>
             <div class="plaza-log" id="publicLog" aria-live="polite"></div>
             <form id="say"><div class="flex"><input id="publicText" maxlength="240" placeholder="公开发言" required autocomplete="off"><button class="primary">发送</button></div></form>
             <div class="prom"><strong id="round"></strong><div class="actions">${BayWorld.social.hands.map((h,i)=>`<button type="button" data-hand="${i}">${h}</button>`).join('')}</div></div>
             ${district?'<button type="button" id="pose">邀请合影</button><small>双方同意后合影会出现在本地点的公开动态中，之后到访的人也能看见。</small>':''}
           </div>
-          <div class="prom" id="onRoad" hidden>正在步行。保持在线，抵达后可以聊天、猜拳或合影。</div>
+          <div class="prom" id="onRoad" hidden>正在步行。保持在线，抵达后可以聊天、猜拳或合影。</div></div>
           <small id="roomHint" role="status"></small>
-          <small>关闭窗口即退出。这里的内容不会写进本地存档。</small>
+          <small>关闭窗口即退出。联机零钱会归还合作社，物资不进本地存档。</small>
         </section></div>`)
-      if(district)c.district=BayPromenade.mount(data=>update(c,data),clock)
+      if(district)c.district=BayPromenade.mount(data=>update(c,data),clock,esc)
       draw(c,r)
       $('say').onsubmit=e=>{
         e.preventDefault();e.stopPropagation()

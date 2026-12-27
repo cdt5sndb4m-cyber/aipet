@@ -68,3 +68,30 @@ dialog:has(#district) #dialogInner{gap:8px}
   #roomTime{font-size:12px}
   #districtMap{aspect-ratio:2}
 }
+#townTabs{display:grid;grid-template-columns:repeat(4,1fr);padding:4px;background:#eaf0e8;border-radius:14px}
+#townTabs button{padding:7px 2px;background:none;font-size:14px}
+#townTabs [aria-pressed=true]{background:#fffdf6;box-shadow:0 2px 6px #193b4621;color:#174e48}
+#townPanel,#streetPanel{display:grid;gap:10px;min-width:0}
+#townPanel{overflow:auto;max-height:min(60vh,530px);align-content:start;padding:2px 5px 7px 1px;scrollbar-width:thin;overflow-wrap:anywhere}
+#townPanel button,#streetNPC button{font-size:13px;padding:7px 10px}
+#streetNPC{display:flex;gap:6px;flex-wrap:wrap}
+#streetNPC:empty{display:none}
+#streetNPC button{background:#f9e7be;color:#674525}
+.townCard,.townReport{border:1px solid #dde4d8;border-radius:14px;display:grid;gap:8px;padding:13px;font-size:14px}
+.townCard{background:#fffefa}
+.townCard.wallet{background:#fff1d6;border-color:#eddcb8}
+.citizenName,.wares,.townReport>div{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.citizenName svg{width:44px;flex:none}
+.citizenName div{flex:1;display:grid;gap:2px}
+.citizenName strong{font-size:16px}
+.wares em{font-style:normal;color:#b14a2e}
+.townReport{background:#174c50;color:#fffcf1;border:0;padding:17px;gap:12px}
+.townReport small{color:#d0e6dd}
+.townReport>div{border-block:1px solid #ffffff30;padding-block:9px}
+.townReport>div>div{display:grid;gap:2px}
+.townReport b{font-size:24px;color:#ffe6a9;line-height:1.15}
+.townStory{padding:1px 0 8px 13px;position:relative;border-left:2px solid #e0ded0;font-size:14px}
+.townStory:before{content:'';position:absolute;width:8px;height:8px;top:8px;left:-5px;background:#c67644;border-radius:50%}
+.townStory p{margin-top:4px}
+#townPanel small{font-size:12px}
+@media(max-width:784px){#townPanel{max-height:52vh}.citizenName{flex-wrap:wrap}}

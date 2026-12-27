@@ -3,7 +3,9 @@
 const http=require('node:http')
 const {randomBytes}=require('node:crypto')
 const D=require('../World/district.js')
-const {sites}=require('../World/city.js')
+const {sites,staff}=require('../World/city.js')
+const T=require('./town.cjs')
+const {openWorld,lockWorld}=require('./world-store.cjs')
 const faces=require('../World/faces.js')
 const {result,hands}=require('../World/social.js')
 const token=()=>randomBytes(24).toString('base64url')
@@ -13,9 +15,10 @@ function fail(status,message){throw Object.assign(new Error(message),{status})}
 function fields(data,list){
   if(Object.keys(data).some(k=>!list.includes(k)&&k!=='action'))fail(400,'不接受这个字段')
 }
-function createRoom({players,agents,now=Date.now}){
+function createRoom({players,agents,now=Date.now,file}){
   if(![players,agents].every(v=>typeof v==='string'&&v.length>=16)||players===agents)
     throw Error('请分别提供两个不同的、至少 16 字符的入场码')
+  const world=openWorld(file,now()),town=world.state
   const members=new Map()
   const blocks=new Map(D.stops.map(id=>[id,{events:[],round:1,waiting:null,pose:null}]))
   let next=0
@@ -34,11 +37,15 @@ function createRoom({players,agents,now=Date.now}){
   function remove(key){
     const p=members.get(key)
     clearOffers(p)
+    if(p.cash){
+      town.credit-=p.cash;town.fund+=p.cash
+      world.save()
+    }
     members.delete(key)
     if(p.site)emit(p.site,'leave',p.name+'离开了',{by:p.id})
   }
-  function expire(){
-    const time=now()
+  function expire(time=now()){
+    world.tick(time)
     for(const [key,p] of members){
       // 手机切到后台可能不再轮询。已经出发的人保留至预计抵达后的宽限期。
       const deadline=Math.max(p.seen,p.trip?.until||0)+ttl
@@ -109,8 +116,8 @@ function createRoom({players,agents,now=Date.now}){
   }
   function handle(key,data){
     if(!data||typeof data!=='object'||Array.isArray(data))fail(400,'请求无效')
-    expire()
     const time=now()
+    expire(time)
     let member=members.get(key)
     if(data.action==='join'){
       fields(data,['name','look','coat'])
@@ -119,10 +126,10 @@ function createRoom({players,agents,now=Date.now}){
       if(members.size>=24)fail(409,'街区满员了')
       const {name,coat}=data
       if(!faces.validName(name)||![0,1,2,3].includes(coat))fail(400,'角色信息无效')
-      if([...members.values()].some(m=>m.name===name))fail(409,'这个名字在街区已有人使用')
+      if(staff.some(n=>n.name===name)||[...members.values()].some(m=>m.name===name))fail(409,'这个名字在街区已有人使用')
       let look
       try{look=faces.validate(data.look)}catch{fail(400,'角色外观无效')}
-      member={id:token().slice(0,16),name,role,look,coat,site:D.start,trip:null,seen:time,last:null}
+      member={id:token().slice(0,16),name,role,look,coat,site:D.start,trip:null,seen:time,last:null,cash:0,cargo:false,goods:[]}
       key=token()
       members.set(key,member)
       emit(member.site,'join',name+'来到了老城钟楼',{by:member.id})
@@ -141,7 +148,16 @@ function createRoom({players,agents,now=Date.now}){
         if(data.action==='walk'||data.action==='follow')walk(member,data,time)
         else if(data.action==='pose')pose(member,data,time)
         else if(data.action==='play')play(member,data,time)
-        else if(data.action==='say'){
+        else if(['load','deliver','buy'].includes(data.action)){
+          fields(data,[])
+          const text=T.trade(town,member,data.action)
+          if(data.action!=='load')world.save()
+          emit(member.site,'trade',member.name+text,{by:member.id})
+        }else if(data.action==='greet'){
+          fields(data,['npc'])
+          const reply=T.greet(town,member,data.npc)
+          emit(member.site,'greet',member.name+'打了个招呼。'+reply,{by:member.id})
+        }else if(data.action==='say'){
           fields(data,['text'])
           if(typeof data.text!=='string'||!data.text.trim()||data.text.length>240)fail(400,'消息需要 1 到 240 个字符')
           emit(member.site,'say',data.text.trim(),{by:member.id,name:member.name,role:member.role})
@@ -151,7 +167,7 @@ function createRoom({players,agents,now=Date.now}){
     }
     const b=blocks.get(member.site)
     return {protocol,now:time,self:member.id,...(data.action==='join'?{session:key}:{}),
-      district:1,members:[...members.values()].map(p=>({...profile(p),site:p.site,trip:p.trip&&{...p.trip}})),
+      district:1,town:T.snapshot(town,member),members:[...members.values()].map(p=>({...profile(p),site:p.site,trip:p.trip&&{...p.trip}})),
       round:b?.round??0,waiting:b?.waiting?{id:b.waiting.id,until:b.waiting.until}:null,
       pose:b?.pose?{...b.pose}:null,events:b?b.events.slice():[]}
   }
@@ -159,7 +175,11 @@ function createRoom({players,agents,now=Date.now}){
 }
 function createServer(options){
   const room=createRoom(options)
-  const cleanup=setInterval(room.expire,15000)
+  let paused=false
+  const cleanup=setInterval(()=>{
+    try{room.expire();paused=false}
+    catch(e){if(!paused)console.error('联机街区暂停。',e.message);paused=true}
+  },15000)
   cleanup.unref()
   const listen=options.tls?fn=>require('node:https').createServer(options.tls,fn):fn=>http.createServer(fn)
   const server=listen(async(req,res)=>{
@@ -200,7 +220,10 @@ if(require.main===module){
   const read=require('node:fs').readFileSync
   const tls=key?{key:read(key),cert:read(cert)}:null
   if(!tls&&!['127.0.0.1','localhost','::1'].includes(host))throw Error('对外监听需要配置 TLS，或使用反向代理转发到本机端口')
-  const server=createServer({players,agents,tls})
+  const path=require('node:path')
+  const file=path.join(process.env.BAY_DATA_DIR||path.resolve(__dirname,'../data'),'bay-town.json')
+  process.once('exit',lockWorld(file))
+  const server=createServer({players,agents,tls,file})
   server.listen(port,host,()=>{
     console.log('BayTown · '+(tls?'https':'http')+'://'+host+':'+port+'/v1/room')
     if(!process.env.BAY_PLAYER_CODE)console.log('本次玩家邀请码 '+players)

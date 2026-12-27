@@ -1,0 +1,73 @@
+'use strict'
+const fs=require('node:fs')
+const path=require('node:path')
+const {randomUUID}=require('node:crypto')
+const C=require('../World/city.js')
+const T=require('./town.cjs')
+const natural=n=>Number.isSafeInteger(n)&&n>=0
+function valid(s){
+  return s?.version===1&&Number.isSafeInteger(s.minute)&&Number.isSafeInteger(s.opened)&&s.opened<=s.minute&&
+    natural(s.credit)&&natural(s.fund)&&Array.isArray(s.news)&&s.news.length<=64&&
+    s.people?.length===C.staff.length&&C.staff.every(({id},i)=>{
+      const p=s.people[i]
+      return p.id===id&&natural(p.cash)&&natural(p.shifts)&&natural(p.meals)&&Number.isSafeInteger(p.next)&&
+        p.next>s.minute&&p.next<=s.minute+1440&&['walk','meal','work','home','relax'].includes(p.mode)&&
+        (p.mode==='walk'?p.site===null&&C.sites[p.trip.from]&&C.sites[p.trip.to]&&p.trip.until===T.wall(p.next):C.sites[p.site])
+    })&&T.venues.every(id=>natural(s.stores[id].stock)&&s.stores[id].stock<=3&&natural(s.stores[id].sold))&&
+    Object.values(s.today).every(natural)&&s.bonds&&T.total(s)===680
+}
+// 单机自托管。先取得锁再读档，避免误开第二个进程时回收仍在线的来宾余额。
+function lockWorld(file){
+  fs.mkdirSync(path.dirname(file),{recursive:true})
+  const lock=file+'.lock',holder=String(process.pid)
+  const acquire=()=>fs.writeFileSync(lock,holder,{flag:'wx',mode:0o600})
+  try{acquire()}catch(e){
+    if(e.code!=='EEXIST')throw e
+    const pid=Number(fs.readFileSync(lock,'utf8'))
+    if(!natural(pid)||pid===0)throw Error('请确认本机没有房主进程后再检查世界锁文件')
+    try{process.kill(pid,0)}catch(err){
+      if(err.code!=='ESRCH')throw err
+      fs.unlinkSync(lock)
+      acquire()
+      return release
+    }
+    throw Error('此世界已经由本机进程 '+pid+' 运行')
+  }
+  function release(){
+    if(fs.existsSync(lock)&&fs.readFileSync(lock,'utf8')===holder)fs.unlinkSync(lock)
+  }
+  return release
+}
+// 每次提交写入同目录新文件，再原子替换。
+function openWorld(file,now){
+  if(file)fs.mkdirSync(path.dirname(file),{recursive:true})
+  const saved=file&&fs.existsSync(file)
+  const state=saved?JSON.parse(fs.readFileSync(file,'utf8')):T.fresh(now)
+  if(!valid(state))throw Error('联机世界记录无效，停止以保护原文件')
+  // 临时来宾不跨重启。未兑换的工钱回到合作社，不保存来宾身份。
+  const returned=state.credit
+  state.fund+=returned
+  state.credit=0
+  let failed=false
+  function save(){
+    if(!file)return
+    try{
+      if(!valid(state))throw Error('世界状态异常')
+      const tmp=file+'.'+randomUUID()+'.tmp'
+      fs.writeFileSync(tmp,JSON.stringify(state),{flag:'wx',mode:0o600,flush:true})
+      fs.renameSync(tmp,file)
+    }catch(e){
+      failed=true
+      console.error('联机世界写入失败，请检查存储并重启服务。',e.code||e.message)
+      throw Object.assign(Error('世界暂停，等待房主恢复存储'),{status:503})
+    }
+  }
+  function tick(time,force=false){
+    if(failed)throw Object.assign(Error('世界暂停，等待房主恢复存储'),{status:503})
+    if(T.minute(time)<state.minute)throw Object.assign(Error('请房主核对服务器时钟'),{status:503})
+    if(T.advance(state,time)||force)save()
+  }
+  tick(now,!saved||!!returned)
+  return {state,tick,save}
+}
+module.exports={openWorld,lockWorld}
