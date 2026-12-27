@@ -304,6 +304,14 @@ internal sealed class TownWindow : Form
                     await core.ExecuteScriptAsync("document.querySelector('#streetFixture').remove()");
                     ClientSize=new Size(820,570);
                     await Task.Delay(200);
+                    await TransitCheck.Capture(core);
+                    ClientSize=new Size(390,780);
+                    await Task.Delay(240);
+                    await TransitCheck.Phone(core);
+                    await CaptureStreet("bay-bus-phone.png");
+                    await core.ExecuteScriptAsync("document.querySelector('#dialog').close();BayView.preview(0)");
+                    ClientSize=new Size(820,570);
+                    await Task.Delay(180);
                     await MotionCheck.Capture(core);
                     await SupplyCheck.Capture(core);
                     await BasketCheck.Capture(core);

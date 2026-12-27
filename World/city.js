@@ -165,11 +165,19 @@
     return place==='home'?doors[s.roster[id].home || homes[id]]:sites[venues[place]].rooms[0]
   }
   function occupied(s,key) {return s.ids.find(id=>(s.roster[id].home||homes[id])===key)}
+  // 每个街区两处路边站点。与门牌共用道路坐标，不占用住宅或公共建筑编号。
+  const stops={}
+  for(const z of zones){
+    for(const [axis,x,y] of [['h',1030,710],['v',800,526]]){
+      const id=axis+z.n
+      stops[id]={id,zone:z.n,x:z.x+x,y:z.y+y,curb:true,title:z.name+(axis==='h'?'大道站':'西街站')}
+    }
+  }
   const routeCache=new Map()
   function route(from,to) {
     const key=from+'/'+to
     if(routeCache.has(key))return routeCache.get(key)
-    const src=sites[from],dst=sites[to], points=[{x:src.x,y:src.y,d:0}]
+    const src=sites[from]||stops[from],dst=sites[to]||stops[to], points=[{x:src.x,y:src.y,d:0}]
     let distance=0
     function add(x,y,street){
       const prev=points.at(-1)
@@ -178,8 +186,8 @@
       points.push({x,y,d:distance,street})
     }
     if(from!==to){
-      const start=src.y+60,end=dst.y+60
-      add(src.x,start,roads[src.road].name)
+      const start=src.y+(src.curb?0:60),end=dst.y+(dst.curb?0:60)
+      add(src.x,start,roads[src.road]?.name||src.title)
       const across=(x,y)=>{
         const last=points.at(-1).x
         const markers=lanes.map((_,i)=>left+i*span).filter(n=>n>Math.min(last,x)&&n<Math.max(last,x))
@@ -194,7 +202,7 @@
         const lane=costs.indexOf(Math.min(...costs)),x=left+lane*span
         across(x,start); add(x,end,lanes[lane])
       }
-      across(dst.x,end); add(dst.x,dst.y,roads[dst.road].name)
+      across(dst.x,end); add(dst.x,dst.y,roads[dst.road]?.name||dst.title)
     }
     const result={from,to,points,distance,meters:Math.round(distance*.40)}
     if(routeCache.size>=4096)routeCache.delete(routeCache.keys().next().value)
@@ -211,7 +219,8 @@
   function duration(path,rain){
     if(!path.distance)return 0
     const mins=Math.max(2,Math.ceil(path.distance/140))
-    return (sites[path.from]?.zone===sites[path.to]?.zone?Math.min(12,mins):mins)*(rain?2:1)
+    const near=(sites[path.from]||stops[path.from])?.zone===(sites[path.to]||stops[path.to])?.zone
+    return (near?Math.min(12,mins):mins)*(rain?2:1)
   }
   function trip(s,a,from,to){
     return route(roomFor(s,a.id,from).site,roomFor(s,a.id,to).site)
@@ -257,7 +266,7 @@
     return {site:n.home,mode:'home',label:'下班在家'}
   }
   const itinerary=streets=>(streets.length<=5?streets:[streets[0],streets[1],'途经 '+(streets.length-4)+' 条街',...streets.slice(-2)]).join(' → ')
-  const api={itinerary,zones,wards,area,project,tile,locals,appearance,streets,roads,sites,homes,doors,venues,lanes,width,height,left,span,roomLabel,address,roomFor,
+  const api={itinerary,zones,wards,area,project,tile,locals,appearance,streets,roads,sites,stops,homes,doors,venues,lanes,width,height,left,span,roomLabel,address,roomFor,
     route,point,duration,trip,position,staff,status,onDuty,vacancies,occupied}
   if(typeof module==='object')module.exports=api
   else root.BayCity=api

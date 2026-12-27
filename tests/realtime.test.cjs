@@ -10,7 +10,7 @@ function worldAt(utc){
   const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path')
   const machine=vm.createContext({Date:class extends Date{static now(){return millis}},
     performance:{now:()=>monotonic},URL,atob})
-  for(const file of ['catalog','addresses','city','fixtures','supper','groceries','supply','daily','week','presence','archive','agents','sketches','time','faces','social','engine','session']){
+  for(const file of ['catalog','addresses','city','fixtures','transit','supper','groceries','supply','daily','week','presence','archive','agents','sketches','time','faces','social','engine','session']){
     vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../World/'+file+'.js'),'utf8'),machine)
   }
   return {api:machine.BayWorld,wait:m=>{millis+=m*60000;monotonic+=m*60000},moveSystem:m=>{millis+=m*60000}}
@@ -56,7 +56,7 @@ test('新建角色五官和外套跨端还原，拒绝未来档、非法形象�
     assert.throws(()=>F.validate({...character.look,[k]:'0'}))
   }
   const v=JSON.parse(E.save(s))
-  assert.equal(v.version,10)
+  assert.equal(v.version,11)
   for(const x of [{timeline:null},{wallTime:0},{timeline:{...v.timeline,count:2}},{timeline:{...v.timeline,epochDay:-1}}])
     assert.throws(()=>E.load(JSON.stringify({...v,...x})))
   const ahead=worldAt('2037-06-05T12:15:00Z').api
@@ -198,10 +198,42 @@ test('v7 结算过的购物和余额原样带入，v9 可在采购途中重放�
   wait(380);e.real.sync(copy)
   assert.ok(copy.floor.supply.truck)
   const raw=e.save(copy),data=JSON.parse(raw)
-  assert.equal(data.version,10)
+  assert.equal(data.version,11)
   assert.equal(e.save(e.load(raw).state),raw)
   for(const chain of [null,{count:4,start:550},{count:3,start:-1},{count:3,start:931}])
     assert.throws(()=>e.load(JSON.stringify({...data,chain})),/启用时间/)
+})
+
+test('乘车须赶上真实班次，途中站点、车内和下车后存档重放不能把人直接送到目的地',()=>{
+  const {api:e,wait}=worldAt('2026-12-28T00:00:00Z')
+  let s=e.real.fresh(1)
+  const B=e.groceries.transit,site=e.city.zones[2].market
+  const trip=B.plan(s.player.site,site,s.now,e.weather(s)==='雨')
+  const ride={type:'ride',site,run:trip.run}
+  assert.throws(()=>e.command(s,ride),/创建/)
+  e.command(s,character)
+  assert.throws(()=>e.command(s,{...ride,run:'101-E999'}),/直达/)
+  assert.throws(()=>e.command(s,{...ride,site:e.city.zones[9].market}),/直达/)
+  e.command(s,{...ride,until:s.now})
+  assert.deepEqual(s.player.trip,trip)
+  const raw=JSON.parse(e.save(s))
+  assert.equal(raw.version,11)
+  assert.throws(()=>e.load(JSON.stringify({...raw,version:10})),/不符/)
+  for(const moment of [trip.wait,trip.leave,trip.off,trip.off+1]){
+    wait(moment-s.now);e.real.sync(s)
+    const here=e.presence.locate(s)
+    assert.equal(here.site,null)
+    assert.equal(s.player.room,null)
+    assert.throws(()=>e.command(s,ride))
+    assert.throws(()=>e.command(s,{type:'greens',site,expected:'时蔬篮/1'}))
+    s=e.load(e.save(s)).state
+    assert.deepEqual(e.presence.locate(s),here)
+    assert.equal(s.player.trip.until,trip.until)
+  }
+  wait(trip.until-s.now);e.real.sync(s)
+  assert.equal(s.player.site,site)
+  assert.equal(s.player.trip,null)
+  assert.equal(e.load(e.save(s)).state.player.site,site)
 })
 
 test('捎菜要亲自到门牌，送达后留在门口，居民按余粮采购，回家收取，不得重复赠送',()=>{
@@ -269,7 +301,7 @@ test('本地玩家走到集市共用库存，在家炒菜吃饭，旧版不能�
   assert.equal(copy.player.greens,0)
   assert.throws(()=>e.command(copy,dinner))
   const data=JSON.parse(e.save(copy))
-  assert.equal(data.version,10)
+  assert.equal(data.version,11)
   const other=e.load(JSON.stringify(data)).state
   data.version=8
   assert.throws(()=>e.load(JSON.stringify(data)),/不符/)

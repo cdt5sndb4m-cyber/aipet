@@ -471,7 +471,7 @@ test('旧社区服从存量开账，领走的谷蔬在退出或重启时归仓�
   delete s.today.sourcing;delete s.today.rent
   fs.writeFileSync(file,JSON.stringify(s))
   const first=openWorld(file,midnight)
-  assert.equal(first.state.version,4)
+  assert.equal(first.state.version,5)
   assert.equal(first.state.supply.opening,14)
   assert.deepEqual(first.state.stores,s.stores)
   const m={...stranger,site:'xingang70'}
@@ -520,6 +520,53 @@ test('联机购物和堂食遇到旧报价都会拒绝，不能用客户端报�
   assert.equal(store(after).tables[seat],'free')
 })
 
+test('社区 v4 升级不把上班中的人挪走，无人时跨区往来，车上重启后乘客与班次一致',t=>{
+  const file=temp(t),s=T.fresh(midnight),B=require('../World/transit')
+  T.advance(s,midnight+490*minute)
+  s.version=4;delete s.groceries.transit
+  fs.writeFileSync(file,JSON.stringify(s))
+  const first=openWorld(file,midnight+490*minute)
+  assert.equal(first.state.version,5)
+  const l=B.links[1]
+  assert.equal(B.activity(l,first.state.minute,false,T.snapshot(first.state,stranger).transit),null)
+  const now=midnight+day+490*minute
+  first.tick(now)
+  const snapshot=T.snapshot(first.state,stranger)
+  const travel=B.activity(l,first.state.minute,false,snapshot.transit)
+  assert.equal(travel.point.mode,'ride')
+  const zone=C.area(travel.point)
+  const live=T.snapshot(first.state,{...stranger,site:C.zones[zone].market}).transit
+  const vehicle=live.vehicles.find(p=>p.run===travel.trip.run)
+  assert.deepEqual([vehicle.x,vehicle.y],[travel.point.x,travel.point.y])
+  assert.ok(vehicle.passengers.includes(l.worker.id))
+  assert.ok(live.arrivals.some(stop=>stop.line===101&&stop.depart>=first.state.minute))
+  assert.ok(!JSON.stringify(live).includes(l.worker.room))
+  assert.ok(!JSON.stringify(snapshot.transit).includes('records'))
+  const copy=openWorld(file,now)
+  const again=B.activity(l,copy.state.minute,false,T.snapshot(copy.state,stranger).transit)
+  assert.deepEqual(again,travel)
+  const baseline=structuredClone(copy.state)
+  let guests=0
+  for(let d=2;d<8;d++){
+    copy.tick(midnight+d*day+1130*minute)
+    const records=T.snapshot(copy.state,stranger).transit
+    guests+=records.visits.length
+    if(!records.visits.length)continue
+    const id=records.visits[0],route=B.shifts(false)[id]
+    const v=openWorld(file,midnight+d*day+route.visit.leave*minute)
+    assert.equal(B.activity(B.links[id],v.state.minute,false,T.snapshot(v.state,stranger).transit).point.mode,'ride')
+    copy.tick(midnight+d*day+route.home.until*minute)
+  }
+  assert.ok(guests>0)
+  T.advance(baseline,midnight+8*day)
+  const end=openWorld(file,midnight+8*day)
+  assert.deepEqual(end.state.groceries.transit,baseline.groceries.transit)
+  assert.equal(T.total(end.state),680)
+  end.state.groceries.transit.records[0].last=end.state.minute+1
+  fs.writeFileSync(file,JSON.stringify(end.state))
+  assert.throws(()=>openWorld(file,midnight+8*day),/记录无效/)
+})
+
 test('社区 v3 保留逐户收支，升级后无人在线也会交友，赴约中重启不会重复吃饭',t=>{
   const file=temp(t),s=T.fresh(midnight),G=require('../World/groceries')
   T.advance(s,midnight+900*minute)
@@ -531,7 +578,7 @@ test('社区 v3 保留逐户收支，升级后无人在线也会交友，赴约�
   s.version=3
   fs.writeFileSync(file,JSON.stringify(s))
   const first=openWorld(file,midnight+900*minute)
-  assert.equal(first.state.version,4)
+  assert.equal(first.state.version,5)
   assert.equal(first.state.groceries.rows[2].sold,s.groceries.rows[2].sold)
   assert.equal(first.state.groceries.socialAt,s.minute+1)
   const next=structuredClone(first.state)
@@ -568,7 +615,7 @@ test('社区 v2 原地升级，配送中重启、来宾和街坊共用菜摊；�
   delete s.groceries;s.version=2
   fs.writeFileSync(file,JSON.stringify(s))
   const a=openWorld(file,midnight+minute*660)
-  assert.equal(a.state.version,4)
+  assert.equal(a.state.version,5)
   const z=C.zones[2],run=a.state.groceries.rows[2].run
   const before=openWorld(file,T.wall(run.until)-1)
   assert.deepEqual(before.state.groceries.rows[2].run,run)

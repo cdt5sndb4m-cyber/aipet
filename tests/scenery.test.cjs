@@ -5,6 +5,21 @@ require('../World/scenery.js')
 require('../World/room-art.js')
 const art=globalThis.BayScenery
 
+test('跟车裁图跨街区仍覆盖完整视野，横纵两条线路在接缝处连续',()=>{
+  for(const n of [9,18,36,54]){
+    for(const [x,y] of [[-185,510],[1888,510],[500,-95],[500,1080],[1950,1050]]){
+      const tiles=art.panels(n,x,y,600,320)
+      assert.ok(tiles.length>=2)
+      assert.equal(tiles.reduce((a,p)=>a+p.w*p.h,0),600*320)
+      for(const p of tiles){
+        assert.equal(p.sx+C.zones[p.id].x,x+p.u+C.zones[n].x)
+        assert.equal(p.sy+C.zones[p.id].y,y+p.v+C.zones[n].y)
+        assert.ok(p.sx>=0&&p.sy>=0&&p.sx+p.w<=C.width&&p.sy+p.h<=C.height)
+      }
+    }
+  }
+})
+
 test('街景每处门牌仅有一个可点区域，坐标与寻路一致，九条街全都有路牌',()=>{
   for(const {n} of C.zones){
     const markup=art.signs(n),tile=C.tile(n)

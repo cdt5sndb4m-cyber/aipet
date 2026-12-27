@@ -3,6 +3,7 @@
   'use strict'
   const C=typeof module==='object'?require('./city'):root.BayCity
   const S=typeof module==='object'?require('./supper'):root.BaySupper
+  const B=typeof module==='object'?require('./transit'):root.BayTransit
   const day=1440,capacity=46,opening=81,item='时蔬篮'
   const districts=C.zones.slice(1),departures=[660,1010]
   const transport=(z,rain)=>C.duration(C.route(z.orchard,z.market),rain)
@@ -44,6 +45,7 @@
         lastBuy:-1,lastTry:-1,lastMeal:-1}))
     })
     S.enable(g,socialAt)
+    B.enable(g,B.midnight(t))
     advance(g,t,rainAt)
     return g
   }
@@ -113,6 +115,7 @@
         }
         if(S.settle(q,g,at))dirty=true
       }
+      if(B.advance(g,base,start,end,rain))dirty=true
       start=end
     }
     g.at=t
@@ -168,7 +171,7 @@
     }
     return [bags,empty,cooking,r.run?.units||0,r.returned>=base?r.returned-base:-1,S.flags(r,t)]
   }
-  function people(n,t,rain,mask){
+  function people(n,t,rain,mask,transit){
     const cast=C.locals(n,t,rain)
     if(!n||!mask)return cast
     const z=C.zones[n],m=t%day,base=t-m
@@ -209,15 +212,15 @@
       }
     }
     S.pose(cast,z,t,rain,mask[5])
-    return cast
+    return B.populate(cast,n,t,rain,transit)
   }
   function local(s,n,rain){
     const r=s.groceries?.rows[n]
-    return people(n,s.now,rain,r&&flags(r,s.now))
+    return people(n,s.now,rain,r&&flags(r,s.now),r&&B.snapshot(s.groceries))
   }
   function valid(g,t,rainOnly){
     const nat=x=>Number.isSafeInteger(x)&&x>=0
-    if(!g||g.at!==t||!nat(g.socialAt)||g.socialAt>t+1||!Array.isArray(g.rows)||g.rows.length!==64||g.rows[0]!==null)return false
+    if(!g||g.at!==t||!nat(g.socialAt)||g.socialAt>t+1||!Array.isArray(g.rows)||g.rows.length!==64||g.rows[0]!==null||!B.valid(g,t))return false
     return districts.every(z=>{
       const r=g.rows[z.n]
       if(!r||!Number.isSafeInteger(r.returned)||r.returned>t||r.returned!==-1&&!departures.includes(r.returned%day)||![r.pool,r.stock,r.short,r.sold,r.exported,r.receipts,r.sales,r.missed,r.cooked,r.harvested].every(nat)||
@@ -239,7 +242,7 @@
         r.receipts>=r.exported&&r.receipts<=3*r.exported&&r.cooked===meals&&r.sold===sold&&r.sales===sales&&cash===opening+27*4
     })
   }
-  const api={fresh,advance,market,buy,price,report,people,local,flags,valid,item,supper:S,accepts,leave}
+  const api={fresh,advance,market,buy,price,report,people,local,flags,valid,item,supper:S,accepts,leave,transit:B}
   if(typeof module==='object')module.exports=api
   else root.BayGroceries=api
 })(globalThis)
