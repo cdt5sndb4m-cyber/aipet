@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 40
 
     steps:
@@ -78,7 +78,7 @@ jobs:
   # 没有手机在手上时的“云真机”：在 macOS 模拟器里把 App 跑起来，
   # 截图 + 录一小段视频，跟着每次构建一起上传，直接在手机上看效果。
   preview:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 40
 
     steps:
