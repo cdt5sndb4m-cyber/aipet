@@ -41,17 +41,23 @@ internal sealed class Companion : Form
         UpdateCharacter("kimi", "小月");
     }
 
-    public void UpdateCharacter(string? id, string? caption)
+    public void UpdateCharacter(string? id, string? caption, string? picture = null)
     {
         if (string.IsNullOrEmpty(id) || !id.All(c => c >= 'a' && c <= 'z')) return;
         tip.SetToolTip(this, caption + " · 双击回到小镇");
-        if (person == id) return;
+        if (person == (picture ?? id)) return;
         var path = Path.Combine(AppContext.BaseDirectory, "world", id + "_idle.png");
         if (!File.Exists(path)) return;
         var previous = BackgroundImage;
-        BackgroundImage = Image.FromFile(path);
+        if (picture != null && picture.Length <= 72000 && picture.StartsWith("data:image/png;base64,"))
+        {
+            using var stream = new MemoryStream(Convert.FromBase64String(picture.Split(',')[1]));
+            using var image = Image.FromStream(stream, false, true);
+            BackgroundImage = new Bitmap(image);
+        }
+        else BackgroundImage = Image.FromFile(path);
         previous?.Dispose();
-        person = id;
+        person = picture ?? id;
     }
 
     protected override void Dispose(bool disposing)

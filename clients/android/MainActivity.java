@@ -12,7 +12,8 @@ import java.nio.charset.StandardCharsets;
 
 public final class MainActivity extends Activity {
     private static final String ORIGIN = "https://baytown.example/";
-    private static final int OPEN = 1, SAVE = 2;
+    private static final int OPEN = 1, SAVE = 2, PORTRAIT = 3;
+    private ValueCallback<Uri[]> portrait;
     private WebView web;
     private String pending;
 
@@ -24,6 +25,21 @@ public final class MainActivity extends Activity {
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
         web.getSettings().setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        web.setWebChromeClient(new WebChromeClient(){
+            @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                                       FileChooserParams params){
+                if (portrait != null) portrait.onReceiveValue(null);
+                portrait = callback;
+                try {
+                    startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), PORTRAIT);
+                } catch (android.content.ActivityNotFoundException ex) {
+                    portrait.onReceiveValue(null);
+                    portrait=null;
+                }
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return true;
@@ -63,6 +79,12 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request,result,data);
+        if(request==PORTRAIT){
+            if(portrait!=null)portrait.onReceiveValue(result==RESULT_OK && data!=null && data.getData()!=null
+                ? new Uri[]{data.getData()} : null);
+            portrait=null;
+            return;
+        }
         String output = pending;
         pending = null;
         if (result != RESULT_OK || data == null || data.getData() == null) return;

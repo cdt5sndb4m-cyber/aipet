@@ -2,7 +2,9 @@
   'use strict'
   const node=typeof module==='object'
   const api=node?require('./engine.js'):root.BayWorld
-  const {ids,roster,places,shops}=node?require('./catalog.js'):root.BayCatalog
+  const base=node?require('./catalog.js'):root.BayCatalog
+  const C=api.city
+  const {places,shops}=node?require('./catalog.js'):root.BayCatalog
   const {clock,day,stamp,location,needs,weather,advance,log,message,buy,set,DAY}=api
   const formats='aipet-bay'
   const redacted='（旧备忘已移除）'
@@ -11,18 +13,18 @@
   const slots=[480,735,1110,1290,1410]
   const lessonMinutes=25
   function lessonConflict(s,id) {
-    const a=s.actors[id], p=roster[id], n=needs(s,a)
+    const a=s.actors[id], p=s.roster[id], n=needs(s,a)
     if (a.guided) return '已经一起练过了，留点时间让她自己试。'
-    if (a.mode!=='rest' || a.place!=='home') return '等她在家有空的时候再一起练。'
+    if (a.mode!=='rest' || (s.now<s.cityAt && a.place!=='home')) return '等她有空的时候再一起练。'
     if (n.hunger>=65) return '她有点饿，想先吃饭。'
     if (n.energy<30) return '她今天有点累，想先歇一会儿。'
     const end=s.now+lessonMinutes
-    if(a.visit && end+api.minutes(s,'home',a.visit.place)>a.visit.at) return '她和'+roster[a.visit.id].name+'约好了看草稿，得准备出门了。'
-    if (end>a.day*DAY+p.sleep || (!a.worked && end+api.minutes(s,'home',p.work)>a.day*DAY+p.start))
+    if(a.visit && end+api.minutes(s,a.place,a.visit.place,a)>a.visit.at) return '她和'+s.roster[a.visit.id].name+'约好了看草稿，得准备出门了。'
+    if (end>a.day*DAY+p.sleep || (!a.worked && end+api.minutes(s,a.place,p.work,a)>a.day*DAY+p.start))
       return '她等会儿要上班或休息，时间不够了。'
-    if (ids.some(k=>{
+    if (s.ids.some(k=>{
       const b=s.actors[k]
-      return b.mode==='coach' || b.mode==='together' || b.date && b.date.at<end+api.minutes(s,'home',b.date.place)
+      return b.mode==='coach' || b.mode==='together' || b.date && b.date.at<end+api.minutes(s,a.place,b.date.place,a)
     })) return '时间和已有安排冲突，等结束再试。'
     return ''
   }
@@ -32,29 +34,33 @@
     return t>=s.now+30?t:t+DAY
   }
   function availability(s,id,place,at) {
-    const p=roster[id], a=s.actors[id], t=at%DAY
+    const p=s.roster[id], a=s.actors[id], t=at%DAY
     if (a.mode==='sleep') return '已经睡下了，醒来后再约吧。'
     if (t<p.wake+25 || t+40>=p.sleep) return '这个点我想休息。换个时间？'
-    if (a.visit && Math.abs(a.visit.at-at)<70) return '我和'+roster[a.visit.id].name+'约好 '+clock(a.visit.at)+' 看草稿了，换个时间？'
+    if (a.visit && Math.abs(a.visit.at-at)<70) return '我和'+s.roster[a.visit.id].name+'约好 '+clock(a.visit.at)+' 看草稿了，换个时间？'
     if (!api.week.isOff(s,id,day(at)) && t+42>p.start && t-25<(same(at,s.now)?a.finish%DAY:p.end+45)) return '那会儿得'+p.job+'，我走不开。'
     if (!api.open(place,at) || !api.open(place,at+15)) return places[place].name+'那时已经关门了。'
     if (place==='pier' && weather(s,at)==='雨') return '码头下雨，换到室内吧。'
     const dest=a.travel?.dest || a.place
-    if (api.freeAt(s,a)+api.minutes(s,dest,place)>at) return '我现在还在忙，算上路程来不及。'
+    if (api.freeAt(s,a)+api.minutes(s,dest,place,a)>at) return '我现在还在忙，算上路程来不及。'
     return ''
   }
   function context(s,id) {
     const a=s.actors[id]
-    return {speaker:roster[id].name, time:stamp(s.now), weather:weather(s), where:location(s,id),
-      personalGoal:roster[id].goal, practice:a.skill, kept:a.kept,
+    return {speaker:s.roster[id].name, time:stamp(s.now), weather:weather(s), where:location(s,id),
+      personalGoal:s.roster[id].goal, practice:a.skill, kept:a.kept,
       week:api.week.summary(s,a),
-      lesson:a.guided?{method:roster[id].lesson,usedAlone:a.learned}:null,
+      address:a.travel?C.position(s,a).street:C.address(C.roomFor(s,id,a.place)),
+      lesson:a.guided?{method:s.roster[id].lesson,usedAlone:a.learned}:null,
       date:a.date ? {when:stamp(a.date.at),where:places[a.date.place].name,confirm:a.date.needsConfirmation}:null,
       note:a.note, experiences:a.memory.slice(-7).map(e=>stamp(e.time)+' '+e.text),
       recent:a.messages.slice(-10).map(({role,text})=>({role,text}))}
   }
   function reply(s,a,text) {
     const f=context(s,a.id)
+    if (s.now>=s.cityAt && /住哪|你家|门牌|几楼/.test(text)) return '我家在'+C.address(C.roomFor(s,a.id,'home'))+'。'
+    if (s.now>=s.cityAt && /哪条街|地址|哪一栋/.test(text)) return '我现在在'+f.address+'。'
+    if (s.roster[a.id].custom && /自我介绍|你是谁/.test(text)) return '我是'+f.speaker+'，平时'+s.roster[a.id].job+'，有空喜欢'+f.personalGoal+'。'
     if(f.week) {
       const w=f.week
       if (/哪天休|轮休|放假|休息日/.test(text)) return w.nextOff===day(s.now)+1?'我今天轮休，没排班。':'我第'+w.nextOff+'天休息。'
@@ -87,7 +93,7 @@
     return '这句我没太听懂。'
   }
   function socialize(s,a,mode) {
-    const place=a.date.place, p=roster[a.id]
+    const place=a.date.place, p=s.roster[a.id]
     a.date=null
     if (mode==='miss') {
       a.caution=true; a.follow={kind:'miss'}
@@ -107,7 +113,7 @@
         const reason=s.stores[place].stock===0?'卖完了':'今天带的钱不够了'
         line=you?'这份给你，我回家做一点。':reason+'，我们改天再来。'
         kind=you?'gave':'empty'
-        const witness=ids.find(id=>a.met.includes(id)&&s.actors[id].place===place&&
+        const witness=s.ids.find(id=>a.met.includes(id)&&s.actors[id].place===place&&
           s.actors[id].mode!=='walk'&&s.actors[id].mode!=='work')
         const fact=log(s,'empty',witness?[a.id,witness]:[a.id],p.name+'没吃上'+places[place].item+'，'+reason)
         if (witness && !s.actors[witness].favor) s.actors[witness].favor={id:a.id,after:a.day+1,source:fact.id}
@@ -117,20 +123,96 @@
     message(a,s.now,line)
     set(a,kind==='shared'?'together':'empty',place,s.now+15,'和你一起坐一会儿')
   }
+  function newcomer(s,c) {
+    const validId=k=>base.ids.includes(k)
+    if(typeof c.name!=='string'||!/^[\p{L}\p{N}·]{1,10}$/u.test(c.name))throw Error('名字请用 1 到 10 个汉字、字母或数字')
+    if(s.ids.some(k=>s.roster[k].name===c.name)||C.staff.some(n=>n.name===c.name))throw Error('镇上已经有人用这个名字了')
+    if(!validId(c.model)||!validId(c.job)||!validId(c.template)||![0,45,105,180,250,310].includes(c.tint)) throw Error('请选择外观、工作和爱好')
+    if(!C.vacancies.includes(c.home)||C.occupied(s,c.home))throw Error('请选一间还没人住的房子')
+    if(typeof c.bio!=='string'||c.bio.length>180) throw Error('角色设定最多 180 字')
+    if(c.picture!==undefined){
+      if(typeof c.picture!=='string'||c.picture.length>72000||!/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(c.picture)) throw Error('立绘格式无效')
+      const png=atob(c.picture.split(',')[1])
+      const header=new DataView(Uint8Array.from(png.slice(0,24),v=>v.charCodeAt(0)).buffer)
+      if(png.slice(12,16)!=='IHDR'||[header.getUint32(16),header.getUint32(20)].some(n=>!n||n>256))throw Error('立绘尺寸无效')
+    }
+    const job=base.roster[c.job], art=base.roster[c.template]
+    const profile={...job,custom:true,id:c.id,name:c.name,model:c.model,tint:c.tint,home:c.home,bio:c.bio,picture:c.picture,
+      template:c.template,goal:art.goal,hobby:art.hobby,lesson:art.lesson,followup:art.followup}
+    api.moveIn(s,profile)
+    return c.id
+  }
+  function counter(s,ref){
+    const site=C.sites[ref]
+    if(!site||site.kind!=='shop')return null
+    const goods=site.goods||places[site.place], ledger=s.player.ledger[ref]
+    const stock=site.goods?6-(ledger?.day===day(s.now)?ledger.sold:0):s.stores[site.place].stock
+    return {item:goods.item,price:goods.price,stock,staff:C.onDuty(ref,s.now),sales:site.goods?ledger?.sales||0:s.stores[site.place].sales}
+  }
+  function streetAction(s,c){
+    const p=s.player,site=C.sites[c.site]
+    if(typeof c.site!=='string'||!Object.hasOwn(C.sites,c.site)) throw Error('门牌无效')
+    if(c.type==='go'){
+      const path=C.route(p.site,c.site)
+      advance(s,s.now+C.duration(path,weather(s)==='雨'))
+      p.site=c.site
+      return '已到达'+site.address
+    }
+    if(p.site!==c.site)throw Error('请先走到这家店')
+    if(c.type==='collect'){
+      if(c.site!=='xingang70'||!p.errand || p.errand.loaded)throw Error('没有需要领取的货物')
+      if(s.now%DAY<360 || s.now%DAY>=1380)throw Error('仓库收发时间为 06:00–23:00')
+      p.errand.loaded=true
+      return '已从仓库领货，请送到'+C.sites[p.errand.site].address
+    }
+    const offer=counter(s,c.site)
+    if(!offer?.staff)throw Error('店员已下班')
+    if(c.type==='acceptJob'){
+      if(!site.place || offer.stock>2 || p.errand || p.lastDelivery===day(s.now))throw Error('暂无可接的补货委托')
+      p.errand={site:c.site,by:offer.staff.id,loaded:false}
+      return offer.staff.name+'请你去新港路 70 号取货'
+    }
+    if(c.type==='deliver'){
+      if(!p.errand?.loaded || p.errand.site!==c.site)throw Error('还没有取到这家店的货')
+      const store=s.stores[site.place]
+      store.received+=3;store.stock+=3
+      p.cash+=5;p.lastDelivery=day(s.now);p.errand=null
+      const line=offer.staff.name+'签收了 3 份'+offer.item+'，付给你 5 金币'
+      log(s,'delivery',[],line,{place:site.place,units:3,clerk:offer.staff.id})
+      return line
+    }
+    if(!offer.stock||p.cash<offer.price)throw Error('已售罄或零钱不足')
+    const {item,price,staff}=offer
+    if(site.goods){
+      const ledger=p.ledger[c.site]??={day:day(s.now),sold:0,sales:0}
+      if(ledger.day!==day(s.now)){ledger.day=day(s.now);ledger.sold=0}
+      ledger.sold++; ledger.sales+=price
+    } else {
+      const store=s.stores[site.place]
+      store.stock--;store.sold++;store.sales+=price;store.today+=price
+    }
+    p.cash-=price
+    p.items.push({item,time:s.now,site:c.site,clerk:staff.name,price})
+    const line=staff.name+'在'+site.title+'把'+item+'交给了你'
+    log(s,'sale',[],line,{place:site.place||site.id,paid:price,clerk:staff.id})
+    return line
+  }
   function apply(s,c) {
-    const a=s.actors[c.id], p=roster[c.id], t=s.now
+    if(c.type==='moveIn')return newcomer(s,c)
+    if(c.id==='player')return streetAction(s,c)
+    const a=s.actors[c.id], p=s.roster[c.id], t=s.now
     switch(c.type) {
       case 'suggest': return api.week.suggest(s,a,c.route)
       case 'coach': {
         const reason=lessonConflict(s,a.id)
         if (reason) throw Error(reason)
-        set(a,'coach','home',t+lessonMinutes,'和你一起'+p.lesson)
+        set(a,'coach',a.place,t+lessonMinutes,'和你一起'+p.lesson)
         return '开始练习'
       }
       case 'invite': {
         if (!safePlace.includes(c.place) || !slots.includes(c.minute)) throw Error('没有这个时间或地点')
         const at=upcoming(s,c.minute), place=c.place
-        const busy=ids.some(id=>id!==c.id && s.actors[id].date && Math.abs(s.actors[id].date.at-at)<55)
+        const busy=s.ids.some(id=>id!==c.id && s.actors[id].date && Math.abs(s.actors[id].date.at-at)<55)
         if (busy) throw Error('你在这个时间已经有约了')
         if (a.date && (a.mode==='wait'||a.travel?.task==='appointment')) throw Error('她已出发，请先结束这次约定')
         const rejection=availability(s,c.id,place,at)
@@ -139,7 +221,7 @@
         if (rejection) { message(a,t,rejection);return rejection }
         const wasBooked=!!a.date
         a.date={at,place,needsConfirmation:a.caution}
-        if (a.mode==='rest') a.next=Math.min(a.next,at-api.minutes(s,a.place,place))
+        if (a.mode==='rest') a.next=Math.min(a.next,at-api.minutes(s,a.place,place,a))
         const line=p.yes+'。'+when+'见。'+(a.caution?'你出门前记得先确认。':'')
         message(a,t,line)
         log(s,wasBooked?'reschedule':'book',[a.id],p.name+'和你'+(wasBooked?'改约':'约好')+'，'+when+'见')
@@ -186,8 +268,15 @@
   }
   // 只接受有限的玩家输入。跨端导入时由相同版本的规则重算，存档不能直接写余额或事件。
   function command(s,input) {
-    if (!input || !ids.includes(input.id) || typeof input.type!=='string') throw Error('角色或操作无效')
-    const c={time:s.now,id:input.id,type:input.type}
+    if (!input || typeof input.type!=='string') throw Error('角色或操作无效')
+    const town=['go','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
+    if(!town && !s.ids.includes(input.id)) throw Error('角色或操作无效')
+    const c={time:s.now,id:town?'player':input.id,type:input.type}
+    if(c.type==='moveIn'){
+      c.id='guest'+(s.ids.length-base.ids.length+1)
+      for(const field of ['name','model','tint','job','template','home','bio'])c[field]=input[field]
+      if(input.picture!==undefined)c.picture=input.picture
+    }else if(town)c.site=input.site
     if (privateTypes.includes(c.type)) {
       if (typeof input.text!=='string' || input.text.length>(c.type==='note'?200:1500)) throw Error('文字过长')
       c.text=input.text.trim()
@@ -212,27 +301,30 @@
   }
   function save(s,personal=false,wallTime=Date.now()) {
     const commands=personal?s.commands:s.commands.filter(c=>!privateTypes.includes(c.type))
-    return JSON.stringify({format:formats,version:2,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,commands})
+    return JSON.stringify({format:formats,version:3,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,commands})
   }
   function load(raw) {
     if (typeof raw!=='string' || raw.length>4000000) throw Error('存档太大')
     const data=JSON.parse(raw)
-    if (!data || data.format!==formats || ![1,2].includes(data.version) || !Number.isInteger(data.seed) ||
+    if (!data || data.format!==formats || ![1,2,3].includes(data.version) || !Number.isInteger(data.seed) ||
         !Number.isSafeInteger(data.now) ||
         !Array.isArray(data.commands) || data.commands.length>20000 ||
-        !Number.isSafeInteger(data.wallTime)||data.wallTime<0 || typeof data.personal!=='boolean') throw Error('仅支持海湾生活 v1 或 v2 存档')
+        !Number.isSafeInteger(data.wallTime)||data.wallTime<0 || typeof data.personal!=='boolean') throw Error('仅支持海湾生活 v1 至 v3 存档')
     // v1 的历史按当时规则完整重放。居民在导入后的下个清晨才开始安排项目和轮休。
     const start=data.version===1?day(data.now)+1:data.weekStart
     if(!Number.isSafeInteger(start)||start>day(data.now)+1) throw Error('缺少周计划的启用时间')
-    const s=api.create(data.seed,start)
+    const cityAt=data.version===3?data.cityAt:data.now+1
+    if(!Number.isSafeInteger(cityAt)||cityAt<0||cityAt>data.now+1)throw Error('街区启用时间无效')
+    const s=api.create(data.seed,start,cityAt)
     for (const c of data.commands) {
-      if (!c || (!data.personal && privateTypes.includes(c.type))) throw Error('存档内容与声明不符')
+      if (!c || (!data.personal && privateTypes.includes(c.type)) ||
+        (data.version<3 && ['moveIn','go','purchase','acceptJob','collect','deliver'].includes(c.type))) throw Error('存档内容与声明不符')
       advance(s,c.time)
       command(s,c)
     }
     advance(s,data.now)
     return {state:s,personal:data.personal,wallTime:data.wallTime,version:data.version}
   }
-  Object.assign(api,{context,reply,command,upcoming,availability,save,load,slots,safePlace,lessonConflict,lessonMinutes})
+  Object.assign(api,{context,reply,command,counter,upcoming,availability,save,load,slots,safePlace,lessonConflict,lessonMinutes})
   if (node) module.exports=api
 })(globalThis)

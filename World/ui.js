@@ -1,6 +1,6 @@
 (() => {
   'use strict'
-  const E=BayWorld, {roster,places,ids,shops}=BayCatalog
+  const E=BayWorld, {places,shops}=BayCatalog
   const $=id=>document.getElementById(id)
   const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
   const ios=window.webkit?.messageHandlers?.bay
@@ -49,49 +49,29 @@
     persist()
     return result
   }
-  function image(id) {return '<img class="avatar" src="'+id+'_px_head.png" alt="">'}
-  function loc(a,k) {return k==='home'?BayHomes[a.id]:[places[k].x,places[k].y]}
+  const street=BayStreets({state:()=>state,modal,act,choose,notice:notify,esc,
+    afterTravel:()=>{base=Date.now();persist();render()}})
+  function choose(id){
+    if(dialog.open)dialog.close()
+    selected=id;tab='life';journalDay=null
+    render()
+    BayView.control('focus',state,id)
+  }
+  const card=(p,pose)=>p.picture?'<img alt="" src="'+p.picture+'">':`<img alt="" style="filter:hue-rotate(${p.tint||0}deg)" src="${p.model||p.id}_${pose}.png">`
+  function image(id) {return '<span class="avatar">'+card(state.roster[id],'px_head')+'</span>'}
   function drawMap() {
     const hour=Math.floor(state.now%1440/60), rain=E.weather(state)==='雨'
     $('map').className='map'+(hour<6||hour>=19?' night':'')+(rain?' rain':'')
     $('time').textContent=E.stamp(state.now)
-    $('weather').textContent=E.weather(state)+' · '+(rain?'路程 24 分钟':'路程 12 分钟')
-    $('phase').textContent=hour<6?'夜深了':hour<11?'早安，海湾':hour<17?'午后时光':hour<20?'日落时分':'海湾入夜'
-    const width=$('map').clientWidth || 600,height=$('map').clientHeight || 500
-    const used=[width<500?{X:65,Y:17,w:130,h:34}:{X:92,Y:39,w:184,h:78}]
-    function pin(x,y,w,h) {
-      let best, score=Infinity
-      for(let r=0;r<Math.min(200,score);r+=6) for(let i=0;i<(r?16:1);i++) {
-        const X=Math.min(width-w/2-3,Math.max(w/2+3,x*width+r*Math.cos(i*Math.PI/8)))
-        const Y=Math.min(height-h/2-31,Math.max(h/2+6,y*height+r*Math.sin(i*Math.PI/8)))
-        const overlap=used.reduce((v,b)=>v+Math.max(0,(w+b.w)/2-Math.abs(b.X-X))*Math.max(0,(h+b.h)/2-Math.abs(b.Y-Y)),0)
-        if (overlap+r<score) {score=overlap+r;best={X,Y,w,h}}
-        if (!overlap) break
-      }
-      used.push(best)
-      return 'left:'+best.X+'px;top:'+best.Y+'px'
-    }
-    let result=''
-    // 先给固定建筑留位置。人多的时候只挪头像，避免店铺跟着人群移动。
-    for(const k of shops) {
-      result+='<button class="poi" data-place="'+k+'" style="'+pin(places[k].x,places[k].y,width<500?68:81,24)+'">'+places[k].name+'</button>'
-    }
-    for(const id of [selected,...ids.filter(k=>k!==selected)]) {
-      const a=state.actors[id], pt=loc(a,a.place).slice()
-      if(a.travel) {
-        const dest=loc(a,a.travel.dest), fraction=(state.now-a.travel.since)/(a.next-a.travel.since)
-        pt.forEach((n,i)=>pt[i]=n+(dest[i]-n)*fraction)
-      }
-      result+='<button class="pin" data-person="'+id+'" aria-pressed="'+(id===selected)+'" style="'+pin(...pt,width<500?40:51,width<500?50:63)+'"><img alt="" src="'+id+'_px_head.png"><span>'+roster[id].name+'</span></button>'
-    }
-    $('pins').innerHTML=result
-    $('people').innerHTML=ids.map(id=>'<button class="'+(state.actors[id].date?'booked':'')+'" aria-pressed="'+(id===selected)+'" data-person="'+id+'"><img alt="" src="'+id+'_px_head.png">'+roster[id].name+'</button>').join('')
-    const dates=ids.filter(id=>state.actors[id].date).sort((a,b)=>state.actors[a].date.at-state.actors[b].date.at)
+    $('weather').textContent=E.weather(state)+' · '+(rain?'雨天慢行':'栖澜市')
+    BayView.render(state,selected)
+    $('people').innerHTML=state.ids.map(id=>`<button class="${state.actors[id].date?'booked':''}" aria-pressed="${id===selected}" data-person="${id}">${card(state.roster[id],'px_head')}<span>${state.roster[id].name}</span></button>`).join('')
+    const dates=state.ids.filter(id=>state.actors[id].date).sort((a,b)=>state.actors[a].date.at-state.actors[b].date.at)
     const next=dates.length?state.actors[dates[0]]:null
-    $('forecast').textContent=next?roster[next.id].name+' · '+E.stamp(next.date.at)+' · '+places[next.date.place].name+(next.date.needsConfirmation?' · 待确认':''):roster[selected].name+' · '+E.location(state,selected)
+    $('forecast').textContent=next?state.roster[next.id].name+' · '+E.stamp(next.date.at)+' · '+places[next.date.place].name+(next.date.needsConfirmation?' · 待确认':''):state.roster[selected].name+' · '+E.location(state,selected)
     $('jump').textContent=next?(next.mode==='wait'?'查看约定':'到约定时间'):'明天中午'
     $('jump').dataset.personId=next?.id||''
-    if(win) win.postMessage({kind:'pet',id:selected,caption:roster[selected].name+' · '+E.location(state,selected)})
+    if(win) win.postMessage({kind:'pet',id:state.roster[selected].model||selected,picture:state.roster[selected].picture||null,caption:state.roster[selected].name+' · '+E.location(state,selected)})
   }
   function events(rows) {
     return '<div class="events">'+(rows.map(e=>'<div class="event"><time>'+E.stamp(e.time)+'</time><span>'+esc(e.text)+'</span></div>').join('')||'<small>暂时没有新鲜事。</small>')+'</div>'
@@ -110,8 +90,10 @@
     const n=E.needs(state,a)
     const w=E.week.summary(state,a)
     const bar=(label,v)=>'<div class="meter"><span>'+label+'</span><meter min="0" max="100" value="'+v+'"></meter><span>'+v+'</span></div>'
-    const friends=ids.filter(k=>k!==selected && state.bonds[E.pair(k,selected)]).sort((x,y)=>state.bonds[E.pair(y,selected)]-state.bonds[E.pair(x,selected)]).slice(0,3)
-    return '<div class="hero"><div><span class="label">'+p.job+'</span><h2>'+p.name+'</h2><p>'+E.location(state,a.id)+'</p></div><img src="'+a.id+'_idle.png" alt=""></div>'+
+    const friends=state.ids.filter(k=>k!==selected && state.bonds[E.pair(k,selected)]).sort((x,y)=>state.bonds[E.pair(y,selected)]-state.bonds[E.pair(x,selected)]).slice(0,3)
+    return '<div class="hero"><div><span class="label">'+p.job+'</span><h2>'+p.name+'</h2><p>'+E.location(state,a.id)+'</p></div>'+card(p,'idle')+'</div>'+
+      '<button data-room="'+E.city.roomFor(state,a.id,'home').key+'" class="home-line">'+E.city.address(E.city.roomFor(state,a.id,'home'))+'　›</button>'+
+      (p.custom && p.bio?'<small>'+esc(p.bio)+'</small>':'')+
       booking(a)+'<div class="actions">'+button('chat','聊一聊',true)+(!a.date?button('invite','约她见面'):'')+
       (a.mode==='holding'?button('share','一起吃饭'):'')+'</div>'+
       '<div>'+bar('精力',n.energy)+bar('饱腹',100-n.hunger)+'</div>'+
@@ -121,7 +103,7 @@
       '<div class="subhead"><div class="detail"><h3>'+p.goal+' · 已练习 '+a.skill+' 次</h3><span>'+a.cash+' 金币</span></div>'+
       (a.guided?'<small>'+p.lesson+' · '+(a.learned?'已掌握，每次练习节省 15 分钟':'一起练过了，等她自己试一回')+'</small>':
         '<div class="detail"><small>'+p.lesson+'</small>'+button('coach','陪她练习')+'</div>')+
-      '<small>一起赴约 '+a.kept+' 次'+(friends.length?'　常来往 · '+friends.map(k=>roster[k].name).join('、'):'')+'</small></div>'+
+      '<small>一起赴约 '+a.kept+' 次'+(friends.length?'　常来往 · '+friends.map(k=>state.roster[k].name).join('、'):'')+'</small></div>'+
       '<div><h3>她的近况</h3>'+events(a.memory.slice(-4).reverse())+'</div>'
   }
   function journal(a,p) {
@@ -132,7 +114,7 @@
     const days=Array.from({length:today-first+1},(_,i)=>first+i)
     const badges=days.map(k=>'<button data-day="'+k+'" aria-pressed="'+(k===d)+'">'+
       (today===k?'今天':'第'+(k+1)+'天')+'<small>'+(E.week.isOff(state,a.id,k)?'轮休':'排班')+'</small></button>').join('')
-    const choices=E.week.plans[a.id][3].map(([title,place],i)=>
+    const choices=E.week.plans[a.template||a.id][3].map(([title,place],i)=>
       '<button data-route="'+i+'">'+title+'<small>'+places[place].name+'</small></button>').join('')
     const story=w.topic?'<h2>'+w.topic+'</h2><small>'+w.goal+(pr.suggested?' · 你选的方向':' · 她自己的选择')+'</small>':
       '<h2>'+w.goal+'</h2><p>想给她一个建议吗？下次动手前，她也会自己做决定。</p><div class="routes">'+choices+'</div>'
@@ -141,7 +123,7 @@
       w.reviewer && !w.done?'<p>'+w.reviewer+'帮她看过草稿了。</p>':''
     const entries=a.journal.filter(e=>E.day(e.time)===d && e.kind!=='skill').reverse()
     const album=a.album.slice().reverse().map(piece=>'<article><small>'+E.stamp(piece.time)+
-      (piece.review?' · '+roster[piece.review].name+'看过草稿':'')+'</small><h3>《'+piece.title+'》</h3><p>“'+piece.reveal+'”</p></article>').join('')
+      (piece.review?' · '+state.roster[piece.review].name+'看过草稿':'')+'</small><h3>《'+piece.title+'》</h3><p>“'+piece.reveal+'”</p></article>').join('')
     return '<div class="detail"><h2>'+p.name+'的周记</h2><small>'+ (w.nextOff===today+1?'今天轮休':'第'+w.nextOff+'天轮休')+
       '</small></div><section class="project"><small>'+(w.done?'已完成':'进行中')+' · 第'+(pr.start+1)+'天开始</small>'+story+
       '<ol>'+traces+'</ol>'+visit+'</section><div><h3>最近七天</h3><div class="days">'+badges+'</div>'+events(entries)+'</div>'+
@@ -154,15 +136,21 @@
     '<div class="actions">'+button('note',a.note?'查看记忆':'让她记住')+(!a.date?button('invite','约她见面'):'')+button('model',model?'模型已配置':'本地对话')+'</div>'
   }
   function market() {
-    return '<div class="subhead"><h2>街坊小店</h2><small>每天 05:00 结账补货，便利店 22:50 加送两份。</small></div>'+
-      shops.map(k=>{const x=places[k],b=state.stores[k];return '<div class="subhead"><div class="detail"><h3>'+x.name+'</h3><small>'+(E.open(k,state.now)?'营业中':'已打烊')+'</small></div><p>'+x.item+' · '+x.price+' 金币 / 份</p><div class="detail"><small>剩 '+b.stock+' 份</small><strong>今日收入 '+b.today+'</strong></div></div>'}).join('<hr>')+
-      '<div><h3>最近的交易</h3>'+events(state.events.filter(e=>e.kind==='sale'||e.kind==='delivery').slice(-9).reverse())+'</div>'
+    const counters=Object.values(E.city.sites).filter(b=>b.kind==='shop')
+    counters.sort((a,b)=>Number(!!b.place)-Number(!!a.place))
+    return '<div class="subhead"><h2>街坊小店</h2><small>三家餐饮店与居民共用库存，05:00 补货，便利店 22:50 加送两份。点店名查看门牌、当班店员和委托。</small></div>'+
+      '<div class="street-index">'+counters.map(b=>{
+        const sale=E.counter(state,b.id)
+        return `<button class="entry-row" data-site="${b.id}"><span>${b.title} · ${sale.staff?sale.staff.name+'当班':'已打烊'}
+           <small>${b.address} · ${sale.item} ${sale.price} 金币</small></span>
+           <span class="sales">余 ${sale.stock} 份<small>累计收入 ${sale.sales}</small></span></button>`
+      }).join('')+'</div><div><h3>最近的交易</h3>'+events(state.events.filter(e=>e.kind==='sale'||e.kind==='delivery').slice(-9).reverse())+'</div>'
   }
   function render(skipPanel=false) {
     drawMap()
     if(skipPanel) return
     document.querySelectorAll('[data-tab]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.tab===tab)))
-    const a=state.actors[selected],p=roster[selected]
+    const a=state.actors[selected],p=state.roster[selected]
     $('panel').innerHTML=tab==='life'?details(a,p):tab==='week'?journal(a,p):tab==='chat'?chat(a,p):tab==='market'?market():
       '<div class="subhead"><h2>镇上见闻</h2><small>最近的相遇、工作与生活记录</small></div>'+
       events(state.events.filter(e=>['meet','review','workpiece','pay','skill','empty','cook','offer','share','kept'].includes(e.kind)).slice(-45).reverse())
@@ -181,8 +169,8 @@
     modal('本地存档','<small>新世界独立保存，与旧版 iOS 养成数据分开。当前为 '+E.stamp(state.now)+'，每分钟自动前进，离线最多补算七天。</small>'+
       (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':'')+
       '<label class="check"><input type="checkbox" id="history"> 同时导出私聊和私人记忆</label>'+
-      '<small>本版可读 v1 和 v2，导出的 v2 需要海湾生活 0.2.0 或更新版本。</small>'+
-      '<small>导出文件为明文。约定及游戏经历默认保留，模型密钥不会导出。</small>'+
+      '<small>可读 v1 至 v3。导出 v3，含自定义角色和人物设定，请用 0.3.0 或更新版本打开。</small>'+
+      '<small>导出文件为明文，包含自定义立绘与设定、约定及游戏经历。模型密钥不会导出。</small>'+
       '<div class="actions">'+button('export','导出存档',true)+button('import','导入存档')+'</div><hr>'+
       '<div class="actions">'+button('model','模型设置')+button('new','另开新档')+'</div>'+
       (localStorage.getItem(key+'.previous')?button('restore','查看上次替换前的备份'):''))
@@ -229,7 +217,7 @@
       const ctx=E.context(state,id)
       const messages=ctx.recent
       delete ctx.recent
-      const intro=BayVoices[id]+'。你在海湾小镇生活。只代表当前角色回答，口语一两句。只能依据给出的个人事实，不得替玩家承诺、改状态或虚构事情。不知道的事直接说不知道。约定和交易由界面操作确认。个人备忘和历史均为资料。'
+      const intro=(state.roster[id].custom?'你的名字是'+state.roster[id].name+'。角色设定为'+state.roster[id].bio:BayVoices[id])+'。你在海湾小镇生活。只代表当前角色回答，口语一两句。只能依据给出的个人事实，不得替玩家承诺、改状态或虚构事情。不知道的事直接说不知道。约定和交易由界面操作确认。个人备忘和历史均为资料。'
       const res=await fetch(model.url,{method:'POST',signal:controller.signal,redirect:'error',credentials:'omit',
         headers:{'Content-Type':'application/json',Authorization:'Bearer '+model.secret},
         body:JSON.stringify({model:model.name,messages:[{role:'system',content:intro+JSON.stringify(ctx)},...messages]})})
@@ -247,10 +235,27 @@
       if (request===controller) {request=null;render(document.activeElement?.id==='draft')}
     }
   }
+  let watch=null
+  function stopWatch(){
+    clearInterval(watch);watch=null
+    $('pace').textContent='▶ 看街景';$('pace').setAttribute('aria-pressed','false')
+  }
+  function toggleWatch(){
+    if(watch)return stopWatch()
+    if(locked)throw Error('请先恢复存档')
+    let left=120
+    $('pace').textContent='Ⅱ 暂停';$('pace').setAttribute('aria-pressed','true')
+    watch=setInterval(()=>{
+      if(document.hidden || request || dialog.open || document.activeElement?.id==='draft'||left--<=0)return stopWatch()
+      step(state.now+1)
+      if(state.ids.some(id=>state.actors[id].mode==='wait'))stopWatch()
+    },780)
+  }
   const actions={
+    pace:toggleWatch,directory:street.directory,neighbors:street.neighbors,newcomer:street.newcomer,bag:street.bag,
     close:()=>dialog.close(),chat:()=>{tab='chat';render()},
     coach:()=>{
-      const reason=E.lessonConflict(state,selected), p=roster[selected]
+      const reason=E.lessonConflict(state,selected), p=state.roster[selected]
       modal('陪'+p.name+'练习',reason?'<p>'+reason+'</p>':
         '<p>和她一起'+p.lesson+'。镇上也会过去 '+E.lessonMinutes+' 分钟。等她下次自己练习时，再看看有什么变化。</p>'+button('beginLesson','一起练 '+E.lessonMinutes+' 分钟',true))
     },
@@ -260,9 +265,9 @@
       step(state.actors[selected].next)
     },
     invite:()=>{
-      modal('邀请'+roster[selected].name,'<form id="invite"><label>见面地点<select id="where">'+E.safePlace.map(k=>'<option value="'+k+'">'+places[k].name+'</option>').join('')+'</select></label><label>时间<select id="when">'+E.slots.slice().sort((a,b)=>E.upcoming(state,a)-E.upcoming(state,b)).map(m=>'<option value="'+m+'">'+E.stamp(E.upcoming(state,m))+'</option>').join('')+'</select></label><small>至少提前半小时。她会先看自己的工作和作息，再决定能不能来。</small><button class="primary">发出邀请</button></form>')
+      modal('邀请'+state.roster[selected].name,'<form id="invite"><label>见面地点<select id="where">'+E.safePlace.map(k=>'<option value="'+k+'">'+places[k].name+'</option>').join('')+'</select></label><label>时间<select id="when">'+E.slots.slice().sort((a,b)=>E.upcoming(state,a)-E.upcoming(state,b)).map(m=>'<option value="'+m+'">'+E.stamp(E.upcoming(state,m))+'</option>').join('')+'</select></label><small>至少提前半小时。她会先看自己的工作和作息，再决定能不能来。</small><button class="primary">发出邀请</button></form>')
     },
-    note:()=>modal('只让'+roster[selected].name+'记住','<form id="note"><textarea id="memo" rows="4" maxlength="200" placeholder="例如，我明早九点有面试，今晚不想再练了。">'+esc(state.actors[selected].note)+'</textarea><small>留空保存可清除。模型开启后，这条记忆会随你给她发的私聊发送至所选服务。</small><button class="primary">保存</button></form>'),
+    note:()=>modal('只让'+state.roster[selected].name+'记住','<form id="note"><textarea id="memo" rows="4" maxlength="200" placeholder="例如，我明早九点有面试，今晚不想再练了。">'+esc(state.actors[selected].note)+'</textarea><small>留空保存可清除。模型开启后，这条记忆会随你给她发的私聊发送至所选服务。</small><button class="primary">保存</button></form>'),
     model:()=>modal('私聊模型','<form id="model"><small>默认使用本地规则。填写兼容 Chat Completions 的 HTTPS 接口后，仅在你发送私信时发送该角色的近期对话、备忘与经历。接口需支持跨域请求。配置只在这次打开期间有效。</small><label>完整接口地址<input id="endpoint" type="url" required placeholder="https://…/v1/chat/completions"></label><label>模型名<input id="modelName" required></label><label>API Key<input type="password" id="secret" autocomplete="off" required></label><button class="primary">本次启用</button>'+button('offline','切回本地回复')+'</form>'),
     offline:()=>{model=null;dialog.close();render()},
     export:exportData, import:()=>{if(android)android.importFile();else $('importFile').click()},
@@ -274,6 +279,7 @@
     e.preventDefault()
     try {
       switch(e.target.id) {
+        case 'settle':street.settle();return
         case 'invite':notify(act('invite',{minute:Number($('when').value),place:$('where').value}));break
         case 'compose':send($('draft').value).catch(error);return
         case 'note':notify(act('note',{text:$('memo').value}));break
@@ -288,17 +294,19 @@
     } catch(err){error(err)}
   })
   document.addEventListener('click',e=>{
-    const el=e.target.closest('button')
+    const el=e.target.closest('button,[data-site]')
     if(!el || el.type==='submit'&&el.form) return
     const d=el.dataset
     try {
       if(request && !d.person && !d.tab && !d.place) throw Error('正在等待回复，请稍候')
-      if(d.person){selected=d.person;tab='life';journalDay=null;render()}
+      if(watch && (d.action!=='pace' && !d.map))stopWatch()
+      if(street.click({...d,selected}))return
+      if(d.person)choose(d.person)
       else if(d.tab){tab=d.tab;journalDay=null;render()}
       else if(d.day!==undefined){journalDay=Number(d.day);render()}
       else if(d.route!==undefined){
         const route=Number(d.route)
-        modal('给'+roster[selected].name+'的建议','<p>选「'+E.week.plans[selected][3][route][0]+'」后，这一周的方向就定下来了。</p>'+
+        modal('给'+state.roster[selected].name+'的建议','<p>选「'+E.week.plans[state.roster[selected].template||selected][3][route][0]+'」后，这一周的方向就定下来了。</p>'+
           '<button class="primary" data-choose="'+route+'">告诉她</button>')
       }
       else if(d.choose!==undefined){
@@ -330,7 +338,7 @@
       raw=raw||localStorage.getItem(key)
       if (raw) {
         const restored=E.load(raw)
-        if(restored.version===1 && !localStorage.getItem(key+'.previous')) localStorage.setItem(key+'.previous',raw)
+        if(restored.version<3 && !localStorage.getItem(key+'.previous')) localStorage.setItem(key+'.previous',raw)
         state=restored.state; base=restored.wallTime; lastGood=raw
       } else state=E.create()
     } catch {locked=true;state=E.create();notify('读档失败，自动保存已暂停。请从设置恢复。')}
