@@ -1,4 +1,4 @@
-// 时间以存档内当天的分钟数表示。地点坐标与 TownMapBay 使用同一归一化坐标系。
+// 时间以存档内当天的分钟数表示。地点使用归一化坐标，街区和门牌由 city.js 维护。
 (function (root) {
   'use strict'
   const places = {

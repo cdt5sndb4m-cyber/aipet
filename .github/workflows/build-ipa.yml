@@ -1,10 +1,15 @@
-name: Build unsigned IPA
+name: Build BayTown IPA
 
-# 没有 Mac 也能出包：GitHub 给你一台 macOS 机器编译，产出未签名 IPA，
-# 再用 Windows 上的 Sideloadly 用自己的 Apple ID 签名装进手机。
 on:
   push:
     branches: [main]
+    paths:
+      - 'World/**'
+      - 'clients/ios/**'
+      - 'project.yml'
+      - 'tools/pack_world.py'
+      - 'tools/check_assets.py'
+      - '.github/workflows/build-ipa.yml'
   workflow_dispatch:
 
 permissions:
@@ -13,135 +18,40 @@ permissions:
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 40
-
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-
-      - name: 自检资源与配置
-        run: python3 tools/check_assets.py
-
-      - name: 安装 XcodeGen
-        run: brew install xcodegen
-
-      - name: 生成 Xcode 工程
-        run: xcodegen generate
-
-      - name: 编译（不签名）
+      - run: python3 tools/check_assets.py
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: 编译海湾生活并核对离线资源
         run: |
-          set -o pipefail
-          xcodebuild \
-            -project AIPet.xcodeproj \
-            -scheme AIPet \
-            -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath build \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            build 2>&1 | tee build.log
-
-      - name: 收集编译日志
-        if: always()
-        run: |
-          grep -n "error:" build.log | head -60 || true
-          grep -n "error:" build.log | head -10 | while IFS= read -r line; do
-            echo "::error::$line"
-          done || true
-
-      - name: 打包成 IPA
-        run: |
-          APP="build/Build/Products/Release-iphoneos/AIPet.app"
-          test -d "$APP" || { echo "没找到 $APP"; ls build/Build/Products || true; exit 1; }
-          test -d "$APP/PlugIns/AIPetWidgets.appex" || echo "警告：组件没有嵌进去"
+          set -eu
+          xcodebuild -project BayTown.xcodeproj -scheme BayTown -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build/ios \
+            CODE_SIGNING_ALLOWED=NO build
+          app="build/ios/Build/Products/Release-iphoneos/BayTown.app"
+          python3 tools/pack_world.py build/world
+          diff -r build/world "$app/BayWorld"
+          test -x "$app/BayTown"
           mkdir -p Payload
-          cp -R "$APP" Payload/
-          zip -qry AIPet-unsigned.ipa Payload
-          ls -lh AIPet-unsigned.ipa
+          cp -R "$app" Payload/
+          zip -qry BayTown-unsigned.ipa Payload
+          unzip -tq BayTown-unsigned.ipa
 
       - uses: actions/upload-artifact@v4
         with:
-          name: AIPet-unsigned-ipa
-          path: AIPet-unsigned.ipa
+          name: BayTown-unsigned-ipa
+          path: BayTown-unsigned.ipa
           retention-days: 30
 
-      - name: 发布到 Release（免登录下载）
-        if: success()
+      - name: 发布海湾生活 iOS 测试包
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: AIPet 未签名 IPA #${{ github.run_number }}
+          tag_name: baytown-ios-${{ github.run_number }}
+          name: "海湾生活 · iOS #${{ github.run_number }}"
           body: |
-            自动构建的未签名安装包。用 Sideloadly / AltStore 以自己的 Apple ID 重签后安装。
-          files: AIPet-unsigned.ipa
-
-  # 没有手机在手上时的“云真机”：在 macOS 模拟器里把 App 跑起来，
-  # 截图 + 录一小段视频，跟着每次构建一起上传，直接在手机上看效果。
-  preview:
-    runs-on: macos-15
-    timeout-minutes: 40
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: 安装 XcodeGen
-        run: brew install xcodegen
-
-      - name: 生成 Xcode 工程
-        run: xcodegen generate
-
-      - name: 编译模拟器版本
-        run: |
-          set -o pipefail
-          xcodebuild \
-            -project AIPet.xcodeproj \
-            -scheme AIPet \
-            -configuration Debug \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath simbuild \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            build 2>&1 | tee sim-build.log
-
-      - name: 启动模拟器、截图、录屏
-        run: |
-          set -e
-          sudo systemsetup -settimezone Asia/Shanghai || true
-          DEVICE=$(xcrun simctl list devices available | grep -m1 -E "iPhone 1[6-9]" | grep -oE "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}")
-          echo "使用模拟器：$DEVICE"
-          xcrun simctl boot "$DEVICE" || true
-          xcrun simctl bootstatus "$DEVICE" -b
-          APP="simbuild/Build/Products/Debug-iphonesimulator/AIPet.app"
-          test -d "$APP" || { echo "没找到 $APP"; find simbuild/Build/Products -maxdepth 2 -name "*.app"; exit 1; }
-          xcrun simctl install "$DEVICE" "$APP"
-          xcrun simctl privacy "$DEVICE" grant all com.example.aipet || true
-          mkdir -p preview
-          xcrun simctl launch "$DEVICE" com.example.aipet -AIPetPreviewTown || true
-          sleep 8
-          xcrun simctl io "$DEVICE" screenshot preview/01-白天-小镇地图.png
-          xcrun simctl io "$DEVICE" recordVideo --codec=h264 preview/白天-预览.mp4 &
-          REC=$!
-          sleep 8
-          kill -INT $REC || true
-          sleep 2
-          # 把时钟拨到 23:50，再看一眼深夜的小镇
-          SIMCTL_CHILD_AIPET_FAKE_NOW="2026-12-05T23:50:00+08:00" \
-            xcrun simctl launch --terminate-running-process "$DEVICE" com.example.aipet -AIPetPreviewTown || true
-          sleep 15
-          xcrun simctl io "$DEVICE" screenshot preview/02-深夜-小镇地图.png
-          sleep 8
-          xcrun simctl io "$DEVICE" screenshot preview/03-深夜-稍后.png
-          xcrun simctl spawn "$DEVICE" log show --last 2m --style compact \
-            --predicate 'process == "AIPet" AND messageType == error' > preview/AIPet-日志.txt 2>&1 || true
-          cp ~/Library/Logs/DiagnosticReports/*.ips preview/ 2>/dev/null || true
-          ls -la preview
-
-      - name: 上传预览
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: AIPet-preview
-          path: preview
-          retention-days: 14
+            适用于 iOS 17 及以上的未签名测试包。安装前需要自行签名。
+            启动后直接进入海湾生活。升级前请在「存档与设置」导出海湾生活存档。
+          files: BayTown-unsigned.ipa

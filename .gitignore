@@ -2,6 +2,7 @@
 build/
 DerivedData/
 *.xcuserstate
+/BayTown.xcodeproj/
 clients/windows/bin/
 clients/windows/obj/
 clients/android/.gradle/

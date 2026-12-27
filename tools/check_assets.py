@@ -1,69 +1,56 @@
-#!/usr/bin/env python3
-"""上传前自检：资源、plist、角色齐全度。CI 里也会跑一遍，挡住低级错误。"""
+"""Check the shared offline bundle and the iOS launch assets without Xcode."""
 import json
-import os
 import plistlib
-import sys
+import re
+import struct
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ASSETS = os.path.join(ROOT, "Assets.xcassets")
-IDS = ["shen", "grok", "qwen", "gemini", "claude", "gpt", "kimi", "glm", "doubao"]
-POSES = ["idle", "wave", "sleepy", "sleep", "eat", "angry", "dizzy"]
-# 灵动岛 / 房间像素模式用的表情小图（generate 自 tools/make_pixel_poses.py）
-PIXEL_POSES = ["wave", "sleepy", "sleep", "eat", "angry", "dizzy"]
-problems = []
+from pack_world import ROOT, resources
 
-# 1. 每个 imageset 的 Contents.json 和图片都在
-imagesets = [d for d in os.listdir(ASSETS) if d.endswith(".imageset")]
-for name in imagesets:
-    folder = os.path.join(ASSETS, name)
-    manifest = os.path.join(folder, "Contents.json")
-    if not os.path.exists(manifest):
-        problems.append(f"{name}: 缺 Contents.json")
-        continue
-    try:
-        data = json.load(open(manifest, encoding="utf-8"))
-    except Exception as exc:
-        problems.append(f"{name}: Contents.json 解析失败 {exc}")
-        continue
-    for entry in data.get("images", []):
-        fn = entry.get("filename")
-        if fn and not os.path.exists(os.path.join(folder, fn)):
-            problems.append(f"{name}: 缺图片 {fn}")
 
-# 2. 九个角色的立绘 / 像素图都在
-for cid in IDS:
-    for pose in POSES + ["px", "px_head"]:
-        path = os.path.join(ASSETS, f"{cid}_{pose}.imageset", f"{cid}_{pose}.png")
-        if not os.path.exists(path):
-            problems.append(f"角色 {cid} 缺 {pose}")
-    for pose in PIXEL_POSES:
-        name = f"{cid}_px_{pose}"
-        path = os.path.join(ASSETS, f"{name}.imageset", f"{name}.png")
-        if not os.path.exists(path):
-            problems.append(f"角色 {cid} 缺像素表情 {pose}（先跑 tools/make_pixel_poses.py）")
+def png_size(path):
+    with path.open("rb") as image:
+        header = image.read(24)
+    if not header.startswith(b"\x89PNG\r\n\x1a\n") or header[12:16] != b"IHDR":
+        raise ValueError(f"Invalid PNG: {path}")
+    return struct.unpack(">II", header[16:24])
 
-# 3. 音效资源齐全（quiet.wav 是灵动岛后台保活用的静音）
-for sound in ["pop.wav", "eat.wav", "whoosh.wav", "quiet.wav"]:
-    path = os.path.join(ROOT, "Sounds", sound)
-    if not os.path.exists(path):
-        problems.append(f"缺音效 Sounds/{sound}")
 
-# 4. manifest 关键 key
-for plist in ["AIPet/Info.plist", "AIPetWidgets/Info.plist"]:
-    path = os.path.join(ROOT, plist)
-    if not os.path.exists(path):
-        problems.append(f"缺 {plist}")
-        continue
-    data = plistlib.load(open(path, "rb"))
-    if plist.startswith("AIPet/"):
-        for key in ["NSSupportsLiveActivities", "UIBackgroundModes", "CFBundleURLTypes",
-                    "NSLocationWhenInUseUsageDescription", "NSRemindersFullAccessUsageDescription"]:
-            if key not in data:
-                problems.append(f"Info.plist 缺 {key}")
+def check():
+    files = resources()
+    names = set()
+    for path in files:
+        if not path.is_file() or not path.stat().st_size:
+            raise ValueError(f"Missing or empty resource: {path}")
+        if path.name in names:
+            raise ValueError(f"Duplicate resource: {path.name}")
+        names.add(path.name)
+        if path.suffix == ".png":
+            png_size(path)
 
-print(f"imageset 共 {len(imagesets)} 个，角色 {len(IDS)} 位")
-if problems:
-    print("\n".join("✗ " + p for p in problems))
-    sys.exit(1)
-print("自检通过")
+    # Android's WebView serves files from a flat virtual origin.
+    activity = (ROOT / "clients/android/MainActivity.java").read_text(encoding="utf-8")
+    pattern = re.search(r'file\.matches\(("[^"]+")\)', activity)
+    if not pattern:
+        raise ValueError("Cannot locate Android asset allowlist")
+    allowed = re.compile(json.loads(pattern[1]))
+    blocked = sorted(name for name in names if not allowed.fullmatch(name))
+    if blocked:
+        raise ValueError(f"Blocked by Android WebView: {blocked}")
+
+    ios = ROOT / "clients/ios"
+    plist = plistlib.loads((ios / "Info.plist").read_bytes())
+    if plist["CFBundleDisplayName"] != "海湾生活":
+        raise ValueError("Unexpected iOS app name")
+    icons = ios / "Assets.xcassets/AppIcon.appiconset"
+    manifest = json.loads((icons / "Contents.json").read_bytes())
+    if not manifest.get("images"):
+        raise ValueError("Missing iOS app icon")
+    for icon in manifest["images"]:
+        path = icons / icon["filename"]
+        if png_size(path) != (1024, 1024):
+            raise ValueError(f"Unexpected icon dimensions: {path}")
+    print(f"BayTown: {len(files)} shared resources and iOS assets OK")
+
+
+if __name__ == "__main__":
+    check()
