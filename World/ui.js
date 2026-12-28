@@ -69,15 +69,20 @@
     render()
     BayView.control('focus',state,id)
   }
-  const card=(p,pose)=>{
+  function card(p,pose){
     if(p.picture)return '<img alt="" src="'+p.picture+'">'
-    const person=BayFitting.person(state,p.id)
-    if(person&&(pose==='idle'||pose==='px_head'))return BayFaces.draw(person,pose==='px_head')
-    const model=p.model||p.id,full=BayIdentity.native(model)
-    if(pose==='px_head'&&(full||BayCatalog.star(p)))return BayFaces.draw(BayIdentity.local(p),true)
-    return `<img alt="" style="filter:hue-rotate(${p.tint||0}deg)" src="${model}_${full?'idle':pose}.png">`
+    const model=p.model||p.id
+    if(!p.custom)return BayFolk.illustration(model,pose==='px_head')
+    const visitor=BayFitting.person(state,p.id)||BayIdentity.local(p)
+    if(visitor)return BayFaces.draw(visitor,pose==='px_head')
+    return '<img alt="" style="filter:hue-rotate('+(p.tint||0)+'deg)" src="'+model+'_idle.png">'
   }
-  function image(id) {return '<span class="avatar">'+card(state.roster[id],'px_head')+'</span>'}
+  function cover(a,p,chat=false){
+    const hero=BayCatalog.star(p)
+    return '<div class="hero storyCover'+(chat?' chatting':'')+'"><div><span class="label">'+(hero?hero.label+' · '+hero.motif:p.job)+'</span><h2>'+p.name+'</h2>'+
+      (hero&&!chat?'<small>'+p.job+'</small>':'')+'<p>'+esc(E.location(state,a.id))+'</p></div>'+
+      '<button type="button" class="heroArt" data-zoom-art aria-label="放大查看'+p.name+'的立绘">'+card(p,'idle')+'</button></div>'
+  }
   function drawMap() {
     const hour=Math.floor(state.now%1440/60), rain=E.weather(state)==='雨'
     $('map').className='map'+(hour<6||hour>=19?' night':'')+(rain?' rain':'')
@@ -131,8 +136,7 @@
     const w=E.week.summary(state,a)
     const bar=(label,v)=>'<div class="meter"><span>'+label+'</span><meter min="0" max="100" value="'+v+'"></meter><span>'+v+'</span></div>'
     const friends=state.ids.filter(k=>P.known(state,k)&&k!==selected && state.bonds[E.pair(k,selected)]).sort((x,y)=>state.bonds[E.pair(y,selected)]-state.bonds[E.pair(x,selected)]).slice(0,3)
-    const hero=BayCatalog.star(p)
-    return '<div class="hero"><div><span class="label">'+(hero?hero.label+' · '+hero.motif:p.job)+'</span><h2>'+p.name+'</h2>'+(hero?'<small>'+p.job+'</small>':'')+'<p>'+E.location(state,a.id)+'</p></div><button type="button" class="heroArt" data-zoom-art aria-label="查看居民全身立绘">'+card(p,'idle')+'</button></div>'+
+    return cover(a,p)+
       BayFitting.summary(state,a.id)+
       '<button data-room="'+E.city.roomFor(state,a.id,'home').key+'" class="home-line">'+E.city.address(E.city.roomFor(state,a.id,'home'))+'　›</button>'+
       (p.bio?'<small>'+esc(p.bio)+'</small>':'')+
@@ -176,7 +180,7 @@
     const suggestion=a.messages.at(-1)?.proposal
     const model=models.get(selected)
     const hero=BayCatalog.star(p)
-    return '<div class="flex">'+image(a.id)+'<div><h3>'+p.name+(hero?' · '+hero.label:'')+'</h3><small>'+esc(E.location(state,a.id))+'</small></div></div>'+
+    return cover(a,p,true)+
     (hero?'<small>'+(model?'已启用自选接口':'本地对话 · 未连接模型服务')+'</small>':'')+booking(a)+'<div class="chat" id="messages">'+(a.messages.map(m=>'<div class="bubble '+m.role+'">'+esc(m.text)+'<small>'+E.stamp(m.time)+'</small></div>').join('')||'<small>可以问问她在哪、最近做了什么，或约个时间见面。</small>')+'</div>'+
     (suggestion&&!a.date&&E.upcoming(state,suggestion.minute)===suggestion.at?button('proposal','查看建议 · '+E.stamp(suggestion.at)+' '+places[suggestion.place].name):'')+
     '<form id="compose"><div class="flex"><input id="draft" autocomplete="off" maxlength="600" aria-label="私信" placeholder="'+(a.mode==='sleep'?'她睡了，给她留言…':'给'+p.name+'发消息…')+'"><button class="primary" '+(request?'disabled':'')+'>'+(request?'回复中':'发送')+'</button></div></form>'+
@@ -360,6 +364,7 @@
       if(!state.player.look&&el.closest('main')&&el.id!=='settings'&&!d.map&&d.action!=='gather'){
         actions.rename();return
       }
+      if(d.actorFit)return BayFitting.mirror(state,d.actorFit)
       if(street.click({...d,selected}))return
       if(d.person)choose(d.person)
       else if(d.tab){tab=d.tab;journalDay=null;$('journal').scrollTop=0;render()}

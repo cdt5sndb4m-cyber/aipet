@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="../build/world/">
+<title>海湾生活 · 角色试衣间</title>
+<link rel="stylesheet" href="motion.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#1c4148;background:linear-gradient(137deg,#f9ecd9,#f7f5e9 43%,#c5e0dc);min-height:100vh;font:16px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1050px;margin:auto;padding:clamp(12px,3vw,34px)}
+header,nav,footer{display:flex;gap:15px;align-items:center;justify-content:space-between}
+h1{font:700 26px/1.4 "Microsoft YaHei",sans-serif;letter-spacing:.12em;margin:0}
+h1 span{font-weight:400;font-size:18px;letter-spacing:.05em}
+small,label,footer{font-size:13px;color:#406764}
+main>section{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(330px,1fr);margin:20px 0 14px;gap:5px;background:#fffdf5;border-radius:28px;box-shadow:0 14px 44px #34575417;padding:10px}
+figure{position:relative;isolation:isolate;overflow:hidden;margin:0;min-height:560px;border-radius:21px;background:radial-gradient(ellipse at 50% 40%,#fffdf5 13%,#fff6ed80 52%,transparent 68%),linear-gradient(164deg,#bfd9db,#e7e8df 65%,#adceca 65.2%,#f8e4c8)}
+figure:before,figure:after{content:"";position:absolute;inset:6% 11% 10%;border:1px solid #fffdf0b8;border-radius:48% 48% 18px 18px;z-index:-1;box-shadow:0 0 0 16px #fffdf026}
+figure:after{inset:10px;box-shadow:none;border-radius:15px}
+figure svg{position:absolute;inset:4% 0 7%;width:100%;height:89%;overflow:visible;filter:drop-shadow(0 6px 5px #3b203023)}
+figcaption{position:absolute;bottom:14px;width:100%;text-align:center;font-size:14px;letter-spacing:.08em}
+aside{padding:17px 18px;display:grid;align-content:center;gap:16px}
+nav{gap:8px}
+input,button,select{min-width:0;border-radius:11px;line-height:1.4;padding:9px 10px;font:inherit;background:#fffef8;color:#1c454c;border:1px solid #d8e5d9;cursor:pointer}
+select,input{width:100%;margin-top:4px}
+nav select{margin:0;font-weight:600}
+button{background:#e4efe9;border:0;font-size:14px}
+nav button{padding:7px 15px;font-size:20px}
+button:hover{background:#d4e6d9}
+button[aria-pressed=true]{color:#fffbed;background:#22645e}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #b96d40;outline-offset:2px}
+#pose,.options,.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#pose{grid-template-columns:repeat(4,minmax(0,1fr))}
+#pose button{padding-inline:1px}
+.options select{font-size:15px}
+.options label{min-width:0}
+#caption{font-size:13px;letter-spacing:.16em;color:#ae5b32}
+#compare{border:1px solid #bcdbd4}
+#note{min-height:40px;border-top:1px solid #e4e7da;padding-top:10px}
+[hidden]{display:none!important}
+#missing{padding:24px}
+@media(max-width:720px){
+ main>section{grid-template-columns:1fr;margin-top:12px}
+ figure{min-height:clamp(282px,43vh,425px)}
+ aside{padding:5px 4px;gap:10px}
+ header small{display:none}
+ h1{font-size:21px}
+ h1 span{font-size:16px}
+ figcaption{font-size:12px;bottom:8px}
+ footer{display:block}
+}
+</style>
+</head>
+<body>
+<main>
+<header><h1>海湾生活 <span> / 角色试衣间</span></h1><small>栖澜市　✦　离线预览</small></header>
+<div id="missing">请先在仓库根目录运行 <code>python tools/pack_world.py</code>，再刷新本页。</div>
+<section hidden id="studio">
+  <figure><div id="stage"></div><figcaption id="label" aria-live="polite"></figcaption></figure>
+  <aside>
+    <div id="caption"></div>
+    <nav><button id="prev" aria-label="上一位">‹</button><select id="who" aria-label="选择角色"></select><button id="next" aria-label="下一位">›</button></nav>
+    <label id="district" hidden>外区居民编号　0 至 1700<input id="index" type="number" min="0" max="1700" step="1" value="20"></label>
+    <div id="pose" role="group" aria-label="动作"></div>
+    <div class="options">
+      <label>上衣<select id="coat"></select></label>
+      <label>下装<select id="bottom"></select></label>
+      <label>鞋履<select id="shoes"></select></label>
+      <label id="hairLabel"><span>后发</span><select id="hair"></select></label>
+    </div>
+    <button id="compare" aria-pressed="false">查看整张原画</button>
+    <div class="actions"><button id="pause" aria-pressed="false">暂停动作</button><button id="reset">恢复造型</button></div>
+    <small id="note">预览使用游戏内的角色和动作。切换单品只影响此页，不读取存档，也不会让你提前结识居民。</small>
+  </aside>
+</section>
+<footer><span>同一动作下可随时更换单品</span><span>在游戏里打开「随身衣柜 → 试造型」</span></footer>
+</main>
+<script src="catalog.js"></script><script src="identity.js"></script>
+<script src="addresses.js"></script><script src="geography.js"></script><script src="city.js"></script>
+<script src="folk.js"></script><script src="hair.js"></script><script src="tailor.js"></script>
+<script src="atelier.js"></script><script src="posture.js"></script><script src="faces.js"></script>
+<script src="shift-art.js"></script><script src="motion.js"></script>
+<script>
+'use strict'
+if(window.BayMotion&&window.BayCity){
+  const by=id=>document.getElementById(id)
+  const F=BayFaces,T=BayTailor,profiles=BayCatalog.profiles
+  const who=by('who'),stage=by('stage'),mode=by('compare'),hair=by('hair')
+  const tasks={wait:'站姿',approach:'走路',chat:'交谈',dine:'用餐',cook:'下厨',carry:'搬货',pour:'倒茶',write:'写字'}
+  const list=(control,items)=>control.replaceChildren(...items.map(([key,title])=>new Option(title,key)))
+  const group=(label,rows)=>{
+    const g=document.createElement('optgroup')
+    g.label=label
+    list(g,rows)
+    who.append(g)
+  }
+  group('海湾居民',Object.values(profiles).map(p=>[p.id,p.name+' · '+(BayCatalog.stars[p.id]?.label||p.goal)]))
+  group('玩家和街坊',[['player','小沫 · 玩家'],['outer','外区街坊']])
+  group('店员',BayCity.staff.map(n=>[n.id,n.name+' · '+BayCity.sites[n.site].title]))
+  group('供货员',Array.from({length:4},(_,i)=>['supply'+i,'供货员 '+(i+1)]))
+  who.value='gpt'
+  let task='wait',original=false,paused=false
+  const buttons=Object.entries(tasks).map(([key,title])=>{
+    const b=document.createElement('button')
+    b.textContent=title
+    b.onclick=()=>{task=key;draw()}
+    by('pose').append(b)
+    return [key,b]
+  })
+  const resident=()=>who.value==='outer'?'city'+Math.max(0,Math.min(1700,Math.trunc(Number(by('index').value)))):who.value
+  function setup(){
+    const id=resident(),row=T.signature(id),player=id==='player'
+    const staff=BayCity.staff.find(n=>n.id===id)
+    by('district').hidden=who.value!=='outer'
+    mode.hidden=!row
+    const preset=row||(player?[3,7,4]:staff||id.startsWith('supply')?[2,2,0]:[3,5,4])
+    T.slots.forEach((key,i)=>{
+      const labels=F.options[key].map((v,k)=>[k,row&&k===row[i]?row[i+3]:v])
+      if(!row&&!player)labels.unshift([-1,'日常款'])
+      list(by(key),labels)
+      by(key).value=!row&&!player&&i===0?-1:preset[i]
+    })
+    by('hairLabel').querySelector('span').textContent=player?'发型':'后发'
+    const cuts=['原有发型','银白长卷','海蓝波浪','星云双尾','蜜金双尾','鸢尾侧辫','橘红长卷','墨色双辫','紫色高马尾','海青单辫']
+    list(hair,player?F.options.hair.map((v,i)=>[i,v]):cuts.map((v,i)=>[i-1,v]))
+    hair.value=player?7:-1
+    draw()
+  }
+  function freeze(){
+    const el=by('pause')
+    el.textContent=paused?'继续动作':'暂停动作'
+    el.setAttribute('aria-pressed',paused)
+    for(const a of stage.getAnimations({subtree:true}))paused?a.pause():a.play()
+  }
+  function draw(show=false){
+    const id=resident(),player=id==='player',profile=profiles[id]
+    const base=profile?BayIdentity.local(profile):{id,coat:3,look:{...F.wardrobe,hair:7,color:4,eye:2,extra:1,brow:1,clip:2,bag:player?3:0}}
+    const suit={dye:player?3:2,hem:player?3:4,sole:0}
+    for(const [i,k] of T.slots.entries()){
+      const part=Number(by(k).value)
+      suit[k]=part<0?BayFolk.design(base).coat:part
+      const g=T.product(k,part)
+      if(g)suit[g.tone]=g.color
+      else if(k==='bottom'&&part===2)suit.hem=6
+    }
+    const actor=T.fit(base,suit,F,by('coat').value==='-1')
+    if(player)actor.look.hair=Number(hair.value)
+    else actor.rearHair=Number(hair.value)
+    original=show&&!!profile
+    mode.textContent=original?'返回动作预览':'查看整张原画'
+    mode.setAttribute('aria-pressed',original)
+    for(const [key,b] of buttons)b.setAttribute('aria-pressed',!original&&key===task)
+    by('caption').textContent=who.selectedOptions[0].parentElement.label+'　/　'+(original?'全身原画':'动作预览')
+    stage.innerHTML=original?BayFolk.illustration(id):BayMotion.draw(actor,{task})
+    by('label').textContent=(who.value==='outer'?BayCity.zones.slice(1).flatMap(z=>z.locals).find(p=>p.id===id).name:who.selectedOptions[0].text.split(' · ')[0])+'　·　'+(original?'全身立绘':tasks[task])
+    by('pause').disabled=original||matchMedia('(prefers-reduced-motion: reduce)').matches
+    freeze()
+  }
+  who.onchange=setup
+  for(const k of [...T.slots,'hair'])by(k).onchange=()=>draw()
+  by('index').onchange=()=>{by('index').value=resident().slice(4);draw()}
+  by('prev').onclick=()=>{who.selectedIndex=(who.selectedIndex+who.length-1)%who.length;setup()}
+  by('next').onclick=()=>{who.selectedIndex=(who.selectedIndex+1)%who.length;setup()}
+  mode.onclick=()=>draw(!original)
+  by('pause').onclick=()=>{paused=!paused;freeze()}
+  by('reset').onclick=()=>{task='wait';paused=false;setup()}
+  by('missing').hidden=true
+  by('studio').hidden=false
+  setup()
+}
+</script>
+</body>
+</html>

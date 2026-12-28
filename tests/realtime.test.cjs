@@ -10,7 +10,7 @@ function worldAt(utc){
   const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path')
   const machine=vm.createContext({Date:class extends Date{static now(){return millis}},
     performance:{now:()=>monotonic},URL,atob})
-  for(const file of ['catalog','addresses','geography','city','fixtures','routes','transit','supper','groceries','supply','shifts','daily','week','presence','archive','agents','sketches','time','identity','tailor','faces','social','wardrobe','engine','session']){
+  for(const file of ['catalog','addresses','geography','city','fixtures','routes','transit','supper','groceries','supply','shifts','daily','week','presence','archive','agents','sketches','time','identity','tailor','atelier','posture','faces','social','wardrobe','engine','session']){
     vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../World/'+file+'.js'),'utf8'),machine)
   }
   return {api:machine.BayWorld,wait:m=>{millis+=m*60000;monotonic+=m*60000},moveSystem:m=>{millis+=m*60000}}
@@ -839,7 +839,7 @@ test('居民偏好影响选购，物品售罄、预留饭钱与同日限购都�
   assert.notDeepEqual(T.wear(w,'晴','work').suit,T.wear(w,'晴','social').suit)
   const base=require('../World/identity').local({id:'shen'})
   const html=F.draw(T.fit(base,T.wear(w,'雨','out').suit,F))
-  assert.match(html,/folk-stars/)
+  assert.match(html,/shen_idle\.png/)
   assert.match(html,/data-wearing/)
 })
 
@@ -866,4 +866,31 @@ test('旧 v16 档在同步时才启用代售摊，63 个新区衣物和菜钱分
   assert.ok(person.dressed)
   g.rows[1].rack.petal++
   assert.equal(e.groceries.valid(g,copy.now),false)
+})
+
+test('自带服装分三件替换，露天工作遇雨也能换雨具，试穿不写入衣柜',()=>{
+  const T=require('../World/tailor'),w=T.wardrobe(77,'shen')
+  const parts=(sky,occasion,trial)=>{
+    const {suit}=T.wear(w,sky,occasion,T.find(trial),'shen')
+    return T.slots.map(key=>suit[key])
+  }
+  const original=T.signature('shen').slice(0,3)
+  assert.deepEqual(parts('雨','out'),original)
+  const stock=T.rack(1)
+  for(const [i,name] of ['slicker','wellies','blazer','denim','mary'].entries())T.sale(w,T.find(name),stock,i*1440)
+  const copy=JSON.stringify(w)
+  assert.deepEqual(parts('晴','work'),[5,6,1])
+  assert.deepEqual(parts('晴','social'),[3,1,4])
+  assert.deepEqual(parts('晴','home'),original)
+  assert.deepEqual(parts('雨','out'),[4,1,3])
+  assert.deepEqual(parts('晴','shop','petal'),[3,7,1])
+  assert.equal(JSON.stringify(w),copy)
+  const {api:e}=worldAt('2026-12-28T02:00:00Z'),s=e.real.fresh(77)
+  for(let i=0;e.weather(s)!=='雨'&&i<20;i++)s.now+=1440
+  assert.equal(e.weather(s),'雨')
+  s.dressers.shen=w
+  Object.assign(s.actors.shen,{mode:'work',travel:null,place:'pier'})
+  assert.equal(e.dressing.current(s,'shen').suit.coat,4)
+  s.actors.shen.place='books'
+  assert.equal(e.dressing.current(s,'shen').suit.coat,5)
 })

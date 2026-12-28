@@ -9,7 +9,7 @@
     const current=E.dressing.current(s,id)
     return T.fit(base,current.suit,F,current.uniform)
   }
-  const names=suit=>T.slots.map(k=>F.options[k][suit[k]]).join(' · ')
+  const names=(suit,id)=>T.names(suit,F,id).join(' · ')
   function summary(s,id){
     const w=s.dressers?.[id]
     if(!w)return ''
@@ -21,11 +21,79 @@
       if(g.style===w.style)item.look[g.tone]=w.tint
       return '<div>'+F.sample(item,g.key)+'<span>'+g.item+'</span><small>'+E.stamp(r.at)+' · '+g.price+' 枚</small></div>'
     }).join('')
+    const actor=person(s,id)
     return `<details class="theirClothes">
-      <summary>随身衣柜 · ${T.styles[w.style]}<small>${now.sky}天 · ${T.occasions[now.occasion]}　${names(now.suit)}</small></summary>
+      <summary>随身衣柜 · ${T.styles[w.style]}<small>${now.sky}天 · ${T.occasions[now.occasion]}　${names(now.suit,id)}</small></summary>
+      ${actor?'<button type="button" class="outfitToday" data-zoom-art aria-label="放大今日穿搭">'+F.draw(actor)+'<span>今日穿搭　⤢</span></button>':''}
+      ${actor&&(T.signature(id)||C.staff.some(n=>n.id===id))?'<button type="button" class="lookTry" data-actor-fit="'+id+'">试造型</button>':''}
       <div class="tailorHistory">${pieces||'<small>还没有添置新衣，今天穿的是自带款。</small>'}</div>
       <small>偏爱${T.styles[w.style]}和<span style="color:${F.palettes.dye[w.tint]}"> ● </span>${['朱红','松绿','靛蓝','莓果','葡萄','蜜橘','夜灰','湖蓝'][w.tint]}。 ${now.trial?'正在试穿，尚未结账。':last?'从织岸买回了 '+w.receipts.length+' 件。':'会留足饭钱再逛店。'}</small>
     </details>`
+  }
+  // 只读人物当下的穿搭，试衣镜里换款、换发和切动作均不派发购买或换装指令。
+  function mirror(s,id){
+    const row=T.signature(id),staff=C.staff.find(n=>n.id===id)
+    if(!staff&&(!row||!E.presence.known(s,id)))return
+    const actor=person(s,id)
+    if(!actor)return
+    const dialog=document.createElement('dialog')
+    dialog.className='lookStudio'
+    dialog.setAttribute('aria-label','动态试衣镜')
+    const action={wait:'站姿',approach:'走路',chat:'交谈',dine:'用餐'}
+    const field=(label,key,options)=>'<label>'+label+'<select name="'+key+'">'+
+      options.map(([value,name])=>'<option value="'+value+'">'+name+'</option>').join('')+'</select></label>'
+    const original=E.dressing.current(s,id).suit
+    const clothes=T.slots.map((key,i)=>{
+      const base=row?row[i]:original[key]
+      const items=[[base,row?row[i+3]:F.options[key][base]]]
+      for(const g of T.goods)if(g.key===key&&g.index!==base)items.push([g.index,g.item])
+      return field(['上衣','下装','鞋履'][i],key,items)
+    }).join('')
+    const hair=['原有发型','银白长卷','海蓝波浪','星云双尾','蜜金双尾','鸢尾侧辫','橘红长卷','墨色双辫','紫色高马尾','海青单辫']
+    dialog.innerHTML='<div class="studioTitle"><strong></strong><button type="button" data-exit>收起</button></div>'+
+      '<div class="lookRoom"><div class="lookStage"></div><div class="lookChoices">'+clothes+
+      field('后发','rearHair',hair.map((v,i)=>[i-1,v]))+
+      field('发饰','ornament',['无','缎带','星星','花朵'].map((v,i)=>[i,v]))+
+      '</div></div><div class="lookActions">'+Object.entries(action).map(([k,v])=>
+        '<button type="button" data-pose="'+k+'">'+v+'</button>').join('')+'</div>'+
+      '<div class="studioNote"><small>仅预览，不扣金币，保留今日穿搭。</small><button type="button" data-reset>恢复原样</button></div>'
+    dialog.querySelector('strong').textContent=(staff||s.roster[id]).name+' · 动态试衣镜'
+    const stage=dialog.querySelector('.lookStage')
+    const picks=Object.fromEntries(Array.from(dialog.querySelectorAll('select'),el=>[el.name,el]))
+    let task
+    function update(){
+      const suit={...original}
+      for(const key of T.slots){
+        const index=Number(picks[key].value),g=T.product(key,index)
+        suit[key]=index
+        if(g&&index!==original[key])suit[g.tone]=g.color
+      }
+      const p=T.fit(actor,suit,F,actor.uniform&&suit.coat===original.coat)
+      p.rearHair=Number(picks.rearHair.value)
+      p.ornament=Number(picks.ornament.value)
+      stage.innerHTML=root.BayMotion.draw(p,{task})
+      for(const el of dialog.querySelectorAll('[data-pose]'))el.setAttribute('aria-pressed',el.dataset.pose===task)
+    }
+    function reset(){
+      for(const key of T.slots)picks[key].value=original[key]
+      picks.rearHair.value=-1
+      picks.ornament.value=0
+      task='wait'
+      update()
+    }
+    dialog.addEventListener('change',update)
+    dialog.addEventListener('click',e=>{
+      e.stopPropagation()
+      const d=e.target.closest('button')?.dataset
+      if(!d)return
+      if(d.exit!==undefined)dialog.close()
+      else if(d.reset!==undefined)reset()
+      else if(d.pose){task=d.pose;update()}
+    })
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true})
+    reset()
+    document.body.append(dialog)
+    dialog.showModal()
   }
   function preview(player,id){
     return id==='tote'?{coat:player.coat,look:{...F.dress(player.look,player.coat),bag:4}}:T.tryOn(player,T.find(id),F)
@@ -61,5 +129,5 @@
       <small>${offer.staff?'<button data-npc="'+offer.staff.id+'">秀姐当班</button>':'营业时间 09:30–19:30'} · 营业额 ${offer.sales} 枚 ${next?' · '+E.clock(next.end)+' 上架新衣':''}</small>
     </section>`
   }
-  root.BayFitting={person,names,store,summary,preview}
+  root.BayFitting={person,names,store,summary,preview,mirror}
 })(globalThis)

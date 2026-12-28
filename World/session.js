@@ -66,7 +66,7 @@
   function clothing(s,id){
     const w=s.dressers[id],{suit,sky,occasion,trial}=api.dressing.current(s,id)
     return {preference:tailor.styles[w.style],weather:sky,occasion:tailor.occasions[occasion],
-      wearing:tailor.slots.map(k=>faces.options[k][suit[k]]),trying:trial?.item||null,
+      wearing:tailor.names(suit,faces,id),trying:trial?.item||null,
       purchased:w.receipts.map(r=>tailor.find(r.id).item)}
   }
   function postStatus(s,a){

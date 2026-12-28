@@ -74,7 +74,7 @@ test('店员、供货员和通勤者在名册、街头、用餐和聊天时都�
     for(const html of poses){
       assert.ok(html.includes('data-face="'+f.index+'"'))
       assert.ok(html.includes('data-folk="'+p.id+'"'))
-      sheets.add(html.match(/href="(folk-\w+\.png)"/)[1])
+      sheets.add(html.match(/href="(folk-(?:harbor|hills)\.png)"/)[1])
     }
     checkPaint(poses.join(''))
   }
@@ -91,7 +91,7 @@ test('主角和街坊在地图上有自己的动作头像，自带立绘和捏�
   const W=require('../World/identity'),B=require('../World/catalog')
   for(const p of Object.values(B.profiles)){
     const html=M.draw(W.local(p),{mode:'walk'})
-    assert.ok(html.includes('data-face="'+p.id+'"')&&html.includes('folk-stars.png'))
+    assert.ok(html.includes('data-face="'+p.id+'"')&&html.includes(p.id+'_idle.png'))
     assert.match(html,/bay-leg-a/)
     checkPaint(html)
   }
@@ -205,5 +205,103 @@ test('常穿架的数量与字段受约束，拒绝重复、未知部件或把�
     assert.equal(f.sole,old.dye)
     assert.deepEqual(F.previous(f),old)
     assert.deepEqual(F.previous({...f,bag:4}),{...old,bag:1})
+  }
+})
+
+test('同一套关节适用于玩家、模型角色、店员及外区居民，脸和动作不会随衣柜改变比例',()=>{
+  const group=(svg,key)=>svg.match(new RegExp('class="figure-'+key+'" transform="([^"]+)"'))?.[1]
+  const sample=F.draw({coat:0,look:F.wardrobe})
+  const head=group(sample,'head')
+  const [,chin,scale]=head.match(/^translate\(50 ([\d.]+)\) scale\(([\d.]+)\) translate\(-50 -67\)$/).map(Number)
+  assert.ok(66*scale>33&&66*scale<37)
+  assert.ok(chin-67*scale>=0&&chin>=36&&chin<=38)
+  const folk=[...Object.keys(require('../World/catalog').profiles),'player','npc12','supply2','city673']
+  for(const [i,id] of folk.entries()){
+    const p={id,coat:i%6,look:{...F.wardrobe,hair:i%9,bottom:i%8,shoes:i%5},dressed:id!=='player'}
+    const card=F.draw(p)
+    for(const html of [card,M.draw(p,{mode:'walk',left:true}),M.draw(p,{mode:'eat'}),M.draw(p,{task:'carry'})]){
+      assert.equal(group(html,'head'),head)
+      assert.equal(group(html,'chest'),group(card,'chest'))
+      assert.equal(group(html,'foot'),group(card,'foot'))
+      for(const part of ['bay-shin','bay-ankle','figure-foot'])assert.equal(html.split('class="'+part+'"').length-1,2)
+    }
+    const face=F.draw(p,true)
+    assert.ok(group(face,'portrait'))
+    assert.equal(group(face,'head'),head)
+  }
+})
+
+test('衣架只画选中的单品，工装裤和牛仔裤使用穿在身上的裤腿与腰头',()=>{
+  const strip=s=>s.replace(/bay-paint-\d+/g,'paint')
+  const pieces=new Set()
+  for(let bottom=0;bottom<8;bottom++){
+    const p={coat:4,look:{...F.wardrobe,shoes:3,bottom}}
+    const icon=F.sample(p,'bottom')
+    pieces.add(strip(icon))
+    assert.doesNotMatch(icon,/figure-head|figure-foot|bay-ankle|figure-chest/)
+    if([2,6].includes(bottom)){
+      assert.match(icon,/viewBox="30 57 40 58"/)
+      F.draw(p,false,art=>{
+        assert.ok(strip(icon).includes(strip(art.pantLeg)))
+        const bare=art.leg.replace('<g class="bay-shin">','').split('<g class="bay-ankle">')[0]
+        assert.equal(strip(bare),strip(art.pantLeg))
+        return ''
+      })
+    }
+    const jacket=F.sample(p,'coat')
+    assert.doesNotMatch(jacket,/M43 55H57/)
+    checkPaint(icon+jacket+F.sample(p,'shoes'))
+  }
+  assert.equal(pieces.size,8)
+})
+
+test('十四位居民的整张立绘、衣片、后发与发饰共用角色身份，换装不重用 SVG 裁剪编号',()=>{
+  const T=require('../World/tailor'),W=require('../World/identity'),folk=require('../World/folk')
+  const profiles=Object.values(require('../World/catalog').profiles)
+  const atlas=require('../World/atelier')
+  assert.equal(profiles.length,14)
+  function checkImage(file){
+    const root=path.join(__dirname,'../World')
+    const src=['art','portraits'].map(dir=>path.join(root,dir,file)).find(p=>fs.existsSync(p))
+    assert.ok(src,file)
+    const image=fs.readFileSync(src)
+    assert.deepEqual([image.readUInt32BE(16),image.readUInt32BE(20),image[25]],[1254,1254,6],file)
+  }
+  for(const key of ['coats','jackets','hands','locks','sleeves','wings','steps','skirts','lower'])checkImage('wear-'+key+'.png')
+  for(const p of profiles){
+    const {id}=p,art=folk.illustration(id)
+    checkImage(id+'_idle.png')
+    assert.ok(art.includes('data-original="'+id+'"')&&art.includes('href="'+id+'_idle.png"'))
+    const own=T.signature(id),design=atlas.designs[id]
+    const current=T.wear(T.wardrobe(77,id),'晴','out',null,id).suit
+    assert.deepEqual(T.names(current,F,id),own.slice(3))
+    const actor=T.fit(W.local(p),current,F)
+    const stood=M.draw(actor,{task:'wait'}),walk=M.draw(actor,{task:'approach'})
+    const wearing=M.draw({...actor,rearHair:3,ornament:2},{task:'approach'})
+    for(const html of [stood,walk,wearing]){
+      assert.ok(html.includes('data-rig="'+id+'"'))
+      assert.ok(html.includes('data-piece="steps-'+design[3]+'"'))
+      for(const part of ['bay-elbow','bay-ankle','bay-shin'])assert.equal(html.split('class="'+part+'"').length-1,2)
+    }
+    assert.match(wearing,/data-piece="locks-3"/)
+    assert.match(wearing,/data-piece="hands-7"/)
+    assert.doesNotMatch(stood,/data-piece="hands-7"/)
+    checkPaint(stood+walk+wearing)
+  }
+  assert.equal(folk.illustration('../unsafe'),'')
+})
+
+test('用餐和等餐时已落座，走向座位和在柜台交谈时保持站姿',()=>{
+  for(const id of ['player','npc3','supply0','city110','shen']){
+    const p={id,coat:1,look:{...F.wardrobe,bottom:6,shoes:3}}
+    for(const task of ['dine','wait','chat']){
+      const html=M.draw(p,{task,spot:'seat1'})
+      assert.match(html,/bay-seated/)
+      assert.match(html,/scale\(1\.04 \.34\)/)
+      assert.equal(html.includes('bay-spoon'),task==='dine')
+      checkPaint(html)
+    }
+    assert.doesNotMatch(M.draw(p,{task:'approach',spot:'seat1'}),/bay-seated/)
+    assert.doesNotMatch(M.draw(p,{task:'chat',spot:'stall0'}),/bay-seated/)
   }
 })

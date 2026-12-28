@@ -46,11 +46,38 @@
     return goods.filter(g=>stock[g.id]>0&&!owned(w,g)&&g.price+reserve<=cash&&score(w,g,sky,occasion)>=3)
       .sort((a,b)=>rank(b)-rank(a)||a.price-b.price)[0]
   }
-  function wear(w,sky,occasion,trial){
-    const part=outfit(w.style,occasion,sky)
+  // 自带套装只占未被商店单品替换的部位，仍使用已有槽位，无需往存档写入新款号。
+  const signatures={
+    gpt:[3,1,1,'银花束腰衫','白龙曳尾裙','银花系带鞋'],
+    shen:[3,1,1,'鲸尾领结衫','海浪围裙','蓝鲸扣鞋'],
+    gemini:[3,1,1,'双星礼服','星云纱裙','星芒舞鞋'],
+    grok:[3,3,0,'蔷薇束腰衣','酒红叠裙','玫瑰短靴'],
+    claude:[3,5,1,'向日葵衬衫','麦穗长裙','棕色系带鞋'],
+    qwen:[3,3,1,'鸢尾小礼服','折扇花边裙','蓝花扣鞋'],
+    kimi:[3,5,1,'月相斗篷','月白蕾丝裙','交叉带鞋'],
+    glm:[3,1,1,'银铃衬衫','棋格褶裙','黑色扣鞋'],
+    doubao:[0,4,2,'薄荷短夹克','放映员短裤','撞色球鞋'],
+    yuanbao:[2,2,0,'松绿邮差服','橄榄长裤','邮差短靴'],
+    wenxin:[3,5,1,'白鹤交领衫','水墨长裙','绣鹤布鞋'],
+    chengxi:[1,3,0,'潮间带披肩','浪花百褶裙','观潮短靴'],
+    tangli:[3,1,0,'麦香衬衫','烘焙围裙','栗色短靴'],
+    wandeng:[2,5,0,'夜巡呢外套','暮紫长裙','金扣短靴']
+  }
+  const signature=id=>Object.hasOwn(signatures,id)?signatures[id]:null
+  const names=(suit,F,id)=>slots.map((k,i)=>{
+    const row=signature(id)
+    return row&&row[i]===suit[k]?row[i+3]:F.options[k][suit[k]]
+  })
+  function wear(w,sky,occasion,trial,id){
+    const row=signature(id)
+    const part=row||outfit(w.style,occasion,sky)
     const suit={coat:part[0],bottom:part[1],shoes:part[2],dye:w.tint,hem:(w.tint+5)%8,sole:6}
+    // 试穿优先于日程。上班穿西装，赴约穿礼裙，在外遇雨先换防雨单品。
+    const matches=g=>!row||(
+      sky==='雨'&&occasion!=='work'?g.sky==='雨':
+      g.sky!=='雨'&&(g.occasion===occasion||occasion==='out'&&g.style===w.style&&g.occasion!=='work'))
     if(occasion!=='home')for(const key of slots){
-      const g=goods.filter(g=>g.key===key&&owned(w,g)&&score(w,g,sky,occasion)>=3)
+      const g=goods.filter(g=>g.key===key&&owned(w,g)&&matches(g)&&score(w,g,sky,occasion)>=3)
         .sort((a,b)=>score(w,b,sky,occasion)-score(w,a,sky,occasion))[0]
       if(g){suit[key]=g.index;suit[g.tone]=g.style===w.style?w.tint:g.color}
     }
@@ -77,7 +104,7 @@
     w.receipts.push({id:g.id,at})
   }
   const skyAt=t=>['晴','多云','晴','雨','多云','雨'][((Math.floor((t-300)/1440)%6)+6)%6]
-  const api={skyAt,site,goods,find,product,slots,tones,styles,occasions,labels,owns,rack,wardrobe,owned,choose,wear,fit,tryOn,check,sale}
+  const api={skyAt,site,goods,find,product,slots,tones,styles,occasions,labels,owns,rack,wardrobe,owned,choose,signature,names,wear,fit,tryOn,check,sale}
   if(typeof module==='object')module.exports=api
   else root.BayTailor=api
 })(globalThis)
