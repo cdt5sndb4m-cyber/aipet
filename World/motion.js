@@ -68,15 +68,6 @@
   const box=(x,y,w,h,c,r=1)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`
 
   const mirror=art=>'<g transform="translate(100 0) scale(-1 1)">'+art+'</g>'
-  // 以肩 (34,73) 和手心 (22,93) 为锚点。转动同一件衣袖，收短时只改变袖长。
-  function reach(art,x,y,open=false){
-    if(x>50)return mirror(reach(art,100-x,y,open))
-    const dx=34-x,dy=y-73
-    const angle=Math.atan2(dx,dy)*180/Math.PI
-    const length=Math.hypot(dx,dy)/Math.hypot(12,20)
-    return '<g transform="translate(34 73) rotate('+angle.toFixed(2)+') scale(1 '+length.toFixed(3)+') rotate(-30.96) translate(-34 -73)">'+
-      (open?art.hand(true):'')+art.sleeve+'</g>'
-  }
   function meal({p,o,l,lin,star},full){
     const edge='#362842',rim='#fff7e1'
     p('M28 80Q28 101 50 101Q72 101 72 80Z',lin(29,82,71,82,'#285775','#598eaa',rim,'#c2e9de','#266581'),edge,1.45)
@@ -100,7 +91,7 @@
   // 原有像素居民的立绘自带手臂和进餐姿势。让道具沿用同一套定位，避免多画肢体。
   function tools(action,art,atStove=false,shared=false,sprite=false){
     const {ink,paper,dot,line,path,prop}=art
-    const arm=(x,y,open=false)=>sprite?'':reach(art,x,y,open)
+    const arm=(x,y)=>sprite?'':art.reach(x,y)
     const hand=(x,y)=>sprite?'':'<g transform="translate('+x+' '+y+') scale('+(x>50?-1:1)+' 1) translate(-22 -93)">'+art.hand()+'</g>'
     const steam=group('bay-steam',line('M44 76q-5-4 0-9t0-8M54 76q-4-5 1-9','#fffce6b3',2.36))
     if(['brush','stamp','scope','light','knead','oven','plate'].includes(action))return shiftTools(action,art,arm,hand)
@@ -133,7 +124,7 @@
     if(action==='talk'){
       const bubble=path('M66 8Q66 2 73 2H92Q99 2 99 10V16Q99 22 92 22H82L73 29L75 22Q66 22 66 15Z',ink)+
         box(68,4,29,16,paper,6)+path('M76 19L76 24L83 19',paper)+[75,82,89].map(x=>dot(x,12,2.3,'#196262')).join('')
-      return (sprite?'':art.arm+group('bay-wave',arm(87,70,true)))+group('bay-say',bubble)
+      return sprite?group('bay-say',bubble):'<g transform="translate(10 19)">'+group('bay-say',bubble)+'</g>'
     }
     if(action==='basket'||action==='lift'){
       const basket=action==='basket'
@@ -215,19 +206,30 @@
       l('M57 94L80 70','#ffa437',3.3)
       p('M77 71L79 68L83 71L81 74Z','#f26263')
     })+hand(70,83))
-    return sprite?'':group('bay-arm-a',art.arm)+group('bay-arm-b',mirror(art.arm))
+    return ''
   }
   function rig(p,art){
-    const {hairBack,head,torso,dot,path}=art
     const {action}=p
-    const seat=action==='eat'&&!p.spot?path('M22 94H78V118H72V101H28V118H22Z','#703632')+box(20,94,60,6,'#d08046'):''
+    const prop=p.basket?'basket':p.task==='carry'?'lift':p.task==='serveDish'?'tray':p.task==='clear'?'clear':action
+    const facing=body=>`<g data-motion="${action}" data-task="${p.task||''}" style="${phase(p)}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
+    const seated=action==='eat'&&!p.spot||['idle','talk','eat'].includes(action)&&/^seat\d+$/.test(p.spot)
+    if(prop==='idle'&&!seated)return facing(art.rest())
+    const {hairBack,head,dot,path}=art
+    const seat=seated&&!p.spot?box(27,58,46,37,'#734134',6)+box(29,60,42,30,'#b27551',4)+
+      box(24,90,6,28,'#79463b')+box(70,90,6,28,'#79463b')+box(21,88,58,9,'#99543b',4)+
+      box(21,87,58,7,'#327274',3)+box(24,88,52,2,'#6aada0'):''
     const y=art.mouthY??58.75
     const mouth=['eat','talk'].includes(action)?group('bay-mouth',dot(50,y,3.6,'#74273b',2.9)+dot(50,y+1.25,2.53,'#ff8881',1.35)):''
-    const eyes=group('bay-head',head+mouth)
-    const prop=p.basket?'basket':p.task==='carry'?'lift':p.task==='serveDish'?'tray':p.task==='clear'?'clear':action
-    const body=group('bay-body',group('bay-head',hairBack)+torso+eyes+tools(prop,art,p.indoors,p.shared))
-    const feet=group('bay-leg-a',art.leg)+group('bay-leg-b',mirror(art.leg))
-    return `<g data-motion="${action}" data-task="${p.task||''}" style="${phase(p)}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${seat+feet+body}</g></g>`
+    const eyes=group('bay-head',art.atHead(head+mouth))
+    const torso=seated&&art.flared?'<g transform="translate(50 57) scale(1.04 .72) translate(-50 -57)">'+art.hem+'</g>'+art.jacket:
+      action==='walk'&&art.flared?group('bay-hem',art.hem)+art.jacket:art.torso
+    const hands=prop==='walk'||prop==='talk'||prop==='idle'?art.arms(prop):''
+    const body=group('bay-body',torso+eyes+hands+art.atChest(tools(prop,art,p.indoors,p.shared)))
+    const leg=()=>seated?art.bend(-5,8,true):art.leg
+    const feet=action==='talk'&&!seated?art.stanceLegs():group('bay-leg-a',leg())+group('bay-leg-b',mirror(leg()))
+    const hair=hairBack?group('bay-body',group('bay-head',hairBack)):''
+    const lower=layer=>'<g class="bay-seated" transform="translate(0 16)">'+layer+'</g>'
+    return seated?facing(seat+lower(art.back+hair)+feet+lower(body)):facing(art.back+hair+feet+body)
   }
   function draw(person,state){
     const p=pose(state,person.id)

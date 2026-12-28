@@ -38,6 +38,7 @@ def resources():
         files.append(WORLD / "portraits" / (character + "_idle.png"))
     files.append(WORLD / "portraits" / "look-hair.png")
     files.extend(sorted((WORLD / "portraits").glob("folk-*.png")))
+    files.extend(sorted((WORLD / "portraits").glob("wear-*.png")))
     files.extend(sorted((WORLD / "portraits").glob("scene-*.png")))
     return files
 

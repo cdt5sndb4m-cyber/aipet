@@ -18,29 +18,42 @@
     '#a9692e','#39547b','#a65476','#438078','#793e52','#936847','#444069']
   const uniforms=[0,1,2,3,1,0,1,2,1,0,3,2,3,0,2,1,2,3,2,0,1,3,1,0]
   const tint=[0,1,2,4,6,0,11,8,1,4,5,2,11,7,6,0,1,5,8,0,1,6,11,7]
+  // 原立绘统一放入 300×300 取景框，等比缩放、顶端对齐。记录脸中线、下巴、嘴、头像宽度、
+  // 外套、主色与发梢轮廓。动作时仅剪出同一张原画里可独立转动的头部，不带上坐姿和手中物品。
   const actors={
-    shen:[0,16,317,329,171,282,255,0,1,'#394472'],
-    gpt:[318,10,620,327,477,281,254,0,3,'#dfdcf3'],
-    yuanbao:[625,31,944,311,784,286,260,0,1,'#28563b'],
-    wenxin:[952,1,1257,325,1103,287,260,0,3,'#a23731'],
-    gemini:[0,330,314,633,168,581,555,0,3,'#4447a2'],
-    claude:[314,334,627,632,480,579,553,0,1,'#c4532a'],
-    qwen:[626,324,929,643,801,575,550,0,3,'#4552a0'],
-    grok:[934,335,1261,636,1106,580,555,0,3,'#6a243b'],
-    kimi:[2,644,314,936,176,889,861,0,1,'#34346f'],
-    glm:[319,626,614,936,470,896,868,0,1,'#30263f'],
-    doubao:[618,650,960,940,794,892,866,0,0,'#936ce1'],
-    chengxi:[961,648,1261,922,1113,892,866,0,2,'#28597a'],
-    tangli:[6,940,313,1235,172,1197,1171,0,1,'#b44524'],
-    wandeng:[321,942,618,1237,480,1197,1170,0,2,'#492944']
+    gpt:[151,95,85,125,3,'#ded6ef','M84 0H222V81L207 84L213 97L189 90L184 103L180 91L174 108L167 93L169 89Q147 102 132 87L123 103L108 89L95 90L87 80Z'],
+    shen:[154,82,72,123,3,'#28365d','M87 0H220V62L200 63L210 89L185 79L179 91L173 86L170 75Q154 89 132 78L148 93L141 102L128 87L114 82L96 88L84 73Z'],
+    gemini:[151,89,79,127,3,'#41437a','M90 0H226V63L219 76L193 73L185 88L173 79Q146 98 126 82L131 98L119 88L105 91L96 74L64 100V54H90Z'],
+    grok:[158,70,63,117,3,'#702637','M92 0H224V55L191 56L185 76L178 64L167 63Q153 77 139 65L122 77L113 58L88 53Z'],
+    qwen:[151,67,58,106,3,'#515994','M92 0H205V57L198 73L175 68L168 62Q159 73 146 65L134 64L113 70L104 68L94 59Z'],
+    claude:[148,62,54,97,3,'#ab643c','M96 0H204V65L187 62L180 75L168 58Q148 71 130 56L125 71L112 80L116 65L88 76Z'],
+    kimi:[149,69,63,106,3,'#343356','M99 0H208V67L190 62L184 79L173 65Q149 75 137 67L136 78L121 71L99 80Z'],
+    glm:[152,83,75,146,3,'#3d3546','M61 0H224V84L201 76L191 88L170 76Q151 90 128 78L124 89L110 76L100 92L82 67L47 64Z'],
+    doubao:[145,72,63,100,0,'#977bdf','M81 0H215V47L195 54L185 76L177 62Q151 80 131 67L120 72L99 70L71 59Z'],
+    yuanbao:[151,112,99,158,1,'#296247','M60 0H240V116L210 112L187 128L180 107Q152 119 127 107L115 125L103 113L83 124L70 96Z'],
+    wenxin:[165,108,99,159,3,'#b33235','M50 0H224V95L212 89L198 112L186 103Q152 115 139 99L118 126L99 112L70 123L54 99Z'],
+    chengxi:[149,90,82,124,2,'#2a5673','M60 0H222V104L187 96L173 105L172 85Q147 95 134 86L125 105L98 90L65 87Z'],
+    tangli:[155,103,91,149,1,'#b9482c','M64 0H242V106L189 101L183 94Q157 110 133 98L115 110L58 108Z'],
+    wandeng:[152,85,79,116,3,'#543556','M77 0H226V105L189 99L182 81Q153 88 121 82L116 97L91 105Z']
+  }
+  const original=id=>'<image width="300" height="300" preserveAspectRatio="xMidYMin meet" href="'+id+'_idle.png"/>'
+  function illustration(id,bust=false){
+    if(!Object.hasOwn(actors,id))return ''
+    const [x,,,width]=actors[id]
+    const box=bust?[x-width/2,0,width,width].join(' '):'0 0 300 300'
+    return '<svg class="originalArt" data-original="'+id+'" viewBox="'+box+'" aria-hidden="true">'+original(id)+'</svg>'
   }
   let serial=0
+  function actor(model){
+    const [x,y,mouth,width,coat,color,path]=actors[model]
+    const clip='bay-art-'+(++serial),k=Math.min(60/y,82/width)
+    const head='<g transform="translate(50 67) scale('+k+') translate(-'+x+' -'+y+')">'+
+      '<defs><clipPath id="'+clip+'"><path d="'+path+'"/></clipPath></defs><g clip-path="url(#'+clip+')">'+original(model)+'</g></g>'
+    return {index:model,coat,color,skin:0,head,mouth:67+(mouth-y)*k}
+  }
   function design(p){
     const model=p.companion?.model||p.id
-    if(typeof model==='string'&&Object.hasOwn(actors,model)){
-      const row=actors[model]
-      return cut('stars',1261,1247,row,model,row[8],row[9])
-    }
+    if(typeof model==='string'&&Object.hasOwn(actors,model))return actor(model)
     if(p.companion)return
     const match=/^(npc|supply|city)(\d+)$/.exec(p.id)
     if(!match)return
@@ -69,50 +82,9 @@
     const head='<g transform="translate(50 '+anchor+') scale('+k+') translate(-'+c+' -'+chin+')">'+
       '<defs><clipPath id="'+clip+'"><rect x="'+x+'" y="'+y+'" width="'+(r-x)+'" height="'+(b-y)+'"/></clipPath></defs>'+
       '<image clip-path="url(#'+clip+')" width="'+w+'" height="'+h+'" href="folk-'+file+'.png"/></g>'
-    return {index,coat,color,skin,head,mouth:anchor+(mouth-chin)*k}
+    return {index,coat,color,tint:8+paint.indexOf(color),skin,head,mouth:anchor+(mouth-chin)*k}
   }
-  // 工装跟随躯干。围裙和工牌位于双臂、餐具和货物后面，抬手时不会穿出袖子。
-  function uniform(id,b,c){
-    const {p,o,l,lin,pair}=b
-    const ink='#522b39',gold='#f4b14b',cream='#fff2d1',wine='#a53632'
-    if(['npc0','npc1','npc2','supply2'].includes(id)){
-      l('M41 66L50 79L59 66','#27485a',2)
-      p('M44 77H56V86H44Z',cream,ink,.65)
-      l('M45 78H55','#21786a',2)
-      o(47.4,82,1.6,1.8,gold)
-      l('M50 81H54M50 83H53',ink,.72)
-      return
-    }
-    const coffee=id==='npc3'||id==='npc4',cook=['npc5','npc6','npc7','npc13','npc15','npc19'].includes(id)
-    const maker=['npc9','npc11','npc16','supply0'].includes(id)
-    if(!coffee&&!cook&&!maker)return
-    const paper=lin(30,94,68,97,'#b77c69','#f2d4ad',cream,'#fff9ef','#f5deb5','#c88768')
-    const leather=lin(34,91,66,76,'#602d2c','#96462e','#b56838','#773d28')
-    const cloth=maker?leather:paper
-    p('M34 67L40 65L43 73H57L60 65L66 67L63 82L71 101Q50 106 29 101L37 82Z',cloth,ink,.83)
-    p('M35 82Q49 85 65 82L67 87H33Z',coffee?'#39664e':c.deep,ink,.57)
-    pair(()=>{
-      o(39,72,1.1,1.1,gold,ink,.42)
-      l('M38 89L35 99',maker?'#c8946c':'#d3aa8a',.74)
-    })
-    l('M32 99Q50 103 68 99',maker?gold:c.base,1.13)
-    if(cook){
-      p('M36 65Q50 70 64 65L57 74L53 73L56 82L49 79L44 82L47 73L43 74Z',wine,ink,.7)
-      l('M39 67L50 73L61 67','#ff8157',1.35)
-      o(50,73,2.7,2.3,'#e95835',ink,.48)
-      for(const y of [78,90,95])pair(()=>o(41,y,1,1.18,c.deep))
-    }else if(coffee){
-      o(50,91,4.7,3.7,'#733c2b')
-      l('M51 87Q47 89 50 91T49 95',cream,.95)
-      l('M45 76H55M47 78H53','#ad7045',1.3)
-    }else{
-      l('M45 96L44 85',ink,2.6)
-      l('M41 86L48 85','#a8c3d8',3.3)
-      p('M38 90H61L60 97Q49 101 39 97Z',leather,ink,.8)
-      l('M50 91V98M39 92H59',gold,.61)
-    }
-  }
-  const api={design,uniform}
+  const api={design,illustration}
   if(typeof module==='object')module.exports=api
   else root.BayFolk=api
 })(globalThis)

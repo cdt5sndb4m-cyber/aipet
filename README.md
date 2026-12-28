@@ -4,6 +4,18 @@
 
 你搬进了玻璃塔路 88 号的 2102 室。先给自己捏张脸，换件外套，出门看看。现实里是早上七点，栖澜市也刚到七点。有人去码头上班，有人在家睡懒觉。你能遇见谁，得看什么时候、走到哪条街。
 
+## 0.21.1 · 全身立绘与动态试衣镜
+
+![游戏内角色造型，上排为小G、小鲸等七位居民，下排为玩家、店员、供货员和外区街坊](docs/screenshots/bay-figure-rig.png)
+
+小G 挥手时会抬起一只脚，小鲸歪着头想事情，何师傅系上围裙去颠锅。街头和室内的人物穿上了分层绘制的衣装。试着换一件长裙，再换一条牛仔裤，看看走路和坐下时裙摆、膝盖和鞋跟的变化。
+
+认识小鲸后，打开「近况 → 随身衣柜 → 试造型」。她有自己的海浪围裙，下雨时会穿上买过的雨具。在[动态试衣镜](docs/screenshots/bay-figure-studio.png)里可以搭配上衣、下装、鞋、后发和发饰。预览不扣金币，也不改变她今天的选择。打开「街坊与店员」可以给秀姐试装。
+
+[14 位居民的完整立绘](docs/screenshots/bay-figure-gallery.png) · [新旧造型对比](docs/screenshots/bay-figure-pairs.png) · [雨天的码头](docs/screenshots/bay-figure-pier.png) · [织岸货架](docs/screenshots/bay-figure-phone.png)
+
+想直接看动作，在仓库根目录运行 `python tools/pack_world.py`，用浏览器打开 [tools/character_studio.html](tools/character_studio.html)。[离线试衣间](docs/screenshots/bay-figure-offline.png)提供八种动作和暂停功能，可切换玩家、居民、店员、供货员和外区街坊。无需开服或读档。
+
 ## 0.21.0 · 街巷与新衣
 
 ![从云上小路到双桅北路，公交经过钟楼，沿河有木栈道、桥和小码头](docs/screenshots/bay-oldtown-river.png)

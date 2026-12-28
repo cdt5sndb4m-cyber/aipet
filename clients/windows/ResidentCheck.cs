@@ -94,7 +94,10 @@ internal static class ResidentCheck
               street.click({site})
               const worker=document.querySelector('#dialog [data-person="'+id+'"]')
               if(site==='zhonglou1'&&Number($('#dialog [data-clock]')?.dataset.clock)!==s.now%1440)throw Error('clock hands')
-              if(!worker?.querySelector('image[href="folk-stars.png"]'))throw Error('missing cast head '+id)
+              const actor=worker?.querySelector('[data-rig="'+id+'"]')
+              if(!actor?.querySelector('.figure-head image[href="'+id+'_idle.png"]')||
+                 actor.querySelectorAll('.bay-ankle image[href="wear-steps.png"]').length!==2)
+                throw Error('incomplete cast artwork '+id)
               if(!worker?.querySelector('[data-task="'+task+'"]')||worker.dataset.spot!==loc.spot)
                 throw Error('station '+id+' '+task+' '+worker?.outerHTML?.slice(0,200))
               if(i===6&&!$('#dialog').textContent.includes('辫子面包三明治'))throw Error('bread not on menu')

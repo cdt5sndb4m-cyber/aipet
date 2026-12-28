@@ -3,6 +3,8 @@
   const shop=typeof module==='object'?require('./tailor.js'):root.BayTailor
   const outfits=typeof module==='object'?require('./identity.js'):root.BayIdentity
   const locks=typeof module==='object'?require('./hair.js'):root.BayHair
+  const atelier=typeof module==='object'?require('./atelier.js'):root.BayAtelier
+  const posture=typeof module==='object'?require('./posture.js'):root.BayPosture
   const folk=typeof module==='object'?require('./folk.js'):root.BayFolk
 
   // 色卡按暗部、固有色、受光面、反光分别选色。保持存档中各个色号的顺序。
@@ -490,265 +492,17 @@
     }
   }
 
-  function lower(b,c,style){
-    const {p,l,o,lin,pair,star}=b
-    const {ink,deep,shade,base,light}=c
-    const metal=lin(32,93,66,92,'#ab5935',gold,pearl,gold,'#b86639')
-    const pleat=lin(35,91,70,101,ink,deep,shade,deep,ink)
-    if(style===6){
-      p('M31 87H69L70 104L53 106L50 100L47 106L30 104Z',lin(31,99,69,99,deep,base,shade,light,base,deep),ink,1)
-      pair(()=>{
-        p('M30 100L47 102V106L30 104Z',light,ink,.82)
-        l('M34 94Q35 98 41 98M32 102L45 104',cream,.68)
-        p('M38 96L44 95L45 100L38 101Z',shade,ink,.6)
-        l('M39 97L43 96M40 100L44 99',gold,.64)
-      })
-      return
-    }
-    if(style===7){
-      p('M33 82H67Q69 94 81 103Q77 107 69 106Q62 111 50 108Q39 111 31 106Q24 108 19 103Q31 94 33 82Z',lin(24,93,76,103,shade,light,base,deep),ink,1)
-      p('M21 101Q50 111 79 101L76 105Q50 114 24 105Z',cream,ink,.54)
-      for(const x of [26,35,45,55,65,74]){
-        const y=103-Math.abs(50-x)*.15
-        p('M'+x+' '+y+'L'+(50+(x-50)*.59)+' 87L'+(x+4)+' '+y+'Z',pleat)
-        l('M'+(x-1)+' '+y+'l-1 -5',gold,.68)
-        o(x-2,y-3,1.4,1.2,cream,ink,.36)
-        o(x,y-1,1.1,1.1,cream)
-      }
-      return
-    }
-    if(style===-1){
-      p('M34 89H66L68 103L53 105L50 100L47 105L32 103Z',lin(31,99,68,99,'#242036','#514564','#261a36','#443858','#262038'),ink,1)
-      l('M33 101L46 103M54 103L67 101','#ab89a0',.82)
-      p('M38 99L42 96L41 101ZM56 98L63 100L58 98Z','#f4bdd54a')
-    }else if(style===1){
-      p('M34 80L66 80Q70 93 79 98Q80 102 75 102Q74 106 68 104Q65 108 59 105Q55 109 50 106Q45 109 41 105Q34 108 32 104Q24 106 24 102Q18 101 21 98Q33 87 34 80Z',
-        lin(24,95,74,97,'#b17d8b',cream,'#e1bbbe',cream,'#c493a4'),ink,.94)
-      pair(()=>{
-        p('M28 95L25 102L31 98L31 104L39 100L41 105L45 99Z','#976181b3')
-        l('M24 100L25 101M34 103L36 104M43 104L45 105',cream,1)
-      })
-      p('M37 80H63Q68 88 79 97Q55 109 21 97Q31 90 37 80Z',pleat,ink,.84)
-      pair(()=>{
-        p('M39 82Q36 92 28 99L34 101L40 93L38 101L46 102L46 82Z',lin(38,87,40,103,shade,base,shade),ink,.42)
-        p('M34 93L38 89L34 98L31 99ZM43 95L45 91L44 101L40 100Z',light+'98')
-      })
-      l('M24 96Q50 107 76 96',metal,1.01)
-    }
-    if(style===-1||style===1)return
-    const belt=lin(30,93,70,104,deep,base,light,base,shade)
-    if(style===0){
-      p('M34 87H66L69 103L53 105L50 100L47 105L31 103Z',lin(31,99,68,99,deep,base,shade,base,deep),ink,.95)
-      pair(()=>{
-        p('M31 100L47 101L46 105L30 103Z',light,ink,.72)
-        l('M32 101L45 102.4',pearl,.54)
-        p('M35 95L42 94L34 100Z',shade)
-        l('M45 94L46 100',deep,.66)
-      })
-    }else if(style===2){
-      p('M32 86H68L70 102L67 106L52 106L50 101L48 106L33 106L30 102Z',belt,ink,.9)
-      pair(()=>{
-        p('M29 95L41 96L40 104L28 103Z',shade,ink,.75)
-        p('M29 95L41 96L40 99L35 100L28 98Z',base,ink,.68)
-        o(35,98,1,1,gold,ink,.3)
-        l('M43 100L46 101M42 101.5L45 102.5',pearl,.55)
-      })
-    }else if(style===3){
-      p('M35 83H65L78 102Q50 111 22 102Z',belt,ink,1.07)
-      pair(()=>{
-        p('M38 87L34 104L27 103L36 96L34 95Z M46 89L47 106L40 105Z',deep+'ad')
-        l('M38 90L32 104M45 89L43 105',cream+'c2',1.35)
-        l('M39.5 90L34 104M47 90L45 105',gold,.56)
-      })
-      l('M26 97Q50 104 74 97M24 101Q50 109 76 101',cream+'c9',1.3)
-      l('M25 99Q50 106 75 99',deep,.75)
-    }else if(style===4){
-      p('M33 88H67L72 101Q62 106 53 104L50 99L47 104Q37 106 28 101Z',belt,ink,1)
-      pair(()=>{
-        l('M30 100Q35 105 46 102M32 94L29 100',cream,1.85)
-        l('M36 94L34 99M39 94L37 99',light,1.2)
-      })
-      p('M54 97L62 97L55 101L57 99L53 99Z',pearl)
-    }else if(style===5){
-      p('M34 84H66Q70 96 78 106Q63 113 50 111Q37 113 22 106Q30 96 34 84Z',lin(37,89,34,113,shade,base,deep,ink),ink,.95)
-      pair(()=>{
-        p('M37 91L35 108L28 106L32 104Z M44 96L45 110L39 108Z',light+'78')
-        l('M26 105Q39 109 50 109',gold,.84)
-        star(34,103,2.55,cream);star(43,100,1.8,pearl)
-        o(39,105,1,1,pearl)
-        o(29,102,.7,.7,pearl)
-      })
-      gem(b,50,103,2.56,c)
-    }
+  function neck({p,lin},s){
+    // 下巴投影落在颈侧，领尖和丝带盖住颈根。抬头和侧转时仍有连续的轮廓。
+    p('M43 55H57L56 62Q56 65 61 66L50 73L39 66Q44 65 44 62Z',lin(44,59,45,70,s.shadow,s.shade,s.base,s.light),s.ink,.83)
+    p('M44 60Q50 63 56 60L56 63Q51 66 44 63Z',s.shadow+'7a')
   }
-  function uniform(b,s,c,style,bag){
-    const {p,l,o,lin,sun,pair,star}=b
-    const {ink,deep,shade,base,light,tie}=c
-    const silk=lin(38,66,47,100,'#9e7181','#e3bfbc',cream,'#e9c8c1')
-    const cloth=lin(30,86,70,78,deep,base,light,base,shade)
-    const metal=lin(32,93,66,92,'#ab5935',gold,pearl,gold,'#b86639')
-    const button=(x,y,r=1.34)=>{
-      o(x,y,r,r,gold,ink,.54)
-      o(x-.32*r,y-.33*r,.46*r,.41*r,pearl)
-    }
-    p('M41 60H59L58 74H42Z',s.shade,s.ink,.56)
-    p('M32 70L42 64L50 69L58 64L68 70L63 92Q50 96 37 92Z',silk,ink,.93)
-    p('M40 68L50 71L60 68L57 77L54 74L53 85L47 85L45 75L42 77Z','#bc82945c')
-    if(style===4){
-      p('M32 66Q39 62 50 71Q62 62 68 66L69 81L75 97Q50 104 25 97L31 81Z',cloth,ink,1.1)
-      p('M33 64Q50 68 67 64L70 72Q50 84 30 72Z',lin(29,70,69,76,base,light,cream,light,shade),ink,.98)
-      l('M47 77V99M28 94Q50 99 72 94',cream,1.65)
-      pair(()=>{
-        p('M32 84L40 86L39 92L30 90Z',shade,ink,.78)
-        l('M32 85L40 87',pearl,1)
-        button(44,81);button(44,88);button(44,94)
-      })
-      l('M52 77L52 96',deep,.75)
-    }
-    if(style===5){
-      pair(()=>{
-        p('M33 68L41 63L49 81L50 91L39 97L28 94L32 82Z',cloth,ink,1)
-        p('M39 64L32 73L38 75L34 78L49 87Z',deep,ink,.8)
-        l('M39 64L32 73L38 75L34 78L49 87M31 92L39 94L47 90',gold,1)
-        l('M33 86L40 87',cream,.78)
-        button(45,87)
-      })
-      p('M41 68L50 71L59 68V76L50 73L41 76Z','#9e3447',ink,.8)
-      gem(b,50,72,2.4,c)
-      star(62,81,2.8,gold)
-    }
-    if(style===0){
-      // 海湾邮差，羊羔领、斜挎皮包。
-      pair(()=>{
-        p('M29 72L39 64L46 69L45 85L48 97Q37 100 26 95L32 82Z',cloth,ink,1.04)
-        p('M30 74L41 77L39 81L44 80L37 85L44 88L36 89L41 96L29 94L33 82Z',shade+'ac')
-        p('M33 73L40 79L38 76L42 76L39 87L39 83L35 85Z',light+'ac')
-        l('M45 77L43 89L45 96M28 93Q35 96 46 95',pearl,.9)
-        p('M33 83L42 87L41 90L32 87Z',deep,ink,.56)
-        l('M34 84L41 87',gold,.79)
-      })
-      l('M49 73L49 93M51 74L51 93','#b78887',.68)
-      p('M47 70L53 70L54 83L50 87L46 82Z',tie,ink,.8)
-      l('M47 80L53 77M47 82L53 79',pearl,.62)
-      if(bag===1){
-        p('M31 70Q46 84 65 90L68 85Q49 79 37 66Z',lin(34,69,67,86,'#65404a','#965036','#784139'),ink,.87)
-        l('M34 70Q48 82 64 87','#ffbd73',.64)
-        p('M41 73L46 77L44 80L39 76Z',metal,ink,.5)
-        p('M41 74L45 77L44 79L40 76Z','#583147')
-      }
-      pair(()=>{
-        p('M43 63L50 70L45 76L41 74Q38 75 37 72Q32 73 30 69Q28 65 32 64Q34 60 39 62Z',silk,ink,.81)
-        p('M32 65L38 68L35 67L40 71L41 69L45 73L48 70L45 75L41 73Q36 73 32 70Z','#be898eab')
-        l('M32 66L36 68M40 70L41 71',cream,1.1)
-      })
-      gem(b,50,71.1,3.12,c)
-      if(bag===1){
-        p('M54 84L71 82L74 96Q74 99 69 99L54 100Q51 99 51 95L50 87Q51 84 54 84Z',
-          lin(52,86,64,101,'#6d3942','#b9633f','#813639'),ink,1.03)
-        p('M51 85L70 82L73 88L64 94Q62 95 60 94L50 90Z',lin(57,84,61,94,'#ffe394','#ffaf5b','#d88040'),ink,.87)
-        l('M53 91V96L55 98L70 97L71 91M54 85L65 84',gold,.64)
-        button(62,93,1.95)
-        star(68.4,86.3,1.8)
-      }
-    }
-    if(style===1){
-      // 灯塔斗篷，象牙色围襟和绳结。
-      pair(()=>{
-        p('M36 71L45 73L47 91L43 99Q28 98 23 95Q36 88 36 71Z',cloth,ink,.94)
-        p('M37 82Q38 86 31 94L41 97L40 95L44 92L43 84Z',shade)
-        l('M27 94L41 97L43 94',pearl,.85)
-      })
-      p('M42 80H58L61 92L65 98Q50 104 35 98L39 92Z',lin(36,91,65,91,'#c79a98',cream,'#ffefda','#d6a6a2'),ink,.84)
-      p('M41 88L44 91L41 98L46 98L45 96L48 91L53 92L56 99L61 97L59 89Z','#c48e8d66')
-      l('M40 97Q49 100 60 97',base,.93)
-      p('M34 84Q50 88 66 84L65 89Q50 92 35 89Z',deep,ink,.78)
-      p('M45 85H55V90H45Z',metal,ink,.54)
-      p('M47 86H53V89H47Z',ink)
-      l('M51 87.5h3',gold,.8)
-      p('M40 62Q50 71 60 62L74 72L68 82L62 80L59 84L50 77L41 84L38 80L32 82L26 72Z',
-        sun(48,63,23,deep,base,shade,deep),ink,.99)
-      pair(()=>{
-        p('M29 72L39 67L47 73L41 79L36 77L33 80Z',lin(35,69,36,79,base,light,base))
-        l('M30 76L33 80L38 78L41 81L49 75',pearl,1.1)
-        p('M35 63Q40 61 43 63L50 68L50 72L46 73L35 68Z',silk,ink,.67)
-        l('M38 66L45 70',base,.89)
-        p('M50 71Q40 70 39 76L44 75L41 84L46 82L48 84Z',tie,ink,.63)
-        p('M49 72L44 73L42 76L46 74L44 81Z','#ffb169')
-      })
-      gem(b,50,73,3.86,c)
-      star(50,94.2,2.19,gold)
-    }
-
-    if(style===2){
-      // 双排扣领航服，金链和分片下摆。
-      p('M29 70L39 65L50 78L61 65L71 70L64 83L75 101L64 99L61 103L50 94L39 103L36 99L25 101L36 83Z',
-        lin(25,93,71,87,ink,shade,base,shade,deep),ink,1.04)
-      pair(()=>{
-        p('M36 80L44 83L37 98L28 99L36 87Z',deep)
-        p('M39 88L46 83L43 93L39 97Z',base)
-        l('M28 99L37 97L40 100L50 92M34 91L40 92',gold,.84)
-        p('M36 65L42 64L50 73L49 86L35 73L40 72L34 70Z',silk,ink,.71)
-        p('M40 73L45 76L43 70L49 80L48 83Z','#95789687')
-        l('M38 74L48 83',base,.69)
-        l('M45 83L42 94',ink,.6)
-      })
-      p('M41 65L50 68L59 65L55 72L52 72L54 78L50 81L46 78L48 72L44 72Z',tie,ink,.78)
-      l('M46 69L48 70M52 70L56 68M49 74L48 77','#ef8287',.86)
-      gem(b,50,71.7,2.71,c)
-      l('M50 83V93M44 85Q50 87 56 85M43 90Q50 92 57 90',gold,.65)
-      l('M57 84Q67 88 69 74M57 84Q67 85 69 74',ink,1.26)
-      l('M57 84Q67 88 69 74M57 84Q67 85 69 74',pearl,.79)
-      pair(()=>{
-        button(44,84)
-        button(43,89)
-        p('M37 65L28 70L33 74L40 69Z',metal,ink,.78)
-        l('M32 71L36 68',cream,.7)
-        star(39,96,1.73,pearl)
-      })
-    }
-    if(style===3){
-      // 莓紫短披肩和缎带，奶油色扇褶露出一层花边。
-      p('M34 71L49 74L66 72L64 86L72 92L67 96L59 93L50 97L41 93L32 96L28 92L36 86Z',silk,ink,.86)
-      pair(()=>{
-        p('M31 69L39 63L46 70L48 84L42 92L27 96L35 83Z',cloth,ink,.98)
-        p('M37 77L45 77L44 84L38 91L32 93Z',shade+'db')
-        l('M32 93L40 90L47 81',pearl,1)
-        p('M48 73L39 81L34 90L41 88L45 92L49 79Z',tie,ink,.82)
-        l('M46 77L37 88',light,.9)
-        p('M36 64L30 70Q34 75 38 73Q40 78 46 74L48 67Z',silk,ink,.66)
-        p('M48 71L39 67L38 72L41 78L49 74Z',lin(39,66,45,77,deep,base,deep),ink,.87)
-        l('M41 70L46 72L41 73',light,.64)
-        star(36,89,1.66,pearl)
-        o(43,95,.84,.89,c.tie)
-      })
-      l('M46 80L54 86L46 90M54 80L46 86L54 90',deep,.72)
-      l('M47 92L50 94L53 92',gold,.92)
-      gem(b,50,73.2,4.48,c)
-      o(50,78.6,1.39,2,pearl,ink,.48)
-      star(48,71,1.5)
-    }
-  }
-
   // 挎包跟躯干，放在手臂和动作道具后，坐下也不会留在原地。
   function carry(b,bag,c){
-    const {o,p,l,lin,sun,star}=b
-    const ink='#432335',leather=lin(46,80,54,98,'#a65c39','#f6a653','#89412a')
+    const {o,p,l,lin}=b,ink='#432335'
     const strap='M31 68Q45 83 60 88'
     l(strap,ink,4.6);l(strap,'#9c5034',3.1);l(strap,'#e5a065',.63)
-    if(bag===1){
-      p('M50 84L71 82L73 98L52 100Z',leather,ink,1)
-      p('M50 84L71 82L73 89L62 94L51 91Z','#f1a955',ink,.8)
-      o(62,93,1.8,1.8,gold,ink)
-      l('M54 94L55 98L70 96',pearl,.65)
-    }else if(bag===2){
-      p('M47 83H54L56 80H62L64 83H69Q72 83 72 86V96Q72 99 69 99H49Q46 99 46 96V86Z',lin(47,83,70,98,'#d7c5ab',cream,'#aa8582'),ink,.89)
-      p('M46 87H72V96H46Z',c.deep,ink,.6)
-      o(59,91,7,7,gold,ink,.7)
-      o(59,91,5.7,5.7,sun(61,94,8,'#52d9da','#3c4a68','#221b37'),ink,.8)
-      o(56.6,88.6,1.42,1.54,cream)
-      star(61.7,94,1.5)
-      l('M48 85H51',ink,1.77)
-    }else if(bag===4){
+    if(bag===4){
       // 织岸的鲸鱼帆布包，绳提手、帆布包边、蓝鲸刺绣。
       l('M53 86C52 71 68 70 68 85',ink,3.2)
       l('M53 86C52 71 68 70 68 85',cream,1.72)
@@ -759,114 +513,8 @@
       p('M55 94Q59 96 63 94Q59 99 55 94Z',cream)
       o(57.2,92,.88,.92,ink)
       l('M59 89Q59 86 56 87M60 89Q60 86 62 86','#43a3b8',.91)
-    }else{
-      p('M51 87L51 80L58 84H64L70 80L71 88C78 105 44 105 51 87Z',lin(53,83,62,100,pearl,cream,'#efb681'),ink,.96)
-      for(const x of [56,66])o(x,91,.97,1.56,ink)
-      l('M58 94Q60 96 61 93Q62 96 64 94M53 93L50 92M69 93L72 92',ink,.74)
-      o(61,92.3,1.15,.8,'#c75f56')
     }
   }
-  function boot(b,c,style,shoes,legs,sample=false){
-    const {p,l,o,lin}=b
-    const short=style!==1&&style!==3&&style!==5&&style!==7
-    const shoe=short?'#342139':'#402541'
-    if(!sample){
-      p('M33 91L47 94L45 113H34Z',lin(33,106,45,106,'#735570',short?'#383051':'#fff9ec',short?'#1d1d3a':'#d9bac4'),shoe,.96)
-      p('M33 100L46 100L45 105L34 107Z','#39193368')
-      if(legs){
-        p('M32 99L47 100L46 110L32 109Z',lin(32,104,47,104,legs.deep,legs.base,legs.shade),shoe,.89)
-        l('M33 107L45 108',legs.light,.7)
-      }
-    }
-    if(shoes===3){
-      p('M32 103L47 104L46 118H27Q25 113 33 110Z',lin(30,111,47,115,c.base,c.light,c.base,c.shade),shoe,1)
-      p('M31 103L47 104V107L31 106Z',cream,shoe,.7)
-      p('M27 115Q36 117 46 115V119H27Z',shoe)
-      l('M29 117H44M36 108L36 111M30 113L33 112',pearl,.85)
-      return
-    }
-    if(shoes===4){
-      p('M34 104H45L44 114H33Z',cream,shoe,.55)
-      p('M29 113Q33 110 39 113L43 109H46V118Q36 120 27 118Z',lin(33,111,41,119,c.light,c.base,c.deep),shoe,1)
-      l('M34 108L44 110',c.base,2.2)
-      p('M34 107H38V111H34Z',gold,shoe,.61)
-      l('M29 117Q37 118 45 116M31 114L34 113',pearl,.83)
-      return
-    }
-    if(shoes===2){
-      p('M34 106H46V118H29Q27 112 34 111Z',lin(34,106,43,117,cream,'#e1e7fa','#e6c6b8'),shoe,1)
-      p('M42 107H46V115H35L35 112L41 112Z',c.base,shoe,.5)
-      l('M29 116H45M36 108H40M35 110H39',c.deep,.9)
-      return
-    }
-    p('M32.8 105.3L46 105.8L45.2 115.4Q46.5 119.5 39 119L30 118.8Q27 118 29 113Q30.1 111 34 110Z',
-      lin(34,105,38,118,c.shade,shoe,'#362033'),shoe,1.05)
-    p('M29 116Q37 117.5 45 115.4V118Q40 120 29 118Z','#241b30',shoe,.57)
-    l('M33 107L45.5 107.6M29.7 116.5Q36 117.85 44.8 116.3',gold,.83)
-    p('M30 113Q34 109 38 113L34 113L31 115Z','#f5897959')
-    l('M31 113.3Q32 112.1 34 112.3M36 112.7h.4',pearl,.76)
-    if(shoes===0){
-      p('M41 108L44 108.4L43 116L41 116Z',c.base)
-      o(41.7,110,1,1,gold,shoe,.37)
-    }else{
-      p('M39 110L34 107L35 112L38 111L42 112L43 107Z',c.base,shoe,.59)
-      o(38.3,110,1.1,1.1,pearl,shoe,.3)
-    }
-  }
-
-
-  function hand(b,s,open=false){
-    const {p,l,sun}=b
-    const color=sun(22,94,6,s.light,s.base,s.shade)
-    if(open){
-      p('M19 89Q14 94 15 96Q16 97 19 95L17 99Q18 101 21 97L21 101Q23 103 24 98L26 100Q28 101 27 95Q31 96 30 93Q29 91 26 90Z',color,s.ink,.95)
-    }else{
-      p('M20 88C16 92 17 96 20 98Q25 101 27 96L27 94Q30 94 28 90Z',color,s.ink,.89)
-      l('M21.4 96.8l.3 1M23.6 96.4l.4 1M26 94l-1.1 -.86',s.shadow,.52)
-    }
-  }
-
-  function sleeve(b,c,style){
-    const {p,l,o,lin}=b
-    const lined=style===1||style===3
-    const cloth=lined?['#a57082','#dcbac7',cream,'#f8dfd2']:[c.deep,c.base,c.light,c.shade]
-    p('M34 68Q28 66 24 74L21 77L21 80Q16 83 17 87L29 93L31 88Q35 87 35 82L39 75Z',
-      lin(33,85,19,77,...cloth),c.ink,1)
-    p('M21 79Q24 81 29 78L26 81Q24 83 19 82ZM30 83L33 79L32 83L28 86Z',c.deep+'5e')
-    if(style>=4){
-      p('M17 82L31 88L28 94L15 88Z',c.base,c.ink,.9)
-      l('M17 84L29 89M17 87L28 92',style===4?cream:gold,style===4?1.9:.93)
-      if(style===5)o(26,89,1,1,pearl)
-      return
-    }
-    if(style===0){
-      p('M24 74L31 77L29 82L23 79Z',c.tie,c.ink,.74)
-      l('M25 76L28 78M24 78L26 79',pearl,.81)
-      p('M17 84Q23 86 30 89L28 94L16 89Z',lin(17,85,28,91,'#c38e94',cream,'#e8bdb2'),c.ink,.96)
-      l('M17 88L27 92',c.shade,.81)
-    }else if(style===1){
-      p('M35 64Q24 65 17 79Q23 78 28 83L37 74Z',lin(23,67,30,80,c.light,c.base,c.shade),c.ink,.9)
-      l('M20 77Q24 76 28 80L34 74',pearl,.78)
-      p('M17 85L30 89L28 94L16 89Z',c.shade,c.ink,.7)
-      l('M18 87L28 91',c.light,1.12)
-      o(20.7,87.9,1.22,1.22,pearl,c.ink,.41)
-    }else if(style===2){
-      p('M32 68Q27 68 23 76Q23 80 34 81L38 73Z',lin(25,72,35,79,c.light,c.base,c.shade),c.ink,.75)
-      l('M24 76Q28 79 34 79M26 73L28 71',pearl,.85)
-      p('M17 84Q23 86 30 89L28 94L16 89Z',lin(17,85,28,91,c.shade,c.base,c.deep),c.ink,.96)
-      l('M17 88L28 92M18 85L28 89',gold,.76)
-      o(20.7,87.9,1.3,1.3,pearl,c.ink,.41)
-    }else{
-      p('M34 66C23 64 18 80 26 80Q31 85 37 76Q40 70 34 66Z',lin(23,73,36,79,c.base,c.light,c.base,c.deep),c.ink,.89)
-      l('M32 67Q23 74 26 80M34 69Q31 80 28 80',c.shade,.66)
-      p('M17 83Q10 89 17 90Q16 94 22 92Q25 96 27 93Q32 96 30 90L28 86Z',lin(20,84,19,93,'#ba8793',cream,'#eacecc'),c.ink,.82)
-      p('M18 81L31 87L29 92L15 85Z',c.tie,c.ink,.62)
-      l('M17 85L28 90',gold,.84)
-      o(21,86,1.55,1.6,pearl,c.ink,.49)
-    }
-    l('M19 82L22 80M23 84L25 83',cream+'aa',.83)
-  }
-
   // 街道上可能同时出现数十人。缓存可复用的发型、表情和衣服层，不为每帧重画或长期保存每位过客。
   const tiles=new Map()
   let raster
@@ -901,10 +549,15 @@
     return {...tones,base:color,deep:tint('#241c39',.58),shade:tint('#311834',.3),
       light:tint('#ffebce',.35),shine:tint('#fff1df',.68),bounce:tint('#f39bc0',.33)}
   }
+  // 单品图标保留裁片自己的坐标。全身像在同一个 100 × 122 画框里按关节组装。
+  const place=(name,transform,content)=>content?'<g class="figure-'+name+'" transform="'+transform+'">'+content+'</g>':''
+  const atHead=art=>place('head','translate(50 37) scale(.53) translate(-50 -67)',art)
+  const atChest=art=>place('chest','translate(50 39) scale(.64 .82) translate(-50 -64)',art)
   function draw(player,portrait=false,rig=null){
     const f=dress(player.look,player.coat)
     const resident=!rig&&player.companion&&!player.dressed?null:folk?.design(player)
-    const coat=player.dressed?player.coat:resident?.coat??player.coat
+    const baseSet=shop.signature(resident?.index===player.id?player.id:'')
+    const coat=player.dressed?player.coat:baseSet?.[0]??resident?.coat??player.coat
     if(!Number.isInteger(coat)||!options.coat[coat]||coat>=4&&player.look.bottom===undefined)throw Error('外套无效')
     const localActor=typeof resident?.index==='string'&&player.id===resident.index
     const motif=outfits?.style(localActor?{model:player.id,color:0,mark:'gull'}:player.companion)
@@ -914,26 +567,35 @@
     const h=motif?dye(hairTones[f.color],motif.hair):hairTones[f.color]
     const tailored=player.dressed||!resident&&!motif
     const layered=tailored||(!resident&&player.look.iris!==undefined)
-    const cloth=tailored?palettes.dye[f.dye]:localActor?resident.color:motif?.coat||resident?.color
-    const bag=tailored?f.bag:+(coat===0),shoes=tailored?f.shoes:coat%2
+    const id=localActor?player.id:'',set=baseSet
+    const cloth=tailored?palettes.dye[f.dye]:motif?.coat||resident?.color
+    const bag=set?0:tailored?f.bag:+(coat===0),shoes=tailored?f.shoes:set?set[2]:coat%2
     const base=fabrics[coat]||fabrics[coat===4?0:2]
     const c=cloth?dye(base,cloth):base
-    const bottom=tailored?f.bottom:coat%2?1:-1
-    const trim=tailored?dye(fabrics[2],palette[f.hem]):c
-    const leather=tailored?dye(fabrics[2],palette[f.sole]):c
+    const bottom=tailored?f.bottom:set?set[1]:coat%2?1:-1
+    const stance=posture.choose(resident?.index,f.hair,coat,bottom)
+    const trousers=bottom===2||bottom===6
+    const uniform=(!player.dressed||player.uniform)&&typeof resident?.index==='number'?player.id:''
+    const outfit=atelier.wardrobe({id,set,coat,bottom,shoes,f,uniform,tailored,skin,
+      color:player.companion?.color??(resident&&Number.isInteger(resident.index)?resident.tint:null),
+      rearHair:player.rearHair,ornament:player.ornament})
     const pixel=!!rig&&!!root.document&&!!root.Path2D
     const ink='#312038',paper=cream
     const path=(d,color,more='')=>'<path d="'+d+'" fill="'+color+'" '+more+'/>'
     const dot=(x,y,rx,color,ry=rx)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="'+color+'"/>'
     const line=(d,color=ink,w=2)=>path(d,'none','stroke="'+color+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round"')
-    const piece=(name,keys,fn)=>layer(name+keys.join(':')+(motif?.hair||'')+(cloth||''),fn,pixel)
+    const piece=(name,keys,fn)=>layer(name+':'+id+':'+keys.join(':')+(motif?.hair||'')+(cloth||''),fn,pixel)
     const hair=[f.hair,f.color],look=[f.skin,f.hair,f.gap,f.height]
     const part={
-      ink,paper,dot,line,path,mouthY:resident?.mouth??(f.shape===1?58.7:58),
+      atHead,atChest,ink,paper,dot,line,path,mouthY:resident?.mouth??(f.shape===1?58.7:58),
       prop:(key,paint)=>layer('prop:'+key,paint,pixel),
-      get hairBack(){return (motif?.back||'')+(resident||layered?'':piece('back',[...hair,f.hair===2?coat:0],b=>backHair(b,f,h,c)))},
+      get back(){return set?outfit.back:atChest(motif?.back)},
+      get hairBack(){
+        if(set||resident&&player.rearHair!=null)return outfit.hair
+        return resident||layered?'':atHead(piece('back',[...hair,f.hair===2?coat:0],b=>backHair(b,f,h,c)))
+      },
       get head(){
-        if(resident)return resident.head+(!localActor&&motif?outfits.pin(player.companion,79,25,11):'')
+        if(resident)return resident.head+outfit.clip+(!localActor&&motif?outfits.pin(player.companion,79,25,11):'')
         const face=piece('face',[f.skin,f.shape,f.mouth,f.nose,f.cheek],b=>complexion(b,f,s))
         const eyes=piece('eyes',[...look,f.eye,f.iris],b=>expression(b,f,s))
         const top=layered?locks.draw(f.hair,f.color):piece('front',hair,b=>frontHair(b,f,h))
@@ -941,29 +603,46 @@
         const extra=f.extra||f.clip?piece('extra',[f.extra,f.clip,f.gap,f.height,coat],b=>ornaments(b,f,c)):''
         return face+'<g class="bay-eyes" style="transform-origin:50px '+eyeLine(f)+'px">'+eyes+'</g>'+top+brow+extra+(motif?.top||'')
       },
-      get lower(){return piece('lower',[bottom,trim.base],b=>lower(b,trim,bottom))},
-      get torso(){return part.lower+part.upper},
-      get upper(){
-        const key=(!player.dressed||player.uniform)&&resident&&typeof resident.index==='number'&&!player.id.startsWith('city')?player.id:''
-        return piece('coat',[coat,skin,bag,key],b=>{
-          uniform(b,s,c,coat,bag)
-          if(bag&&!(coat===0&&bag===1))carry(b,bag,c)
-          if(key)folk.uniform(key,b,c)
-        })+(player.dressed?'':localActor?motif.costume:motif?.front||'')
+      get lower(){return trousers?twins('pantLeg')+outfit.hem:outfit.hem},
+      flared:bottom>0&&bottom%2===1||id==='doubao',
+      get hem(){return outfit.hem},
+      get jacket(){
+        const straps=bag?atChest(piece('carry',[bag],b=>carry(b,bag,c))):''
+        return atChest(piece('neck',[skin],b=>neck(b,s)))+part.upper+straps+
+          (bag&&bag<4?atChest(outfit.bag(bag)):'')
       },
-      get sleeve(){return piece('arm',[coat],b=>sleeve(b,c,coat))},
-      hand:(open=false)=>piece('hand',[skin,+open],b=>hand(b,s,open)),
-      get arm(){return part.hand()+part.sleeve},
+      get torso(){return part.hem+part.jacket},
+      gesture:key=>outfit.gesture(key),
+      rest:()=>posture.draw(part,stance),
+      reach:(x,y)=>posture.reach(part,x,y),
+      arms:action=>posture.arms(part,action,stance),
+      stanceLegs:()=>posture.legs(part,stance),
+      get upper(){return outfit.upper+(!player.dressed&&!localActor?atChest(motif?.front):'')},
+      get sleeve(){return outfit.sleeve},
+      hand:()=>outfit.hold,
       get tote(){return piece('whale',[],b=>carry(b,4,c))},
-      get footwear(){return piece('footwear',[shoes,leather.base],b=>boot(b,leather,0,shoes,null,true))},
-      get leg(){return piece('shoe',[bottom,shoes,leather.base,trim.base],b=>boot(b,leather,bottom,shoes,bottom===2||bottom===6?trim:null))}
+      get footwear(){return outfit.icon},
+      get leg(){return part.bend(0,0)},
+      bend(knee,toe,seated=false){return part.limb(place('foot','rotate(-3 43 112)',outfit.shoe),knee,toe,seated)},
+      get pantLeg(){return part.limb('')},
+      limb(shoe,knee,toe,seated){
+        const {thigh,calf}=outfit
+        if(!shoe)return thigh+calf
+        const hinge=(angle,y,body)=>angle?'<g transform="rotate('+angle+' 43 '+y+')">'+body+'</g>':body
+        const foot='<g class="bay-ankle">'+hinge(toe,112,shoe)+'</g>'
+        // 正面落座，大腿朝镜头转，膝盖和脚底保持在原来高度。
+        const lap=seated?'<g transform="translate(43 91) scale(1.04 .34) translate(-43 -91)">'+thigh+'</g>':thigh
+        return lap+'<g class="bay-shin">'+hinge(knee,91,calf+foot)+'</g>'
+      }
     }
     const twins=key=>part[key]+'<g transform="translate(100 0) scale(-1 1)">'+part[key]+'</g>'
-    const body=rig?rig(part):part.hairBack+twins('leg')+part.torso+twins('arm')+part.head
+    let body=rig?rig(part):portrait?part.back+part.hairBack+twins('leg')+part.torso+twins('sleeve')+atHead(part.head):part.rest()
+    if(portrait&&!rig)body=place('portrait','translate(50 0) scale(1.82) translate(-50 0)',body)
     const identity=resident?' data-face="'+resident.index+'"'+(typeof resident.index==='number'?' data-folk="'+player.id+'"':''):''
+    const binding=set&&!portrait?' data-rig="'+id+'" data-garments="'+[coat,bottom,shoes].join(',')+'"':''
     const token=player.dressed?' data-wearing="1"'+identity:tailored?' data-look="'+[coat,...Object.keys(wardrobe).map(k=>f[k])].join(',')+'"':identity
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+(portrait?'0 0 100 92':'0 0 100 122')+'"'+token+' aria-hidden="true">'+
-      (portrait?'':dot(50,117.6,29,'#1e203540',3.9))+body+'</svg>'
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+(portrait?'0 0 100 92':'0 0 100 122')+'"'+token+binding+' aria-hidden="true">'+
+      (portrait?'':dot(50,117.7,21,'#1e203540',3.15))+body+'</svg>'
   }
 
   // 老城店员的外套、装饰、眉形、嘴型。独立世界和社区服以同一份名册配装。
@@ -980,10 +659,11 @@
   }
   function sample(person,key){
     const art=draw({...person,look:{...person.look,bag:0}},true,p=>{
-      const pair=x=>x+'<g transform="translate(100 0) scale(-1 1)">'+x+'</g>'
-      return key==='coat'?p.upper+pair(p.sleeve):key==='bottom'?p.lower:pair(p.footwear)
+      const pair=k=>p[k]+'<g transform="translate(100 0) scale(-1 1)">'+p[k]+'</g>'
+      return key==='coat'?p.upper+pair('sleeve'):key==='bottom'?p.lower:pair('footwear')
     })
-    return art.replace('0 0 100 92',({coat:'12 59 76 46',bottom:'16 77 68 38',shoes:'23 100 54 22'})[key])
+    const pants=[2,6].includes(person.look.bottom)
+    return art.replace('0 0 100 92',({coat:'29 36 42 39',bottom:pants?'30 57 40 58':'20 55 60 43',shoes:'31 99 38 23'})[key])
   }
   const api={draw,basic,sample,staffLook,validName,validate,dress,classic,palettes,options,defaults,limits,wardrobe,ranges,layers,previous,suit,closet,maxSuits,tryOn,ownsTote}
   if(typeof module==='object')module.exports=api

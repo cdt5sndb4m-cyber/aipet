@@ -217,7 +217,10 @@ internal sealed class TownWindow : Form
                           walker.innerHTML=BayView.sprite({id:'gpt'},'walk')
                           document.querySelector('#pins').append(walker)
                           const feet=walker.querySelector('[data-face=gpt] [data-motion=walk] .bay-leg-a')
-                          const fits=!!feet&&!!walker.querySelector('image[href="folk-stars.png"]')
+                          const head=walker.querySelector('.bay-head .figure-head')?.transform.baseVal.consolidate()?.matrix
+                          const shoes=walker.querySelectorAll('.bay-shin .bay-ankle .figure-foot')
+                          const fits=!!feet&&!!walker.querySelector('[data-rig="gpt"] image[href="gpt_idle.png"]')&&walker.querySelectorAll('.bay-elbow').length===2&&shoes.length===2&&
+                            head&&head.d*66>=33&&head.d*66<=37&&Math.abs(head.d*67+head.f-37)<1
                           walker.remove()
                           if(!fits)return false
                           document.querySelector('#fold').click()

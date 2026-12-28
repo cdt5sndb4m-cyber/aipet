@@ -1,23 +1,85 @@
 /* SVG 关节坐标属于人偶自身，缩放镜头不会改变旋转中心。 */
 [data-motion]{pointer-events:none}
-[data-motion] .bay-head{transform-origin:50px 66px;animation:bay-look 3.6s ease-in-out infinite}
+[data-motion] .bay-head{transform-origin:50px 37px;animation:bay-look 3.6s ease-in-out infinite}
 [data-motion] .bay-eyes{animation:bay-blink 3.6s linear infinite}
-.bay-leg-a{transform-origin:40px 95px}
-.bay-leg-b{transform-origin:60px 95px}
-.bay-arm-a{transform-origin:34px 75px}
-.bay-arm-b{transform-origin:66px 75px}
-[data-motion=walk] .bay-body{animation:bay-step .45s ease-in-out infinite}
-[data-motion=walk] .bay-head{transform:translateX(4px) rotate(4deg);animation:none}
+.bay-leg-a{transform-origin:43px 67px}
+.bay-leg-b{transform-origin:57px 67px}
+.bay-arm-a{transform-origin:39px 45px}
+.bay-arm-b{transform-origin:61px 45px}
+[data-motion=walk] .bay-body{transform-origin:50px 67px;animation:bay-step .45s ease-in-out infinite}
+[data-motion=walk] .bay-head{transform:translateX(1.6px) rotate(3deg);animation:bay-walk-glance .9s ease-in-out infinite}
+[data-motion=walk] .bay-hem{animation:bay-swirl .9s ease-in-out infinite}
+[data-motion=walk] [data-gesture=swing] .bay-elbow{animation:bay-bend .9s ease-in-out infinite}
+[data-motion=walk] .bay-arm-b .bay-elbow{animation-delay:calc(var(--beat) - 450ms)!important}
+@keyframes bay-walk-glance{0%,100%{transform:translate(1px,.6px) rotate(-1deg)}54%{transform:translate(2px,.5px) rotate(4deg)}}
+@keyframes bay-swirl{0%,100%{transform:rotate(3deg)}32%{transform:rotate(6deg)}81%{transform:rotate(-5deg)}}
+@keyframes bay-bend{0%,100%{transform:rotate(7deg)}38%{transform:rotate(-12deg)}72%{transform:rotate(-2deg)}}
+/* 以脚底为基准。重心先走，肩颈、袖口和裙褶各自晚半拍。全身镜与城内待机共用动作。 */
+.bay-glance{transform-origin:50px 37px}
+.bay-breath,.bay-balance,.bay-hem{transform-origin:50px 59px}
+.bay-mantle{transform-origin:50px 52px}
+.bay-reach-a{transform-origin:39px 45px}
+.bay-reach-b{transform-origin:61px 45px}
+.bay-elbow,.bay-wrist{transform-origin:0 0}
+.bay-locks{transform-origin:50px 29px}
+[data-motion=walk] .bay-locks{animation:bay-follow .9s ease-in-out infinite}
+@keyframes bay-follow{0%,100%{transform:rotate(-2deg)}45%{transform:rotate(5deg)}}
+
+@media(prefers-reduced-motion:no-preference){
+  [data-stance] .bay-locks{animation:bay-follow var(--breath) ease-in-out infinite}
+  [data-stance] .bay-balance{animation:bay-poise var(--breath) ease-in-out infinite}
+  [data-stance] .bay-breath{animation:bay-inhale var(--breath) ease-in-out infinite}
+  [data-stance] .bay-glance{animation:bay-glance calc(var(--breath) * 2) ease-in-out infinite}
+  [data-stance] .bay-eyes{animation:bay-blink 4.2s linear infinite}
+  [data-stance] .bay-hem{animation:bay-silk var(--breath) ease-in-out infinite}
+  [data-stance] .bay-mantle{animation:bay-trail var(--breath) ease-in-out infinite}
+  [data-stance=grace] .bay-reach-b,[data-stance=spark] .bay-reach-a{animation:bay-invite var(--breath) ease-in-out infinite}
+  [data-gesture=float] .bay-wrist{animation:bay-relax var(--breath) ease-in-out infinite}
+  :is([data-gesture=heart],[data-gesture=cheek]) .bay-elbow{animation:bay-touch var(--breath) ease-in-out infinite}
+  [data-gesture=drop] .bay-elbow{animation:bay-rest var(--breath) ease-in-out infinite}
+  [data-gesture=wave] .bay-elbow{animation:bay-hello var(--breath) ease-in-out infinite}
+  [data-gesture=wave] .bay-wrist{animation:bay-flutter var(--breath) ease-in-out infinite}
+  [data-stance=spark] .bay-leg-b .bay-shin{animation:bay-skip var(--breath) ease-in-out infinite}
+  [data-stance=spark] .bay-leg-b .bay-ankle{animation:bay-point var(--breath) ease-in-out infinite}
+}
+@keyframes bay-poise{0%,100%{transform:translateX(.25px)}45%{transform:translateX(-1.15px) rotate(1.5deg)}}
+@keyframes bay-inhale{0%,100%{transform:translateY(.3px)}39%{transform:translateY(-1px) rotate(-1deg)}70%{transform:translateY(-.15px)}}
+@keyframes bay-glance{
+  0%,21%,100%{transform:rotate(0)}
+  36%,44%{transform:translate(.65px,.5px) rotate(3deg)}
+  52%{transform:translateY(1px) rotate(1deg)}
+  67%,78%{transform:translateX(-.9px) rotate(-5deg)}
+}
+@keyframes bay-silk{0%,100%{transform:rotate(-1deg)}58%{transform:rotate(3deg)}}
+@keyframes bay-trail{0%,100%{transform:rotate(-2deg)}57%{transform:translateY(-1px) rotate(4deg)}}
+@keyframes bay-invite{0%,100%{transform:rotate(7deg)}35%{transform:rotate(-10deg)}62%{transform:rotate(-4deg)}}
+@keyframes bay-relax{0%,100%{transform:rotate(-14deg)}44%{transform:rotate(13deg)}66%{transform:rotate(1deg)}}
+@keyframes bay-touch{0%,100%{transform:rotate(5deg)}38%,53%{transform:rotate(-5deg)}}
+@keyframes bay-rest{0%,100%{transform:rotate(-4deg)}62%{transform:rotate(7deg)}}
+@keyframes bay-hello{
+  0%,16%,76%,100%{transform:rotate(-48deg)}
+  29%,49%{transform:rotate(11deg)}
+  39%,59%{transform:rotate(-12deg)}
+}
+@keyframes bay-flutter{0%,19%,76%,100%{transform:rotate(-10deg)}33%,53%{transform:rotate(17deg)}43%,63%{transform:rotate(-22deg)}}
+@keyframes bay-skip{0%,18%,79%,100%{transform:rotate(-28deg)}34%{transform:rotate(5deg)}56%{transform:rotate(-4deg)}}
+@keyframes bay-point{0%,20%,78%,100%{transform:rotate(15deg)}40%,60%{transform:rotate(-8deg)}}
+/* 小腿在膝处折回，鞋跟离地时脚尖下垂。右侧裁片已经水平翻转。 */
+.bay-shin{transform-origin:43px 91px}
+.bay-ankle{transform-origin:43px 112px}
 [data-motion=walk] :is(.bay-leg-a,.bay-leg-b){animation:bay-stride .9s linear infinite}
+[data-motion=walk] .bay-shin{animation:bay-knee .9s ease-in-out infinite}
+[data-motion=walk] .bay-ankle{animation:bay-toe .9s ease-in-out infinite}
+[data-motion=walk] .bay-leg-b :is(.bay-shin,.bay-ankle){animation-delay:calc(var(--beat) - 450ms)!important;--reverse:-1}
 [data-motion=walk] :is(.bay-arm-a,.bay-arm-b){animation:bay-swing .9s ease-in-out infinite}
 [data-motion=walk] :is(.bay-leg-b,.bay-arm-b){animation-delay:calc(var(--beat) - 450ms)!important}
-[data-motion=eat] .bay-body{transform:translateY(5px)}
 [data-motion=eat] .bay-head{animation:bay-bite 3.6s ease-in-out infinite}
 [data-motion=eat] .bay-mouth{animation:bay-chew 3.6s linear infinite}
 .bay-mouth{transform-origin:50px 59px}
 .bay-spoon{transform-origin:77px 77px;animation:bay-feed 3.6s ease-in-out infinite}
 .bay-steam{animation:bay-steam 1.8s linear infinite}
-.bay-wave{transform-origin:66px 73px;animation:bay-wave 3.6s ease-in-out infinite}
+.bay-wave{transform-origin:61px 45px;animation:bay-wave 3.6s ease-in-out infinite}
+.bay-wave .bay-elbow{animation:bay-offer 3.6s ease-in-out infinite}
 .bay-say{transform-origin:78px 26px;animation:bay-say 3.6s ease-out infinite}
 [data-motion=talk] .bay-head{animation:bay-nod 3.6s ease-in-out infinite}
 [data-motion=talk] .bay-mouth{animation:bay-speak 3.6s linear infinite}
@@ -32,19 +94,31 @@
 [data-motion] g{animation-delay:var(--beat)!important}
 @keyframes bay-look{0%,100%{transform:translateY(1px)}45%{transform:translateY(-1px) rotate(-3deg)}75%{transform:rotate(2deg)}}
 @keyframes bay-blink{0%,37%,42%,100%{transform:scaleY(1)}39%,40%{transform:scaleY(.08)}}
-@keyframes bay-step{50%{transform:translateY(-4px) rotate(1deg)}}
+@keyframes bay-step{50%{transform:translateY(-2.2px) rotate(1deg)}}
 @keyframes bay-stride{
-  0%,100%{transform:translateY(-6px) rotate(0)}
-  25%{transform:translateY(1px) rotate(-19deg)}
-  50%{transform:translateY(0) rotate(0)}
-  75%{transform:translateY(0) rotate(17deg)}
+  0%,100%{transform:translateY(-1.5px) rotate(-10deg)}
+  25%{transform:translateY(.5px) rotate(-2deg)}
+  50%{transform:rotate(0)}
+  75%{transform:translateY(.5px) rotate(5deg)}
 }
-@keyframes bay-swing{25%{transform:rotate(28deg)}75%{transform:rotate(-22deg)}}
+@keyframes bay-knee{
+  0%,100%{transform:rotate(calc(32deg * var(--reverse,1)))}
+  24%,68%{transform:rotate(0)}
+  82%{transform:rotate(calc(5deg * var(--reverse,1)))}
+}
+@keyframes bay-toe{
+  0%,100%{transform:rotate(calc(-9deg * var(--reverse,1)))}
+  24%{transform:rotate(calc(7deg * var(--reverse,1)))}
+  51%{transform:rotate(0)}
+  75%{transform:rotate(calc(-7deg * var(--reverse,1)))}
+}
+@keyframes bay-swing{0%,100%{transform:rotate(3deg)}25%{transform:rotate(16deg)}75%{transform:rotate(-11deg)}}
 @keyframes bay-bite{0%,100%{transform:rotate(6deg)}36%,48%{transform:translateY(2px) rotate(-2deg)}62%,80%{transform:translateY(-3px)}70%,88%{transform:translateY(0)}}
 @keyframes bay-feed{0%,12%,93%,100%{transform:rotate(-6deg)}24%{transform:rotate(12deg)}38%,48%{transform:translate(-2px,-1px) rotate(45deg)}63%,74%{transform:rotate(9deg)}}
 @keyframes bay-chew{0%,28%,52%,65%,80%,100%{transform:scale(0)}36%,48%{transform:scale(1)}60%,75%{transform:scale(.5,.35)}}
 @keyframes bay-steam{0%{transform:translate(0,0);opacity:0}25%{opacity:.86}100%{transform:translate(6px,-17px);opacity:0}}
-@keyframes bay-wave{0%,44%,100%{transform:rotate(63deg)}10%,28%{transform:rotate(-25deg)}18%,37%{transform:rotate(6deg)}}
+@keyframes bay-wave{0%,52%,100%{transform:rotate(18deg)}14%,38%{transform:rotate(-11deg)}24%{transform:rotate(4deg)}}
+@keyframes bay-offer{0%,49%,100%{transform:rotate(-45deg)}16%,36%{transform:rotate(28deg)}28%{transform:rotate(4deg)}}
 @keyframes bay-nod{0%,46%,100%{transform:translate(4px,0) rotate(4deg)}12%,30%{transform:translate(6px,-2px) rotate(-5deg)}64%,86%{transform:translate(5px,4px) rotate(8deg)}74%{transform:translate(4px,-1px)}}
 @keyframes bay-say{0%,49%,100%{transform:scale(0)}7%,36%{transform:scale(1)}21%{transform:translateY(2px) scale(.94)}}
 @keyframes bay-speak{0%,14%,26%,38%,48%,100%{transform:scaleY(0)}8%,19%,33%,43%{transform:scaleY(1)}}
@@ -71,8 +145,8 @@
 #atDoor summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0}
 @media(prefers-reduced-motion:reduce){
   [data-motion],[data-motion] g,.body-sprite:has([data-motion])>img{animation:none!important}
-  [data-motion=walk] .bay-leg-a{transform:rotate(25deg)}
-  [data-motion=walk] .bay-leg-b{transform:rotate(-25deg)}
+  [data-motion=walk] .bay-leg-a{transform:rotate(12deg)}
+  [data-motion=walk] .bay-leg-b{transform:rotate(-12deg)}
   .bay-flow{opacity:0}
   .bay-spoon{transform:rotate(20deg)}
 }

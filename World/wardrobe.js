@@ -144,8 +144,9 @@
       else if(mode==='home'||!task&&a?.place==='home')occasion='home'
       const trial=occasion==='shop'?T.find(a?w.fitting:w.trip?.id):null
       const sky=weather(s)
-      const value=T.wear(w,sky,occasion,trial)
-      if(mode==='walk'&&sky==='雨')value.suit=T.wear(w,sky,'out').suit
+      const value=T.wear(w,sky,occasion,trial,id)
+      const exposed=mode==='walk'||mode==='work'&&['pier','plaza','light','track'].includes(a?.place)
+      if(exposed&&sky==='雨')value.suit=T.wear(w,sky,'out',null,id).suit
       return {...value,uniform:mode==='work',trial}
     }
     function purchase(s,c){

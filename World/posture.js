@@ -1,0 +1,95 @@
+// 所有摆姿都用人偶的 100 × 122 坐标。先确定支撑脚，再从腰、肩、颈逐节传递重心。
+(function(root){
+  'use strict'
+  const actors={
+    shen:'thought',gpt:'spark',yuanbao:'shy',wenxin:'grace',gemini:'spark',claude:'ease',
+    qwen:'thought',grok:'bold',kimi:'shy',glm:'bold',doubao:'spark',chengxi:'ease',tangli:'grace',wandeng:'thought'
+  }
+  const folk=[
+    'ease','shy','bold','grace','spark','steady','ease','steady',
+    'thought','ease','spark','steady','bold','ease','steady','grace',
+    'steady','grace','ease','bold','shy','ease','bold','steady',
+    'grace','thought','steady','spark','ease','bold','shy','thought'
+  ]
+  // 居民换衣保留习惯。玩家、外来访客按造型选姿势，不以性别限制穿搭。
+  function choose(index,hair,coat,bottom){
+    if(typeof index==='string'&&Object.hasOwn(actors,index))return actors[index]
+    if(Number.isInteger(index))return folk[index]
+    if(hair===6||bottom===4)return 'spark'
+    if(coat===3||bottom===5||bottom===7)return 'grace'
+    if(hair===2||hair===7)return 'shy'
+    if(hair===5||bottom===1||bottom===3)return 'thought'
+    return coat===2?'bold':coat===4?'steady':'ease'
+  }
+  // 腰的偏移、衣摆倾角、肩线、头部相对肩线的角度、左右手、双腿从大腿到脚尖的弯曲角。
+  const poses={
+    grace:{hip:3,hem:-5,lean:-8,tilt:14,hands:['heart','float'],legs:[[-10,22,-20],[-3,0,3]],breath:4.8},
+    thought:{hip:-2.4,hem:4,lean:6,tilt:-12,hands:['cheek','drop'],legs:[[-2,0,2],[-7,15,-12]],breath:5.6},
+    spark:{hip:-2.4,hem:5,lean:6,tilt:2,hands:['float','wave'],legs:[[-6,0,6],[-8,49,-13]],breath:3.9},
+    bold:{hip:3,hem:-5,lean:-7,tilt:4,hands:['hip','drop'],legs:[[6,5,-11],[-3,0,3]],breath:4.5},
+    shy:{hip:1,hem:-3,lean:-3,tilt:-4,hands:['fold','fold'],legs:[[-7,15,-13],[-4,6,-2]],breath:5.3},
+    ease:{hip:-1,hem:2,lean:2,tilt:-5,hands:['drop','hip'],legs:[[-2,0,2],[3,6,-9]],breath:4.7},
+    steady:{hip:0,hem:0,lean:-1,tilt:4,hands:['hip','hip'],legs:[[5,0,-5],[5,0,-5]],breath:5}
+  }
+  // 以左肩为原点，记录肘的位置、前臂方向与腕部回折。右手在人物坐标中镜像。
+  const gesture={
+    heart:[30,59,-135,-9],cheek:[32,56,-154,-6],wave:[27,54,150,17],
+    float:[33,60,47,20],hip:[27,56,-62,-17],fold:[35,61,-50,-20],drop:[35,60,12,-15],offer:[32,59,94,-12],swing:[34,61,-6,-9]
+  }
+  const mirror=body=>'<g transform="translate(100 0) scale(-1 1)">'+body+'</g>'
+  const move=(x,y,r,body)=>'<g transform="translate('+x+' '+y+') rotate('+r+')">'+body+'</g>'
+  const turn=(angle,x,y,body)=>'<g transform="rotate('+angle+' '+x+' '+y+')">'+body+'</g>'
+  const wrap=(name,body)=>body?'<g class="bay-'+name+'">'+body+'</g>':''
+  // 肩 → 肘 → 腕。袖子沿上臂和前臂的局部纵轴绘制，手饰继承手腕的角度。
+  function sleeve(art,hand,pose=gesture[hand]){
+    const [x,y,angle,wrist,length=13.75]=pose,dx=39-x,dy=y-45
+    const upper=move(39,45,(Math.atan2(dx,dy)*180/Math.PI).toFixed(2),
+      '<g transform="scale(.78 '+(Math.hypot(dx,dy)/13).toFixed(3)+') translate(-38 -60)">'+art.gesture('shoulder')+'</g>')
+    const palm=hand==='hold'?'':turn(wrist,0,0,'<g transform="scale(.81 .92) translate(-38 -71)">'+
+      art.gesture(hand==='wave'?'palm':hand==='cheek'?'cup':'hand')+'</g>')
+    const forearm=move(0,0,angle,move(0,length,0,wrap('wrist',palm))+'<g transform="scale(.77 '+(length/11).toFixed(3)+') translate(-38 -60)">'+art.gesture('cuff')+'</g>')
+    return '<g data-gesture="'+hand+'">'+upper+move(x,y,0,wrap('elbow',forearm))+'</g>'
+  }
+  // 工具定义的是手心位置。两段骨骼解出肘点，近身时向镜头弯肘，掌心由道具层绘制。
+  function reach(art,x,y){
+    if(x>50)return mirror(reach(art,100-x,y))
+    const tx=50+(x-50)*.64,ty=39+(y-64)*.82,dx=tx-39,dy=ty-45
+    const span=Math.hypot(dx,dy)||1
+    const offset=Math.sqrt(Math.max(0,15*15-span*span/4))
+    const ex=39+dx/2-Math.max(0,dy/span)*offset
+    const ey=45+dy/2+dx/span*offset
+    const u=ty<58?Math.min(37,tx+3):ex,v=ty<58?Math.max(52,ty+7):Math.max(51,ey)
+    const angle=Math.atan2(u-tx,ty-v)*180/Math.PI
+    const length=Math.max(3,Math.hypot(tx-u,ty-v)-1.75)
+    // 撤销道具层变换，保持肩点与空手行走一致。
+    return '<g transform="translate(50 64) scale(1.5625 1.219512) translate(-50 -39)">'+
+      sleeve(art,'hold',[u,v,angle,0,length])+'</g>'
+  }
+  // 行走时每条手臂单独逆着腿摆，交谈时改用向同伴摊开的手。
+  function arms(art,action,stance){
+    if(action==='walk')return wrap('arm-a',sleeve(art,'swing'))+wrap('arm-b',mirror(sleeve(art,'swing')))
+    if(action==='idle')return sleeve(art,'fold')+mirror(sleeve(art,'fold'))
+    const hand=poses[stance].hands[0]
+    return sleeve(art,hand==='fold'?'drop':hand)+wrap('wave',mirror(sleeve(art,'offer')))
+  }
+  function legs(art,pose){
+    const [a,b]=poses[pose].legs
+    const bend=([hip,knee,toe])=>turn(hip,43,67,art.bend(knee,toe))
+    return wrap('leg-a',bend(a))+wrap('leg-b',mirror(bend(b)))
+  }
+  function draw(art,pose){
+    const {hip,hem,lean,tilt,hands,breath}=poses[pose]
+    const head=image=>image?wrap('glance',turn(tilt,50,37,image)):''
+    const shoulders=body=>turn(lean,50,59,wrap('breath',body))
+    const costume=art.hem
+    const waist=turn(hem,50,59,art.flared?wrap('hem',costume):costume)
+    const hair=shoulders(head(art.hairBack))
+    const body=waist+shoulders(art.jacket+head(art.atHead(art.head))+
+      wrap('reach-a',sleeve(art,hands[0]))+wrap('reach-b',mirror(sleeve(art,hands[1]))))
+    return '<g data-stance="'+pose+'" style="--breath:'+breath+'s">'+
+      wrap('mantle',art.back)+move(hip,0,0,wrap('balance',hair))+legs(art,pose)+move(hip,0,0,wrap('balance',body))+'</g>'
+  }
+  const api={choose,draw,legs,arms,reach}
+  if(typeof module==='object')module.exports=api
+  else root.BayPosture=api
+})(globalThis)
