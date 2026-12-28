@@ -8,7 +8,7 @@ from pack_world import ROOT, package
 
 def package_tools(tmp, build):
     shared = (
-        "World/tailor.js", "World/folk.js", "World/hair.js", "World/atelier.js", "World/posture.js", "World/faces.js", "World/identity.js", "World/catalog.js", "World/addresses.js",
+        "World/tailor.js", "World/folk.js", "World/hair.js", "World/plates.js", "World/puppet.js", "World/couture.js", "World/atelier.js", "World/posture.js", "World/faces.js", "World/identity.js", "World/catalog.js", "World/addresses.js",
         "World/geography.js", "World/city.js", "World/routes.js", "World/transit.js", "World/district.js",
         "server/harness.cjs", "server/mcp.cjs", "server/portrait.cjs", "server/HARNESS.md",
         "server/harness.example.json", "server/examples/qizhi.png",
@@ -56,6 +56,11 @@ def verify_trial():
                 if content != apk.read("assets/" + f.name) or content != (win / "world" / f.name).read_bytes():
                     raise ValueError("Stale resource in native build: " + f.name)
                 bundle.writestr("Windows/world/" + f.name, content)
+            studio = (ROOT / "tools/character_studio.html").read_text(encoding="utf-8")
+            if studio.count('<base href="../build/world/">') != 1:
+                raise ValueError("Unexpected character studio resource path")
+            bundle.writestr("Windows/character_studio.html",
+                            studio.replace('../build/world/', 'world/'))
             bundle.write(ROOT / "docs/海湾生活试用.md", "试玩说明.md")
         with ZipFile(temp) as check:
             if check.testzip():

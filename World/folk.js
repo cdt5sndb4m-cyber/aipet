@@ -18,35 +18,37 @@
     '#a9692e','#39547b','#a65476','#438078','#793e52','#936847','#444069']
   const uniforms=[0,1,2,3,1,0,1,2,1,0,3,2,3,0,2,1,2,3,2,0,1,3,1,0]
   const tint=[0,1,2,4,6,0,11,8,1,4,5,2,11,7,6,0,1,5,8,0,1,6,11,7]
-  // 原立绘统一放入 300×300 取景框，等比缩放、顶端对齐。记录脸中线、下巴、嘴、头像宽度、
-  // 外套、主色与发梢轮廓。动作时仅剪出同一张原画里可独立转动的头部，不带上坐姿和手中物品。
+  // 原立绘统一放入 300×300 取景框，等比缩放、顶端对齐。记录脸中线、嘴、头像宽度、外套和主色。
+  // 头像裁片和全身动作共用 plates.js 的下颌轮廓与颈根。
   const actors={
-    gpt:[151,95,85,125,3,'#ded6ef','M84 0H222V81L207 84L213 97L189 90L184 103L180 91L174 108L167 93L169 89Q147 102 132 87L123 103L108 89L95 90L87 80Z'],
-    shen:[154,82,72,123,3,'#28365d','M87 0H220V62L200 63L210 89L185 79L179 91L173 86L170 75Q154 89 132 78L148 93L141 102L128 87L114 82L96 88L84 73Z'],
-    gemini:[151,89,79,127,3,'#41437a','M90 0H226V63L219 76L193 73L185 88L173 79Q146 98 126 82L131 98L119 88L105 91L96 74L64 100V54H90Z'],
-    grok:[158,70,63,117,3,'#702637','M92 0H224V55L191 56L185 76L178 64L167 63Q153 77 139 65L122 77L113 58L88 53Z'],
-    qwen:[151,67,58,106,3,'#515994','M92 0H205V57L198 73L175 68L168 62Q159 73 146 65L134 64L113 70L104 68L94 59Z'],
-    claude:[148,62,54,97,3,'#ab643c','M96 0H204V65L187 62L180 75L168 58Q148 71 130 56L125 71L112 80L116 65L88 76Z'],
-    kimi:[149,69,63,106,3,'#343356','M99 0H208V67L190 62L184 79L173 65Q149 75 137 67L136 78L121 71L99 80Z'],
-    glm:[152,83,75,146,3,'#3d3546','M61 0H224V84L201 76L191 88L170 76Q151 90 128 78L124 89L110 76L100 92L82 67L47 64Z'],
-    doubao:[145,72,63,100,0,'#977bdf','M81 0H215V47L195 54L185 76L177 62Q151 80 131 67L120 72L99 70L71 59Z'],
-    yuanbao:[151,112,99,158,1,'#296247','M60 0H240V116L210 112L187 128L180 107Q152 119 127 107L115 125L103 113L83 124L70 96Z'],
-    wenxin:[165,108,99,159,3,'#b33235','M50 0H224V95L212 89L198 112L186 103Q152 115 139 99L118 126L99 112L70 123L54 99Z'],
-    chengxi:[149,90,82,124,2,'#2a5673','M60 0H222V104L187 96L173 105L172 85Q147 95 134 86L125 105L98 90L65 87Z'],
-    tangli:[155,103,91,149,1,'#b9482c','M64 0H242V106L189 101L183 94Q157 110 133 98L115 110L58 108Z'],
-    wandeng:[152,85,79,116,3,'#543556','M77 0H226V105L189 99L182 81Q153 88 121 82L116 97L91 105Z']
+    gpt:[151,85,125,3,'#ded6ef'],
+    shen:[154,72,123,3,'#28365d'],
+    gemini:[151,79,127,3,'#41437a'],
+    grok:[158,63,117,3,'#702637'],
+    qwen:[151,58,106,3,'#515994'],
+    claude:[148,54,97,3,'#ab643c'],
+    kimi:[149,63,106,3,'#343356'],
+    glm:[152,75,146,3,'#3d3546'],
+    doubao:[145,63,100,0,'#977bdf'],
+    yuanbao:[151,99,158,1,'#296247'],
+    wenxin:[165,99,159,3,'#b33235'],
+    chengxi:[149,82,124,2,'#2a5673'],
+    tangli:[155,91,149,1,'#b9482c'],
+    wandeng:[152,79,116,3,'#543556']
   }
+  const plates=typeof module==='object'?require('./plates.js').plates:root.BayPlates.plates
   const original=id=>'<image width="300" height="300" preserveAspectRatio="xMidYMin meet" href="'+id+'_idle.png"/>'
   function illustration(id,bust=false){
     if(!Object.hasOwn(actors,id))return ''
-    const [x,,,width]=actors[id]
+    const [x,,width]=actors[id]
     const box=bust?[x-width/2,0,width,width].join(' '):'0 0 300 300'
     return '<svg class="originalArt" data-original="'+id+'" viewBox="'+box+'" aria-hidden="true">'+original(id)+'</svg>'
   }
   let serial=0
   function actor(model){
-    const [x,y,mouth,width,coat,color,path]=actors[model]
-    const clip='bay-art-'+(++serial),k=Math.min(60/y,82/width)
+    const [,mouth,width,coat,color]=actors[model]
+    const {neck:[x,y],head:path}=plates[model]
+    const clip='bay-art-'+(++serial),k=Math.min(63/y,86/width)
     const head='<g transform="translate(50 67) scale('+k+') translate(-'+x+' -'+y+')">'+
       '<defs><clipPath id="'+clip+'"><path d="'+path+'"/></clipPath></defs><g clip-path="url(#'+clip+')">'+original(model)+'</g></g>'
     return {index:model,coat,color,skin:0,head,mouth:67+(mouth-y)*k}
@@ -76,7 +78,7 @@
       cut('hills',1254,1254,hills[index%16],index,coat,paint[color])
   }
   function cut(file,w,h,[x,y,r,b,c,chin,mouth,skin],index,coat,color){
-    const k=Math.min(66/(chin-y),80/(r-x))
+    const k=Math.min(65/(chin-y),81/(r-x))
     const anchor=67
     const clip='bay-folk-'+(++serial)
     const head='<g transform="translate(50 '+anchor+') scale('+k+') translate(-'+c+' -'+chin+')">'+

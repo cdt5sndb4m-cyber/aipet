@@ -37,7 +37,13 @@ button:disabled{opacity:.5;cursor:default}
 .options select{font-size:15px}
 .options label{min-width:0}
 #caption{font-size:13px;letter-spacing:.16em;color:#ae5b32}
-#compare{border:1px solid #bcdbd4}
+#compare,#joints{border:1px solid #bcdbd4}
+.inspect:has(#compare[hidden]){grid-template-columns:1fr}
+#bones{pointer-events:none;stroke-linejoin:round}
+#bones path{fill:none;stroke:#154b58;stroke-width:1.05;paint-order:stroke}
+#bones path+path{stroke:#ffedbd;stroke-width:.42}
+#bones circle{r:1.16;fill:#02776e;stroke:#fff8dc;stroke-width:.45}
+#bones circle[data-pin=neck],#bones circle[data-pin=spine],#bones circle[data-pin=ankle]{fill:#d64e2a}
 #note{min-height:40px;border-top:1px solid #e4e7da;padding-top:10px}
 [hidden]{display:none!important}
 #missing{padding:24px}
@@ -56,7 +62,7 @@ button:disabled{opacity:.5;cursor:default}
 <body>
 <main>
 <header><h1>海湾生活 <span> / 角色试衣间</span></h1><small>栖澜市　✦　离线预览</small></header>
-<div id="missing">请先在仓库根目录运行 <code>python tools/pack_world.py</code>，再刷新本页。</div>
+<div id="missing">请完整解压试玩包。使用源码时，先在仓库根目录运行 <code>python tools/pack_world.py</code>，再刷新本页。</div>
 <section hidden id="studio">
   <figure><div id="stage"></div><figcaption id="label" aria-live="polite"></figcaption></figure>
   <aside>
@@ -70,7 +76,7 @@ button:disabled{opacity:.5;cursor:default}
       <label>鞋履<select id="shoes"></select></label>
       <label id="hairLabel"><span>后发</span><select id="hair"></select></label>
     </div>
-    <button id="compare" aria-pressed="false">查看整张原画</button>
+    <div class="actions inspect"><button id="compare" aria-pressed="false">查看整张原画</button><button id="joints" aria-pressed="false">显示关节</button></div>
     <div class="actions"><button id="pause" aria-pressed="false">暂停动作</button><button id="reset">恢复造型</button></div>
     <small id="note">预览使用游戏内的角色和动作。切换单品只影响此页，不读取存档，也不会让你提前结识居民。</small>
   </aside>
@@ -79,8 +85,8 @@ button:disabled{opacity:.5;cursor:default}
 </main>
 <script src="catalog.js"></script><script src="identity.js"></script>
 <script src="addresses.js"></script><script src="geography.js"></script><script src="city.js"></script>
-<script src="folk.js"></script><script src="hair.js"></script><script src="tailor.js"></script>
-<script src="atelier.js"></script><script src="posture.js"></script><script src="faces.js"></script>
+<script src="plates.js"></script><script src="folk.js"></script><script src="hair.js"></script><script src="tailor.js"></script>
+<script src="puppet.js"></script><script src="couture.js"></script><script src="atelier.js"></script><script src="posture.js"></script><script src="faces.js"></script>
 <script src="shift-art.js"></script><script src="motion.js"></script>
 <script>
 'use strict'
@@ -128,11 +134,64 @@ if(window.BayMotion&&window.BayCity){
     hair.value=player?7:-1
     draw()
   }
+  // 直接读取游戏使用的旋转中心。先把各局部坐标系变换到外层 SVG，再连线。
+  let showJoints=false,frame
+  function inspect(){
+    cancelAnimationFrame(frame)
+    by('bones')?.remove()
+    by('joints').disabled=original
+    by('joints').setAttribute('aria-pressed',showJoints&&!original)
+    by('joints').textContent=showJoints&&!original?'隐藏关节':'显示关节'
+    if(!showJoints||original)return
+    const svg=stage.querySelector('svg')
+    const all=selector=>Array.from(svg.querySelectorAll(selector))
+    const pins=[]
+    function joint(name,node,at){
+      if(!node)return
+      const [x,y]=at||getComputedStyle(node).transformOrigin.split(' ').map(parseFloat)
+      const pin={name,node,point:new DOMPoint(x,y)}
+      pins.push(pin)
+      return pin
+    }
+    const neck=joint('neck',svg.querySelector('[data-bone=neck]')||all('.bay-glance,.bay-head').at(-1))
+    const waist=joint('spine',svg.querySelector('[data-bone=spine],[data-bone=skirt]')||
+      all('.bay-breath').at(-1))||joint('spine',svg.querySelector('.bay-body'),[50,59])
+    const edges=[[neck,waist]]
+    for(const limb of all('.bay-leg-a,.bay-leg-b')){
+      const hip=joint('hip',limb)
+      const knee=joint('knee',limb.querySelector('.bay-shin'))
+      const ankle=joint('ankle',limb.querySelector('.bay-ankle'))
+      edges.push([waist,hip],[hip,knee],[knee,ankle])
+    }
+    for(const sleeve of all('[data-bone=shoulder],[data-gesture]')){
+      const shoulder=joint('shoulder',sleeve,sleeve.hasAttribute('data-gesture')?[39,45]:null)
+      const elbow=joint('elbow',sleeve.querySelector('.bay-elbow'))
+      const wrist=joint('wrist',sleeve.querySelector('.bay-wrist'))
+      edges.push([neck,shoulder],[shoulder,elbow],[elbow,wrist])
+    }
+    svg.insertAdjacentHTML('beforeend','<g id="bones"><path/><path/>'+pins.map(p=>'<circle data-pin="'+p.name+'"/>').join('')+'</g>')
+    const links=all('#bones path'),dots=all('#bones circle')
+    function update(){
+      const inv=svg.getScreenCTM()?.inverse()
+      if(!inv)return
+      for(const p of pins)p.pos=p.point.matrixTransform(inv.multiply(p.node.getScreenCTM()))
+      const path=edges.filter(([a,b])=>a&&b).map(([a,b])=>'M'+a.pos.x+' '+a.pos.y+'L'+b.pos.x+' '+b.pos.y).join('')
+      for(const el of links)el.setAttribute('d',path)
+      pins.forEach(({pos},i)=>{
+        dots[i].setAttribute('cx',pos.x)
+        dots[i].setAttribute('cy',pos.y)
+      })
+      if(!paused&&!by('pause').disabled)frame=requestAnimationFrame(update)
+    }
+    frame=requestAnimationFrame(update)
+  }
+  by('joints').onclick=()=>{showJoints=!showJoints;inspect()}
   function freeze(){
     const el=by('pause')
     el.textContent=paused?'继续动作':'暂停动作'
     el.setAttribute('aria-pressed',paused)
     for(const a of stage.getAnimations({subtree:true}))paused?a.pause():a.play()
+    inspect()
   }
   function draw(show=false){
     const id=resident(),player=id==='player',profile=profiles[id]

@@ -1,13 +1,15 @@
 // 透明原画裁片。统一用 1254 方图的像素记边界，骨骼里的点和尺寸使用人偶的 100 × 122 坐标。
 (function(root){
   'use strict'
+  const couture=typeof module==='object'?require('./couture.js'):root.BayCouture
+  const plates=typeof module==='object'?require('./plates.js').plates:root.BayPlates.plates
   const sheets={
     coats:[[116,7,364,312],[468,23,787,308],[864,13,1147,310],[120,323,357,622],[500,321,755,621],[892,324,1124,618],[125,635,357,931],[505,635,750,931],[882,638,1134,932],[73,948,404,1245],[510,946,742,1246],[872,947,1147,1249]],
     jackets:[[71,10,368,409],[455,15,799,403],[883,12,1190,409],[75,426,372,823],[468,428,788,822],[899,428,1172,823],[76,842,367,1243],[480,844,773,1242],[895,843,1176,1240]],
     sleeves:[[14,22,206,612],[229,24,407,606],[428,20,610,612],[632,20,827,615],[846,22,1026,612],[1052,19,1237,612],[14,643,200,1231],[228,644,408,1235],[411,643,609,1235],[628,644,825,1234],[846,645,1021,1231],[1050,644,1237,1236]],
     lower:[[50,81,370,303],[420,35,836,389],[927,27,1164,390],[16,452,416,740],[447,470,806,729],[840,433,1247,765],[99,797,317,1229],[388,812,842,1218],[854,799,1234,1233]],
     skirts:[[12,26,404,398],[423,49,827,369],[846,56,1237,351],[11,435,413,818],[428,441,826,814],[836,431,1245,821],[11,856,405,1226],[419,866,834,1215],[851,891,1238,1209]],
-    steps:[[48,13,137,592],[286,13,383,592],[534,13,626,592],[775,14,869,592],[1021,14,1113,593],[43,643,134,1228],[288,643,381,1228],[530,643,624,1229],[776,643,869,1229],[1022,643,1112,1229]],
+
     hands:[[109,29,300,396],[485,29,779,401],[949,29,1122,339],[110,438,299,826],[484,438,775,827],[954,437,1129,788],[33,895,391,1220],[461,872,791,1221],[867,896,1215,1176]],
     locks:[[33,9,394,416],[444,9,808,412],[847,9,1238,411],[33,429,387,824],[450,426,804,824],[871,427,1221,827],[99,842,333,1244],[477,838,783,1243],[907,842,1142,1244]],
     wings:[[26,58,411,394],[449,52,812,390],[855,32,1221,409],[40,451,401,816],[446,451,810,815],[850,440,1230,805],[45,900,408,1191],[449,925,809,1155],[867,847,1217,1227]]
@@ -69,31 +71,36 @@
     const trim=hem?(id==='tangli'?'hue-rotate(23deg)':id==='yuanbao'?'hue-rotate(37deg)':''):
       tint(tailored?f.hem:color,[23,345,69,231,137,239,215,346][Math.max(0,bottom)])
     const leather=sole?'':tint(tailored?f.sole:color,[20,244,216,43,353][foot])
-    const shoeLine=[.64,.67,.73,.59,.74,.68,.62,.66,.68,.55][foot]
-    const ankle=67+52*shoeLine
     const skinFilter=['','sepia(.23) saturate(1.55) brightness(.93)','sepia(.48) saturate(1.8) brightness(.82)','sepia(.68) saturate(2.25) brightness(.62)','sepia(.69) saturate(2.1) brightness(.45)'][skin]||''
-    function sock(y,end,filter=''){
-      return tile('steps',foot,37.7,y,10.6,end-y,filter,(y-67)/52,(end-67)/52)
-    }
-    function pant(y,end){
-      return tile('lower',bottom,35.4,y,15.1,end-y,trim,(y-59)/51,(end-59)/51,0,.5)
+    const custom=top?null:couture.jacket(number,natural?null:tailored?f.dye:color,tint,skinFilter)
+    const step=i=>couture.stride(foot,i,leather,trousers)
+    function pant(y,end,side=0){
+      const half=side===1?.5:0
+      return tile('lower',bottom,side?50:35.4,y,14.6,end-y,trim,(y-59)/51,(end-59)/51,half,half+.5)
     }
     return {
-      back:back(id),
+      back:back(id),custom,step,trousers,
       get hair(){
         const style=Number.isInteger(rearHair)&&rearHair>=0&&rearHair<=8?rearHair:row?.[4]
         if(style==null)return ''
         const w=[63,58,65,72,60,64,48,46,34][style],anchor=style===7?32:style===8?21:50-w/2
         return '<g class="bay-locks" data-hair-back="'+style+'">'+tile('locks',style,anchor,style===3?16:11,w,style===7?58:69)+'</g>'
       },
+      get badge(){
+        if(!row||![1,2,3].includes(ornament))return ''
+        const [x,y]=plates[id].neck
+        return tile('hands',ornament+5,x+22,y-64,29,27)
+      },
       get clip(){return [1,2,3].includes(ornament)?tile('hands',ornament+5,60,26,16,15):''},
       get upper(){
+        if(custom)return custom.chest
         const w=kind==='jackets'?[24,27,24,24,25,23,27,24,24][number]:[26,32,29,24,28,25,28,29,29,34,24,29][number]
         const h=kind==='jackets'?25:([0,4,5,6,7,8,11].includes(number)?31:28)
         return tile(kind,number,50-w/2,38,w,h,dye)
       },
       get hem(){
-        if(trousers)return tile('lower',bottom,35.4,58.8,29.2,12.6,trim,0,.25)
+        if(trousers)return tile('lower',bottom,35.4,59,29.2,12.75,trim,0,.25)
+        if(!hem&&bottom>0)return couture.lower(bottom,tailored?f.hem:color,tint,staff)
         const i=bottomId>=0?bottomId:-1-bottomId
         const [w,h]=bottomId>=0?
           [[60,51],[55,32],[53,30],[56,42],[55,40],[56,47],[59,45],[51,35],[45,26]][i]:
@@ -101,10 +108,8 @@
         return tile(bottomId>=0?'skirts':'lower',i,50-w/2,57,w,h,trim)
       },
       // 在接缝处多留两到三像素，肘膝弯曲时仍然相互覆盖。
-      get thigh(){return trousers?pant(67,93.2):sock(67,93.2)},
-      get calf(){return trousers?pant(88.7,110):sock(88.7,ankle+3)},
-      get shoe(){return sock(trousers?Math.max(105,ankle):ankle,119,leather)},
-      get icon(){return tile('steps',foot,36,100,12,20,leather,shoeLine,1)},
+      thigh:side=>pant(67,93.2,side),
+      calf:side=>pant(88.7,110,side),
       get sleeve(){return tile('sleeves',sleeve,32.8,40,10.8,32,dye)},
       gesture(part){
         const wide=sleeve===3||sleeve>=6

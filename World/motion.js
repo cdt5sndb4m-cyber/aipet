@@ -214,6 +214,8 @@
     const facing=body=>`<g data-motion="${action}" data-task="${p.task||''}" style="${phase(p)}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
     const seated=action==='eat'&&!p.spot||['idle','talk','eat'].includes(action)&&/^seat\d+$/.test(p.spot)
     if(prop==='idle'&&!seated)return facing(art.rest())
+    if(art.original&&!seated&&(prop==='walk'||prop==='talk'))
+      return facing(art.original()+(prop==='talk'?art.atChest(tools(prop,art)):''))
     const {hairBack,head,dot,path}=art
     const seat=seated&&!p.spot?box(27,58,46,37,'#734134',6)+box(29,60,42,30,'#b27551',4)+
       box(24,90,6,28,'#79463b')+box(70,90,6,28,'#79463b')+box(21,88,58,9,'#99543b',4)+
@@ -221,12 +223,12 @@
     const y=art.mouthY??58.75
     const mouth=['eat','talk'].includes(action)?group('bay-mouth',dot(50,y,3.6,'#74273b',2.9)+dot(50,y+1.25,2.53,'#ff8881',1.35)):''
     const eyes=group('bay-head',art.atHead(head+mouth))
-    const torso=seated&&art.flared?'<g transform="translate(50 57) scale(1.04 .72) translate(-50 -57)">'+art.hem+'</g>'+art.jacket:
+    const torso=art.originalLower?art.jacket:seated&&art.flared?'<g transform="translate(50 57) scale(1.04 .72) translate(-50 -57)">'+art.hem+'</g>'+art.jacket:
       action==='walk'&&art.flared?group('bay-hem',art.hem)+art.jacket:art.torso
     const hands=prop==='walk'||prop==='talk'||prop==='idle'?art.arms(prop):''
     const body=group('bay-body',torso+eyes+hands+art.atChest(tools(prop,art,p.indoors,p.shared)))
-    const leg=()=>seated?art.bend(-5,8,true):art.leg
-    const feet=action==='talk'&&!seated?art.stanceLegs():group('bay-leg-a',leg())+group('bay-leg-b',mirror(leg()))
+    const leg=i=>seated?art.sideLeg(i,i?3:-3,i?-5:5,true):art.sideLeg(i)
+    const feet=art.originalLower?art.originalLower(seated):action==='talk'&&!seated?art.stanceLegs():group('bay-leg-a',leg(0))+group('bay-leg-b',leg(1))
     const hair=hairBack?group('bay-body',group('bay-head',hairBack)):''
     const lower=layer=>'<g class="bay-seated" transform="translate(0 16)">'+layer+'</g>'
     return seated?facing(seat+lower(art.back+hair)+feet+lower(body)):facing(art.back+hair+feet+body)

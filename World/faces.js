@@ -4,6 +4,7 @@
   const outfits=typeof module==='object'?require('./identity.js'):root.BayIdentity
   const locks=typeof module==='object'?require('./hair.js'):root.BayHair
   const atelier=typeof module==='object'?require('./atelier.js'):root.BayAtelier
+  const puppet=typeof module==='object'?require('./puppet.js'):root.BayPuppet
   const posture=typeof module==='object'?require('./posture.js'):root.BayPosture
   const folk=typeof module==='object'?require('./folk.js'):root.BayFolk
 
@@ -248,45 +249,21 @@
     }))
   }
 
-  function expression(b,f,s){
-    const {p,l,o,at,pair,star,lin,sun}=b
-    const [edge,iris,glow,spark]=irisTones[f.iris]
-    const lash='#361b32',wide=f.eye===2
-    pair(side=>at(50-eyeSpan(f),eyeLine(f),1,f.eye===3?.74:1,()=>{
-      if(f.eye===1){
-        l('M-6 -1.3Q-.7 -6.3 4 -2',s.shadow+'99',.56)
-        p('M-9.7 -1.6L-6.3 -.5Q1 -6.6 6.5 2Q.1 -3.2 -6.6 2L-6.2 .62L-8.3 .98L-7.4 .08Z',lash,lash,.44)
-        p('M-5.3 -.94L-7.45 -3.79Q-5 -.92 -3.89 -1.76L-4.1 -3.12L-2.7 -1.26Z',lash)
-        l('M-5.8 2.37l1.46 -.79',s.shadow,.52)
-        return
-      }
-      if(f.eye===3)p('M-11.5 -7L-5 -4.8L-4.3 -3.2L-6.5 .5Z',lash)
-      const opening=wide?'M-7.36 -.7Q-7.36 -6.85 .1 -7Q5.64 -7 6.44 -.8Q6.53 6.75 .37 6.88Q-7.67 6.48 -7.36 -.7':
-        'M-7.6 -2.2Q-5.3 -6.2 .15 -5.94Q5.71 -5.53 6.34 -1Q5.84 5.67 .7 5.92Q-6.34 5.88 -7.6 -2.2'
-      l(wide?'M-6 -6.3Q-.5 -11 5 -6.43':'M-6.3 -5.93Q-1 -9 4 -5.94',s.shadow+'a6',.44)
-      p(opening,lin(0,-6,0,2,'#986476','#ece1ef','#fff9f4'))
-      at(.41,0,wide?1:.93,wide?1:.87,()=>{
-        o(0,-.05,5.36,6.66,lin(0,-6,0,6,lash,edge,iris,glow),edge,.46)
-        p('M-5.18 -1.7Q-4.57 -7.44 .04 -6.7Q4.13 -6.71 5.31 -1.73Q1.07 -4.35 -5.18 -1.7',lash+'b0')
-        o(0,.28,2.65,4.12,lin(0,-2,0,4,'#211329',edge,iris))
-        p('M-4 1.15Q-1.34 6.25 4 1.98Q1.53 7.65 -2.58 5.22Z',sun(-.3,5,4,spark,glow+'6b'))
-        l('M-3.94 1.95l-.34 .41M-3.03 3.17l-.44 .53M-1.95 4.06l-.13 .51M1.84 4.08l.11 .6M3 3.44l.45 .45',spark+'cc',.45)
-        // 两眼都从左上进光，不能把光斑随眼眶一起翻转。
-        at(0,0,-side,1,()=>{
-          o(-2.47,-2.94,1.76,1.86,'#fffffd')
-          o(-.45,-4.11,.64,.55,'#fff')
-          o(3.36,1.84,1.07,1.13,spark)
-          o(3.38,1.48,.7,.68,cream)
-          star(-1.86,2.2,1.13,'#fff9df')
-        })
-      })
-      p(wide?'M-10 -5.31L-7.54 -4.4Q-3.52 -9.65 2.99 -7.3Q6.86 -5.71 6.76 -1Q4.56 -7.2 -.3 -6.42Q-6.1 -6.03 -7.3 .95L-7.93 -2.35L-9.87 -2.3L-8.22 -3.05Z':
-        'M-10.11 -4.91L-7.48 -4.14Q-2.12 -8.53 3.39 -5.65Q6.18 -4.16 6.71 -1Q4.12 -5.53 .01 -5.21Q-4.94 -5.1 -7.38 -.22L-7.82 -2.23L-10.15 -2.51L-8.42 -3.1Z',lash,lash,.5)
-      p(wide?'M-6.89 -5.29L-7.72 -7.46Q-5.94 -5.57 -4.64 -6.49L-5.32 -8.51L-2.86 -6.97Z':'M-6.47 -4.41L-7.12 -6.81Q-5.7 -5.36 -4.1 -5.57L-4.81 -7.74L-2.46 -5.95Z',lash)
-      l(wide?'M-6.34 3.48Q-5.4 5.33 -3.52 5.85':'M-5.89 3.11Q-5.12 4.15 -3.39 4.83',lash,.54)
-    }))
+  // 画稿上的眼睛各自对准瞳孔，保留不对称的高光。眼距、眼高和瞳色仍取自捏脸数据。
+  const eyeArt=[
+    [185,462,365,299,194],[784,1099,380,278,126],[185,449,921,285,223],[796,1078,928,303,166]
+  ]
+  function expression(f){
+    const [lx,rx,y,w,h]=eyeArt[f.eye],center=eyeLine(f),dx=eyeSpan(f)
+    const color=['hue-rotate(226deg)','none','hue-rotate(148deg)','hue-rotate(197deg)','hue-rotate(297deg)','hue-rotate(183deg)'][f.iris]
+    const factor=[.066,.062,.068,.069][f.eye]
+    const eye=(x,target,i)=>{
+      const left=[5,632,14,631][f.eye]+(i?f.eye===1?310:307:0)
+      const body=puppet.clip('M'+left+' '+(y-h/2)+'h'+(w+5)+'v'+h+'h-'+(w+5)+'Z',puppet.image('wear-eyes',1254))
+      return puppet.move('translate('+target+' '+center+') scale('+factor+') translate(-'+x+' -'+y+')',body)
+    }
+    return puppet.group('data-eye-art="'+f.eye+'" style="filter:'+color+'"',eye(lx,50-dx,0)+eye(rx,50+dx,1))
   }
-
   function backHair(b,f,h,c){
     const {p,l,o,pair,lin,sun,star}=b
     const {ink,deep,shade,base,light,shine,bounce,rim}=h
@@ -494,8 +471,8 @@
 
   function neck({p,lin},s){
     // 下巴投影落在颈侧，领尖和丝带盖住颈根。抬头和侧转时仍有连续的轮廓。
-    p('M43 55H57L56 62Q56 65 61 66L50 73L39 66Q44 65 44 62Z',lin(44,59,45,70,s.shadow,s.shade,s.base,s.light),s.ink,.83)
-    p('M44 60Q50 63 56 60L56 63Q51 66 44 63Z',s.shadow+'7a')
+    p('M46 56H54L54 61Q54 64 58 65Q50 69 42 65Q46 64 46 61Z',lin(46,58,47,66,s.shadow,s.shade,s.base,s.light),s.shadow,.58)
+    p('M46 59Q49 61 54 59L54 62Q50 64 46 62Z',s.shadow+'88')
   }
   // 挎包跟躯干，放在手臂和动作道具后，坐下也不会留在原地。
   function carry(b,bag,c){
@@ -522,12 +499,12 @@
     if(pixel&&tiles.has(key))return tiles.get(key)
     if(pixel&&raster===undefined){
       const sheet=root.document.createElement('canvas')
-      sheet.width=200
-      sheet.height=244
+      sheet.width=400
+      sheet.height=488
       raster=sheet.getContext('2d',{willReadFrequently:true})
       if(raster){
         raster.lineJoin=raster.lineCap='round'
-        raster.scale(2,2)
+        raster.scale(4,4)
       }
     }
     const ctx=pixel&&raster,pen=brush(ctx)
@@ -551,7 +528,7 @@
   }
   // 单品图标保留裁片自己的坐标。全身像在同一个 100 × 122 画框里按关节组装。
   const place=(name,transform,content)=>content?'<g class="figure-'+name+'" transform="'+transform+'">'+content+'</g>':''
-  const atHead=art=>place('head','translate(50 37) scale(.53) translate(-50 -67)',art)
+  const atHead=art=>place('head','translate(50 36) scale(.518) translate(-50 -67)',art)
   const atChest=art=>place('chest','translate(50 39) scale(.64 .82) translate(-50 -64)',art)
   function draw(player,portrait=false,rig=null){
     const f=dress(player.look,player.coat)
@@ -579,14 +556,16 @@
     const outfit=atelier.wardrobe({id,set,coat,bottom,shoes,f,uniform,tailored,skin,
       color:player.companion?.color??(resident&&Number.isInteger(resident.index)?resident.tint:null),
       rearHair:player.rearHair,ornament:player.ornament})
+    const painted=set&&coat===set[0]&&bottom===set[1]&&shoes===set[2]&&!(player.rearHair>=0)
     const pixel=!!rig&&!!root.document&&!!root.Path2D
     const ink='#312038',paper=cream
     const path=(d,color,more='')=>'<path d="'+d+'" fill="'+color+'" '+more+'/>'
     const dot=(x,y,rx,color,ry=rx)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="'+color+'"/>'
     const line=(d,color=ink,w=2)=>path(d,'none','stroke="'+color+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round"')
     const piece=(name,keys,fn)=>layer(name+':'+id+':'+keys.join(':')+(motif?.hair||'')+(cloth||''),fn,pixel)
-    const hair=[f.hair,f.color],look=[f.skin,f.hair,f.gap,f.height]
+    const hair=[f.hair,f.color]
     const part={
+      trousers,
       atHead,atChest,ink,paper,dot,line,path,mouthY:resident?.mouth??(f.shape===1?58.7:58),
       prop:(key,paint)=>layer('prop:'+key,paint,pixel),
       get back(){return set?outfit.back:atChest(motif?.back)},
@@ -597,46 +576,50 @@
       get head(){
         if(resident)return resident.head+outfit.clip+(!localActor&&motif?outfits.pin(player.companion,79,25,11):'')
         const face=piece('face',[f.skin,f.shape,f.mouth,f.nose,f.cheek],b=>complexion(b,f,s))
-        const eyes=piece('eyes',[...look,f.eye,f.iris],b=>expression(b,f,s))
+        const eyes=expression(f)
         const top=layered?locks.draw(f.hair,f.color):piece('front',hair,b=>frontHair(b,f,h))
         const brow=piece('brow',[f.color,f.brow,f.gap,f.height,+!!f.extra],b=>brows(b,f,h))
         const extra=f.extra||f.clip?piece('extra',[f.extra,f.clip,f.gap,f.height,coat],b=>ornaments(b,f,c)):''
         return face+'<g class="bay-eyes" style="transform-origin:50px '+eyeLine(f)+'px">'+eyes+'</g>'+top+brow+extra+(motif?.top||'')
       },
-      get lower(){return trousers?twins('pantLeg')+outfit.hem:outfit.hem},
+      get lower(){return trousers?part.pants(0)+part.pants(1)+outfit.hem:outfit.hem},
       flared:bottom>0&&bottom%2===1||id==='doubao',
       get hem(){return outfit.hem},
       get jacket(){
         const straps=bag?atChest(piece('carry',[bag],b=>carry(b,bag,c))):''
-        return atChest(piece('neck',[skin],b=>neck(b,s)))+part.upper+straps+
+        return atChest(piece('neck',[skin],b=>neck(b,s)))+part.upper+(outfit.custom?.apron||'')+straps+
           (bag&&bag<4?atChest(outfit.bag(bag)):'')
       },
       get torso(){return part.hem+part.jacket},
       gesture:key=>outfit.gesture(key),
-      rest:()=>posture.draw(part,stance),
+      original:painted?()=>puppet.bind(id,outfit.badge):null,
+      originalLower:set&&bottom===set[1]&&shoes===set[2]?seated=>puppet.lowerBody(id,true,seated):null,
+      rest:()=>painted?part.original():posture.draw(part,stance),
       reach:(x,y)=>posture.reach(part,x,y),
       arms:action=>posture.arms(part,action,stance),
       stanceLegs:()=>posture.legs(part,stance),
       get upper(){return outfit.upper+(!player.dressed&&!localActor?atChest(motif?.front):'')},
       get sleeve(){return outfit.sleeve},
+      tailoredArm:outfit.custom?.arm,
       hand:()=>outfit.hold,
       get tote(){return piece('whale',[],b=>carry(b,4,c))},
-      get footwear(){return outfit.icon},
-      get leg(){return part.bend(0,0)},
-      bend(knee,toe,seated=false){return part.limb(place('foot','rotate(-3 43 112)',outfit.shoe),knee,toe,seated)},
-      get pantLeg(){return part.limb('')},
-      limb(shoe,knee,toe,seated){
-        const {thigh,calf}=outfit
-        if(!shoe)return thigh+calf
-        const hinge=(angle,y,body)=>angle?'<g transform="rotate('+angle+' 43 '+y+')">'+body+'</g>':body
-        const foot='<g class="bay-ankle">'+hinge(toe,112,shoe)+'</g>'
-        // 正面落座，大腿朝镜头转，膝盖和脚底保持在原来高度。
-        const lap=seated?'<g transform="translate(43 91) scale(1.04 .34) translate(-43 -91)">'+thigh+'</g>':thigh
-        return lap+'<g class="bay-shin">'+hinge(knee,91,calf+foot)+'</g>'
-      }
+      get footwear(){return outfit.step(0).sample+outfit.step(1).sample},
+      pants:i=>outfit.thigh(i)+outfit.calf(i),
+      sideLeg:(side,knee=0,toe=0,seated=false)=>{
+        const leg=outfit.step(side),cx=side?56:44
+        const hip=trousers?outfit.thigh(side):leg.thigh
+        const shin=trousers?outfit.calf(side):leg.calf
+        const y=trousers?91:leg.joint
+        const hinge=(a,py,v)=>'<g transform="rotate('+a+' '+cx+' '+py+')">'+v+'</g>'
+        const ankle=place('foot','translate(0 0)',leg.foot)
+        const foot='<g class="bay-ankle">'+hinge(toe,trousers?108:leg.bend,ankle)+'</g>'
+        const lap=seated?'<g transform="translate('+cx+' '+y+') scale(1.04 .34) translate(-'+cx+' -'+y+')">'+hip+'</g>':hip
+        return '<g data-leg="'+side+'" style="--knee:'+cx+'px '+y+'px;--shoe:'+cx+'px '+(trousers?108:leg.bend)+'px">'+lap+
+          '<g class="bay-shin">'+hinge(knee,y,shin+foot)+'</g></g>'
+      },
     }
     const twins=key=>part[key]+'<g transform="translate(100 0) scale(-1 1)">'+part[key]+'</g>'
-    let body=rig?rig(part):portrait?part.back+part.hairBack+twins('leg')+part.torso+twins('sleeve')+atHead(part.head):part.rest()
+    let body=rig?rig(part):portrait?part.back+part.hairBack+part.sideLeg(0)+part.sideLeg(1)+part.torso+(part.tailoredArm?part.tailoredArm(0)+part.tailoredArm(1):twins('sleeve'))+atHead(part.head):part.rest()
     if(portrait&&!rig)body=place('portrait','translate(50 0) scale(1.82) translate(-50 0)',body)
     const identity=resident?' data-face="'+resident.index+'"'+(typeof resident.index==='number'?' data-folk="'+player.id+'"':''):''
     const binding=set&&!portrait?' data-rig="'+id+'" data-garments="'+[coat,bottom,shoes].join(',')+'"':''
@@ -660,10 +643,10 @@
   function sample(person,key){
     const art=draw({...person,look:{...person.look,bag:0}},true,p=>{
       const pair=k=>p[k]+'<g transform="translate(100 0) scale(-1 1)">'+p[k]+'</g>'
-      return key==='coat'?p.upper+pair('sleeve'):key==='bottom'?p.lower:pair('footwear')
+      return key==='coat'?p.upper+(p.tailoredArm?p.tailoredArm(0)+p.tailoredArm(1):pair('sleeve')):key==='bottom'?p.lower:p.footwear
     })
     const pants=[2,6].includes(person.look.bottom)
-    return art.replace('0 0 100 92',({coat:'29 36 42 39',bottom:pants?'30 57 40 58':'20 55 60 43',shoes:'31 99 38 23'})[key])
+    return art.replace('0 0 100 92',({coat:'19 33 62 45',bottom:pants?'30 57 40 58':'20 55 60 59',shoes:'30 94 40 28'})[key])
   }
   const api={draw,basic,sample,staffLook,validName,validate,dress,classic,palettes,options,defaults,limits,wardrobe,ranges,layers,previous,suit,closet,maxSuits,tryOn,ownsTote}
   if(typeof module==='object')module.exports=api

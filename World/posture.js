@@ -67,6 +67,7 @@
   }
   // 行走时每条手臂单独逆着腿摆，交谈时改用向同伴摊开的手。
   function arms(art,action,stance){
+    if(action==='walk'&&art.tailoredArm)return wrap('arm-a',art.tailoredArm(0))+wrap('arm-b',art.tailoredArm(1))
     if(action==='walk')return wrap('arm-a',sleeve(art,'swing'))+wrap('arm-b',mirror(sleeve(art,'swing')))
     if(action==='idle')return sleeve(art,'fold')+mirror(sleeve(art,'fold'))
     const hand=poses[stance].hands[0]
@@ -74,20 +75,24 @@
   }
   function legs(art,pose){
     const [a,b]=poses[pose].legs
-    const bend=([hip,knee,toe])=>turn(hip,43,67,art.bend(knee,toe))
-    return wrap('leg-a',bend(a))+wrap('leg-b',mirror(bend(b)))
+    const bend=([hip,knee,toe],i)=>{
+      const dir=i?-1:1
+      return turn(hip*.48*dir,i?56:44,67,art.sideLeg(i,knee*.46*dir,toe*.42*dir))
+    }
+    return wrap('leg-a',bend(a,0))+wrap('leg-b',bend(b,1))
   }
   function draw(art,pose){
     const {hip,hem,lean,tilt,hands,breath}=poses[pose]
-    const head=image=>image?wrap('glance',turn(tilt,50,37,image)):''
-    const shoulders=body=>turn(lean,50,59,wrap('breath',body))
-    const costume=art.hem
-    const waist=turn(hem,50,59,art.flared?wrap('hem',costume):costume)
+    const head=image=>image?wrap('glance',turn(tilt*.55,50,37,image)):''
+    const shoulders=body=>turn(lean*.58,50,59,wrap('breath',body))
+    const costume=art.originalLower?'':art.hem
+    const waist=art.trousers?'':turn(hem,50,59,art.flared?wrap('hem',costume):costume)
     const hair=shoulders(head(art.hairBack))
+    const arm=i=>art.tailoredArm?art.tailoredArm(i):i?mirror(sleeve(art,hands[1])):sleeve(art,hands[0])
     const body=waist+shoulders(art.jacket+head(art.atHead(art.head))+
-      wrap('reach-a',sleeve(art,hands[0]))+wrap('reach-b',mirror(sleeve(art,hands[1]))))
+      wrap('reach-a',arm(0))+wrap('reach-b',arm(1)))
     return '<g data-stance="'+pose+'" style="--breath:'+breath+'s">'+
-      wrap('mantle',art.back)+move(hip,0,0,wrap('balance',hair))+legs(art,pose)+move(hip,0,0,wrap('balance',body))+'</g>'
+      wrap('mantle',art.back)+move(art.trousers?hip*.16:hip,0,0,wrap('balance',hair))+(art.originalLower?art.originalLower(false):legs(art,pose))+(art.trousers?costume:'')+move(art.trousers?hip*.16:hip,0,0,wrap('balance',body))+'</g>'
   }
   const api={choose,draw,legs,arms,reach}
   if(typeof module==='object')module.exports=api
