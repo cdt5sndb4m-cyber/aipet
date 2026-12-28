@@ -1,67 +1,15 @@
-// Runtime mattes in the coordinates of the bundled 1254x1254 painting.
-// The front painting comes from World/art/shen_idle.png.
+// Canvas mattes are measured in the source art, before rig projection.
 const shape=(c,d,color)=>{c.fillStyle=color;c.fill(new Path2D(d))}
 const line=(c,d,color,width)=>{c.strokeStyle=color;c.lineWidth=width;c.stroke(new Path2D(d))}
-function prepare(r,image,midturn){
-  const armEdge='M738.6 539 Q740 532 747 517 Q769 502 791.6 515 Q797 526 801.5 542 Q807 544 808 546 L811 551 Q824 570 856 572 L901 608 L907 624 L952 648 L945 667 L918 668 L919 675 L940 692 Q946 696 945 702 Q944 705 939 703 L922 693 L929 702 Q938 713 938 721 Q936 727 931 722 L906 694 L911 720 Q912 729 908 730 Q902 732 901 721 L896 706 L883 712 L870 713 L866 679 L822 656 L789 636 L778 619 L763.8 591 Q761 585 756 579 Q753 574 750.5 568 L744 553 Z'
-  const armPath=new Path2D(armEdge)
-  const body=layer(1254)
-  body.drawImage(image,0,0)
-  body.globalCompositeOperation='destination-out';body.fill(armPath);body.lineWidth=2;body.stroke(armPath)
-  // Fill the very small occluded sliver of tail revealed when the fingers lift off it.
-  body.globalCompositeOperation='destination-over'
-  body.save();body.clip(new Path2D('M894 710L909 704L926 697L938 686L949 694L947 729L903 743Z'))
-  const ocean=body.createLinearGradient(904,702,929,734)
-  ocean.addColorStop(0,'#7376a4');ocean.addColorStop(.47,'#454773');ocean.addColorStop(1,'#424575')
-  shape(body,'M876 720 C909 716 937 692 950 668 L954 712 L905 739 L873 728Z',ocean)
-  line(body,'M879 719 Q924 713 948 671','#252039',2.5)
-  line(body,'M880 722 Q925 717 950 674','#8b8ab4',4.5)
-  body.restore()
-  // Hidden cuff-root and strand behind the sleeve.
-  const lilac=body.createLinearGradient(744,551,777,577)
-  lilac.addColorStop(0,'#c1b5ce');lilac.addColorStop(.5,'#8784a7');lilac.addColorStop(1,'#615e87')
-  line(body,'M738 555 Q788 535 760 597','#4e405c',2.3)
-  shape(body,'M736 556 Q788 535 759 600 L742 587Z',lilac)
-  shape(body,'M739 534 Q753 544 793 513 L804 485 L743 480Z','#201c32')
-  shape(body,'M763 510 Q758 555 813 548 L811 507Z','#536997')
-  line(body,'M771 536 Q784 554 811 548','#353455',2)
-  body.globalCompositeOperation='source-over'
-  // Isolate the flukes all the way down to the bend. The hem covers the root.
-  const tail=layer(1254)
-  const cut=new Path2D('M866 492 L937 479 L1098 416 L1098 855 L969 855 L926 823 Q915 812 899 805 Q896 798 889 790 L832 711 L840 687 L863 557Z')
-  tail.save();tail.clip(cut);tail.drawImage(body.canvas,0,0);tail.restore()
-  body.globalCompositeOperation='destination-out';body.fill(cut)
-  r.texture('tail',tail.canvas)
-  lowerCollar(body,midturn)
-  prepPivot(r,body.canvas)
+function prepare(r,images){
+  prepareFront(r,images.forward)
+  prepareFin(r,images)
   const shade=layer(700,132)
   shade.translate(350,66);shade.scale(1,.18)
   const g=shade.createRadialGradient(0,0,0,0,0,340)
   g.addColorStop(0,'#231d32a8');g.addColorStop(.46,'#25182a46');g.addColorStop(1,'#24172c00')
   shade.fillStyle=g;shade.fillRect(-350,-350,700,700)
   r.texture('shade',shade.canvas)
-}
-
-function prepPivot(r,original){
-  const top=layer(1254),inner=layer(1254)
-  // Front flounces stay in FRONT. The petticoat at the back sits behind both legs.
-  const pair=new Path2D('M510 841 Q537 858 557 848 L564 830 Q575 828 588 835 L584 849 Q591 861 613 860 Q638 860 644 870 Q648 875 632 878 Q642 891 660 886 L660 896 Q676 904 700 901 L701 984 L757 1208 L750 1254 L447 1254 L463 1000Z')
-  top.drawImage(original,0,0);top.globalCompositeOperation='destination-out';top.fill(pair)
-  const lining=inner.createLinearGradient(604,834,608,952)
-  lining.addColorStop(0,'#756387');lining.addColorStop(.72,'#a998ae');lining.addColorStop(1,'#c7b4c9')
-  const d='M460 819 L728 835 L717 947 Q680 952 659 939 Q640 947 614 932 Q580 938 558 925 Q531 930 495 911Z'
-  shape(inner,d,lining)
-  inner.save();inner.clip(new Path2D(d))
-  for(let i=0;i<5;i++){
-    inner.save()
-    inner.translate(491+i*47,848+5*i)
-    inner.rotate(.091)
-    inner.drawImage(original,492,862,54,55,-2,0,55,74)
-    inner.restore()
-  }
-  inner.restore()
-  line(inner,'M495 911 Q531 930 558 925 Q580 938 614 932 Q640 947 659 939 Q680 952 717 947','#775974',1.3)
-  for(const [n,c] of Object.entries({top,inner}))r.texture(n,c.canvas)
 }
 
 // Crops are in the right-facing profile's original 1024 x 1536 coordinates.

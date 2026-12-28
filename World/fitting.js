@@ -72,11 +72,11 @@
       timer=null
       spin.textContent='原装走路'
     }
-    function walk(n){
+    function walk(n,animate=false){
       heading=n
       const stride=stage.querySelector('[data-stride]')
       if(stride){
-        root.BayMotion.orient(stride,n)
+        root.BayMotion.orient(stride,n,animate)
         mark(true)
         return
       }
@@ -128,7 +128,7 @@
         let index=0
         timer=setInterval(()=>{
           index=(index+1)%angles.length
-          walk(angles[index][0])
+          walk(angles[index][0],true)
           if(index===0)stop()
         },1250)
       }

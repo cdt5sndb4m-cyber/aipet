@@ -1,7 +1,8 @@
 // Coordinates in the new 1024px tall turn cels. Separate the calf from the
 // ruffles and extend its hidden end behind the front of the skirt.
 const views={
-  0:{source:'turnleft',limb:[888,992,732,934,889,1009,969]},
+  0:{source:'forward',limb:[249,322,714,284,886,1015,292]},
+  3.5:{source:'rearwind',limb:[356,447,722,392,887,1010,389]},
   1:{source:'midturn',limb:[443,603,735,503,894,1010,486],cx:441,foot:1010,area:[54,763],
      scallop:'M328 730 L361 722 L381 723 L391 692 L419 695 L414 715 L443 728 L456 725 L489 720 L522 715 L555 736'},
   3:{source:'back',limb:[1130,1270,728,1176,895,1011,1191],cx:1145,foot:1011,area:[781,1490],
@@ -9,17 +10,31 @@ const views={
   4:{source:'back',limb:[214,319,726,269,893,1013,275],cx:318,foot:1013,area:[0,737],
      scallop:'M213 736 L243 713 L270 713 L277 711 L292 715 L315 715 L335 717 L355 713 L365 715 L389 713 L415 732'}
 }
-// Two existing turn drawings bridge the front, three-quarter and profile
-// silhouettes in close-up. Reuse the live feet under their own skirt edges.
+// Four intermediate paintings share the same stance clock and knee solver.
 const turns={
+  2.5:{cx:463,neck:483,foot:1010,area:[74,709],edge:'M297 726L354 707L370 696L402 712L445 705L461 711L508 698L529 716L586 715'},
+  3.5:{cx:349,neck:365,foot:1009,area:[28,677],edge:'M221 738L247 704L265 710L289 707L323 711L360 713L389 707L423 713L475 725'},
   .5:{cx:448,neck:475,foot:1014,area:[38,753],edge:'M321 734L367 731L388 694L417 702L427 700L429 723L485 724L515 719L546 725'},
   1.5:{cx:1159,neck:1194,foot:1014,area:[779,1450],edge:'M1010 745L1085 741L1102 718L1130 728L1163 732L1192 726L1232 730L1255 734'}
 }
 function clothesForAngles(r,images){
+  const sheets={...images}
+  for(const name of ['forward','rearwind']){
+    const c=layer(684,1024)
+    c.imageSmoothingQuality='high'
+    c.drawImage(images[name],0,0,1024*2/3,1024)
+    sheets[name]=c.canvas
+  }
   for(const [key,v] of Object.entries(turns)){
     const body=layer(1536,1024)
-    body.drawImage(images.turnright,0,0)
-    freeTurn(body,Number(key),images.midturn)
+    const n=Number(key)
+    if(n<2){
+      body.drawImage(images.turnright,0,0)
+      freeTurn(body,n,images.midturn)
+    }else{
+      body.drawImage(n===2.5?images.rearturn:sheets.rearwind,0,0)
+      rearClothes(body,n)
+    }
     body.globalCompositeOperation='destination-out'
     shape(body,v.edge+'L'+v.area[1]+' 763V1024H'+v.area[0]+'V762Z','#000')
     body.globalCompositeOperation='destination-over'
@@ -27,7 +42,7 @@ function clothesForAngles(r,images){
     r.texture('pivot'+key,body.canvas)
   }
   for(const [i,v] of Object.entries(views)){
-    const source=images[v.source]
+    const source=sheets[v.source]
     const [l,h,top,ax,ay,foot,kx]=v.limb
     const leg=layer(1536,1024)
     const grad=leg.createLinearGradient(0,top-43,0,top+19)
@@ -41,7 +56,7 @@ function clothesForAngles(r,images){
     body.drawImage(source,0,0)
     if(i==='1')freeThreeQuarter(body,source)
     if(i==='3')freeRear(body)
-    if(i==='4')splitRear(r,source,body)
+    if(i==='4'){releaseTail(body,source);splitRear(r,body.canvas,body)}
     body.globalCompositeOperation='destination-out'
     shape(body,v.scallop+'L'+v.area[1]+' 783V1024H'+v.area[0]+'V771Z','#000')
     body.globalCompositeOperation='destination-over'
@@ -51,11 +66,13 @@ function clothesForAngles(r,images){
     r.texture('tunic'+i,body.canvas)
   }
 }
-function directionCell(r,fraction,i,project,cue){
+function directionCell(r,fraction,i,project,cue={}){
   const g=strideAt(fraction,cue)
   if(cue?.foot)for(const f of g.feet)f.at=cue.foot(f,g.origin)
   if(i===2)return drawStride(r,g,project)
-  const v=views[i],yaw=cue?.yaw??i*PI*.25,dx=sin(yaw),depth=cos(yaw)
+  const key=cue.key??i,middle=turns[key]
+  const legView=middle?(key<2?1:key===3.5?3.5:3):i
+  const v=views[legView],yaw=cue.yaw??key*PI*.25,dx=sin(yaw),depth=cos(yaw)
   const shift=depth*g.shift
   const [l,h,top,ax,ay,foot,kx]=v.limb
   const sc=1519/foot
@@ -75,7 +92,7 @@ function directionCell(r,fraction,i,project,cue){
   const center=project
   function leg(q){
     const {j,side,front,ankleX,ankleY,kneeX,kneeY,angle,heel}=q
-    const flip=i===0||i===4?1-2*j:1
+    const flip=legView===0||legView===4?1-2*j:1
     const length=Math.hypot(ankleX-kneeX,ankleY-kneeY)
     const knee=atan2(ankleY-kneeY,ankleX-kneeX)-PI/2
     const footScale=1+front*.00024
@@ -93,44 +110,27 @@ function directionCell(r,fraction,i,project,cue){
       return [sx,sy,.92+.08*smooth(-83,47,front)]
     }
   }
-  for(const f of positions)r.grid('shin'+i,[l,top-100,h,1024],16,43,leg(f))
-  if(i===0){
-    const p={t:fraction*8,hipX:0,lean:rad*(-g.lean+.94*g.turn),
-      roll:rad*(6.4+g.head+.63*g.lean+4.2*g.look-2.1*g.turn),
-      hair:12*g.drag+6*g.breeze,lock:6*sin(2*g.phase-1.59)+2*g.breeze,fin:.081*g.swing,
-      tailFlex:.20*sin(g.phase-1.47)+.05*sin(2*g.phase)+.12*g.breeze}
-    const a=rig(p,(x,y)=>center((x-618)*1.222+shift,1519+(y-1242)*1.222+g.settle))
-    // Turn behind the apron before the fluke emerges on the other side.
-    const tuck=cue?.tailTuck||0
-    r.grid('tail',[815,404,1110,868],26,34,(x,y)=>a.tail(x-tuck*344,y+tuck*47))
-    r.grid('inner',[437,787,752,986],22,19,a.deform)
-    r.grid('top',[180,0,1110,998],83,93,a.deform)
-    if(g.blink)drawLids(r,0,g.blink,a.deform)
-    paintSleeve(r,g,false,0,armAnchors[0][1],.81,a.trunk)
-    paintSleeve(r,g,true,0,armAnchors[0][0],.81,a.trunk)
-    return
-  }
-  const middle=turns[cue?.key]
-  const key=middle?cue.key:i
-  const {trunk,coat,arm}=upperPose(i,g,center,middle||v)
-  if(i===4){
+  for(const f of positions)r.grid('shin'+legView,[l,top-100,h,1024],16,43,leg(f))
+  if(key===0)return walkFront(r,g,center,cue,shift)
+  const {trunk,coat,arm}=upperPose(key,g,center,middle||v)
+  if(key===4){
     for(const a of rearSleeves)r.grid(a.name,a.bounds,24,30,arm(a))
-  }else{
-    paintSleeve(r,g,false,key*PI/4,armAnchors[key][1],.66,trunk)
+  }else if(key!==3.5){
+    paintSleeve(r,g,false,yaw,armAnchors[key][1],.66,trunk)
   }
   if(middle)r.grid('pivot'+key,[middle.area[0],0,middle.area[1],763],76,85,coat)
-  else r.grid('tunic'+i,[v.area[0],0,v.area[1],763],76,85,coat)
-  if(!middle&&i===1&&g.blink)drawLids(r,1,g.blink,coat)
-  if(i!==4)paintSleeve(r,g,true,key*PI/4,armAnchors[key][0],.66,trunk)
+  else r.grid('tunic'+key,[v.area[0],0,v.area[1],763],76,85,coat)
+  if(key===1&&g.blink)drawLids(r,1,g.blink,coat)
+  if(key!==4)paintSleeve(r,g,true,yaw,armAnchors[key][0],.66,trunk)
+  else backSweep(r,g,cue.tailSide??1,trunk)
 }
-
 // The upper body has one rigid transform. Extra motion belongs only to the
 // free ends of the hair, the hem and the separated arm layers.
 function upperPose(i,g,center,v){
   const sc=1519/v.foot
   const step=g.arm,wave=g.swing
   const shift=cos(i*PI/4)*g.shift
-  const tilt=rad*((i===1?-1:1)*g.lean+.36*wave+.8*g.turn)
+  const tilt=rad*((i<2?-1:1)*g.lean+.36*wave+.8*g.turn)
   const neck=v.neck??(i===1?477:i===3?1194:317)
   const nod=rad*(g.head+g.look*3.6+g.turn*1.9)-.63*tilt
   function trunk(x,y){

@@ -118,12 +118,15 @@ test('小鲸按路段朝向取五组步态，换装、道具和借用形象保�
   const p=W.local({id:'shen'})
   const png=fs.readFileSync(path.join(__dirname,'../World/art/shen_stride.png'))
   assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[12*280,10*350])
+  const turn=fs.readFileSync(path.join(__dirname,'../World/art/shen_turn.png'))
+  assert.deepEqual([turn.readUInt32BE(16),turn.readUInt32BE(20)],[12*280,8*350])
   const directions=[[0,1],[1,1],[1,0],[1,-1],[0,-1],[-1,-1],[-1,0],[-1,1]]
   const expected=[0,1,2,3,4,-3,-2,-1]
   assert.deepEqual(directions.map(([x,y])=>M.heading(x,y)),expected)
   assert.equal(M.heading(-.001,-1),4)
   for(const heading of expected){
     const html=M.draw(p,{mode:'walk',heading})
+    assert.match(html,/href="shen_turn.png" y="1250"/)
     assert.ok(html.includes(`translate(${heading<0?100:0}px,${-250*Math.abs(heading)}px) scaleX(${heading<0?-1:1})`))
     assert.ok(html.includes('--near-foot:'+(heading<0?'-125px':'0px')))
     checkPaint(html)
@@ -138,6 +141,17 @@ test('小鲸按路段朝向取五组步态，换装、道具和借用形象保�
     assert.doesNotMatch(M.draw(actor,{mode:'walk'}),/shen_stride/)
 })
 
+test('小鲸转身从当前朝向沿短弧逐格经过中间姿势，背面左右衔接',()=>{
+  assert.deepEqual([...M.turnPath(3,-3)],[3.5,4,-3.5,-3])
+  assert.deepEqual([...M.turnPath(-3,3)],[-3.5,4,3.5,3])
+  assert.deepEqual([...M.turnPath(0,-2)],[-.5,-1,-1.5,-2])
+  for(let a=-3.5;a<=4;a+=.5)for(let b=-3;b<=4;b++){
+    const path=M.turnPath(a,b)
+    assert.equal(path.length,2*Math.min(Math.abs(a-b),8-Math.abs(a-b)))
+    assert.equal(path.at(-1)??a,b)
+  }
+})
+
 test('室内绕过柜台和餐椅的同一条路线同时驱动位置和朝向',()=>{
   const V=require('../World/venue'),p=require('../World/identity').local({id:'shen'})
   const context={BayFixtures:require('../World/fixtures'),BayRoomArt:()=>''}
@@ -150,8 +164,12 @@ test('室内绕过柜台和餐椅的同一条路线同时驱动位置和朝向',
     const position=[...html.matchAll(/([\d.]+)%\{left:/g)].map(m=>Number(m[1]))
     assert.equal(position.at(-1),100)
     const turns=[...html.matchAll(/([\d.]+)%(?:,100%)?\{transform:translate\(\d+px,\s*(-?\d+)px\)/g)]
-    assert.deepEqual(turns.map(m=>Math.abs(Number(m[2]))/250),rows)
-    turns.forEach((m,i)=>assert.ok(Math.abs(Number(m[1])-position[i])<1e-8))
+    const actual=turns.map(m=>Math.abs(Number(m[2]))/250)
+    assert.deepEqual(actual,spot==='stove'?[4,4,8,3,7,2]:[3,7,2,6,1,5,0])
+    rows.forEach((n,i)=>{
+      const at=turns.findIndex(m=>Math.abs(Number(m[1])-position[i])<1e-8)
+      assert.equal(actual[at],n)
+    })
     assert.match(html,/--age:-13400ms/)
     checkPaint(html)
   }
