@@ -5,9 +5,49 @@ const fs=require('node:fs')
 const path=require('node:path')
 
 // Sample the same vertex functions as the offline renderer, without browser rasterization.
-const source=['render','front','gait','profile','sleeves','angles'].map(name=>
+const source=['render','front','gait','profile','sleeves','angles','stage'].map(name=>
   fs.readFileSync(path.join(__dirname,'../tools/shen',name+'.js'),'utf8')).join('\n')
-const paint=vm.runInNewContext(source+'\ndirectionCell')
+const {directionCell:paint,routeCue,routePoint,strideAt}=vm.runInNewContext(
+  source+'\n;({directionCell,routeCue,routePoint,strideAt})')
+
+test('海滨绕行切换朝向时支撑脚的落点固定，屈膝不拉长腿',()=>{
+  const prev=[],angles=new Set()
+  let contacts=0
+  for(let k=0;k<=2000;k++){
+    const p=routeCue(k/200),g=strideAt(p.fraction,p)
+    angles.add(p.key*p.dir)
+    for(const f of g.feet){
+      const distance=([x,y],[u,v])=>Math.hypot(x-u,y-v)
+      assert.ok(Math.abs(distance(f.hip,f.knee)-313)<1e-6,'thigh at '+k)
+      assert.ok(Math.abs(distance(f.knee,f.ankle)-Math.hypot(67,273))<1e-6,'shin at '+k)
+      // Mirroring swaps the source legs. Track the physical foot through the turn.
+      const id=f.leg^(p.dir<0?1:0)
+      const [x,y]=p.foot(f,g.origin)
+      const point=f.contact==='air'?null:[x*p.dir+p.root.x,y+p.root.y]
+      if(point&&prev[id]){
+        assert.ok(distance(point,prev[id])<.001,'support leg '+id+' at '+k)
+        contacts++
+      }
+      prev[id]=point
+    }
+  }
+  assert.ok(contacts>2000)
+  assert.equal(angles.size,12)
+})
+
+test('海滨路线在八个转弯和首尾衔接处保持位置和行走方向连续',()=>{
+  for(let k=0;k<=8;k++){
+    const a=routePoint(k*1.25-1e-7),b=routePoint(k*1.25+1e-7)
+    assert.ok(Math.hypot(a.x-b.x,a.y-b.y)<.001)
+    assert.ok(Math.cos(b.angle-a.angle)>1-1e-10)
+  }
+})
+
+test('游戏眼睑图按三个正面朝向、四帧和两个支撑脚排列',()=>{
+  const png=fs.readFileSync(path.join(__dirname,'../World/art/shen_lids.png'))
+  assert.equal(png.readUInt32BE(16),3*4*280)
+  assert.equal(png.readUInt32BE(20),2*140)
+})
 
 // Distances inside the face, across the shoulders and on the belt must not
 // change with arm swing. Measurements are in the source painting coordinates.

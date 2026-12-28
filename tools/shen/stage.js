@@ -24,18 +24,56 @@ function petals(r,t,near){
     },{opacity:depth*fade*(near?.78:.85)})
   }
 }
-// Orbit at the measured step length. The source and the game export use the same draw call.
-function orbit(r,time,close,still){
-  const t=walkCycle(time),part=t*8/WALK_PERIOD,n=Math.floor(part)
-  const root=1+sqrt(2),unit=.474,length=560*unit*WALK_PERIOD/8
-  const z=.235
-  let cx=768-length*root/2,cy=872-length*z/2
-  for(let j=0;j<=n;j++){
-    cx+=min(1,part-j)*length*sin(PI*j/4)
-    cy+=min(1,part-j)*length*z*cos(PI*j/4)
+// The clock advances distance, not frame numbers. Round the corners with
+// parabolic blends so the tangent is continuous, including at the loop seam.
+const stridesPerLoop=10 // count in full strides
+function routePoint(cycle){
+  const span=stridesPerLoop/8,bend=.41
+  const part=((cycle%stridesPerLoop)+stridesPerLoop)%stridesPerLoop/span
+  const corner=Math.round(part),d=(part-corner)*span
+  const a=PI/4*(corner-1),b=PI/4*corner
+  let x=-span*(1+sqrt(2))/2,y=-span/2
+  for(let j=0;j<corner;j++){
+    x+=span*sin(j*PI/4)
+    y+=span*cos(j*PI/4)
   }
-  const dir=n>4?-1:1,i=n>4?8-n:n
-  const fraction=(t+(dir<0?.5:0))%1
+  const t=clamp((d+bend)/(2*bend))
+  const q=d>=bend?d:bend*t*t
+  x+=sin(a)*(d-q)+sin(b)*q
+  y+=cos(a)*(d-q)+cos(b)*q
+  const angle=atan2(mix(sin(a),sin(b),t),mix(cos(a),cos(b),t))
+  return {x:x*2*STEP,y:y*2*STEP,angle}
+}
+function routeCue(time){
+  const t=walkCycle(time),u=t*tau/WALK_PERIOD
+  const cycle=t+.29+.135*sin(2*u-.8)+.07*sin(3*u+1)+.056*sin(4*u-.62)
+  const root=routePoint(cycle)
+  const looking=routePoint(cycle+.065)
+  const heading=abs(looking.angle)*4/PI
+  const key=heading<1.75?Math.round(heading*2)/2:Math.round(heading)
+  const dir=(key===0||key===4||looking.angle>=0)?1:-1
+  const view=key===.5||key===1.5?1:key
+  const fraction=(cycle+(dir<0?.5:0))%1
+  const anticipation=routePoint(cycle+.26)
+  const turn=dir*sin(anticipation.angle-root.angle)*2
+  const look=.31*sin(3*u+.61)+.94*band(t,.23,.59,.91,1.50)-.8*band(t,2.42,2.95,3.28,3.96)+.78*band(t,7.01,7.55,8.1,8.73)
+  const blink=max(band(t,.275,.351,.409,.503),band(t,2.87,2.95,2.994,3.09),band(t,7.34,7.414,7.475,7.57),band(t,8.98,9.056,9.10,9.20))
+  const breeze=.42*sin(5*u)+.74*sin(3*u-.65)
+  const yaw=root.angle*dir
+  // A planted foot is attached to its own station on the curve, even when
+  // the body has already begun to steer around it.
+  function foot(f,origin){
+    const at=routePoint(cycle+(f.x-origin)/(2*STEP))
+    const side=(f.leg===0?-1:1)*dir*62
+    return [(at.x-root.x+cos(at.angle)*side)*dir,at.y-root.y-sin(at.angle)*side]
+  }
+  const tailTuck=smooth(.54,.95,cycle)*(1-smooth(7,9,cycle))
+  return {view,key,dir,fraction,turn,look,blink,breeze,yaw,foot,root,cycle,tailTuck}
+}
+function orbit(r,time,close,still){
+  const t=walkCycle(time),cue=routeCue(t)
+  const {root,dir,view:i,fraction}=cue
+  const unit=.46,z=.235,cx=768+root.x*unit,cy=870+root.y*unit*z
   const map=(x,y)=>[cx+x*unit*dir,cy+(y-groundY)*unit]
   const zoom=1+1.45*close
   r.begin(zoom,mix(768,cx,close),mix(512,min(813,cy-133),close))
@@ -49,16 +87,16 @@ function orbit(r,time,close,still){
   shade(cx+81,cy+6,534,116,.17)
   const g=strideAt(fraction)
   for(const a of g.feet){
-    const d=i*PI/4,dx=sin(d),depth=cos(d),side=a.leg===0?-1:1
-    const f=a.x-g.origin
-    const [x,y]=map(dx*f+depth*side*67,groundY+z*(depth*f-dx*side*52))
+    const [along,depth]=cue.foot(a,g.origin)
+    const [x,y]=map(along,groundY+z*depth)
+    const dx=sin(cue.yaw)
     if(!still){
       shade(x+dir*dx*19,y,115+78*dx,32,.50-.33*clamp(a.lift/65))
       shade(x+dir*dx*11,y+1,62+52*dx,16,.92-.86*clamp(a.lift/25))
     }
   }
   if(still)r.quad('original',[0,0,1254,1254],(x,y)=>[cx+(x-618)*1.222*unit,cy+(y-1242)*1.222*unit])
-  else directionCell(r,fraction,i,map)
+  else directionCell(r,fraction,i,map,cue)
   petals(r,t,true)
-  return {time:t,dir,view:i,center:cx,y:cy,unit}
+  return {time:t,dir,view:i,key:cue.key,center:cx,y:cy,unit,blink:cue.blink}
 }

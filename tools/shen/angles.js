@@ -9,7 +9,22 @@ const views={
   4:{source:'back',limb:[214,319,726,269,893,1013,275],cx:318,foot:1013,area:[0,737],
      scallop:'M213 736 L243 713 L270 713 L277 711 L292 715 L315 715 L335 717 L355 713 L365 715 L389 713 L415 732'}
 }
+// Two existing turn drawings bridge the front, three-quarter and profile
+// silhouettes in close-up. Reuse the live feet under their own skirt edges.
+const turns={
+  .5:{cx:448,neck:475,foot:1014,area:[38,753],edge:'M321 734L367 731L388 694L417 702L427 700L429 723L485 724L515 719L546 725'},
+  1.5:{cx:1159,neck:1194,foot:1014,area:[779,1450],edge:'M1010 745L1085 741L1102 718L1130 728L1163 732L1192 726L1232 730L1255 734'}
+}
 function clothesForAngles(r,images){
+  for(const [key,v] of Object.entries(turns)){
+    const body=layer(1536,1024)
+    body.drawImage(images.turnright,0,0)
+    body.globalCompositeOperation='destination-out'
+    shape(body,v.edge+'L'+v.area[1]+' 763V1024H'+v.area[0]+'V762Z','#000')
+    body.globalCompositeOperation='destination-over'
+    shape(body,'M'+(v.cx-106)+' 674h210v40q-38 21 -84 10q-46 10 -126 -7Z','#b3a6ba')
+    r.texture('pivot'+key,body.canvas)
+  }
   for(const [i,v] of Object.entries(views)){
     const source=images[v.source]
     const [l,h,top,ax,ay,foot,kx]=v.limb
@@ -33,19 +48,19 @@ function clothesForAngles(r,images){
     r.texture('tunic'+i,body.canvas)
   }
 }
-function directionCell(r,fraction,i,project){
-  const g=strideAt(fraction)
+function directionCell(r,fraction,i,project,cue){
+  const g=strideAt(fraction,cue)
+  if(cue?.foot)for(const f of g.feet)f.at=cue.foot(f,g.origin)
   if(i===2)return drawStride(r,g,project)
-  const v=views[i],yaw=i*PI*.25,dx=sin(yaw),depth=cos(yaw)
-  const step=cos(g.phase),spring=sin(g.phase*2-.6)
-  const shift=depth*17*sin(g.phase+.06)
+  const v=views[i],yaw=cue?.yaw??i*PI*.25,dx=sin(yaw),depth=cos(yaw)
+  const shift=depth*g.shift
   const [l,h,top,ax,ay,foot,kx]=v.limb
   const sc=1519/foot
   const positions=g.feet.map((f,j)=>{
     const side=j===0?-1:1
-    const front=depth*(f.x-g.origin)-dx*side*52
+    const front=f.at?f.at[1]:depth*(f.x-g.origin)-dx*side*52
     const width=depth*side*67
-    const footX=dx*(f.sole[0]-g.origin)+width
+    const footX=f.at?f.at[0]+dx*(f.sole[0]-f.x):dx*(f.sole[0]-g.origin)+width
     const footY=f.sole[1]-f.lane+.235*front
     const angle=f.pitch*dx
     const ankleX=footX+sin(angle)*(foot-ay)*sc
@@ -77,38 +92,49 @@ function directionCell(r,fraction,i,project){
   }
   for(const f of positions)r.grid('shin'+i,[l,top-100,h,1024],16,43,leg(f))
   if(i===0){
-    const p={up:0,nod:0,notice:0,pitch:0,bob:0,reach:0}
-    Object.assign(p,{secondary:1,hipX:0,roll:rad*(7.2+1.1*step),lean:rad*(-1.05*step),yaw:0,
-      wave:0,hair:8*step,lock:3*spring,fin:.048*step,tailFlex:.12*sin(g.phase-.55),
-      shoulder:rad*10*step,fore:rad*(12+14*step),wrist:rad*8*sin(g.phase-.7)})
-    p.t=fraction*8
-    const a=rig(p,(x,y)=>center((x-618)*1.222+shift,1519+(y-1242)*1.222+g.bob*.88))
-    r.grid('tail',[815,404,1110,868],26,34,a.tail)
+    const p={t:fraction*8,hipX:0,lean:rad*(-g.lean+.94*g.turn),
+      roll:rad*(6.4+g.head+.63*g.lean+4.2*g.look-2.1*g.turn),
+      hair:12*g.drag+6*g.breeze,lock:6*sin(2*g.phase-1.59)+2*g.breeze,fin:.081*g.swing,
+      tailFlex:.20*sin(g.phase-1.47)+.05*sin(2*g.phase)+.12*g.breeze,
+      shoulder:rad*(10*g.arm+2*g.look),fore:rad*(10+16*cos(g.phase-.67)-4*g.look),
+      wrist:rad*(10*g.wrist-4*g.swing)}
+    const a=rig(p,(x,y)=>center((x-618)*1.222+shift,1519+(y-1242)*1.222+g.settle))
+    // Turn behind the apron before the fluke emerges on the other side.
+    const tuck=cue?.tailTuck||0
+    r.grid('tail',[815,404,1110,868],26,34,(x,y)=>a.tail(x-tuck*344,y+tuck*47))
     r.grid('inner',[437,787,752,986],22,19,a.deform)
     r.grid('top',[180,0,1110,998],83,93,a.deform)
+    if(g.blink)drawLids(r,0,g.blink,a.deform)
     r.grid('joint',[722,475,850,615],24,24,a.upper)
     r.grid('front',[730,488,972,748],24,32,a.lower)
+    return
+  }
+  const middle=turns[cue?.key]
+  if(middle){
+    const {coat}=upperPose(i,g,center,middle)
+    r.grid('pivot'+cue.key,[middle.area[0],0,middle.area[1],763],76,85,coat)
     return
   }
   const {coat,arm}=upperPose(i,g,center)
   const drawArm=a=>r.grid(a.name,a.bounds,24,30,arm(a))
   for(const a of sleeves[i])if(!a.over)drawArm(a)
   r.grid('tunic'+i,[v.area[0],0,v.area[1],763],76,85,coat)
+  if(i===1&&g.blink)drawLids(r,1,g.blink,coat)
   for(const a of sleeves[i])if(a.over)drawArm(a)
 }
 
 // The upper body has one rigid transform. Extra motion belongs only to the
 // free ends of the hair, the hem and the separated arm layers.
-function upperPose(i,g,center){
-  const v=views[i],sc=1519/v.foot
-  const step=cos(g.phase),wave=sin(g.phase-.53)
-  const shift=cos(i*PI/4)*17*sin(g.phase+.06)
-  const tilt=rad*((i===1?-.9:.96)*step+.24*wave)
-  const neck=i===1?477:i===3?1194:317
-  const nod=rad*(.68*sin(g.phase+.48)-.46*cos(2*g.phase-.4))
+function upperPose(i,g,center,v=views[i]){
+  const sc=1519/v.foot
+  const step=g.arm,wave=g.swing
+  const shift=cos(i*PI/4)*g.shift
+  const tilt=rad*((i===1?-1:1)*g.lean+.36*wave+.8*g.turn)
+  const neck=v.neck??(i===1?477:i===3?1194:317)
+  const nod=rad*(g.head+g.look*3.6+g.turn*1.9)-.63*tilt
   function trunk(x,y){
     const [u,w]=rot(x-v.cx,y-424,tilt)
-    return center(u*sc+shift,(w+424)*sc+g.bob*.84)
+    return center(u*sc+shift,(w+424)*sc+g.settle)
   }
   function coat(x,y){
     const X=x-v.cx
@@ -118,14 +144,20 @@ function upperPose(i,g,center){
     const hair=smooth(i===4?-94:-129,i===4?-212:-262,X)*smooth(188,355,y)*smooth(447,370,y)
     const hem=smooth(504,677,y)
     const tail=smooth(-127,-240,X)*smooth(412,461,y)*smooth(630,501,y)
-    const ax=(7*sin(g.phase-.89)-3*step*edge)*hem+hair*9*wave
-    const ay=(7*edge*step+3*sin(2*g.phase+X*.011))*hem+hair*9*sin(g.phase-.97)
-    const [tx,ty]=rot(neck+u-v.cx+132+ax,w-330+ay,tail*.115*sin(g.phase-.73))
+    const strand=sin(g.phase-1.76+X*.009+y*.003)
+    const ax=(11*g.drag-4*step*edge)*hem+hair*(12*strand+8*g.breeze)
+    const ay=(10*edge*g.swing+6*sin(2*g.phase+X*.011))*hem+hair*(12*g.drag+6*strand)
+    const [tx,ty]=rot(neck+u-v.cx+132+ax,w-330+ay,tail*(.176*sin(g.phase-1.44)+.055*g.breeze))
     return trunk(tx+v.cx-132,ty+590)
   }
-  function arm({pivot:[px,py],swing}){
-    const a=rad*swing*cos(g.phase-.57)
+  function arm({pivot:[px,py],swing,wrist}){
+    const a=rad*swing*(.68*g.arm+.32*cos(g.phase-.76))
     return (x,y)=>{
+      if(wrist){
+        const [wx,wy,bend,side]=wrist
+        const [dx,dy]=rot(x-wx,y-wy,rad*bend*g.wrist*smooth(-12,16,side?x-wx:y-wy))
+        x=wx+dx;y=wy+dy
+      }
       const [u,w]=rot(x-px,y-py,a)
       return trunk(px+u,py+w)
     }

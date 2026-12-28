@@ -10,7 +10,7 @@ async function render(page){
   page.on('pageerror',err=>console.error(err.message))
   await page.goto(pathToFileURL(file).href)
   await page.waitForFunction(()=>window.drawWalkCell,null,{timeout:15000})
-  const b64=await page.evaluate(()=>{
+  const {b64,eyelids}=await page.evaluate(()=>{
     function ctx(w,h){
       const c=document.createElement('canvas')
       c.width=w
@@ -39,9 +39,23 @@ async function render(page){
       }
       if(pixels<10000)throw Error('Incomplete frame '+row+','+col)
     }
-    return a.canvas.toDataURL().split(',')[1]
+    // Four eyelid frames per visible angle, at phases 8..11 and the opposite
+    // stance 20..23. The eye layer runs on its own clock, not on every step.
+    const eyes=ctx(12*w,2*140)
+    const close=[.48,1,.96,.43]
+    for(let view=0;view<3;view++)for(let half=0;half<2;half++)for(let j=0;j<4;j++){
+      const src=window.drawWalkCell((8+half*12+j)/24,view,close[j])
+      small.clearRect(0,0,768,960)
+      small.drawImage(src,384,32,768,960,0,0,768,960)
+      const x=(4*view+j)*w,y=140*half
+      eyes.drawImage(small.canvas,0,0,768,384,x,y,w,140)
+      const data=eyes.getImageData(x,y,w,140).data
+      if(!data.some((a,i)=>i%4===3&&a>160))throw Error('Empty eyelid patch')
+    }
+    return {b64:a.canvas.toDataURL().split(',')[1],eyelids:eyes.canvas.toDataURL().split(',')[1]}
   })
   const target=path.join(path.dirname(file),'shen_stride.png')
+  fs.writeFileSync(path.join(path.dirname(file),'shen_lids.png'),Buffer.from(eyelids,'base64'))
   const frames=Buffer.from(b64,'base64')
   const info=await sharp(frames).png({palette:true,colours:256,quality:100,dither:.14,effort:7}).toFile(target)
   console.log(target,info.width,info.height,info.size)
