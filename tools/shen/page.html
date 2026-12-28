@@ -36,10 +36,10 @@ button:hover{background:#ffffff21}button[aria-pressed=true],button.main{color:#1
 }
 @media(max-aspect-ratio:1/1){#stage{aspect-ratio:auto;height:min(91vw,calc(96dvh - 100px))}header{padding:4px}h1{font-size:15px}}
 @media(max-height:530px) and (orientation:landscape){header{display:none}main{width:min(98vw,calc((100dvh - 60px)*1.5));gap:8px}button{min-height:36px}}
-@media(max-width:460px){button{padding:0 7px;font-size:12px}#full{display:none}}
+@media(max-width:460px){button{padding:0 6px;font-size:12px}#full{display:none}}
 </style>
 <main>
-<header><div class="row"><span class="brand"><svg width="32" height="24" viewBox="0 0 40 28" fill="none"><path d="M2 15Q9 12 12 14Q15 5 25 2L24 11Q30 7 37 11Q32 26 15 24Q6 23 2 15" fill="currentColor"/><path d="M26 16h.2" stroke="#153349" stroke-width="3" stroke-linecap="round"/><path d="M2 6Q12 6 12 12Q14 3 9 2" stroke="currentColor" stroke-width="2"/></svg>海湾生活</span><span class="line"></span><h1>小鲸的八向漫步</h1></div><small>空格暂停　·　← → 逐帧查看</small></header>
+<header><div class="row"><span class="brand"><svg width="32" height="24" viewBox="0 0 40 28" fill="none"><path d="M2 15Q9 12 12 14Q15 5 25 2L24 11Q30 7 37 11Q32 26 15 24Q6 23 2 15" fill="currentColor"/><path d="M26 16h.2" stroke="#153349" stroke-width="3" stroke-linecap="round"/><path d="M2 6Q12 6 12 12Q14 3 9 2" stroke="currentColor" stroke-width="2"/></svg>海湾生活</span><span class="line"></span><h1>小鲸的海滨漫步</h1></div><small>空格暂停　·　← → 逐帧查看</small></header>
 <div id="stage">
 <canvas width="1536" height="1024" aria-label="小鲸在海滨步道上绕行一周"></canvas>
 <div id="scrub" role="slider" aria-label="动作进度" aria-valuemin="0" aria-valuemax="100" tabindex="0"><div id="time"></div></div>
@@ -47,7 +47,7 @@ button:hover{background:#ffffff21}button[aria-pressed=true],button.main{color:#1
 </div>
 <footer><div class="row">
 <button id="serve" class="main"><svg viewBox="0 0 24 24"><path d="M4 5v6h6M4 10a8 8 0 1 1 1 7"/></svg>重播</button>
-<button id="slow" aria-pressed="false">慢放</button><button id="wave" aria-pressed="false">原画对照</button><button id="zoom" aria-pressed="false">脚步特写</button></div>
+<button id="meet" aria-pressed="false">看眼神</button><button id="slow" aria-pressed="false">慢放</button><button id="wave" aria-pressed="false">原画对照</button><button id="zoom" aria-pressed="false">脚步特写</button></div>
 <div class="row"><button id="pause" aria-label="暂停动作"></button>
 <button id="full" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m11-5v5h-5"/></svg></button></div></footer>
 </main>

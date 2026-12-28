@@ -25,23 +25,24 @@ function prepareFront(r,source){
   r.texture('top',c.canvas)
 }
 function walkFront(r,g,project,cue,shift){
-  const tilt=rad*(-g.lean+.85*g.turn),nod=rad*(g.head+.55*g.lean+3.6*g.look-1.8*g.turn)
+  const tilt=rad*(-g.lean+.85*g.turn),nod=rad*g.head-tilt
   function trunk(x,y){
     const [a,b]=rot(x-514,y-609,tilt)
-    return project(a+shift,606+b+g.settle)
+    return project(a+shift+59*g.between,606+b+g.settle)
   }
   function pose(x,y){
-    const [a,b]=rot(x-514,y-398,nod*smooth(432,381,y))
+    const h=smooth(435,390,y)
+    const [a,b]=rot(x-514,y-396,nod*h)
     const free=smooth(133,295,abs(x-514))*smooth(300,492,y)*smooth(722,610,y)
     const hem=smooth(662,1000,y)
     const wave=sin(g.phase+x*.008+y*.004)
-    return trunk(514+a+free*(14*wave+12*g.breeze+10*g.drag)+hem*12*g.drag,
-      398+b+free*(11*g.swing+10*wave)+hem*(8*sin(g.phase*2+x*.013)+.038*(x-514)*g.swing))
+    return trunk(514+a+h*(g.lead*13-tilt*154+g.between*104)+free*(14*wave+12*g.breeze+10*g.drag-107*g.between-13*g.turn)+hem*(12*g.drag-57*g.between),
+      396+b-h*g.neckLift+free*(11*g.swing+10*wave)+hem*(8*sin(g.phase*2+x*.013)+.038*(x-514)*g.swing))
   }
   const side=cue.tailSide??-.70
   r.grid('fluke',[75,407,331,646],26,36,(x,y)=>
     trunk(514+(x-450)*1.56*side,1.48*y+28+11*g.drag+abs(x-223)*.11*g.swing))
   r.grid('top',[90,0,930,1100],81,99,pose)
-  if(g.blink)drawLids(r,0,g.blink,pose)
+  if(g.face)drawFace(r,0,g.face,pose)
   for(const near of [false,true])paintSleeve(r,g,near,0,armAnchors[0][near?0:1],.96,trunk)
 }

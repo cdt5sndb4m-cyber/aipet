@@ -120,7 +120,7 @@ function directionCell(r,fraction,i,project,cue={}){
   }
   if(middle)r.grid('pivot'+key,[middle.area[0],0,middle.area[1],763],76,85,coat)
   else r.grid('tunic'+key,[v.area[0],0,v.area[1],763],76,85,coat)
-  if(key===1&&g.blink)drawLids(r,1,g.blink,coat)
+  if(key<=2.5&&g.face)drawFace(r,key,g.face,coat)
   if(key!==4)paintSleeve(r,g,true,yaw,armAnchors[key][0],.66,trunk)
   else backSweep(r,g,cue.tailSide??1,trunk)
 }
@@ -129,10 +129,16 @@ function directionCell(r,fraction,i,project,cue={}){
 function upperPose(i,g,center,v){
   const sc=1519/v.foot
   const step=g.arm,wave=g.swing
-  const shift=cos(i*PI/4)*g.shift
+  const shift=cos(i*PI/4)*(g.shift+45*g.between)
   const tilt=rad*((i<2?-1:1)*g.lean+.36*wave+.8*g.turn)
   const neck=v.neck??(i===1?477:i===3?1194:317)
-  const nod=rad*(g.head+g.look*3.6+g.turn*1.9)-.63*tilt
+  // Register each cel on its own eye line. The two near-front drawings
+  // lean into the turn even with the gait stopped. Rotate the cranium as
+  // one piece, distributing the correction between chin and collar.
+  const correction=i===.5?12.3:i===1?11.9:i===1.5?1.3:0
+  const nod=rad*(correction+g.head)-tilt
+  const pivot=i===.5?491:i===1?487:neck
+  const base=i<1.5?220:256
   function trunk(x,y){
     const [u,w]=rot(x-v.cx,y-424,tilt)
     return center(u*sc+shift,(w+424)*sc+g.settle)
@@ -140,15 +146,21 @@ function upperPose(i,g,center,v){
   function coat(x,y){
     const X=x-v.cx
     const edge=clamp(X/208,-1,1)
-    const head=smooth(294,257,y)
-    const [u,w]=rot(x-neck,y-260,nod*head)
+    // The locks beyond the jaw settle along their length. Keeping the same
+    // short neck blend all the way to a loose tip folds it into the collar.
+    const offset=abs(x-pivot),strandEnd=smooth(52,110,x-pivot)
+    const head=i<1.5?smooth(299+18*smooth(27,58,offset)+130*strandEnd,
+      256-92*smooth(32,113,offset),y):smooth(299,256,y)
+    const [u,w]=rot(x-pivot,y-base,nod*head)
+    const follow=head*((g.lead*8+g.between*48)*cos(i*PI/4)-tilt*137-(i===.5?6:0))
+    const level=head*((i===.5?2:i===1?5:i===2.5?6:0)-g.neckLift/sc)
     const hair=smooth(i===4?-94:-129,i===4?-212:-262,X)*smooth(188,355,y)*smooth(447,370,y)
     const hem=smooth(504,677,y)
     const tail=smooth(-127,-240,X)*smooth(412,461,y)*smooth(630,501,y)
     const strand=sin(g.phase-1.76+X*.009+y*.003)
-    const ax=(11*g.drag-4*step*edge)*hem+hair*(12*strand+8*g.breeze)
+    const ax=(11*g.drag-4*step*edge-28*g.between)*hem+hair*(12*strand+8*g.breeze-9*g.turn-30*g.between)
     const ay=(10*edge*g.swing+6*sin(2*g.phase+X*.011))*hem+hair*(12*g.drag+6*strand)
-    const [tx,ty]=rot(neck+u-v.cx+132+ax,w-330+ay,tail*(.176*sin(g.phase-1.44)+.055*g.breeze))
+    const [tx,ty]=rot(pivot+u+follow-v.cx+132+ax,w+base-590+level+ay,tail*(.176*sin(g.phase-1.44)+.055*g.breeze))
     return trunk(tx+v.cx-132,ty+590)
   }
   function arm({pivot:[px,py],swing,wrist}){

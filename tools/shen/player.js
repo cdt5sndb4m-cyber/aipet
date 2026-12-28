@@ -34,7 +34,18 @@ function seek(e){compareArt(false);
 }
 function wire(){
   label()
-  $('#serve').onclick=()=>playAt(0)
+  function camera(to){
+    zoomTarget=to
+    $('#meet').setAttribute('aria-pressed',to<0)
+    $('#meet').textContent=to<0?'看全身':'看眼神'
+    $('#zoom').textContent=to>0?'看全身':'脚步特写'
+    $('#zoom').setAttribute('aria-pressed',to>0)
+  }
+  $('#serve').onclick=()=>playAt(zoomTarget<0?9.95:0)
+  $('#meet').onclick=()=>{
+    if(zoomTarget<0)camera(0)
+    else{camera(-1);playAt(9.95)}
+  }
   $('#slow').onclick=()=>{speed=speed===1?.4:1;$('#slow').setAttribute('aria-pressed',speed<1);$('#slow').textContent=speed===1?'慢放':'常速'}
   $('#wave').onclick=()=>{
     if(!compare){resume=playing;playing=false;compareArt(true)}
@@ -42,11 +53,7 @@ function wire(){
     label();draw(t)
   }
   $('#pause').onclick=toggle
-  $('#zoom').onclick=()=>{
-    zoomTarget=1-zoomTarget
-    $('#zoom').textContent=zoomTarget?'看全身':'脚步特写'
-    $('#zoom').setAttribute('aria-pressed',String(!!zoomTarget))
-  }
+  $('#zoom').onclick=()=>camera(zoomTarget>0?0:1)
   $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('#stage').requestFullscreen()
   if(!document.fullscreenEnabled)$('#full').hidden=true
   $('#scrub').onpointerdown=e=>{e.currentTarget.setPointerCapture(e.pointerId);seek(e)}
@@ -68,7 +75,7 @@ async function start(){
     else if(name==='original'||name==='promenade')renderer.texture(name,img)
   }
   prepare(renderer,images)
-  eyelids(renderer);clothesForAngles(renderer,images);paintWind(renderer);wire()
+  prepareFaces(images);clothesForAngles(renderer,images);paintWind(renderer);wire()
   window.drawWalkCell=drawWalkCell
   window.seekShen=(sec,z=0)=>{manual=true;playing=false;compareArt(false);t=sec;zoom=zoomTarget=z;label();return draw(sec,z)}
   draw(t);statusLabel.hidden=true;requestAnimationFrame(frame)
@@ -76,13 +83,13 @@ async function start(){
 start().catch(e=>{statusLabel.textContent=String(e.message);console.error(e.stack)})
 
 // Deterministic, background-free draw call for the town map atlas exporter.
-function drawWalkCell(fraction,i=2,blink=0){
+function drawWalkCell(fraction,i=2,face={},overlay=false){
   manual=true
   renderer.begin(1)
-  const target=blink?{
+  const target=overlay?{
     texture:renderer.texture,
-    grid(name,...args){if(name==='lids')renderer.grid(name,...args)}
+    grid(name,...args){if(name==='face')renderer.grid(name,...args)}
   }:renderer
-  directionCell(target,fraction,i,(x,y)=>[768+x*.574,933+(y-groundY)*.574],{blink,key:i})
+  directionCell(target,fraction,i,(x,y)=>[768+x*.574,933+(y-groundY)*.574],{face,key:i})
   return canvas
 }

@@ -60,7 +60,9 @@
       field('发饰','ornament',['无','缎带','星星','花朵'].map((v,i)=>[i,v]))+
       '</div></div>'+compass+'<div class="lookActions">'+Object.entries(action).map(([k,v])=>
         '<button type="button" data-pose="'+k+'">'+v+'</button>').join('')+'</div>'+
-      '<div class="studioNote"><small>仅预览，不扣金币，保留今日穿搭。</small><button type="button" data-reset>恢复原样</button></div>'
+      '<div class="studioNote"><small>仅预览，不扣金币，保留今日穿搭。</small>'+
+      (id==='shen'?'<button type="button" data-greet hidden>打招呼</button>':'')+
+      '<button type="button" data-reset>恢复原样</button></div>'
     dialog.querySelector('strong').textContent=(staff||s.roster[id]).name+' · 动态试衣镜'
     const stage=dialog.querySelector('.lookStage')
     const picks=Object.fromEntries(Array.from(dialog.querySelectorAll('select'),el=>[el.name,el]))
@@ -100,7 +102,11 @@
       p.rearHair=Number(picks.rearHair.value)
       p.ornament=Number(picks.ornament.value)
       stage.innerHTML=root.BayMotion.draw(p,{task,heading})
-      if(spin)mark(!!stage.querySelector('[data-stride]'))
+      if(spin){
+        const walking=!!stage.querySelector('[data-stride]')
+        mark(walking)
+        dialog.querySelector('button[data-greet]').hidden=!walking||root.matchMedia('(prefers-reduced-motion: reduce)').matches
+      }
       for(const el of dialog.querySelectorAll('[data-pose]'))el.setAttribute('aria-pressed',el.dataset.pose===task)
     }
     function reset(){
@@ -120,6 +126,14 @@
       stop()
       if(d.exit!==undefined)dialog.close()
       else if(d.reset!==undefined)reset()
+      else if(d.greet!==undefined){
+        const sprite=stage.querySelector('[data-stride]')
+        if(sprite){
+          heading=0
+          root.BayMotion.orient(sprite,0,true,true)
+          mark(true)
+        }
+      }
       else if(d.heading!==undefined)walk(Number(d.heading))
       else if(d.spin!==undefined&&!turning){
         walk(0)

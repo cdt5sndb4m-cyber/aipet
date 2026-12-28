@@ -4,8 +4,9 @@ function drawStride(r,g,map){
   const {phase,origin,feet,settle}=g
   const breath=sin(phase-.32)
   const breeze=g.swing+.36*g.breeze
-  const head=rad*(g.head-.6*g.lean+g.look*3.2+g.turn*1.8)
-  const torso=rad*(2+.82*g.lean+.72*sin(phase*2-.7)+g.turn*1.1)
+  const swing=.89*cos(phase-.74)+.42*sin(phase*2-.63)+.65*g.turn
+  const torso=rad*(1.36+swing)
+  const head=rad*(.35+g.head)-torso
   function body(x,y){
     const [u,w]=rot(x-610,y-777,torso)
     return map(u,w+777+settle)
@@ -15,7 +16,7 @@ function drawStride(r,g,map){
     if(y<573){
       const h=1-smooth(393,462,y)
       const [dx,dy]=rot(x-631,y-407,head*h)
-      X=631+dx;Y=407+dy
+      X=631+dx+h*(g.lead*4-swing*3);Y=407+dy-h*g.neckLift
       const tuft=smooth(138,32,y)
       X+=tuft*(10*breath+14*g.drag+6*g.breeze)
       Y+=tuft*(7*breeze+10*sin(phase*2-2.1))
@@ -66,6 +67,6 @@ function drawStride(r,g,map){
   for(const f of [feet[1],feet[0]])r.grid('leg',[370,941,622,1536],21,52,shin(f))
   r.grid('dress',[4,0,980,1163],83,99,cloth)
 
-  if(g.blink)drawLids(r,2,g.blink,cloth)
+  if(g.face)drawFace(r,2,g.face,cloth)
   paintSleeve(r,g,true,PI/2,armAnchors[2][0],1,body)
 }

@@ -62,9 +62,17 @@ function strideAt(fraction,cue={}){
   // The free arm goes forward as the near heel leaves the ground. The wrist
   // trails the elbow, and the hair and skirt trail the change of direction.
   const arm=cos(phase-.23)+.084*cos(3*phase-.96)
-  const head=.96*sin(phase-.63)+.85*sin(2*phase-.85)
-  const lean=1.16*cos(phase-.70)+.30*cos(2*phase-.67)
-  return {phase,bob,feet,origin,settle,sway,arm,head,lean,
-    drag:sin(phase-1.21),swing:sin(phase-.8),shift:23*sway,look:cue.look||0,
+  // Keep the eyes level. Shoulder roll follows the planted foot, but the
+  // inner ear stabilises the head. Looking sideways never rotates it.
+  const head=.14*sin(phase-.4)+.10*sin(2*phase-.92)
+  const lean=1.38*sin(phase-.65)+.26*cos(2*phase-.83)
+  // Project the small arc between painted angles around the spine.
+  // Arms and hair keep the previous heading a little longer than the face.
+  const between=cue.between||0
+  const inhale=cue.inhale??0
+  const chest=settle-3.8*inhale+1.6*sin(phase*2-1.9)
+  const neckLift=2.6*cos(2*phase-1.28)-2*inhale-(cue.nod||0)
+  return {phase,bob,feet,origin,settle:chest,sway,arm,head,lean,neckLift,inhale,between,
+    drag:sin(phase-1.21),swing:sin(phase-.8),shift:29*sway,lead:cue.lead||0,face:cue.face,
     turn:cue.turn||0,breeze:cue.breeze||0,blink:cue.blink||0}
 }
