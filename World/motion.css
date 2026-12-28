@@ -3,11 +3,12 @@
 /* 100 × 125 的单格落在 100 × 122 的人偶画框里。转向和迈步各用一层。 */
 .shen-blink{opacity:0}
 @media(prefers-reduced-motion:no-preference){
-  .shen-strip{animation:shen-stride .5s steps(12,end) infinite}
-  .shen-half{animation:shen-weight 1s steps(1,end) infinite}
+  [data-stride=shen]{--shen-step:600ms}
+  .shen-strip{animation:shen-stride var(--shen-step) steps(12,end) infinite}
+  .shen-half{animation:shen-weight calc(2 * var(--shen-step)) steps(1,end) infinite}
   .shen-eyes{transform:translateY(calc(var(--shen-view)*250px))}
   .shen-gaze{transform:translate(calc(var(--shen-view)*-400px),calc(var(--near-foot)*.4))}
-  .shen-blink{animation:shen-blink 4s steps(1,end) infinite}
+  .shen-blink{animation:shen-blink calc(8 * var(--shen-step)) steps(1,end) infinite}
   .room .crossing [data-stride=shen]{animation:var(--turns,none) 60s steps(1,end) both;animation-delay:var(--age)!important}
 }
 @keyframes shen-stride{to{transform:translateX(-1200px)}}

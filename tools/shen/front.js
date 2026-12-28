@@ -1,6 +1,5 @@
 // Work in painting coordinates, projecting onto the scene only after posing.
-// Anatomical anchors: hips (649,558), nape (660,340), shoulder (760,482),
-// elbow (779,549), wrist (865,641). Feet stay planted in the full view.
+// Keep the head above the nape (660,340) and the belt centred on (649,558).
 function rig(p,map){
   const hipX=p.hipX
   const cost=cos(p.lean),sint=sin(p.lean),cosh=cos(p.roll),sinh=sin(p.roll)
@@ -51,18 +50,5 @@ function rig(p,map){
     }
     return map(...trunk(X,Y))
   }
-  const [sx,sy]=rot(19,67,p.shoulder)
-  const ex=760+sx,ey=482+sy
-  function upper(x,y){
-    const [dx,dy]=rot(x-779,y-549,p.shoulder)
-    const w=smooth(506,556,y+(x-768)*.33)
-    return map(...trunk(mix(x,ex+dx,w),mix(y,ey+dy,w)))
-  }
-  function lower(x,y){
-    const w=smooth(91,145,(x-779)*.684+(y-549)*.729)
-    const [wx,wy]=rot(x-865,y-641,w*p.wrist)
-    const [u,v]=rot(86+wx,92+wy,p.fore)
-    return map(...trunk(ex+u,ey+v))
-  }
-  return {upper,lower,deform:(x,y)=>deform(x,y),tail:(x,y)=>deform(x,y,true),map}
+  return {trunk:(x,y)=>map(...trunk(x,y)),deform:(x,y)=>deform(x,y),tail:(x,y)=>deform(x,y,true)}
 }

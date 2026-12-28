@@ -7,13 +7,13 @@ const path=require('node:path')
 // Sample the same vertex functions as the offline renderer, without browser rasterization.
 const source=['render','front','gait','profile','sleeves','angles','stage'].map(name=>
   fs.readFileSync(path.join(__dirname,'../tools/shen',name+'.js'),'utf8')).join('\n')
-const {directionCell:paint,routeCue,routePoint,strideAt}=vm.runInNewContext(
-  source+'\n;({directionCell,routeCue,routePoint,strideAt})')
+const {directionCell:paint,routeCue,routePoint,strideAt,WALK_PERIOD}=vm.runInNewContext(
+  source+'\n;({directionCell,routeCue,routePoint,strideAt,WALK_PERIOD})')
 
 test('海滨绕行切换朝向时支撑脚的落点固定，屈膝不拉长腿',()=>{
   const prev=[],angles=new Set()
   let contacts=0
-  for(let k=0;k<=2000;k++){
+  for(let k=0;k<=WALK_PERIOD*200;k++){
     const p=routeCue(k/200),g=strideAt(p.fraction,p)
     angles.add(p.key*p.dir)
     for(const f of g.feet){
@@ -59,7 +59,6 @@ const checks=[
   ['tunic4',[[269,210,375,210],[236,340,402,340],[243,424,394,424],[261,407,379,471]]]
 ]
 test('小鲸五个视角的头部、肩宽和腰带在整个步态中保持原长，手臂仍独立摆动',()=>{
-  const freeArms=[['front',890,661],['frontCuff',658,469],['near',545,871],['nearSleeve',1266,571],['backRight',467,533]]
   for(const [i,[layer,pairs]] of checks.entries()){
     const expected=[],reach=[]
     for(let j=0;j<96;j++){
@@ -72,10 +71,33 @@ test('小鲸五个视角的头部、肩宽和腰带在整个步态中保持原�
         if(!j)expected[k]=d
         assert.ok(Math.abs(d-expected[k])<.001,layer+' pair '+k+' sample '+j+' deviation '+Math.abs(d-expected[k]))
       }
-      const [name,x,y]=freeArms[i]
+      const [name,x,y]=i===4?['backRight',467,533]:['sleeve',518,861]
       const [a,b]=layers.get(name)(x,y),[u,v]=project(x,y)
       reach.push(Math.hypot(a-u,b-v))
     }
     assert.ok(Math.max(...reach)-Math.min(...reach)>4,layer)
+  }
+})
+
+test('斜向、转身和侧身时双手保持低于腰带，侧面摆臂与异侧脚同步',()=>{
+  for(const key of [0,.5,1,1.5,2,3]){
+    const view=Number.isInteger(key)?key:1
+    for(let i=0;i<96;i++){
+      const arms=[]
+      const fraction=i/96
+      paint({grid(name,area,n,m,transform){
+        if(name==='sleeve')arms.push(transform)
+      }},fraction,view,(x,y)=>[x,y],{key})
+      assert.equal(arms.length,2)
+      for(const [index,at] of arms.entries()){
+        const [x,y]=at(521,845),[sx,sy]=at(584,597)
+        assert.ok(y>728 && y-sy>154,'wrist too high '+[key,index,i,x,y])
+        if(key===2 && i%48===0){
+          const g=strideAt(fraction)
+          const oppositeFoot=g.feet[index]
+          assert.ok((x-sx)*(oppositeFoot.x-g.origin)>0,'same-side march')
+        }
+      }
+    }
   }
 })

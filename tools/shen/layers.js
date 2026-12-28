@@ -2,14 +2,12 @@
 // The front painting comes from World/art/shen_idle.png.
 const shape=(c,d,color)=>{c.fillStyle=color;c.fill(new Path2D(d))}
 const line=(c,d,color,width)=>{c.strokeStyle=color;c.lineWidth=width;c.stroke(new Path2D(d))}
-function prepare(r,image){
+function prepare(r,image,midturn){
   const armEdge='M738.6 539 Q740 532 747 517 Q769 502 791.6 515 Q797 526 801.5 542 Q807 544 808 546 L811 551 Q824 570 856 572 L901 608 L907 624 L952 648 L945 667 L918 668 L919 675 L940 692 Q946 696 945 702 Q944 705 939 703 L922 693 L929 702 Q938 713 938 721 Q936 727 931 722 L906 694 L911 720 Q912 729 908 730 Q902 732 901 721 L896 706 L883 712 L870 713 L866 679 L822 656 L789 636 L778 619 L763.8 591 Q761 585 756 579 Q753 574 750.5 568 L744 553 Z'
   const armPath=new Path2D(armEdge)
-  const body=layer(1254),arm=layer(1254),joint=layer(1254),front=layer(1254)
-  // Preserve the old folds right up to the elbow and independently drive the wrist.
-  arm.save();arm.clip(armPath);arm.drawImage(image,0,0);arm.restore()
+  const body=layer(1254)
   body.drawImage(image,0,0)
-  body.globalCompositeOperation='destination-out';body.fill(armPath)
+  body.globalCompositeOperation='destination-out';body.fill(armPath);body.lineWidth=2;body.stroke(armPath)
   // Fill the very small occluded sliver of tail revealed when the fingers lift off it.
   body.globalCompositeOperation='destination-over'
   body.save();body.clip(new Path2D('M894 710L909 704L926 697L938 686L949 694L947 729L903 743Z'))
@@ -28,20 +26,13 @@ function prepare(r,image){
   shape(body,'M763 510 Q758 555 813 548 L811 507Z','#536997')
   line(body,'M771 536 Q784 554 811 548','#353455',2)
   body.globalCompositeOperation='source-over'
-  // The upper sleeve overlaps the elbow cap. This keeps the fold round in a deep bend.
-  const velvet=joint.createRadialGradient(790,528,3,778,540,41)
-  velvet.addColorStop(0,'#50486a');velvet.addColorStop(.64,'#302943');velvet.addColorStop(1,'#1e1a30')
-  shape(joint,'M742 539 C747 512 784 501 799 530 C824 568 785 589 764 572 Q751 562 742 539Z',velvet)
-  joint.save();joint.clip(new Path2D('M722 488L834 495L808 548Q801 592 760 568L736 546Z'));joint.drawImage(arm.canvas,0,0);joint.restore()
-  front.save()
-  front.clip(new Path2D('M753 550 Q765 519 787 522 Q808 527 814 547 L978 652 L946 747 L769 665 L753 568Z'))
-  front.drawImage(arm.canvas,0,0);front.restore()
   // Isolate the flukes all the way down to the bend. The hem covers the root.
   const tail=layer(1254)
-  const cut=new Path2D('M893 457 L1098 416 L1098 855 L969 855 L926 823 Q915 812 899 805 Q896 798 889 790 L832 711 L840 687 L870 557Z')
+  const cut=new Path2D('M866 492 L937 479 L1098 416 L1098 855 L969 855 L926 823 Q915 812 899 805 Q896 798 889 790 L832 711 L840 687 L863 557Z')
   tail.save();tail.clip(cut);tail.drawImage(body.canvas,0,0);tail.restore()
   body.globalCompositeOperation='destination-out';body.fill(cut)
-  for(const [id,c] of Object.entries({body,joint,front,tail}))r.texture(id,c.canvas)
+  r.texture('tail',tail.canvas)
+  lowerCollar(body,midturn)
   prepPivot(r,body.canvas)
   const shade=layer(700,132)
   shade.translate(350,66);shade.scale(1,.18)
@@ -77,24 +68,18 @@ function prepPivot(r,original){
 // Keep the canonical PNG and its four missing-angle companion sheets intact.
 function buildWalk(r,img){
   const sheet=()=>layer(1024,1536)
-  const dress=sheet(),near=sheet(),far=sheet(),leg=sheet()
+  const dress=sheet(),sleeve=sheet(),leg=sheet()
   dress.drawImage(img,0,0)
-  const nearCut=new Path2D('M550 602 Q554 592 580 590 Q605 588 617 596 L625 602 Q615 623 615 647 Q614 659 609 672 L600 709 Q588 751 587 780 Q586 796 572 801 L568 817 L550 860 L535 859 L532 899 L527 926 L518 946 Q511 952 507 938 L496 967 L485 976 L468 957 L459 936 L463 905 L492 852 L491 842 L503 796 L511 790 L502 772 L503 761 L519 741 L529 705 L546 669 L552 642 L551 624 L556 616Z')
-  const farCut=new Path2D('M728 644 L741 630 L903 638 L904 740 L775 738 L758 714 L746 693 L733 677 L723 669Z')
-  for(const [c,path] of [[near,nearCut],[far,farCut]]){
-    c.save();c.clip(path);c.drawImage(img,0,0);c.restore()
-    dress.globalCompositeOperation='destination-out';dress.fill(path)
-  }
-  far.globalCompositeOperation='destination-over'
-  const remote=far.createLinearGradient(704,611,691,685)
-  remote.addColorStop(0,'#4b4364');remote.addColorStop(.57,'#383054');remote.addColorStop(1,'#211e31')
-  const continuation='M605 518 C662 467 692 524 710 593 Q716 633 738 651 L770 685 Q760 732 679 678 Q644 653 605 518Z'
-  shape(far,continuation,remote)
-  line(far,continuation,'#221a32',2.8)
-  line(far,'M675 660 Q687 638 732 650','#594b73',3)
+  const nearCut=new Path2D('M554 597Q570 582 599 591L624 599Q614 639 615 653Q603 720 589 775Q586 793 570 799L570 809L549 860L538 858Q533 872 532 895L522 933L517 946Q511 948 509 937L510 915L502 936L495 966L490 971L487 969L484 974L480 975L477 964L474 966L470 954L467 955L462 938L461 926L466 904L499 852L492 845L505 794L512 790Q503 774 506 764L521 746L547 673L552 640L553 621L558 614Z')
+  sleeve.clip(nearCut);sleeve.drawImage(img,0,0)
+  dress.globalCompositeOperation='destination-out'
+  dress.fill(nearCut);dress.lineWidth=3;dress.stroke(nearCut)
+  shape(dress,'M732 627L903 629V748H774Q753 711 725 672Z','#000')
   dress.globalCompositeOperation='source-over'
   // Recessed folds live behind the sleeve, visible only at the extremes of the swing.
-  dress.save();dress.clip(nearCut)
+  dress.save()
+  dress.strokeStyle='#312944';dress.lineWidth=5;dress.stroke(nearCut)
+  dress.clip(nearCut)
   const fold=dress.createLinearGradient(535,735,600,760)
   fold.addColorStop(0,'#383154');fold.addColorStop(.35,'#252039');fold.addColorStop(.74,'#40365f');fold.addColorStop(1,'#302843')
   dress.fillStyle=fold;dress.fillRect(450,575,200,415)
@@ -106,6 +91,7 @@ function buildWalk(r,img){
   shape(dress,'M488 938Q508 933 517 918L531 920L524 948L516 957Z','#40375d')
   line(dress,'M494 974Q509 943 529 929','#28203e',2)
   dress.restore()
+  line(dress,'M726 657Q729 666 725 673L772 738','#755563',2)
   const hems=new Path2D('M395 1142 L481 1115 L489 1119 L491 1112 Q516 1126 546 1118 L550 1107 L571 1114 L571 1127 L630 1129 L638 1124 Q663 1129 679 1114 Q682 1130 725 1129 L781 1138 L954 1190 L939 1536 H300Z')
   dress.globalCompositeOperation='destination-out';dress.fill(hems)
   // A folded edge next to the original cuff belongs behind the moving sleeve.
@@ -120,5 +106,5 @@ function buildWalk(r,img){
   shape(leg,top,skin)
   line(leg,'M474 1141 Q497 1056 500 961 M586 961 Q589 1070 557 1141','#754546',1.9)
   leg.save();leg.clip(new Path2D('M365 1137H613V1536H365Z'));leg.drawImage(img,0,0);leg.restore()
-  for(const [id,c] of Object.entries({dress,near,far,leg}))r.texture(id,c.canvas)
+  for(const [id,c] of Object.entries({dress,sleeve,leg}))r.texture(id,c.canvas)
 }
