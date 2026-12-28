@@ -23,6 +23,7 @@ function clothesForAngles(r,images){
     if(!v.scallop)continue
     const body=layer(1536,1024)
     body.drawImage(source,0,0)
+    splitArms(r,source,body,Number(i))
     body.globalCompositeOperation='destination-out'
     shape(body,v.scallop+'L'+v.area[1]+' 783V1024H'+v.area[0]+'V771Z','#000')
     body.globalCompositeOperation='destination-over'
@@ -77,8 +78,8 @@ function directionCell(r,fraction,i,project){
   for(const f of positions)r.grid('shin'+i,[l,top-100,h,1024],16,43,leg(f))
   if(i===0){
     const p={up:0,nod:0,notice:0,pitch:0,bob:0,reach:0}
-    Object.assign(p,{secondary:1,hipX:0,roll:rad*(9+2.7*step),lean:rad*(-2*step),yaw:.042*sin(g.phase),
-      wave:step,hair:10*step,lock:6*spring,fin:.092*step,tailFlex:.12*sin(g.phase-.55),
+    Object.assign(p,{secondary:1,hipX:0,roll:rad*(7.2+1.1*step),lean:rad*(-1.05*step),yaw:0,
+      wave:0,hair:8*step,lock:3*spring,fin:.048*step,tailFlex:.12*sin(g.phase-.55),
       shoulder:rad*10*step,fore:rad*(12+14*step),wrist:rad*8*sin(g.phase-.7)})
     p.t=fraction*8
     const a=rig(p,(x,y)=>center((x-618)*1.222+shift,1519+(y-1242)*1.222+g.bob*.88))
@@ -89,22 +90,45 @@ function directionCell(r,fraction,i,project){
     r.grid('front',[730,488,972,748],24,32,a.lower)
     return
   }
+  const {coat,arm}=upperPose(i,g,center)
+  const drawArm=a=>r.grid(a.name,a.bounds,24,30,arm(a))
+  for(const a of sleeves[i])if(!a.over)drawArm(a)
+  r.grid('tunic'+i,[v.area[0],0,v.area[1],763],76,85,coat)
+  for(const a of sleeves[i])if(a.over)drawArm(a)
+}
+
+// The upper body has one rigid transform. Extra motion belongs only to the
+// free ends of the hair, the hem and the separated arm layers.
+function upperPose(i,g,center){
+  const v=views[i],sc=1519/v.foot
+  const step=cos(g.phase),wave=sin(g.phase-.53)
+  const shift=cos(i*PI/4)*17*sin(g.phase+.06)
+  const tilt=rad*((i===1?-.9:.96)*step+.24*wave)
+  const neck=i===1?477:i===3?1194:317
+  const nod=rad*(.68*sin(g.phase+.48)-.46*cos(2*g.phase-.4))
+  function trunk(x,y){
+    const [u,w]=rot(x-v.cx,y-424,tilt)
+    return center(u*sc+shift,(w+424)*sc+g.bob*.84)
+  }
   function coat(x,y){
     const X=x-v.cx
     const edge=clamp(X/208,-1,1)
-    const skirt=smooth(418,658,y)
-    const head=smooth(342,224,y)
-    const hair=smooth(112,321,y)*smooth(478,349,y)
-    const tail=smooth(-105,-242,X)*smooth(380,444,y)*smooth(630,474,y)
-    const limb=bell(y,507,88)*smooth(33,133,abs(X))
-    const a=head*.033*sin(g.phase+.48)+depth*.022*step*smooth(564,308,y)
-    const [u,w]=rot(X,y-363,a)
-    const ax=13*hair*sin(g.phase+y*.016)+skirt*(7*sin(g.phase-.8)-6*step*edge)
-    const ay=skirt*(9*edge*step+5*sin(g.phase*2+X*.02))
-    const x1=u+ax+limb*step*(i===3?27:-17)*edge+5*spring*smooth(140,44,y)
-    const y1=w+363+ay+limb*edge*step*14+hair*6*sin(g.phase+X*.025)
-    const [tx,ty]=rot(x1+132,y1-590,tail*.15*sin(g.phase-.73))
-    return center((tx-132)*sc+shift,(ty+590)*sc+g.bob*.84)
+    const head=smooth(294,257,y)
+    const [u,w]=rot(x-neck,y-260,nod*head)
+    const hair=smooth(i===4?-94:-129,i===4?-212:-262,X)*smooth(188,355,y)*smooth(447,370,y)
+    const hem=smooth(504,677,y)
+    const tail=smooth(-127,-240,X)*smooth(412,461,y)*smooth(630,501,y)
+    const ax=(7*sin(g.phase-.89)-3*step*edge)*hem+hair*9*wave
+    const ay=(7*edge*step+3*sin(2*g.phase+X*.011))*hem+hair*9*sin(g.phase-.97)
+    const [tx,ty]=rot(neck+u-v.cx+132+ax,w-330+ay,tail*.115*sin(g.phase-.73))
+    return trunk(tx+v.cx-132,ty+590)
   }
-  r.grid('tunic'+i,[v.area[0],0,v.area[1],763],76,85,coat)
+  function arm({pivot:[px,py],swing}){
+    const a=rad*swing*cos(g.phase-.57)
+    return (x,y)=>{
+      const [u,w]=rot(x-px,y-py,a)
+      return trunk(px+u,py+w)
+    }
+  }
+  return {trunk,coat,arm}
 }

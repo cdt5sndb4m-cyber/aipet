@@ -6,17 +6,17 @@ function drawStride(r,g,map){
   const breeze=sin(phase-.5)
   const armWave=cos(phase-.55)
   const foreWave=cos(phase-1.02)
-  const head=rad*(1.6*breath+1.5*sin(phase*2-1.4))
-  const torso=rad*(1.1*breath+2+1.3*armWave)
+  const head=rad*(.72*breath+.65*sin(phase*2-1.4))
+  const torso=rad*(.52*breath+2+.79*armWave)
   function body(x,y){
     const localX=x-610,localY=y-777
-    const [a,b]=rot(localX,localY,torso*smooth(896,552,y))
+    const [a,b]=rot(localX,localY,torso)
     return map(a,y+b-localY+bob)
   }
   function cloth(x,y){
     let X=x,Y=y
     if(y<573){
-      const h=1-smooth(382,548,y)
+      const h=1-smooth(393,462,y)
       const [dx,dy]=rot(x-631,y-407,head*h)
       X=631+dx;Y=407+dy
       const tuft=smooth(138,32,y)
@@ -24,11 +24,9 @@ function drawStride(r,g,map){
       Y+=tuft*(7*breeze+10*sin(phase*2-2.1))
       const fin=smooth(583,419,x)*bell(y,310,45)
       Y+=fin*(6*breeze+6*sin(phase*2-.8))
-      const lock=bell(x,607,32)*bell(y,423,53)
-      X+=lock*(6*breeze+5*g.drag)
     }
     if(y<755){
-      const flow=smooth(550,90,x)*smooth(184,450,y)*smooth(736,631,y)
+      const flow=smooth(499,90,x)*smooth(184,450,y)*smooth(736,631,y)
       const ans=sin(2*phase+x*.009-3.4)
       const hair=sin(phase+x*.012+y*.01)
       X+=flow*(12*hair-19+9*g.sway)

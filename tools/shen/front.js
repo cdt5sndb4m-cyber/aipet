@@ -5,7 +5,7 @@ function rig(p,map){
   const hipX=p.hipX
   const cost=cos(p.lean),sint=sin(p.lean),cosh=cos(p.roll),sinh=sin(p.roll)
   function trunk(x,y){
-    const h=1-smooth(524,1036,y),w=1-smooth(393,750,y)
+    const h=1-smooth(576,1040,y),w=1-smooth(614,851,y)
     const u=x-649,v=y-558
     return [x+hipX*h+w*(u*(cost-1)-v*sint),y+p.bob*(.36*h+.64*w)+w*(v*(cost-1)+u*sint)]
   }
@@ -13,12 +13,10 @@ function rig(p,map){
     let X=x,Y=y
     if(y<515&&!tail){
       // The nape, base of skull and collar share weights, keeping the jaw on the neck.
-      const side=smooth(67,204,abs(x-650))
-      const h=1-smooth(319-64*side,422+87*side,y)
+      const h=1-smooth(322,421,y)
       const u=x-660,v=y-340
-      const depth=exp(-((x-636)**2/22900+(y-254)**2/17270))
-      X+=h*((cosh-1)*u-sinh*v+sin(p.yaw)*depth*107)
-      Y+=h*((cosh-1)*v+sinh*u+sin(p.pitch)*depth*87)
+      X+=h*((cosh-1)*u-sinh*v)
+      Y+=h*((cosh-1)*v+sinh*u)
       const tuft=smooth(588,443,x)*smooth(135,32,y)
       X+=tuft*(p.lock*.82+5*p.wave)
       Y+=tuft*(-p.lock-3.5*p.wave)
@@ -26,7 +24,7 @@ function rig(p,map){
       const right=smooth(748,901,x)*bell(y,213,62)
       Y+=(right*(x-747)+left*(514-x))*p.fin
       X+=3*(left+right)*p.fin
-      const curl=smooth(301,405,y)*smooth(495,430,y)*(bell(x,600,29)+bell(x,741,27))
+      const curl=smooth(320,385,y)*smooth(432,390,y)*(bell(x,547,25)+bell(x,759,20))
       X+=curl*p.lock*.55
       Y+=curl*p.lock*.16
     }
