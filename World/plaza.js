@@ -32,12 +32,12 @@
       if(!Array.isArray(r.members)||r.members.length>24||!Array.isArray(r.events)||r.events.length>50||
         !Number.isSafeInteger(r.now)||!Number.isSafeInteger(r.round))throw Error('房间数据无效')
       if(c.original){
-        const restore=m=>{if(m.id===r.self)m.look=c.original}
+        const restore=m=>{if(m.id===r.self)Object.assign(m,c.original)}
         r.members.forEach(restore)
         for(const event of r.events)if(event.kind==='photo')event.sitters.forEach(restore)
       }
       const members=r.members.map(m=>{
-        if(!BayFaces.validName(m.name)||![0,1,2,3].includes(m.coat))throw Error('公开角色无效')
+        if(!BayFaces.validName(m.name)||!Number.isInteger(m.coat)||!BayFaces.options.coat[m.coat])throw Error('公开角色无效')
         if(m.companion!==undefined&&(m.role!=='agent'||!BayIdentity.valid(m.companion)))throw Error('来宾着装无效')
         return `<span>${BayFaces.draw(m,true)}${esc(m.name)}<small>${m.role==='agent'?'智能体':m.id===r.self?'我':'玩家'}</small></span>`
       }).join('')
@@ -127,11 +127,17 @@
           const {name,look,coat}=player()
           const full=BayFaces.dress(look,coat)
           let r
-          // 只有旧服明确拒绝外观才逐级退回。超时、重名、邀请码错误不重试。
-          for(const style of [full,BayFaces.previous(full),BayFaces.classic(full)]){
+          // 旧服明确拒绝协议字段才退回普通版型。网络失败、重名或邀请码错误不重试。
+          const simple=BayFaces.basic({look:full,coat})
+          try{
+            r=await post(c,{action:'join',name,look:full,coat,fashion:1})
+          }catch(err){
+            if(c!==connection||err.status!==400||err.message!=='不接受这个字段')throw err
+          }
+          if(!r)for(const style of [simple.look,BayFaces.previous(full),BayFaces.classic(full)]){
             try{
-              r=await post(c,{action:'join',name,look:style,coat})
-              if(style!==full)c.original=full
+              r=await post(c,{action:'join',name,look:style,coat:simple.coat})
+              c.original={look:full,coat}
               break
             }catch(err){
               if(c!==connection||style.iris===undefined||err.status!==400||err.message!=='角色外观无效')throw err

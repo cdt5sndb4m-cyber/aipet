@@ -17,11 +17,11 @@ test('九条街互通，路程按街口计算，门牌按房间区分',()=>{
   for(const a of Object.keys(old.sites))for(const b of Object.keys(old.sites)){
     const r=C.route(a,b)
     assert.equal(r.distance,C.route(b,a).distance)
-    for(let i=1;i<r.points.length;i++){
-      const p=r.points[i],prev=r.points[i-1]
+    for(let i=1;i<r.nodes.length;i++){
+      const p=r.nodes[i],prev=r.nodes[i-1]
       assert.ok(p.x===prev.x||p.y===prev.y)
       assert.ok(p.street && p.d>prev.d)
-      if(p.x===prev.x && i>1 && i<r.points.length-1)assert.equal((p.x-C.left)%C.span,0)
+      if(p.x===prev.x && i>1 && i<r.nodes.length-1)assert.equal((p.x-C.left)%C.span,0)
     }
     assert.equal(C.point(r,1).x,C.sites[b].x)
     assert.equal(C.point(r,1).y,C.sites[b].y)

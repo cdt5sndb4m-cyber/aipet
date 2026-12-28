@@ -4,7 +4,7 @@
   const D=BayDistrict,C=BayCity,B=BayTransit,$=id=>document.getElementById(id)
   const clamp=(x,min,max)=>Math.max(min,Math.min(x,max))
   function face(m){
-    if(!m||!BayFaces.validName(m.name)||![0,1,2,3].includes(m.coat))throw Error('无效的公开形象')
+    if(!m||!BayFaces.validName(m.name)||!Number.isInteger(m.coat)||!BayFaces.options.coat[m.coat])throw Error('无效的公开形象')
     return BayFaces.draw(m)
   }
   function photo(e,clock){
@@ -181,7 +181,7 @@
       }
       for(const leg of trip.legs){
         draw(C.route(from,leg.on).points,'#844425','10 12')
-        draw([C.stops[leg.on],C.stops[leg.exit]],leg.on[0]==='h'?'#006a62':'#bb431f')
+        draw(C.route(leg.on,leg.exit).points,leg.on[0]==='h'?'#006a62':'#bb431f')
         from=leg.exit
       }
       if(trip.walk&&trip.walk.stop!==from){draw(C.route(from,trip.walk.stop).points,'#844425','10 12');from=trip.walk.stop}
@@ -220,6 +220,7 @@
       mountArea(C.area(global))
       const p=C.project(global,area)
       const x=clamp(p.x-475,0,C.width-950),y=clamp(p.y-297,0,C.height-494)
+      const rain=r.town?.sky==='雨'
       const follow=!all&&target.trip?.bus
       let camera
       if(follow){
@@ -234,12 +235,12 @@
           if(prev&&Math.abs(left-prev.left)+Math.abs(top-prev.top)<.3)return
           prev={left,top}
           svg.setAttribute('viewBox',`${left} ${top} ${w} ${h}`)
-          BayScenery.panorama(crop,base,left,top,w,h,minute,false)
+          BayScenery.panorama(crop,base,left,top,w,h,minute,rain)
         }
       }else svg.setAttribute('viewBox',all?`0 0 ${C.width} ${C.height}`:`${x} ${y} 950 494`)
       $('districtView').textContent=all?'回到身边':'查看街区'
       BayScenery.clock(svg,Math.floor(r.now/60000+480)%1440)
-      BayScenery.paint(base,Math.floor(r.now/60000+480)%1440,false,area)
+      BayScenery.paint(base,Math.floor(r.now/60000+480)%1440,rain,area)
       if(!follow)BayScenery.view(crop,base,...(all?[0,0,C.width,C.height]:[x,y,950,494]))
       map.classList.toggle('far',all)
       const route=path?.points.map(q=>C.project(q,area)).map(q=>q.x+','+q.y).join(' ')
@@ -266,7 +267,8 @@
         }
         const label=me?'我':Array.from(m.name).length>5?Array.from(m.name).slice(0,4).join('')+'…':m.name
         const width=Math.max(48,label.length*19+18)
-        ink+=`<g ${m.trip?track(position):''} transform="translate(${q.x+offset} ${q.y+(m.trip?12:65)})">
+        const at=m.trip?position(r.now):C.project(C.geography.forecourt(m.site,offset),area)
+        ink+=`<g ${m.trip?track(position):''} transform="translate(${at.x} ${at.y})">
           <ellipse cx="0" cy="0" rx="22" ry="7" fill="#152a394d"/>
           ${BayMotion.draw(m,m).replace('<svg ','<svg x="-37" y="-89" width="74" height="90" ')}
           <rect x="${-width/2}" y="1" width="${width}" height="27" rx="10" fill="${fill}"/>

@@ -101,6 +101,10 @@
       <div class="supplyTitle"><b>${C.sites[z.market].title}</b><span>自助结账</span></div>
       <div class="fairPrice"><div><strong>时蔬篮</strong><small>${price}${q.stock?' · '+q.price+' 枚':''}</small></div><b>${q.stock} <small>篮</small></b></div>
       <small class="fairRoute">${info}</small>
+      ${q.rack?`<details class="theirClothes"><summary>织岸代售摊 · 本区街坊已购 ${esc(q.garments)} 件</summary>
+        <small>午班车到货，街坊买好菜后挑衣服。完整试衣镜在钟楼大道 9 号。</small>
+        <div class="tailorHistory">${BayTailor.goods.map(g=>'<div>'+BayFaces.sample(BayTailor.tryOn({look:BayFaces.wardrobe,coat:0},g,BayFaces),g.key)+'<span>'+g.item+'</span><small>余 '+esc(q.rack[g.id])+' 件</small></div>').join('')}</div>
+        <button ${link}="zhonglou9">去织岸总店</button></details>`:''}
       ${q.short?'<small>缺货 '+esc(q.short)+' 户 · 下一趟增配</small>':''}
       <div class="supplyNotes">${entries||'<small>等今天的第一车菜。</small>'}</div>
       <div class="fairTotals"><span>售出 ${esc(q.sold)} 篮</span><span>街坊备餐 ${esc(q.cooked)} 份</span></div>

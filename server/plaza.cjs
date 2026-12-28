@@ -194,18 +194,23 @@ function createRoom({players,agents,now=Date.now,file}){
     expire(time)
     let member=members.get(key),preview
     if(data.action==='join'){
-      fields(data,['name','look','coat','companion'])
+      fields(data,['name','look','coat','companion','fashion'])
+      if(data.fashion!==undefined&&data.fashion!==1)fail(400,'穿搭选项无效')
       const role=key===agents?'agent':key===players?'player':null
       if(!role)fail(401,'邀请码无效')
       if(members.size>=24)fail(409,'街区满员了')
       const {name,coat}=data
-      if(!faces.validName(name)||![0,1,2,3].includes(coat))fail(400,'角色信息无效')
+      if(!faces.validName(name)||!Number.isInteger(coat)||coat<0||coat>=(data.fashion?faces.options.coat.length:4))fail(400,'角色信息无效')
       const active=[...members.values()]
       if(data.companion!==undefined&&role!=='agent')fail(403,'专属形象需要智能体邀请码')
       if(data.companion===undefined&&wardrobe.taken(name,active))fail(409,'这个名字在街区已有人使用')
       let look
       try{look=faces.validate(data.look)}catch{fail(400,'角色外观无效')}
       member={id:token().slice(0,16),name,role,look,coat,site:D.start,trip:null,seen:time,last:null,cash:0,cargo:false,goods:[]}
+      if(data.fashion){
+        if(look.bottom===undefined)fail(400,'角色外观无效')
+        member.fashion=true
+      }
       if(data.companion!==undefined){
         try{Object.assign(member,wardrobe.reserve(data,active))}
         catch(e){fail(400,e.message)}
@@ -271,6 +276,7 @@ function createRoom({players,agents,now=Date.now,file}){
     // 旧客户端不能识别分层字段。给它的快照与合影投影到旧格式，不修改在场者或历史记录。
     const visible=p=>{
       const data=profile(p)
+      if(!member.fashion)Object.assign(data,faces.basic(p))
       if(member.look.iris===undefined&&p.look.iris!==undefined)data.look=faces.classic(p.look)
       else if(member.look.bottom===undefined&&p.look.bottom!==undefined)data.look=faces.previous(p.look)
       return data

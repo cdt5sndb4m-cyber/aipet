@@ -22,7 +22,8 @@ test('16 条线路逐车验站，车辆在路面连续移动，停足一分钟�
         assert.equal(at(a,b),0)
         const p=B.vehicle(r,d+1)
         assert.ok(!p.open&&at(p,a)>100)
-        assert.equal(l.axis==='h'?a.y:a.x,l.axis==='h'?p.y:p.x)
+        const center=C.geography.between(a.station,a.target,1/(l.step-1))
+        assert.equal(at(p,center),19)
       }
     }
     assert.equal(seen.size,8)

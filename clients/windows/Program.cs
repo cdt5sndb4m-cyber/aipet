@@ -211,7 +211,7 @@ internal sealed class TownWindow : Form
                     result = await core.ExecuteScriptAsync("""
                         (() => {
                           if(!document.querySelector('#paintedTown')?.dataset.light ||
-                             document.querySelectorAll('.addresses [data-site]').length!==41)return false
+                             document.querySelectorAll('#terrain > .addresses [data-site]').length!==41)return false
                           const walker=document.createElement('div')
                           walker.className='pin resident'
                           walker.innerHTML=BayView.sprite({id:'gpt'},'walk')
@@ -229,6 +229,8 @@ internal sealed class TownWindow : Form
                     await core.ExecuteScriptAsync("document.querySelector('[data-map=focus]').click()");
                     await CaptureStreet("bay-quay.png");
                     await core.ExecuteScriptAsync("document.querySelector('[data-map=all]').click()");
+                    result=await core.ExecuteScriptAsync("!!document.querySelector('#busPan') && !!document.querySelector('#terrain .adjacent [data-site]')");
+                    if(result!="true")throw new Exception("Neighboring streets missing in wide view");
                     await CaptureStreet("bay-island.png");
                     await core.ExecuteScriptAsync("document.querySelector('#fold').click()");
                     var savedSize = ClientSize;
@@ -276,7 +278,7 @@ internal sealed class TownWindow : Form
                       (() => {
                         const $=q=>document.querySelector(q)
                         $('#atlas [data-preview]').click()
-                        if(BayView.area()!==63||document.querySelectorAll('#terrain [data-site]').length!==36||$('#pins .walker'))return false
+                        if(BayView.area()!==63||document.querySelectorAll('#terrain > .addresses [data-site]').length!==36||$('#pins .walker'))return false
                         $('#directory').click()
                         const f=$('#finder')
                         f.value='禾田种苗站';f.dispatchEvent(new Event('input'))

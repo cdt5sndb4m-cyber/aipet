@@ -42,6 +42,10 @@
   </svg>`
   function open(player,modal,start='normal'){
     const unlocked=F.ownsTote(player)
+    const available=(key,index)=>{
+      const g=BayTailor.product(key,index)
+      return !g||BayTailor.owns(player,g)
+    }
     const original=player.look?{look:F.dress(player.look,player.coat),coat:player.coat}:sets[player.coat]||sets[0]
     const field=key=>{
       const list=key==='bag'&&!unlocked?F.options.bag.slice(0,4):F.options[key]||colors[key]
@@ -49,7 +53,7 @@
       const value=key==='coat'?original.coat:original.look[key]
       const gallery=['hair','coat','bottom','shoes'].includes(key)
       return `<fieldset class="part ${gallery?'sampleGrid '+key:''}"><legend>${labels[key]}</legend><div>${list?
-        list.map((word,i)=>`<label title="${word}"><input type="radio" name="${key}" aria-label="${word}" value="${i}" ${i===value?'checked':''}>
+        list.map((word,i)=>!available(key,i)?'':`<label title="${word}"><input type="radio" name="${key}" aria-label="${word}" value="${i}" ${i===value?'checked':''}>
         <span ${palette?'class="paint" style="--swatch:'+palette[i]+'"':''}>${gallery?'<i aria-hidden="true"></i>':''}${word}</span></label>`).join(''):
         `<input type="range" aria-label="${labels[key]}" name="${key}" min="0" max="6" value="${value}">`}</div></fieldset>`
     }
@@ -66,7 +70,9 @@
       <small>常穿只记录衣服、鞋包、眼镜和发饰。点「${player.look?'保存形象':'进入小镇'}」一起保存，关闭窗口会放弃本次修改。</small>`
     const tote=unlocked?`<small class="toteTip">已从织岸服装店购入鲸鱼帆布包。</small>`:
       `<small class="toteTip">想背鲸鱼帆布包？到钟楼大道 9 号的织岸服装店购买。</small>`
-    const contents=[rack,field('color')+field('hair'),pages[2][1].map(field).join(''),dressing,pages[4][1].map(field).join('')+tote,saved]
+    const bought=BayTailor.goods.filter(g=>BayTailor.owns(player,g)).length
+    const info='<small class="toteTip">织岸购入 '+bought+' / 6 款 · 到钟楼大道 9 号试穿新衣和鞋子。</small>'
+    const contents=[rack,field('color')+field('hair'),pages[2][1].map(field).join(''),dressing+info,pages[4][1].map(field).join('')+tote,saved]
     modal(player.look?'调整形象':'创建你的角色',`<form id="avatar" class="creator">
       <div class="portrait">
         <div class="sitting">
@@ -157,20 +163,15 @@
       if(!refresh)return
       // 衣架只生成当前分类。所有小图用正在试穿的脸和颜色，换发型时不重置五官。
       const key=page===1?'hair':page===3?['coat','bottom','shoes'][garment]:null
-      if(key)form.querySelectorAll('.sampleGrid.'+key+' i').forEach((node,i)=>{
+      if(key)form.querySelectorAll('.sampleGrid.'+key+' i').forEach(node=>{
+        const i=Number(node.closest('label').querySelector('input').value)
         if(key==='hair'){
           node.innerHTML=F.draw({...avatar,look:{...avatar.look,hair:i}},true,art=>art.head)
           return
         }
-        // 缩略图避开背包和手臂，主预览始终显示真实穿着。
         const sample={coat:key==='coat'?i:avatar.coat,look:{...avatar.look,bag:0}}
         if(key!=='coat')sample.look[key]=i
-        node.innerHTML=F.draw(sample,true,art=>{
-          const pair=part=>part+'<g transform="translate(100 0) scale(-1 1)">'+part+'</g>'
-          if(key==='coat')return art.upper+pair(art.sleeve)
-          return key==='bottom'?art.lower:pair(art.footwear)
-        })
-        node.firstElementChild.setAttribute('viewBox',['12 59 76 46','17 77 66 38','23 102 54 20'][garment])
+        node.innerHTML=F.sample(sample,key)
       })
     }
     function show(i){
@@ -198,7 +199,11 @@
     document.getElementById('restore').onclick=()=>apply(original)
     document.getElementById('shuffle').onclick=()=>{
       const pick=n=>Math.floor(Math.random()*n)
-      apply({coat:pick(F.options.coat.length),look:Object.fromEntries(Object.entries(F.ranges).map(([k,n])=>[k,pick(k==='bag'&&!unlocked?n-1:n)]))})
+      const random=(key,n)=>{
+        const values=Array.from({length:n},(_,i)=>i).filter(i=>available(key,i))
+        return values[pick(values.length)]
+      }
+      apply({coat:random('coat',F.options.coat.length),look:Object.fromEntries(Object.entries(F.ranges).map(([k,n])=>[k,random(k,k==='bag'&&!unlocked?n-1:n)]))})
     }
     if(start==='tote'&&unlocked)form.elements.namedItem('bag').value='4'
     show(start==='suits'?5:start==='shop'?3:start==='tote'?4:0)

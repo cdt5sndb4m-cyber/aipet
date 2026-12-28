@@ -9,7 +9,7 @@
   }
   function citizen(n,state){
     const i=Number(n.id.slice(3))
-    return walker({id:n.id,...BayFaces.staffLook(i)},state)
+    return walker(BayFitting.person(sceneState,n.id)||{id:n.id,...BayFaces.staffLook(i)},state)
   }
   const frameWidths={claude:136,gemini:172,glm:176,gpt:148,grok:196,kimi:180,qwen:176,shen:184}
   function sprite(p,mode,left=false,site=null,st={}){
@@ -18,7 +18,7 @@
     if(action.action==='talk')action.left=left
     if(action.task==='wait')mode='idle'
     const name=p.model||p.id
-    const resident=BayIdentity.local(p)
+    const resident=BayFitting.person(sceneState,p.id)||BayIdentity.local(p)
     if(resident){
       const state={site,mode,...st,left:!!left}
       return '<span class="clerk signatureActor'+(mode==='sleep'?' asleep':'')+'">'+BayMotion.draw(resident,state)+'</span>'
@@ -66,17 +66,34 @@
   }
   function layout(){
     const w=visible(),h=view.clientHeight
-    return {w,h,min:Math.min(w/C.width,h/C.height)}
+    return {w,h,min:Math.max(Math.min(w/C.width,h/C.height),w/(C.width*1.48),h/(C.height*1.57))}
+  }
+  function sideStreets(tiles,zone){
+    const ids=tiles.filter(t=>t.id!==area).map(t=>t.id)
+    const current=new Map([...$('terrain').querySelectorAll('.adjacent')].map(el=>[+el.dataset.area,el]))
+    for(const [id,el] of current)if(!ids.includes(id))el.remove()
+    for(const id of ids)if(!current.has(id)){
+      const other=C.zones[id],el=document.createElement('div')
+      el.className='adjacent'
+      el.dataset.area=id
+      el.style.cssText='position:absolute;width:100%;height:100%;left:'+(other.x-zone.x)+'px;top:'+(other.y-zone.y)+'px'
+      el.innerHTML=BayScenery.signs(id)
+      BayScenery.clock(el,sceneState.now%1440)
+      $('terrain').append(el)
+    }
   }
   function camera(){
     const {w,h,min}=layout()
     z=overview?min:Math.min(1.88,Math.max(min,z))
     const mosaic=$('busPan')
-    if(watch&&sceneState){
-      const zone=C.zones[area],width=view.clientWidth
-      x=Math.max(width-(C.zones[63].x+C.width-zone.x)*z,Math.min(zone.x*z,x))
+    const base=$('paintedTown')
+    const seam=x>-(area%8?C.left:0)*z||y>-(area>7?100:0)*z||
+      w-x>z*(area%8===7?C.width:C.zones[1].x+C.left)||h-y>z*(area>=56?C.height:C.zones[8].y+100)
+    if(sceneState&&base?.dataset.light&&(watch||seam)){
+      const zone=C.zones[area],width=w
+      x=Math.max(w-(C.zones[63].x+C.width-zone.x)*z,Math.min(zone.x*z,x))
       y=Math.max(h-(C.zones[63].y+C.height-zone.y)*z,Math.min(zone.y*z,y))
-      const left=-x/z,top=-y/z,base=$('paintedTown')
+      const left=-x/z,top=-y/z
       const pan=mosaic||document.createElement('canvas')
       if(!mosaic){pan.id='busPan';base.after(pan)}
       if(pan.width!==width||pan.height!==h){pan.width=width;pan.height=h}
@@ -85,9 +102,10 @@
       if(pan.dataset.crop!==key){
         BayScenery.panorama(pan,base,left,top,width/z,h/z,sceneState.now%1440,E.weather(sceneState)==='雨')
         pan.dataset.crop=key
+        sideStreets(BayScenery.panels(area,left,top,width/z,h/z),zone)
       }
     }else{
-      if(mosaic){mosaic.remove();BayScenery.releasePanels()}
+      if(mosaic){mosaic.remove();sideStreets([]);BayScenery.releasePanels()}
       x=w>=z*C.width?(w-z*C.width)/2:Math.max(w-z*C.width,Math.min(0,x))
       y=h>=z*C.height?(h-z*C.height)/2:Math.max(h-z*C.height,Math.min(0,y))
     }
@@ -124,7 +142,14 @@
     if(!dragged && Math.hypot(dx,dy)<5)return
     unwatch()
     dragged=true;view.setPointerCapture(e.pointerId)
-    x=pan[2]+dx;y=pan[3]+dy;camera()
+    x=pan[2]+dx;y=pan[3]+dy
+    const city=C.zones[area],next=C.area({x:city.x+(visible()/2-x)/z,y:city.y+(view.clientHeight/2-y)/z})
+    if(next!==area&&sceneState){
+      const deltaX=(C.zones[next].x-city.x)*z,deltaY=(C.zones[next].y-city.y)*z
+      pan[2]+=deltaX;pan[3]+=deltaY;x+=deltaX;y+=deltaY
+      setArea(next)
+      render(sceneState,sceneSelected,true)
+    }else camera()
   }
   view.onpointerup=view.onpointercancel=()=>{pan=null}
   view.addEventListener('click',e=>{if(dragged){e.stopPropagation();dragged=false}},true)
@@ -132,12 +157,12 @@
   function control(cmd,s,id){
     unwatch()
     if(cmd==='focus')focus(E.presence.locate(s,id||'player').point,true)
-    else if(cmd==='all')zoom(0)
+    else if(cmd==='all'){overview=true;x=(visible()-C.width*layout().min)/2;y=(view.clientHeight-C.height*layout().min)/2;camera()}
     else zoom(cmd==='plus'?1.4:1/1.4)
   }
   function preview(n){
     focus(C.sites[C.zones[n].market||'zhonglou1'],true)
-    zoom(0)
+    control('all')
   }
   function render(s,selected,browse=false){
     sceneState=s;sceneSelected=selected
@@ -173,9 +198,10 @@
     const freight=BayMarket.local(s).concat(E.groceries.local(s,area,rain).filter(p=>!p.transit&&p.site!==p.home&&!p.visiting))
     const seats=BayMotion.slots([...local,...workers.map(w=>w.st),...freight],new Map(),55)
     const pos=(pt,id)=>{
-      pt=C.project(pt,area)
       const seat=seats.get(id)
-      return `left:${pt.x+(seat?.dx||0)}px;top:${pt.y+(seat?64+seat.dy:0)}px`
+      const at=seat?C.geography.forecourt(seat.state.site,seat.dx,seat.dy):pt
+      const local=C.project(at,area)
+      return `left:${local.x}px;top:${local.y-(seat?19:0)}px`
     }
     for(const {id,actor,pt,known,st} of residents){
       const p=s.roster[id]
@@ -196,7 +222,7 @@
     const playerTrack=trip?()=>C.point(C.route(trip.from,trip.to),(now()-trip.since)/(trip.until-trip.since)):null
     if(s.player.look&&!trip?.run&&C.area(me)===area)out+=`<button ${trip?'data-action="outside"':'data-site="'+s.player.site+'"'} ${trip?track(playerTrack):''} class="pin walker ${trip?'traveling':''}" style="${pos(me,'player')}">${walker({...s.player,id:"player"},E.presence.locate(s))}<b>我${trip?' · 步行中':s.player.busy?.kind==='sketch'?' · 写生中':''}</b></button>`
     $('pins').innerHTML=route+out
-    display.mount($('transitMap'),area,now,rain,s.groceries&&bus.snapshot(s.groceries),s.player)
+    display.mount($('transitMap'),area,now,rain,s.groceries&&{...bus.snapshot(s.groceries),outfits:E.groceries.styles(s.groceries,E.weather(s))},s.player)
     BayMotion.follow($('pins'),tracks.map(fn=>()=>C.project(fn(),area)))
     camera()
   }

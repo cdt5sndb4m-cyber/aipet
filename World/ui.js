@@ -71,6 +71,8 @@
   }
   const card=(p,pose)=>{
     if(p.picture)return '<img alt="" src="'+p.picture+'">'
+    const person=BayFitting.person(state,p.id)
+    if(person&&(pose==='idle'||pose==='px_head'))return BayFaces.draw(person,pose==='px_head')
     const model=p.model||p.id,full=BayIdentity.native(model)
     if(pose==='px_head'&&(full||BayCatalog.star(p)))return BayFaces.draw(BayIdentity.local(p),true)
     return `<img alt="" style="filter:hue-rotate(${p.tint||0}deg)" src="${model}_${full?'idle':pose}.png">`
@@ -131,6 +133,7 @@
     const friends=state.ids.filter(k=>P.known(state,k)&&k!==selected && state.bonds[E.pair(k,selected)]).sort((x,y)=>state.bonds[E.pair(y,selected)]-state.bonds[E.pair(x,selected)]).slice(0,3)
     const hero=BayCatalog.star(p)
     return '<div class="hero"><div><span class="label">'+(hero?hero.label+' · '+hero.motif:p.job)+'</span><h2>'+p.name+'</h2>'+(hero?'<small>'+p.job+'</small>':'')+'<p>'+E.location(state,a.id)+'</p></div><button type="button" class="heroArt" data-zoom-art aria-label="查看居民全身立绘">'+card(p,'idle')+'</button></div>'+
+      BayFitting.summary(state,a.id)+
       '<button data-room="'+E.city.roomFor(state,a.id,'home').key+'" class="home-line">'+E.city.address(E.city.roomFor(state,a.id,'home'))+'　›</button>'+
       (p.bio?'<small>'+esc(p.bio)+'</small>':'')+
       (a.postcard?'<button data-letters="mail" class="mailPickup">'+p.name+'的明信片　›</button>':'')+

@@ -5,7 +5,9 @@ const F=require('../World/fixtures.js')
 const D=require('../World/district.js')
 const G=require('../World/groceries.js')
 const X=require('../World/supply.js')
-const {staffLook}=require('../World/faces.js')
+const faces=require('../World/faces.js')
+const {staffLook}=faces
+const T=require('../World/tailor.js')
 const {result,hands}=require('../World/social.js')
 const day=1440
 const minute=ms=>Math.floor(ms/60000)+480
@@ -43,7 +45,30 @@ function fresh(now){
     if(n.start===0)beginShift(s,p)
     else home(s,p)
   }
+  wardrobe(s)
   return s
+}
+function wardrobe(s){
+  s.version=7
+  G.enableClothes(s.groceries)
+  s.clothes={rack:T.rack(3),sold:T.rack(),received:T.rack(3),dressers:{}}
+  for(const n of staff)s.clothes.dressers[n.id]=T.wardrobe(s.opened,n.id)
+}
+function sale(s,g){
+  s.clothes.sold[g.id]++
+  s.fund+=g.price;s.today.sales+=g.price
+  s.today.garments=(s.today.garments||0)+1
+}
+function shopping(s,p){
+  const stock=s.clothes.rack,w=s.clothes.dressers[p.id]
+  if(!clerk(s,T.site))return false
+  const g=T.choose(w,p.cash,stock,T.skyAt(s.minute),p.seeking?'social':'out',s.minute)
+  if(!g)return false
+  T.sale(w,g,stock,s.minute)
+  p.cash-=g.price;sale(s,g)
+  p.last='在织岸花 '+g.price+' 枚买下'+g.item
+  note(s,T.site,'sale',roster[p.id].name+p.last+'。')
+  return true
 }
 function home(s,p){
   const n=roster[p.id]
@@ -72,6 +97,10 @@ function available(s,job){
 }
 function produce(s,p){
   const shop=s.stores[p.site]
+  if(p.site===T.site&&!shop.job&&Object.values(s.clothes.rack).some(k=>k<3)){
+    const job=F.shift(T.site,p.id,s.minute,0)
+    if(job)shop.job=job
+  }
   if(!shop.job&&shop.stock<2){
     const job=F.shift(p.site,p.id,s.minute,1)
     if(available(s,job)){
@@ -85,6 +114,16 @@ function shelve(s,shop){
   const j=shop.job
   if(!j||j.end!==s.minute)return
   if(C.onDuty(j.site,s.minute-1)?.id!==j.worker||shop.stock+j.units>3)throw Error('上架任务与库存不一致')
+  if(j.site===T.site&&j.units===0){
+    for(const g of T.goods){
+      s.clothes.received[g.id]+=3-s.clothes.rack[g.id]
+      s.clothes.rack[g.id]=3
+    }
+    note(s,j.site,'make','秀姐整理衣架，补齐了衣服和鞋子。')
+    shop.returned={at:s.minute,id:j.worker}
+    delete shop.job
+    return
+  }
   shop.stock+=j.units
   shop.returned={at:s.minute,id:j.worker}
   if(!j.delivered)s.today.made+=j.units
@@ -178,6 +217,11 @@ function leisure(s,p){
   const friend=friends(s,p).find(b=>(b.mode==='walk'&&b.plan==='relax')||
     (b.mode==='relax'&&b.next-s.minute>=25))
   const dest=p.cash<10&&friend&&(friend.trip?.to||friend.site)
+  const at=s.minute+step(p.site,T.site)
+  if(!dest&&C.onDuty(T.site,at)&&T.choose(s.clothes.dressers[p.id],p.cash,s.clothes.rack,T.skyAt(at),'out',at)){
+    p.seeking=null
+    return go(s,p,T.site,'relax')
+  }
   const shop=!dest&&p.cash>=5&&(p.cash>=10||(index(p)+date)%3===0)&&chooseShop(s,p,false)
   const square=(index(p)+date)%5===0?pastimes[date%pastimes.length][0]:hobby(p)[0]
   p.seeking=dest?friend.id:null
@@ -257,6 +301,7 @@ function arrive(s,p){
   }else{
     p.mode='relax';p.arrived=s.minute;p.paired=false;p.partner=null
     p.next=s.minute+12
+    if(p.site===T.site&&shopping(s,p))return
     if(goods[p.site])purchase(s,p,false)
   }
 }
@@ -268,7 +313,9 @@ function act(s,p){
   if(p.mode==='meal')return leaveTable(s,p)
   if(s.minute-p.arrived<52){
     meet(s,p)
-    p.next=p.arrived+52
+    // 试鞋、试裤和整理上衣花的时间不同。两个一起进店的街坊也可能先后离开。
+    const purchase=s.clothes.dressers[p.id].receipts.at(-1)
+    p.next=p.arrived+52+(purchase?.at===p.arrived?[5,3,1][T.find(purchase.id).part]:0)
   }else{
     p.seeking=null
     go(s,p,roster[p.id].home,'home')
@@ -317,7 +364,7 @@ function advance(s,now){
   }
   return G.advance(s.groceries,target)||dirty
 }
-function person(s,p){
+function person(s,p,fashion){
   const i=index(p),n=roster[p.id],t=s.minute%day
   const asleep=(n.end+40)%day
   const sleeping=i===0?t>=545&&t<980:n.end>=1320?
@@ -333,8 +380,15 @@ function person(s,p){
   const label=p.mode==='home'?(sleeping?'睡觉':'在家休息'):p.mode==='work'?'当班':
     p.mode==='meal'?'吃饭':p.mode==='walk'?({work:'上班途中',home:'回家途中',packed:'回家吃便当',meal:'去吃饭',relax:p.seeking?'去找朋友':'出门逛逛'})[p.plan]:
     partner?'和街坊聊天':pastimes.find(([id])=>id===p.site)?.[1]||'逛店'
+  let look=staffLook(i)
+  if(fashion){
+    const sky=T.skyAt(s.minute),what=p.mode==='home'?'home':p.mode==='work'||p.mode==='walk'&&p.plan==='work'&&sky!=='雨'?'work':
+      partner||p.mode==='meal'?'social':'out'
+    const w=s.clothes.dressers[p.id]
+    look={...T.fit(look,T.wear(w,sky,what).suit,faces,p.mode==='work'),style:T.styles[w.style]}
+  }
   return {id:p.id,name:n.name,site:p.site,trip:p.trip&&{...p.trip},mode:p.mode,label,...used,...(partner?{partner:partner.id}:{}),
-    ...staffLook(i),
+    ...look,
     interest:hobby(p)[1],friends:friends(s,p).map(b=>b.id),memory:p.memory,last:p.last,shifts:p.shifts}
 }
 // 只发布来宾当前街区的班次、车辆和车内常驻乘客。私人门牌及家庭账本不在这张表里。
@@ -364,14 +418,15 @@ function snapshot(s,m,members=[],time=wall(s.minute)){
     const worker=clerk(s,site)
     const tables=food.includes(site)?tableState(s,site):undefined
     return {site,tables,...quote(s,site),stock:s.stores[site].stock,
+      ...(site===T.site&&m.fashion?{rack:{...s.clothes.rack}}:{}),
       ready:s.stores[site].job?wall(s.stores[site].job.end):null,
       clerk:worker?.id||null,until:worker?wall(worker.end):null,sold:s.stores[site].sold}
   })
   const zone=m.trip?C.area(D.point(m,time)):C.sites[m.site]?.zone
   const baskets=s.groceries.rows.map(r=>r&&G.flags(r,s.minute))
-  return {baskets,transit:transitBoard(s,zone,members,time),bazaar:G.report(s.groceries,zone),since:wall(s.opened),supply:X.report(s.supply,s.minute,wall),fund:s.fund,today:{...s.today},shops,people:s.people.map(p=>person(s,p)),
+  return {...(m.fashion?{sky:T.skyAt(s.minute)}:{}),baskets,transit:{...transitBoard(s,zone,members,time),...(m.fashion?{outfits:G.styles(s.groceries,T.skyAt(s.minute))}:{})},bazaar:G.report(s.groceries,zone),since:wall(s.opened),supply:X.report(s.supply,s.minute,wall),fund:s.fund,today:{...s.today},shops,people:s.people.map(p=>person(s,p,m.fashion)),
     friendships:Object.values(s.bonds).filter(b=>b.count>=2).length,news:s.news.slice(-24),
-    purse:{cash:m.cash,cargo:m.cargo,goods:m.goods.slice()}}
+    purse:{cash:m.cash,cargo:m.cargo,goods:m.goods.slice(),...(m.fashion?{clothes:[...(m.clothes||[])]}:{})}}
 }
 function refuse(message){throw Object.assign(Error(message),{status:409})}
 function checkQuote(s,site,expected){
@@ -416,6 +471,23 @@ function trade(s,m,action,expected){
     }
     note(s,site,'delivery','签收来宾送来的物资，正在搬运'+quote(s,site).item+'。')
     return '签收一箱，领了 5 枚工钱，店员处理完这批货后开卖。'
+  }
+  if(site===T.site&&m.fashion&&action==='buy'){
+    const g=T.goods.find(g=>expected===g.item+'/'+g.price)
+    if(g){
+      if(m.clothes?.includes(g.id))refuse('本次来访已经买过了')
+      if(!s.clothes.rack[g.id]||g.price>m.cash)refuse('售罄或联机零钱不足')
+      const trial=T.tryOn(m,g,faces)
+      s.clothes.rack[g.id]--
+      sale(s,g)
+      s.credit-=g.price;m.cash-=g.price
+      Object.assign(m,trial)
+      m.clothes=[...(m.clothes||[]),g.id]
+      m.goods.push(g.item)
+      if(m.goods.length>4)m.goods.shift()
+      note(s,site,'sale','一位来宾买走了'+g.item+'。')
+      return '花 '+g.price+' 枚换上了'+g.item+'。'
+    }
   }
   checkQuote(s,site,expected)
   const cost=price(s,site)
@@ -474,4 +546,4 @@ function greet(s,m,id){
   return name+'说「'+(p.mode==='meal'?p.last:p.memory||'我喜欢'+hobby(p)[1]+'，你也常来这里吗')+'。」'
 }
 function returnCargo(s){X.release(s.supply,1)}
-module.exports={returnCargo,minute,wall,fresh,advance,snapshot,trade,greet,total,venues,dine,stand,sitting}
+module.exports={wardrobe,returnCargo,minute,wall,fresh,advance,snapshot,trade,greet,total,venues,dine,stand,sitting}

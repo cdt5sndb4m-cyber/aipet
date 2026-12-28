@@ -13,7 +13,7 @@
 
   // 放大时重绘一份独立的全身像，避免原图所在的面板刷新后影响灯箱或更改表单。
   function expand(trigger){
-    const figure=trigger.querySelector('svg[data-look],svg[data-folk]'),img=trigger.querySelector('img')
+    const figure=trigger.querySelector('svg[data-look],svg[data-folk],svg[data-wearing]'),img=trigger.querySelector('img')
     if(!figure&&!img)return
     const dialog=document.createElement('dialog')
     dialog.className='portraitViewer'
@@ -21,7 +21,9 @@
     const close=document.createElement('button')
     close.type='button'
     close.textContent='收起'
-    if(figure?.dataset.folk){
+    if(figure?.dataset.wearing){
+      dialog.append(figure.cloneNode(true))
+    }else if(figure?.dataset.folk){
       dialog.innerHTML=root.BayFaces.draw({id:figure.dataset.folk,look:root.BayFaces.defaults,coat:0})
     }else if(figure){
       const [coat,...parts]=figure.dataset.look.split(',').map(Number)
