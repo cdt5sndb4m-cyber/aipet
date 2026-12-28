@@ -19,6 +19,7 @@ function clothesForAngles(r,images){
   for(const [key,v] of Object.entries(turns)){
     const body=layer(1536,1024)
     body.drawImage(images.turnright,0,0)
+    freeTurn(body,Number(key),images.midturn)
     body.globalCompositeOperation='destination-out'
     shape(body,v.edge+'L'+v.area[1]+' 763V1024H'+v.area[0]+'V762Z','#000')
     body.globalCompositeOperation='destination-over'
@@ -38,7 +39,9 @@ function clothesForAngles(r,images){
     if(!v.scallop)continue
     const body=layer(1536,1024)
     body.drawImage(source,0,0)
-    splitArms(r,source,body,Number(i))
+    if(i==='1')freeThreeQuarter(body,source)
+    if(i==='3')freeRear(body)
+    if(i==='4')splitRear(r,source,body)
     body.globalCompositeOperation='destination-out'
     shape(body,v.scallop+'L'+v.area[1]+' 783V1024H'+v.area[0]+'V771Z','#000')
     body.globalCompositeOperation='destination-over'
@@ -59,7 +62,7 @@ function directionCell(r,fraction,i,project,cue){
   const positions=g.feet.map((f,j)=>{
     const side=j===0?-1:1
     const front=f.at?f.at[1]:depth*(f.x-g.origin)-dx*side*52
-    const width=depth*side*67
+    const width=depth*side*54
     const footX=f.at?f.at[0]+dx*(f.sole[0]-f.x):dx*(f.sole[0]-g.origin)+width
     const footY=f.sole[1]-f.lane+.235*front
     const angle=f.pitch*dx
@@ -76,7 +79,7 @@ function directionCell(r,fraction,i,project,cue){
     const length=Math.hypot(ankleX-kneeX,ankleY-kneeY)
     const knee=atan2(ankleY-kneeY,ankleX-kneeX)-PI/2
     const footScale=1+front*.00024
-    const upperX=depth*side*69+shift
+    const upperX=depth*side*61+shift
     return (x,y)=>{
       const along=(ay-y)/(ay-top+18)
       const w=smooth(ay-48,ay-1,y)
@@ -95,9 +98,7 @@ function directionCell(r,fraction,i,project,cue){
     const p={t:fraction*8,hipX:0,lean:rad*(-g.lean+.94*g.turn),
       roll:rad*(6.4+g.head+.63*g.lean+4.2*g.look-2.1*g.turn),
       hair:12*g.drag+6*g.breeze,lock:6*sin(2*g.phase-1.59)+2*g.breeze,fin:.081*g.swing,
-      tailFlex:.20*sin(g.phase-1.47)+.05*sin(2*g.phase)+.12*g.breeze,
-      shoulder:rad*(10*g.arm+2*g.look),fore:rad*(10+16*cos(g.phase-.67)-4*g.look),
-      wrist:rad*(10*g.wrist-4*g.swing)}
+      tailFlex:.20*sin(g.phase-1.47)+.05*sin(2*g.phase)+.12*g.breeze}
     const a=rig(p,(x,y)=>center((x-618)*1.222+shift,1519+(y-1242)*1.222+g.settle))
     // Turn behind the apron before the fluke emerges on the other side.
     const tuck=cue?.tailTuck||0
@@ -105,27 +106,27 @@ function directionCell(r,fraction,i,project,cue){
     r.grid('inner',[437,787,752,986],22,19,a.deform)
     r.grid('top',[180,0,1110,998],83,93,a.deform)
     if(g.blink)drawLids(r,0,g.blink,a.deform)
-    r.grid('joint',[722,475,850,615],24,24,a.upper)
-    r.grid('front',[730,488,972,748],24,32,a.lower)
+    paintSleeve(r,g,false,0,armAnchors[0][1],.81,a.trunk)
+    paintSleeve(r,g,true,0,armAnchors[0][0],.81,a.trunk)
     return
   }
   const middle=turns[cue?.key]
-  if(middle){
-    const {coat}=upperPose(i,g,center,middle)
-    r.grid('pivot'+cue.key,[middle.area[0],0,middle.area[1],763],76,85,coat)
-    return
+  const key=middle?cue.key:i
+  const {trunk,coat,arm}=upperPose(i,g,center,middle||v)
+  if(i===4){
+    for(const a of rearSleeves)r.grid(a.name,a.bounds,24,30,arm(a))
+  }else{
+    paintSleeve(r,g,false,key*PI/4,armAnchors[key][1],.66,trunk)
   }
-  const {coat,arm}=upperPose(i,g,center)
-  const drawArm=a=>r.grid(a.name,a.bounds,24,30,arm(a))
-  for(const a of sleeves[i])if(!a.over)drawArm(a)
-  r.grid('tunic'+i,[v.area[0],0,v.area[1],763],76,85,coat)
-  if(i===1&&g.blink)drawLids(r,1,g.blink,coat)
-  for(const a of sleeves[i])if(a.over)drawArm(a)
+  if(middle)r.grid('pivot'+key,[middle.area[0],0,middle.area[1],763],76,85,coat)
+  else r.grid('tunic'+i,[v.area[0],0,v.area[1],763],76,85,coat)
+  if(!middle&&i===1&&g.blink)drawLids(r,1,g.blink,coat)
+  if(i!==4)paintSleeve(r,g,true,key*PI/4,armAnchors[key][0],.66,trunk)
 }
 
 // The upper body has one rigid transform. Extra motion belongs only to the
 // free ends of the hair, the hem and the separated arm layers.
-function upperPose(i,g,center,v=views[i]){
+function upperPose(i,g,center,v){
   const sc=1519/v.foot
   const step=g.arm,wave=g.swing
   const shift=cos(i*PI/4)*g.shift
@@ -155,7 +156,7 @@ function upperPose(i,g,center,v=views[i]){
     return (x,y)=>{
       if(wrist){
         const [wx,wy,bend,side]=wrist
-        const [dx,dy]=rot(x-wx,y-wy,rad*bend*g.wrist*smooth(-12,16,side?x-wx:y-wy))
+        const [dx,dy]=rot(x-wx,y-wy,rad*bend*cos(g.phase-.81)*smooth(-12,16,side?x-wx:y-wy))
         x=wx+dx;y=wy+dy
       }
       const [u,w]=rot(x-px,y-py,a)

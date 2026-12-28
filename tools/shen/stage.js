@@ -45,8 +45,8 @@ function routePoint(cycle){
   return {x:x*2*STEP,y:y*2*STEP,angle}
 }
 function routeCue(time){
-  const t=walkCycle(time),u=t*tau/WALK_PERIOD
-  const cycle=t+.29+.135*sin(2*u-.8)+.07*sin(3*u+1)+.056*sin(4*u-.62)
+  const t=walkCycle(time)*stridesPerLoop/WALK_PERIOD,u=t*tau/stridesPerLoop
+  const cycle=t+.29+.056*sin(2*u-.8)+.031*sin(3*u+1)+.019*sin(4*u-.62)
   const root=routePoint(cycle)
   const looking=routePoint(cycle+.065)
   const heading=abs(looking.angle)*4/PI
@@ -64,7 +64,7 @@ function routeCue(time){
   // the body has already begun to steer around it.
   function foot(f,origin){
     const at=routePoint(cycle+(f.x-origin)/(2*STEP))
-    const side=(f.leg===0?-1:1)*dir*62
+    const side=(f.leg===0?-1:1)*dir*52
     return [(at.x-root.x+cos(at.angle)*side)*dir,at.y-root.y-sin(at.angle)*side]
   }
   const tailTuck=smooth(.54,.95,cycle)*(1-smooth(7,9,cycle))

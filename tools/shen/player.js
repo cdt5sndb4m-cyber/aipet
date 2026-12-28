@@ -66,8 +66,8 @@ async function start(){
   for(const [name,src] of Object.entries(ART)){
     const img=new Image();img.src=src;await img.decode();images[name]=img;if(name==='profile')buildWalk(renderer,img)
     else renderer.texture(name,img)
-    if(name==='original')prepare(renderer,img)
   }
+  prepare(renderer,images.original,images.midturn)
   eyelids(renderer);clothesForAngles(renderer,images);paintWind(renderer);wire()
   window.drawWalkCell=drawWalkCell
   window.seekShen=(sec,z=0)=>{manual=true;playing=false;compareArt(false);t=sec;zoom=zoomTarget=z;label();return draw(sec,z)}

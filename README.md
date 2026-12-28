@@ -4,11 +4,11 @@
 
 你搬进了玻璃塔路 88 号的 2102 室。先给自己捏张脸，换件外套，出门看看。现实里是早上七点，栖澜市也刚到七点。有人去码头上班，有人在家睡懒觉。你能遇见谁，得看什么时候、走到哪条街。
 
-## 0.21.8 · 小鲸的脚步
+## 0.21.9 · 小鲸沿街散步
 
 ![小鲸向八个方向行走，试衣镜保留同一双鞋和裙摆](docs/screenshots/bay-shen-stride.gif)
 
-小鲸穿着鲸尾领结衫、海浪围裙和蓝鲸扣鞋，空手穿过街口。鞋跟先落下，肩膀跟着轻轻一沉，手腕、发梢和裙边再回摆。正面和侧面能看到她偶尔[眨一下眼](docs/screenshots/bay-shen-blink.png)。到店里，留意她绕过[柜台](docs/screenshots/bay-shen-room.png)时的转身。
+小鲸穿着鲸尾领结衫、海浪围裙和蓝鲸扣鞋，空手穿过街口。她放下了原先停在腰前的手，左脚向前时，右手从裙边轻轻摆过。可以[对照同一个落脚瞬间](docs/screenshots/bay-shen-arms.png)，或从侧面看手肘和手腕先后回摆。她还会偶尔[眨一下眼](docs/screenshots/bay-shen-blink.png)。
 
 认识她后，打开「近况 → 随身衣柜 → 试造型」，点「原装走路」看一圈，也可以[点箭头选方向](docs/screenshots/bay-shen-phone.png)。想直接看动作，打开 Windows 试玩包里的 `character_studio.html`，点「下一帧」检查鞋底着地。
 

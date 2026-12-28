@@ -221,7 +221,9 @@ if(window.BayMotion&&window.BayCity){
     if(stage.querySelector('[data-stride]')){
       paused=true
       freeze()
-      for(const a of stage.getAnimations({subtree:true}))a.currentTime+=1000/24
+      const animations=stage.getAnimations({subtree:true})
+      const stride=animations.find(a=>a.animationName==='shen-stride')
+      if(stride)for(const a of animations)a.currentTime+=stride.effect.getTiming().duration/12
       return
     }
     showJoints=!showJoints

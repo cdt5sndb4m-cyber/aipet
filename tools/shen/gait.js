@@ -1,5 +1,5 @@
 // Steady two-step loop taken from the middle of the walk. Lengths are in profile-painting pixels.
-const WALK_PERIOD=10,groundY=1519
+const WALK_PERIOD=12,groundY=1519
 const walkCycle=t=>(t%WALK_PERIOD+WALK_PERIOD)%WALK_PERIOD
 const band=(t,a,b,c,d)=>smooth(a,b,t)*(1-smooth(c,d,t))
 const beat=(t,n,a=0)=>sin(t*tau*n/8+a)
@@ -26,9 +26,11 @@ function stepFoot(u,leg){
   const j=leg+2*Math.floor((u-leg+.91)/2)
   const a=u-j,lane=leg===0?9:-9
   const f=clamp((a-.155)/.763)
-  const pitch=rad*(24*band(a,.005,.257,.371,.725)-10*band(a,.62,.84,.918,1.066))
+  const pitch=rad*(25*band(a,-.025,.231,.314,.732)-8*band(a,.668,.861,.927,1.06))
   const x=(j-.5+2*ease(f))*STEP
-  const lift=77*sin(PI*f)**2*(1+.16*sin(tau*f))
+  // Most of the early clearance comes from rolling off the toe. A high
+  // second arc here would lift the passing foot up towards the other knee.
+  const lift=40*sin(PI*f)**2*(1+.25*sin(tau*f))
   const contact=a<0?'flat':a<.155?'toe':a<.918?'air':'heel'
   const {ox,oy,p,q}=rocker(pitch)
   const sole=[x+ox,groundY+lane+oy-lift]
@@ -49,8 +51,8 @@ function strideAt(fraction,cue={}){
   const phase=tau*fraction,u=2+2*fraction
   const origin=u*STEP,feet=[stepFoot(u,0),stepFoot(u,1)]
   const load=cos(phase*2-.97)
-  const bob=11+16*load+2.8*cos(phase*4-1.45)+1.6*sin(phase-.56)
-  const settle=10+12*cos(phase*2-1.30)+1.8*cos(phase*4-1.80)+1.5*sin(phase-.71)
+  const bob=13+15*load+2*cos(phase*4-1.45)+1.3*sin(phase-.56)
+  const settle=11+10*cos(phase*2-1.28)+1.7*cos(phase*4-1.78)+1.3*sin(phase-.71)
   const sway=sin(phase-.19)+.085*sin(3*phase+.5)
   for(const leg of feet){
     const hipX=origin+(leg.leg===0?-1:1)*cos(phase)*14
@@ -60,10 +62,9 @@ function strideAt(fraction,cue={}){
   // The free arm goes forward as the near heel leaves the ground. The wrist
   // trails the elbow, and the hair and skirt trail the change of direction.
   const arm=cos(phase-.23)+.084*cos(3*phase-.96)
-  const wrist=cos(phase-1.08)-.15*sin(2*phase-.31)
   const head=.96*sin(phase-.63)+.85*sin(2*phase-.85)
-  const lean=1.75*cos(phase-.52)+.36*cos(2*phase-.67)
-  return {phase,bob,feet,origin,settle,sway,arm,wrist,head,lean,
-    drag:sin(phase-1.21),swing:sin(phase-.8),shift:29*sway,look:cue.look||0,
+  const lean=1.16*cos(phase-.70)+.30*cos(2*phase-.67)
+  return {phase,bob,feet,origin,settle,sway,arm,head,lean,
+    drag:sin(phase-1.21),swing:sin(phase-.8),shift:23*sway,look:cue.look||0,
     turn:cue.turn||0,breeze:cue.breeze||0,blink:cue.blink||0}
 }

@@ -62,26 +62,10 @@ function drawStride(r,g,map){
       return [point[0],point[1],light]
     }
   }
-  function nearArm(x,y){
-    const swing=rad*(-3-20*g.arm)
-    const fore=rad*(-9-7*cos(phase-.61)+2*sin(2*phase))
-    const hand=rad*(9*g.wrist-3*g.drag-3)
-    const [a,b]=rot(x-520,y-840,hand*smooth(807,862,y))
-    const [c,d]=rot(a-43,b+136,fore*smooth(669,743,y))
-    const [e,f]=rot(c-24,d+108,swing*smooth(587,650,y))
-    return body(e+587,f+596)
-  }
-  function farArm(x,y){
-    const lift=rad*(-6+9*g.arm)
-    const [u,w]=rot(x-654,y-505,lift*smooth(469,632,y))
-    const [a,b]=rot(u-111,w-170,rad*(-12*g.wrist-5)*smooth(693,806,x))
-    return body(744+a,674+b)
-  }
-
-  r.grid('far',[590,476,923,761],24,24,farArm,{kind:0})
+  paintSleeve(r,g,false,PI/2,armAnchors[2][1],1,body)
   for(const f of [feet[1],feet[0]])r.grid('leg',[370,941,622,1536],21,52,shin(f))
   r.grid('dress',[4,0,980,1163],83,99,cloth)
 
   if(g.blink)drawLids(r,2,g.blink,cloth)
-  r.grid('near',[435,562,660,995],20,36,nearArm)
+  paintSleeve(r,g,true,PI/2,armAnchors[2][0],1,body)
 }

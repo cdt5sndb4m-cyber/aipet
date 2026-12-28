@@ -2,6 +2,12 @@
 
 当前提供测试版。安装与构建方法见[试玩说明](docs/海湾生活试用.md)。
 
+## 0.21.9 · 2026-12-28
+
+- 小鲸穿原装空手[走路](docs/screenshots/bay-shen-stride.gif)时放下双手，手臂随对侧腿前后摆动。转到斜前方时，远侧的手会被裙摆挡住。[同一步的新旧姿势](docs/screenshots/bay-shen-arms.png)
+- 减小抬脚高度和左右脚间距，游戏里的步频从每分钟 120 步降到 100 步。离线试衣间的单帧前进和眨眼跟随新步频。
+- Windows 和 Android 更新至 0.21.9，Android 版本号 31，iOS 构建号 67。存档保持 v19。
+
 ## 0.21.8 · 2026-12-28
 
 - 调整小鲸穿原装空手行走的[八向步态](docs/screenshots/bay-shen-stride.gif)。脚跟落地后肩膀再下沉，手腕和发梢稍晚回摆。正面、斜前和侧面新增[眨眼](docs/screenshots/bay-shen-blink.png)。
