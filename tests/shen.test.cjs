@@ -35,6 +35,53 @@ test('海滨绕行切换朝向时支撑脚的落点固定，屈膝不拉长腿',
   assert.equal(angles.size,16)
 })
 
+// These landmarks belong to the skull, not the moving pupils, hair tips or
+// hem. Measure translation separately from roll, relative to the walking line.
+const skull=[
+  ['top',515.5,305],['pivot0.5',497.5,196.4],['tunic1',493,193],
+  ['pivot1.5',1216,198],['dress',715,300],['pivot2.5',540,187],
+  ['tunic3',1194,191],['pivot3.5',365,191],['tunic4',318,191]
+]
+function landmark(cue){
+  const [name,x,y]=skull[2*cue.key]
+  let at
+  paint({grid(id,b,n,m,fn){if(id===name)at=fn}},cue.fraction,cue.key,(x,y)=>[x,y],{...cue,face:null})
+  return at(x,y)
+}
+const span=a=>Math.max(...a)-Math.min(...a)
+test('直走时头部横移小于两个图集像素，保持落脚起伏和躯干承重',()=>{
+  const scale=.574*280/768
+  for(let k=0;k<skull.length;k++){
+    const points=Array.from({length:240},(_,j)=>landmark({key:k/2,fraction:j/240}))
+    assert.ok(span(points.map(p=>p[0]))*scale<2,'lateral drift at '+k*22.5)
+    assert.ok(span(points.map(p=>p[1]))*scale>2,'lost vertical settling at '+k*22.5)
+  }
+  const gait=Array.from({length:24},(_,j)=>strideAt(j/24))
+  assert.ok(span(gait.map(g=>g.hipShift))>4*span(gait.map(g=>g.neckShift)))
+})
+
+test('绕行中每个朝向内头部不跟着转弯提前量左右摆动，转向时视线不回跳',()=>{
+  let previous,faceX
+  const seen=new Set()
+  let section=[]
+  for(let j=0;j<=1440;j++){
+    const cue=routeCue(j/120-1.8),view=cue.key*cue.dir
+    const x=cue.dir*landmark(cue)[0]
+    if(view!==previous){
+      if(Math.abs(previous)<=2&&Math.abs(view)<=2){
+        assert.ok(x>=faceX-1,'reverse snap at '+view)
+      }
+      section=[]
+      previous=view
+      seen.add(view)
+    }
+    section.push(x)
+    assert.ok(span(section)*.574*280/768<2,'turn drift at '+view)
+    faceX=x
+  }
+  assert.equal(seen.size,16)
+})
+
 test('目光先转向，头部不随肩膀歪斜，眨眼跨越正面时仍接得上',()=>{
   const cells=[
     [0,'top',465,305,566,305],

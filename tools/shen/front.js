@@ -24,11 +24,13 @@ function prepareFront(r,source){
   erase(c,'M349 1094L390 1047L425 1055L450 1050L484 1054L513 1060L539 1053L583 1053L607 1068L629 1068L657 1070L686 1110V1536H338Z')
   r.texture('top',c.canvas)
 }
-function walkFront(r,g,project,cue,shift){
+function walkFront(r,g,project,cue){
   const tilt=rad*(-g.lean+.85*g.turn),nod=rad*g.head-tilt
+  // Rotation about the base of the neck keeps the head over the
+  // walking line while leaving the shoulders and waist free to roll.
   function trunk(x,y){
-    const [a,b]=rot(x-514,y-609,tilt)
-    return project(a+shift+59*g.between,606+b+g.settle)
+    const [a,b]=rot(x-514,y-396,tilt)
+    return project(a+g.neckShift,393+b+g.settle)
   }
   function pose(x,y){
     const h=smooth(435,390,y)
@@ -36,7 +38,7 @@ function walkFront(r,g,project,cue,shift){
     const free=smooth(133,295,abs(x-514))*smooth(300,492,y)*smooth(722,610,y)
     const hem=smooth(662,1000,y)
     const wave=sin(g.phase+x*.008+y*.004)
-    return trunk(514+a+h*(g.lead*13-tilt*154+g.between*104)+free*(14*wave+12*g.breeze+10*g.drag-107*g.between-13*g.turn)+hem*(12*g.drag-57*g.between),
+    return trunk(514+a+h*g.lead*2.5+free*(14*wave+12*g.breeze+10*g.drag-21*g.between-13*g.turn)+hem*(12*g.drag-18*g.between),
       396+b-h*g.neckLift+free*(11*g.swing+10*wave)+hem*(8*sin(g.phase*2+x*.013)+.038*(x-514)*g.swing))
   }
   const side=cue.tailSide??-.70

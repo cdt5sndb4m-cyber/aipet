@@ -5,17 +5,18 @@ const views={
   3.5:{source:'rearwind',limb:[356,447,722,392,887,1010,389]},
   1:{source:'midturn',limb:[443,603,735,503,894,1010,486],cx:441,foot:1010,area:[54,763],
      scallop:'M328 730 L361 722 L381 723 L391 692 L419 695 L414 715 L443 728 L456 725 L489 720 L522 715 L555 736'},
-  3:{source:'back',limb:[1130,1270,728,1176,895,1011,1191],cx:1145,foot:1011,area:[781,1490],
+  3:{source:'back',limb:[1130,1270,728,1176,895,1011,1191],cx:1158,foot:1011,area:[781,1490],
      scallop:'M1024 724 L1057 712 L1087 711 L1089 701 L1114 711 L1110 718 L1156 721 L1174 714 L1223 716 L1247 730'},
   4:{source:'back',limb:[214,319,726,269,893,1013,275],cx:318,foot:1013,area:[0,737],
      scallop:'M213 736 L243 713 L270 713 L277 711 L292 715 L315 715 L335 717 L355 713 L365 715 L389 713 L415 732'}
 }
-// Four intermediate paintings share the same stance clock and knee solver.
+// Align each cel on the crown, not the asymmetric skirt silhouette.
+// cx sets its walking line, neck is the local head pivot.
 const turns={
   2.5:{cx:463,neck:483,foot:1010,area:[74,709],edge:'M297 726L354 707L370 696L402 712L445 705L461 711L508 698L529 716L586 715'},
-  3.5:{cx:349,neck:365,foot:1009,area:[28,677],edge:'M221 738L247 704L265 710L289 707L323 711L360 713L389 707L423 713L475 725'},
+  3.5:{cx:372,neck:365,foot:1009,area:[28,677],edge:'M221 738L247 704L265 710L289 707L323 711L360 713L389 707L423 713L475 725'},
   .5:{cx:448,neck:475,foot:1014,area:[38,753],edge:'M321 734L367 731L388 694L417 702L427 700L429 723L485 724L515 719L546 725'},
-  1.5:{cx:1159,neck:1194,foot:1014,area:[779,1450],edge:'M1010 745L1085 741L1102 718L1130 728L1163 732L1192 726L1232 730L1255 734'}
+  1.5:{cx:1146,neck:1194,foot:1014,area:[779,1450],edge:'M1010 745L1085 741L1102 718L1130 728L1163 732L1192 726L1232 730L1255 734'}
 }
 function clothesForAngles(r,images){
   const sheets={...images}
@@ -73,7 +74,7 @@ function directionCell(r,fraction,i,project,cue={}){
   const key=cue.key??i,middle=turns[key]
   const legView=middle?(key<2?1:key===3.5?3.5:3):i
   const v=views[legView],yaw=cue.yaw??key*PI*.25,dx=sin(yaw),depth=cos(yaw)
-  const shift=depth*g.shift
+  const shift=depth*g.hipShift
   const [l,h,top,ax,ay,foot,kx]=v.limb
   const sc=1519/foot
   const positions=g.feet.map((f,j)=>{
@@ -111,7 +112,7 @@ function directionCell(r,fraction,i,project,cue={}){
     }
   }
   for(const f of positions)r.grid('shin'+legView,[l,top-100,h,1024],16,43,leg(f))
-  if(key===0)return walkFront(r,g,center,cue,shift)
+  if(key===0)return walkFront(r,g,center,cue)
   const {trunk,coat,arm}=upperPose(key,g,center,middle||v)
   if(key===4){
     for(const a of rearSleeves)r.grid(a.name,a.bounds,24,30,arm(a))
@@ -129,7 +130,8 @@ function directionCell(r,fraction,i,project,cue={}){
 function upperPose(i,g,center,v){
   const sc=1519/v.foot
   const step=g.arm,wave=g.swing
-  const shift=cos(i*PI/4)*(g.shift+45*g.between)
+  const depth=cos(i*PI/4)
+  const shift=depth*g.neckShift
   const tilt=rad*((i<2?-1:1)*g.lean+.36*wave+.8*g.turn)
   const neck=v.neck??(i===1?477:i===3?1194:317)
   // Register each cel on its own eye line. The two near-front drawings
@@ -140,8 +142,8 @@ function upperPose(i,g,center,v){
   const pivot=i===.5?491:i===1?487:neck
   const base=i<1.5?220:256
   function trunk(x,y){
-    const [u,w]=rot(x-v.cx,y-424,tilt)
-    return center(u*sc+shift,(w+424)*sc+g.settle)
+    const [u,w]=rot(x-v.cx,y-base,tilt)
+    return center(u*sc+shift,(w+base)*sc+g.settle)
   }
   function coat(x,y){
     const X=x-v.cx
@@ -152,13 +154,13 @@ function upperPose(i,g,center,v){
     const head=i<1.5?smooth(299+18*smooth(27,58,offset)+130*strandEnd,
       256-92*smooth(32,113,offset),y):smooth(299,256,y)
     const [u,w]=rot(x-pivot,y-base,nod*head)
-    const follow=head*((g.lead*8+g.between*48)*cos(i*PI/4)-tilt*137-(i===.5?6:0))
+    const follow=head*(g.lead*2*depth-(i===.5?6:0))
     const level=head*((i===.5?2:i===1?5:i===2.5?6:0)-g.neckLift/sc)
     const hair=smooth(i===4?-94:-129,i===4?-212:-262,X)*smooth(188,355,y)*smooth(447,370,y)
     const hem=smooth(504,677,y)
     const tail=smooth(-127,-240,X)*smooth(412,461,y)*smooth(630,501,y)
     const strand=sin(g.phase-1.76+X*.009+y*.003)
-    const ax=(11*g.drag-4*step*edge-28*g.between)*hem+hair*(12*strand+8*g.breeze-9*g.turn-30*g.between)
+    const ax=(11*g.drag-4*step*edge)*hem+hair*(12*strand+8*g.breeze-9*g.turn-30*g.between)
     const ay=(10*edge*g.swing+6*sin(2*g.phase+X*.011))*hem+hair*(12*g.drag+6*strand)
     const [tx,ty]=rot(pivot+u+follow-v.cx+132+ax,w+base-590+level+ay,tail*(.176*sin(g.phase-1.44)+.055*g.breeze))
     return trunk(tx+v.cx-132,ty+590)

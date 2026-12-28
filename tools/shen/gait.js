@@ -66,13 +66,15 @@ function strideAt(fraction,cue={}){
   // inner ear stabilises the head. Looking sideways never rotates it.
   const head=.14*sin(phase-.4)+.10*sin(2*phase-.92)
   const lean=1.38*sin(phase-.65)+.26*cos(2*phase-.83)
-  // Project the small arc between painted angles around the spine.
-  // Arms and hair keep the previous heading a little longer than the face.
+  // The hip follows the loaded leg. The neck travels along a much
+  // narrower path, displaced slightly later than the weight transfer.
+  const hipShift=16*sway
+  const neckShift=3.1*sin(phase-.43)
   const between=cue.between||0
   const inhale=cue.inhale??0
   const chest=settle-3.8*inhale+1.6*sin(phase*2-1.9)
   const neckLift=2.6*cos(2*phase-1.28)-2*inhale-(cue.nod||0)
   return {phase,bob,feet,origin,settle:chest,sway,arm,head,lean,neckLift,inhale,between,
-    drag:sin(phase-1.21),swing:sin(phase-.8),shift:29*sway,lead:cue.lead||0,face:cue.face,
+    drag:sin(phase-1.21),swing:sin(phase-.8),hipShift,neckShift,lead:cue.lead||0,face:cue.face,
     turn:cue.turn||0,breeze:cue.breeze||0,blink:cue.blink||0}
 }
