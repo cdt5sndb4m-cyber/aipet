@@ -83,7 +83,7 @@ test('不同工种、吃饭、说话、步态有独立的身体部位和道具�
   ]){
     const html=M.draw(p,{mode,site})
     assert.ok(html.includes(part))
-    assert.ok(html.includes('bay-head')&&html.includes('bay-leg-a')&&html.includes(F.palettes.coat[3]))
+    assert.ok(html.includes('bay-head')&&html.includes('bay-leg-a')&&html.includes('data-folk="npc4"')&&html.includes('folk-harbor.png'))
   }
   assert.doesNotMatch(F.draw(p),/data-motion/)
   assert.match(M.draw(p,{mode:'walk',point:{left:true}}),/scale\(-1 1\)/)

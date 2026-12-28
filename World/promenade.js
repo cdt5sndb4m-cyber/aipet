@@ -36,7 +36,7 @@
       if(active===key)return
       active=key
       const custom=c.model==='custom'
-      const source=custom?'自带立绘':'借用'+BayCatalog.profiles[c.model].name+'款'
+      const source=custom?'自带立绘':'借用 '+(BayCatalog.stars[c.model]?.label||BayCatalog.profiles[c.model].name)+' 款'
       card.hidden=false
       card.style.setProperty('--uniform',W.colors[c.color])
       card.innerHTML=`<button class="guestArt" type="button" aria-label="放大${esc(m.name)}的立绘" disabled>${BayMotion.draw(m,{mode:'idle'})}</button>

@@ -8,7 +8,7 @@ from pack_world import ROOT, package
 
 def package_tools(tmp, build):
     shared = (
-        "World/faces.js", "World/identity.js", "World/catalog.js", "World/addresses.js",
+        "World/folk.js", "World/faces.js", "World/identity.js", "World/catalog.js", "World/addresses.js",
         "World/city.js", "World/routes.js", "World/transit.js", "World/district.js",
         "server/harness.cjs", "server/mcp.cjs", "server/portrait.cjs", "server/HARNESS.md",
         "server/harness.example.json", "server/examples/qizhi.png",

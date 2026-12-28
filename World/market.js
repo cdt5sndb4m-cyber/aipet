@@ -73,7 +73,7 @@
       t<end?'同桌吃饭':t<back?'饭后回家':'吃过晚饭'
     const why=dinner?(v.gift?h.name+'请客':'各带一篮')+' · 同桌 '+meals+' 次':'见面 '+talks+' 次'
     const link=!dinner&&live?'data-site="'+z.market+'"':'data-room="'+h.room+'"'
-    const face=p=>BayFaces.draw(C.appearance(p.ix),true)
+    const face=p=>BayFaces.draw({id:'city'+p.ix,...C.appearance(p.ix)},true)
     return `<${tag} class="visitCard" ${online?'':link} ${live?'data-live':''}>
       <span class="twoFaces">${face(h)}${face(p)}</span>
       <span><b>${h.name} · ${p.name}</b><small>${z.name}　${clock(dinner?fire:at)}<i> · </i><span>${why}</span></small></span>

@@ -2,13 +2,14 @@
   'use strict'
   function archive(api,record,privateTypes,advance){
     const format='aipet-bay'
-    const supported=[1,2,3,4,5,6,7,8,9,10,11,12,13]
+    const supported=[1,2,3,4,5,6,7,8,9,10,11,12,13,14]
     function save(s,personal=false,wallTime=Date.now()){
       let migration=s.migration,commands=s.commands,timeline=s.timeline
       const rooms=s.floor?{start:s.floor.start,count:s.floor.count}:undefined
       const chain=s.floor?.supply?{start:s.floor.supply.start,count:s.floor.supply.count}:undefined
       const service=s.floor?.service?{...s.floor.service}:undefined
       const arrivals=s.arrivals?{...s.arrivals}:undefined
+      const correspondents=s.correspondents?{...s.correspondents}:undefined
       if(timeline)wallTime=api.real.wall(s)
       if(!personal){
         commands=[]
@@ -22,18 +23,20 @@
           if(chain&&i+1===s.floor.supply.count)chain.count=commands.length
           if(service&&i+1===s.floor.service.count)service.count=commands.length
           if(arrivals&&i+1===s.arrivals.count)arrivals.count=commands.length
+          if(correspondents&&i+1===s.correspondents.count)correspondents.count=commands.length
           if(rooms&&i+1===s.floor.count)rooms.count=commands.length
           if(legacy&&i+1===s.migration.count)migration={time:migration.time,count:commands.length}
         }
       }
-      return JSON.stringify({format,version:timeline?(arrivals?13:12):4,arrivals,routesAt:s.groceries?.transit.routesAt,socialAt:s.groceries?.socialAt,chain,service,rooms,timeline,migration,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,commands})
+      const version=timeline?(correspondents?14:arrivals?13:12):4
+      return JSON.stringify({format,version,arrivals,correspondents,routesAt:s.groceries?.transit.routesAt,socialAt:s.groceries?.socialAt,chain,service,rooms,timeline,migration,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,commands})
     }
     function load(raw){
       if(typeof raw!=='string'||raw.length>4000000)throw Error('存档太大')
       const data=JSON.parse(raw)
       if(!data||data.format!==format||!supported.includes(data.version)||!Number.isInteger(data.seed)||
         !Number.isSafeInteger(data.now)||!Array.isArray(data.commands)||data.commands.length>20000||
-        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('仅支持海湾生活 v1 至 v13 存档')
+        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('仅支持海湾生活 v1 至 v14 存档')
       const start=data.version===1?api.day(data.now)+1:data.weekStart
       if(!Number.isSafeInteger(start)||start>api.day(data.now)+1)throw Error('缺少周计划的启用时间')
       const cityAt=data.version>=3?data.cityAt:data.now+1
@@ -62,6 +65,10 @@
       if(data.version>=13&&(!Number.isSafeInteger(arrivals?.start)||arrivals.start<chain.start||arrivals.start>data.now||
         !Number.isSafeInteger(arrivals.count)||arrivals.count<chain.count||arrivals.count>data.commands.length))
         throw Error('新邻居入住时间无效')
+      const correspondents=data.version>=14?data.correspondents:null
+      if(data.version>=14&&(!Number.isSafeInteger(correspondents?.start)||correspondents.start<arrivals.start||correspondents.start>data.now||
+        !Number.isSafeInteger(correspondents.count)||correspondents.count<arrivals.count||correspondents.count>data.commands.length))
+        throw Error('明信片班组入住时间无效')
       const s=api.create(data.seed,start,cityAt,t?.fresh?0:1300)
       // 旧档中的买菜指令已按当时报价成交，不让新饭局追溯改写库存。
       if(t){
@@ -98,6 +105,10 @@
           advance(s,arrivals.start)
           api.welcome(s)
         }
+        if(i===correspondents?.count){
+          advance(s,correspondents.start)
+          api.welcome(s,'correspondents')
+        }
         if(i===data.commands.length)break
         const c=data.commands[i],legacy=!!migration&&i<migration.count
         if(!c||(!data.personal&&privateTypes.includes(c.type))||
@@ -105,6 +116,7 @@
           (data.version<9&&['greens','supper'].includes(c.type))||
           (data.version<10&&c.type==='leaveGreens')||
           (data.version<11&&c.type==='ride')||
+          (data.version<14&&c.type==='collectMail')||
           (data.version<4&&c.type==='contact')||
           (data.version<3&&['moveIn','go','purchase','acceptJob','collect','deliver'].includes(c.type)))throw Error('存档内容与声明不符')
         advance(s,c.time)

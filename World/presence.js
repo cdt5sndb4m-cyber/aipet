@@ -1,6 +1,7 @@
 // 所有端用同一套到场条件。查看地图和联系朋友本身不会移动玩家。
 (function(root){
   'use strict'
+  const catalog=typeof module==='object'?require('./catalog.js'):root.BayCatalog
   function createPresence(api){
     const {city:C,clock,weather,log,message}=api
     const home='boli88_2102'
@@ -98,6 +99,12 @@
       }
     }
     const known=(s,id)=>Object.hasOwn(s.player.contacts,id)
+    // 公开纸条永远不指向私人住址。出门、赶路、回家时只显示平常去的公共门牌。
+    function hint(s,id){
+      const p=s.roster[id],a=s.actors[id],usual=p.work!=='home'
+      const publicNow=!!(!a.travel&&a.place!=='home'&&['rest','practice','work','eat'].includes(a.mode)&&api.open(a.place,s.now))
+      return {site:C.venues[publicNow?a.place:usual?p.work:p.hobby],publicNow,usual}
+    }
     function requireHere(s,id){
       ensureFree(s)
       const at=locate(s,id),p=s.player
@@ -120,8 +127,8 @@
       s.player.contacts[id]={since:s.now,site,source:event.id}
       const page=s.player.pages.find(x=>x.who.includes(id))
       const greeting=page?'我看过你画《'+page.title+'》，还记得吗？':atHome?'原来你也住这附近。':mode==='work'?'我还在忙，收工后再聊。':'很高兴碰到你。'
-      const first=!resident.custom&&resident.intro
-        message(a,s.now,first?s.player.name+'，'+first+(page?' '+greeting:''):s.player.name+'，你好，我是'+resident.name+'。'+greeting)
+      const first=catalog.introduction(resident)
+      message(a,s.now,first?s.player.name+'，'+first+(page?' '+greeting:''):s.player.name+'，你好，我是'+resident.name+'。'+greeting)
       return '认识了'+resident.name
     }
     function engage(s,a,kind){
@@ -139,7 +146,7 @@
       const a=s.ids.map(id=>s.actors[id]).find(a=>a.mode==='coach'||a.mode==='together'||(a.mode==='empty'&&a.follow))
       if(a)engage(s,a,a.mode==='coach'?'coach':a.place==='home'?'share':'attend')
     }
-    return {player,locate,describe,ensureFree,plan,leaveBy,depart,settle,known,requireHere,introduce,engage,migrate,home}
+    return {player,locate,describe,ensureFree,plan,leaveBy,depart,settle,known,hint,requireHere,introduce,engage,migrate,home}
   }
   if(typeof module==='object')module.exports=createPresence
   else root.createBayPresence=createPresence

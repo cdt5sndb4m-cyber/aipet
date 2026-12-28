@@ -8,18 +8,39 @@ const F=require('../World/faces')
 const {createServer}=require('../server/plaza.cjs')
 const {createHarness}=require('../server/harness.cjs')
 const E=require('../World/session')
+const B=require('../World/catalog')
+const avatar={type:'avatar',id:'player',name:'远舟',time:0,coat:1,look:{...F.defaults,hair:2,color:1,extra:1}}
+function record(base,now,commands){
+  const wallTime=(base.timeline.epochDay*1440+now-480)*60000
+  return JSON.stringify({...base,now,wallTime,commands})
+}
+function mailbox(){
+  const base=JSON.parse(E.save(E.real.fresh(1)))
+  base.timeline.epochDay=Date.parse('2026-12-27T00:00:00Z')/86400000
+  const walk=(time,site)=>({time,type:'depart',site,id:'player'})
+  const meet=(time,id)=>({time,type:'introduce',id})
+  const commands=[avatar,walk(490,'zhonglou1'),meet(520,'gpt'),meet(520,'yuanbao'),
+    walk(550,'chaoxi21'),meet(585,'shen'),walk(895,'tushu1'),meet(930,'wenxin'),walk(3370,'zhonglou1')]
+  const at=3410
+  const before=record(base,at,commands)
+  const after=record(base,at,[...commands,{time:at,type:'collectMail',site:'zhonglou1',id:'player'}])
+  const cards=E.daily.shifts.mail(E.load(after).state)
+  assert.equal(cards.length,4)
+  assert.ok(cards.every(c=>c.claimed===at))
+  return {before,after}
+}
 function shifts(){
-  // 只在测试程序中回放固定日期的 v13 档，建角、步行、相识都要通过引擎检查。
+  // 只在测试程序中回放固定日期的 v14 档，建角、步行、相识都要通过引擎检查。
   const base=JSON.parse(E.save(E.real.fresh(1)))
   base.timeline.epochDay=Date.parse('2026-12-27T00:00:00Z')/86400000
   return [[411,'chengxi','scope'],[500,'tangli','knead'],[1010,'wandeng','light'],
-    [511,'tangli','write'],[529,'tangli','oven'],[534,'tangli','plate'],[535,'tangli','write']].map(([now,id,task])=>{
-    const site={chengxi:'chaoxi21',tangli:'boli92',wandeng:'dengshou2'}[id]
-    const commands=[{type:'avatar',id:'player',name:'远舟',time:0,coat:1,look:{...F.defaults,hair:2,color:1,extra:1}},
+    [511,'tangli','write'],[529,'tangli','oven'],[534,'tangli','plate'],[535,'tangli','write'],
+    [620,'shen','fetch'],[555,'gpt','write'],[532,'yuanbao','stamp'],[918,'wenxin','brush']].map(([now,id,task])=>{
+    const site=E.city.venues[B.profiles[id].work]
+    const commands=[avatar,
       {type:'depart',id:'player',site,time:now-48},
       {type:'introduce',id,time:now-1}]
-    const wallTime=(base.timeline.epochDay*1440+now-480)*60000
-    const file=JSON.stringify({...base,now,wallTime,commands})
+    const file=record(base,now,commands)
     const s=E.load(file).state
     assert.equal(E.presence.locate(s,id).task,task)
     assert.ok(s.player.contacts[id])
@@ -41,7 +62,7 @@ async function sample(){
   const guests=[]
   try{
     const {session}=await post(players,{action:'join',name:'远舟',coat:1,look:{...F.defaults,hair:2,color:1,extra:1}})
-    const borrowed={model:'tangli',color:1,mark:'wheat'}
+    const borrowed={model:'DS',color:1,mark:'wheat'}
     for(const options of [{...borrowed,name:'桃酥'},{...borrowed,name:'麦芽'},
       {picture:fs.readFileSync('server/examples/qizhi.png'),name:'栖枝',color:0,mark:'leaf',hairColor:'#eee2d9',
         look:{...F.defaults,hair:1,brow:1,color:3}}]){
@@ -56,7 +77,7 @@ async function sample(){
     const portrait=await post(session,{action:'portrait',id:custom.id})
     assert.equal(snapshot.members.length,4)
     assert.notEqual(snapshot.members[1].companion.color,snapshot.members[2].companion.color)
-    const file=JSON.stringify({snapshot,portrait,shifts:shifts()})
+    const file=JSON.stringify({snapshot,portrait,shifts:shifts(),mailbox:mailbox()})
     for(const token of [session,agents,players,'"session"'])assert.ok(!file.includes(token))
     fs.mkdirSync('build',{recursive:true})
     fs.writeFileSync('build/bay-check-cast.json',file)

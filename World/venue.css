@@ -7,9 +7,14 @@
 .room .tenant.diner{width:17.6%;z-index:3}
 .room .tenant b{position:absolute;left:50%;top:100%;transform:translateX(-50%);background:#412839ed;color:#fff3cf;font:bold 11px/1.35 "Microsoft YaHei",sans-serif;font-size:clamp(9px,2.7cqw,14px);white-space:nowrap;max-width:135%;overflow:hidden;text-overflow:ellipsis;border-radius:10px;padding:1px 6px;pointer-events:none}
 .room .tenant.diner b{top:106%}
-.room .tenant.staffer:is([data-spot=rail],[data-spot=lantern]){width:22%;z-index:3}
-.room .tenant.staffer:not(.crossing):is([data-spot=rail],[data-spot=lantern]) :is(.bay-leg-a,.bay-leg-b){visibility:visible}
+.room .tenant.staffer:is([data-spot=rail],[data-spot=lantern],[data-spot=pierGoods],[data-spot=accounts]){width:22%;z-index:3}
+.room .tenant.staffer:not(.crossing):is([data-spot=rail],[data-spot=lantern],[data-spot=pierGoods],[data-spot=accounts]) :is(.bay-leg-a,.bay-leg-b){visibility:visible}
+.room .tenant.staffer:is([data-spot=mail],[data-spot=ink]){width:20%}
 .room:has(.wharf) .present{left:37%;right:1%}
+.room:has([data-spot=pierGoods]) .present{left:35%;right:35%}
+.room:has([data-spot=accounts],[data-spot=mail]) .present{left:32%;right:32%}
+.room:has([data-spot=accounts],[data-spot=mail],[data-spot=pierGoods]) .present .clerk{max-width:24cqw}
+.room:has([data-spot=ink]) .present{right:30%}
 .room:has(.beacon) .present{left:1%;right:40%}
 .room .coast .optic{animation:coast-flash 3.6s ease-in-out infinite}
 .room .coast .swell{animation:coast-ripple 6.2s ease-in-out infinite}

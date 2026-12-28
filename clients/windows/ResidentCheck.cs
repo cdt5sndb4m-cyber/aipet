@@ -17,6 +17,10 @@ internal static class ResidentCheck
         await Check(core, """
             const d=$('#dialog')
             if(!d.open||d.scrollWidth>d.clientWidth+2)throw Error('dialog overflow '+d.scrollWidth+'/'+d.clientWidth)
+            for(const c of d.querySelectorAll('.letterCard,.folkCard')){
+              if(c.scrollHeight>c.clientHeight+3||c.offsetHeight<128||c.scrollWidth>c.clientWidth+2)
+                throw Error('cropped card '+c.dataset.letter+' '+c.dataset.npc+' '+[c.scrollHeight,c.clientHeight,c.clientWidth,c.scrollWidth])
+            }
             """);
         using var image=File.Create("bay-"+name+".png");
         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,image);
@@ -25,24 +29,53 @@ internal static class ResidentCheck
     {
         await Check(core, """
             $('[data-letters]').click()
-            if(document.querySelectorAll('.letterCard').length!==3)throw Error('letters')
-            if(/澄汐|棠梨|晚灯/.test($('.letterBoard').textContent))throw Error('introduced too early')
+            if(document.querySelectorAll('.letterCard').length!==11||!$('[data-letter=shen]').textContent.includes('DeepSeek')||
+               !$('[data-letter=gpt]').textContent.includes('ChatGPT'))throw Error('letters')
+            if(/小鲸|小G|墨羽|金铃/.test($('.letterBoard').textContent))throw Error('introduced too early')
+            for(const el of document.querySelectorAll('.letterCard'))if(!BayCity.sites[el.dataset.site]?.place)throw Error('private place')
             """);
         await Task.Delay(500);
         await Check(core,"""
             for(const el of document.querySelectorAll('.letterCard img'))if(!el.naturalWidth)throw Error('portrait '+el.alt)
             """);
-        await Save(core,"letters");
+        await Save(core,"stars");
         resize(new Size(390,850));
-        await Save(core,"letters-phone");
+        await Save(core,"stars-phone");
+        await Check(core,"""
+            $('[data-letter=shen]').click()
+            if(!$('#door')||$('.letterBoard'))throw Error('public route')
+            $('#dialog [data-action=close]').click()
+            $('[data-letters]').click()
+            $('[data-letters=mail]').click()
+            if(!$('.emptyMail'))throw Error('mail before introductions')
+            $('[data-letters=locals]').click()
+            if(document.querySelectorAll('.letterCard').length!==3||/澄汐|棠梨|晚灯/.test($('.letterBoard').textContent))throw Error('locals')
+            """);
         await Check(core,"""
             const card=$('[data-letter=tangli]'),site=card.dataset.site
             card.click()
             if($('.letterBoard')||!$('#dialog').textContent.includes(BayCity.sites[site].title))throw Error('letter to door')
             const game=BayWorld.load(localStorage.getItem('aipet.bay.v1')).state
-            if(game.player.contacts.tangli||game.player.trip)throw Error('unexpected interaction')
+            if(game.player.contacts.tangli||game.player.contacts.shen||game.player.trip)throw Error('unexpected interaction')
             $('#dialog [data-action=close]').click()
             """);
+        resize(new Size(1150,865));
+        await Task.Delay(240);
+        await Check(core,"""
+            $('[data-action=neighbors]').click()
+            if(new Set([...document.querySelectorAll('#crewList [data-folk]')].map(f=>f.dataset.face)).size!==20)throw Error('crew')
+            """);
+        await Save(core,"folk");
+        resize(new Size(390,850));
+        await Save(core,"folk-phone");
+        await Check(core,"""
+            $('#crewList [data-npc=npc5]').click()
+            if(!$('.clerkPortrait [data-folk=npc5]'))throw Error('profile')
+            $('.clerkPortrait [data-zoom-art]').click()
+            if(!$('.portraitViewer[open] [data-folk=npc5]'))throw Error('full portrait')
+            """);
+        await Save(core,"chef");
+        await Check(core,"$('.portraitViewer button').click();$('#dialog [data-action=close]').click()");
         resize(new Size(1150,865));
         await Task.Delay(240);
         var sample=JsonSerializer.Serialize(File.ReadAllText("bay-check-cast.json"));
@@ -60,17 +93,39 @@ internal static class ResidentCheck
               const street=BayStreets({state:()=>s,esc:x=>String(x),modal})
               street.click({site})
               const worker=document.querySelector('#dialog [data-person="'+id+'"]')
+              if(site==='zhonglou1'&&Number($('#dialog [data-clock]')?.dataset.clock)!==s.now%1440)throw Error('clock hands')
+              if(!worker?.querySelector('image[href="folk-stars.png"]'))throw Error('missing cast head '+id)
               if(!worker?.querySelector('[data-task="'+task+'"]')||worker.dataset.spot!==loc.spot)
                 throw Error('station '+id+' '+task+' '+worker?.outerHTML?.slice(0,200))
               if(i===6&&!$('#dialog').textContent.includes('辫子面包三明治'))throw Error('bread not on menu')
             }
             """);
-        for(int i=0;i<7;i++)
+        for(int i=0;i<11;i++)
         {
             await Check(core,"castStop("+i+")");
             await Save(core,"shift-"+i);
+            await Check(core,"for(const el of document.querySelectorAll('#dialog img.backdrop'))if(!el.naturalWidth)throw Error('backdrop')");
         }
-        await Check(core,"$('#dialog').close();delete window.castStop");
+        await Check(core,"""
+            delete window.castStop
+            const {before,after}=castFixture.mailbox
+            let s=BayWorld.load(before).state
+            const modal=(title,body)=>{
+              $('#dialogInner').innerHTML='<div class="detail"><h2>'+title+'</h2><span>'+BayWorld.stamp(s.now)+'</span><button data-action="close">关闭</button></div>'+body
+              $('#dialog').scrollTop=0
+            }
+            const street=BayStreets({state:()=>s,esc:x=>String(x),modal})
+            street.click({site:'zhonglou1'})
+            if(!$('[data-collect-mail]'))throw Error('no mail at tower')
+            street.click({letters:'mail'})
+            if(!$('.mailPickup')||$('.letterBoard').textContent.includes(BayCatalog.stars.shen.card))throw Error('unclaimed post')
+            s=BayWorld.load(after).state
+            street.refresh()
+            if(document.querySelectorAll('.letterBoard .post').length!==4||!$('.letterBoard').textContent.includes(BayCatalog.stars.shen.card))
+              throw Error('replay mail')
+            """);
+        await Save(core,"postcards");
+        await Check(core,"$('#dialog').close()");
         await Task.Delay(180);
         await Check(core,"""
             window.origFetch=window.fetch

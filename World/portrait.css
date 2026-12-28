@@ -139,3 +139,22 @@
 .citizenName [data-zoom-art],.bayRecipe .hostArt{display:grid;place-items:center;min-width:51px;border-radius:10px;background:#f5ebd6}
 .bayRecipe .hostArt{float:right;width:54px;margin-left:9px;background:#fffbee}
 .bayRecipe .hostArt svg{width:46px;display:block}
+dialog:has(#crewList){width:min(955px,96vw)}
+#crewList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:max-content;gap:10px;max-height:60vh;overflow:auto;scrollbar-width:thin}
+#crewList .folkCard{display:grid;grid-template-columns:46% 1fr;align-items:center;padding:9px 8px 0 0;text-align:left;color:#24464a;border:1px solid #c5dfdc;border-radius:17px;background:linear-gradient(140deg,#ddf5ed,#fffcf1)}
+#crewList .folkCard:nth-child(3n+2){border-color:#e4cfb3;background:linear-gradient(140deg,#fbe4c7,#fff9f2)}
+#crewList .folkCard:nth-child(3n){border-color:#d6d6ef;background:linear-gradient(140deg,#e4e4fa,#fffbf4)}
+#crewList .folkCard:hover{border-color:#31675e}
+#crewList .clerk{width:100%;height:auto;aspect-ratio:100/122;filter:drop-shadow(0 2px 1px #3a214929)}
+#crewList b{font-size:18px}
+#crewList small{display:block;font-size:12px;margin-top:6px}
+#crewList em{grid-column:1/-1;font:500 13px/1.5 system-ui;display:block;background:#ffffffb3;margin:4px 0 8px 8px;border-radius:9px;padding:5px 4px;color:#3b6157;text-align:center}
+@media(max-width:850px){#crewList{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){
+  dialog:has(#crewList) #dialogInner{padding:12px}
+  #crewList .folkCard{grid-template-columns:1fr;padding:6px;text-align:center}
+  #crewList .clerk{width:88px;margin:auto}
+  #crewList b{font-size:16px}
+  #crewList small{margin-top:2px;font-size:11px}
+  #crewList em{font-size:12px;margin:5px 0 0}
+}

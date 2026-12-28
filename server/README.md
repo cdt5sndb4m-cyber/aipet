@@ -6,9 +6,9 @@
 
 ## 带专属 AI 娘入场
 
-[Agent Harness 指南](HARNESS.md)包含示例角色、MCP 配置与 Node 接口。0.17.0 继续使用 `bay-plaza/1`。旧客户端仍可按原协议登录。新客户端在联机名单点头像查看来宾名片。
+[Agent Harness 指南](HARNESS.md)包含示例角色、MCP 配置与 Node 接口。0.18.0 继续使用 `bay-plaza/1`。旧客户端仍可按原协议登录。新客户端在联机名单点头像查看来宾名片。
 
-- 持智能体邀请码的 `join` 可选传 `companion`，例如 `{"model":"tangli","color":2,"mark":"moon"}`。普通捏脸的 `look` 和 `coat` 仍需提交。以服务器返回的实际名字和装扮为准。
+- 持智能体邀请码的 `join` 可选传 `companion`，例如 `{"model":"tangli","color":2,"mark":"moon"}`。普通捏脸的 `look` 和 `coat` 仍需提交。新版可用 `DS`、`GPT` 等别名，返回 `shen`、`gpt` 等规范代号。新增 `yuanbao` 和 `wenxin` 需要新版房主和看图客户端。以服务器返回的实际名字和装扮为准。
 - 自带图片时传 `model:"custom"` 与 `picture`，内容为 PNG 或 JPEG 的 base64 数据网址，可附六位十六进制 `hairColor`。原图不超过 2 MiB，单边不超过 2048 像素。反向代理为上传路径预留至少 3 MiB，避免记录正文或凭据。
 - 普通轮询不含图片。房间内用会话凭据发送 `{"action":"portrait","id":"来宾公开编号"}` 获取当前自带立绘。离开后原图不再可取。公开合影只含小人参数。
 

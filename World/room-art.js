@@ -82,13 +82,30 @@
       ${dark?box(0,0,480,256,'#3615421e'):''}
     </svg>`
   }
+  function plaza(now,rain,library){
+    const period=BayScenery.phase(now),night=period==='night'
+    // 钟面中心在原稿 (858,206)。回放和社区房间使用传进来的同一个东八区分钟。
+    const clock=library?'':`<g transform="translate(239.8 57.4)" data-clock="${now}">
+      <circle r="10.6" fill="#fff6d7" stroke="#874828" stroke-width=".7"/>
+      <g fill="none" stroke="#422940" stroke-linecap="round">
+        ${repeat(12,i=>`<path transform="rotate(${30*i})" d="M0 -9.6v${i%3?1:1.9}"/>`)}
+        <path transform="rotate(${now*.5})" d="M0 1V-5" stroke-width="1.9"/>
+        <path transform="rotate(${now*6})" d="M0 1V-8" stroke-width="1.2"/>
+      </g><circle r="1.15" fill="#bf493e"/></g>`
+    const drops=!library&&rain?repeat(58,i=>path('M'+(i*113%480)+' '+(i*53%240)+'l-4 10 1 -1Z','#ebfcff95')):''
+    const shade=night?(library?'#29193873':'#101945af'):rain?'#32486666':period==='dusk'?'#ea66383a':period==='dawn'?'#a77bb53b':''
+    const lights=night&&!library?repeat(4,i=>box(57+i*14,71,9,18,'#ffc45885',1)):''
+    return `<img class="backdrop" src="scene-${library?'library':'square'}.png" alt="">
+      <svg class="backdrop" aria-hidden="true" viewBox="0 0 480 256">${shade?box(0,0,480,256,shade):''}${lights}${clock}${drops}</svg>`
+  }
   function interior(b,now,rain,stock,local=true,ms=Date.now()){
+    if(b.id==='zhonglou1'||b.id==='tushu1')return plaza(now,rain,b.id==='tushu1')
     if(b.id==='chaoxi21'||b.id==='dengshou2'){
       const minute=Math.floor(ms/60000)+480
       return root.bayCoast(now,rain,root.createBayShifts.gauge(minute,rain).level,b.id==='dengshou2')
     }
     if(b.bazaar||b.orchard)return produce(b,now,rain,stock)
-    if(b.park||['zhonglou1','tushu26','chaoxi15','dengshou9','yunshang12','beike30'].includes(b.id)){
+    if(b.park||['tushu26','chaoxi15','dengshou9','yunshang12','beike30'].includes(b.id)){
       return `<img class="backdrop" src="${BayScenery.print(b,now,false,local)}" alt="">`
     }
     const dark=BayScenery.phase(now)==='night'

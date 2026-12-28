@@ -1,6 +1,7 @@
 (function(root){
   'use strict'
   const outfits=typeof module==='object'?require('./identity.js'):root.BayIdentity
+  const folk=typeof module==='object'?require('./folk.js'):root.BayFolk
 
   // 色卡按暗部、固有色、受光面、反光分别选色。保持存档中各个色号的顺序。
   const hairTones=[
@@ -49,7 +50,7 @@
     return look
   }
 
-  // 街景按原有 AI 娘的像素密度栅格化，关节由 motion 驱动。无画布时直接使用矢量部件。
+  // 关节交给 motion 驱动，衣服和道具缓存为双倍分辨率的独立部件。
   let drawing=0
   function brush(ctx){
     const prefix=ctx?'':'bay-paint-'+(++drawing)+'-'
@@ -595,19 +596,19 @@
     if(pixel&&tiles.has(key))return tiles.get(key)
     if(pixel&&raster===undefined){
       const sheet=root.document.createElement('canvas')
-      sheet.width=50
-      sheet.height=61
+      sheet.width=200
+      sheet.height=244
       raster=sheet.getContext('2d',{willReadFrequently:true})
       if(raster){
         raster.lineJoin=raster.lineCap='round'
-        raster.scale(.5,.5)
+        raster.scale(2,2)
       }
     }
     const ctx=pixel&&raster,pen=brush(ctx)
     if(ctx)ctx.clearRect(0,0,100,122)
     paint(pen)
     if(!ctx)return pen.finish()
-    const tile='<image width="100" height="122" style="image-rendering:pixelated" href="'+ctx.canvas.toDataURL()+'"/>'
+    const tile='<image width="100" height="122" href="'+ctx.canvas.toDataURL()+'"/>'
     if(tiles.size>=384)tiles.delete(tiles.keys().next().value)
     tiles.set(key,tile)
     return tile
@@ -623,26 +624,31 @@
       light:tint('#ffebce',.35),shine:tint('#fff1df',.68),bounce:tint('#f39bc0',.33)}
   }
   function draw(player,portrait=false,rig=null){
-    const f=validate(player.look),coat=player.coat
+    const f=validate(player.look)
+    const resident=!rig&&player.companion?null:folk?.design(player)
+    const coat=resident?.coat??player.coat
     if(!Number.isInteger(coat)||!fabrics[coat])throw Error('外套无效')
-    const motif=outfits?.style(player.companion)
-    if(!rig&&root.BayPortrait&&(!motif||player.companion.model!=='custom'))
+    const localActor=typeof resident?.index==='string'&&player.id===resident.index
+    const motif=outfits?.style(localActor?{model:player.id,color:0,mark:'gull'}:player.companion)
+    if(!rig&&!resident&&root.BayPortrait&&(!motif||player.companion.model!=='custom'))
       return root.BayPortrait.draw(f,coat,portrait,motif?player.companion:null)
-    const s=skinTones[f.skin]
+    const skin=resident?.skin??f.skin,s=skinTones[skin]
     const h=motif?dye(hairTones[f.color],motif.hair):hairTones[f.color]
-    const c=motif?dye(fabrics[coat],motif.coat):fabrics[coat]
+    const cloth=localActor?resident.color:motif?.coat||resident?.color
+    const c=cloth?dye(fabrics[coat],cloth):fabrics[coat]
     const pixel=!!rig&&!!root.document&&!!root.Path2D
     const ink='#312038',paper=cream
     const path=(d,color,more='')=>'<path d="'+d+'" fill="'+color+'" '+more+'/>'
     const dot=(x,y,rx,color,ry=rx)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="'+color+'"/>'
     const line=(d,color=ink,w=2)=>path(d,'none','stroke="'+color+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round"')
-    const piece=(name,keys,fn)=>layer(name+keys.join('')+(motif?motif.hair+motif.coat:''),fn,pixel)
+    const piece=(name,keys,fn)=>layer(name+keys.join('')+(motif?.hair||'')+(cloth||''),fn,pixel)
     const hair=[f.hair,f.color],look=[f.skin,f.hair,f.gap,f.height]
     const part={
-      ink,paper,dot,line,path,
+      ink,paper,dot,line,path,mouthY:resident?.mouth,
       prop:(key,paint)=>layer('prop:'+key,paint,pixel),
-      get hairBack(){return (motif?.back||'')+piece('back',[...hair,f.hair===2?coat:0],b=>backHair(b,f,h,c))},
+      get hairBack(){return (motif?.back||'')+(resident?'':piece('back',[...hair,f.hair===2?coat:0],b=>backHair(b,f,h,c)))},
       get head(){
+        if(resident)return resident.head+(!localActor&&motif?outfits.pin(player.companion,79,25,11):'')
         const face=piece('face',[f.skin,f.shape,f.mouth,+(f.extra===2)],b=>complexion(b,f,s))
         const eyes=piece('eyes',[...look,f.eye],b=>expression(b,f,s))
         const top=piece('front',hair,b=>frontHair(b,f,h))
@@ -650,15 +656,22 @@
         const extra=[1,3].includes(f.extra)?piece('extra',f.extra===1?[1,f.gap,f.height]:[3,coat],b=>ornaments(b,f,c)):''
         return face+'<g class="bay-eyes" style="transform-origin:50px '+eyeLine(f)+'px">'+eyes+'</g>'+top+brow+extra+(motif?.top||'')
       },
-      get torso(){return piece('coat',[coat,f.skin],b=>uniform(b,s,c,coat))+(motif?.front||'')},
+      get torso(){
+        const key=resident&&typeof resident.index==='number'&&!player.id.startsWith('city')?player.id:''
+        return piece('coat',[coat,skin,key],b=>{
+          uniform(b,s,c,coat)
+          if(key)folk.uniform(key,b,c)
+        })+(localActor?motif.costume:motif?.front||'')
+      },
       get sleeve(){return piece('arm',[coat],b=>sleeve(b,c,coat))},
-      hand:(open=false)=>piece('hand',[f.skin,+open],b=>hand(b,s,open)),
+      hand:(open=false)=>piece('hand',[skin,+open],b=>hand(b,s,open)),
       get arm(){return part.hand()+part.sleeve},
       get leg(){return piece('shoe',[coat],b=>boot(b,c,coat))}
     }
     const twins=key=>part[key]+'<g transform="translate(100 0) scale(-1 1)">'+part[key]+'</g>'
     const body=rig?rig(part):part.hairBack+twins('leg')+part.torso+twins('arm')+part.head
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+(portrait?'0 0 100 92':'0 0 100 122')+'" aria-hidden="true">'+
+    const token=resident?' data-face="'+resident.index+'"'+(typeof resident.index==='number'?' data-folk="'+player.id+'"':''):''
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+(portrait?'0 0 100 92':'0 0 100 122')+'"'+token+' aria-hidden="true">'+
       (portrait?'':dot(50,117.6,29,'#1e203540',3.9))+body+'</svg>'
   }
 

@@ -10,6 +10,17 @@
       const a=Math.PI*j/5,b=j%2?r*.46:r
       return (x+b*Math.sin(a)).toFixed(2)+' '+(y-b*Math.cos(a)).toFixed(2)
     }).join('L')+'Z',c)
+    if(action==='stamp'||action==='brush'){
+      const sheet=trim('M19 78L65 79L73 97L21 97Z','#fff1cd')
+      if(action==='stamp'){
+        const stamp=trim('M60 80L65 76L63 68Q68 62 74 68L71 76L77 80V84H60Z','#c44438')+line('M62 81H75',brass,2.5)
+        return arm(28,90)+sheet+line('M21 79L44 90L64 79',board,1.5)+hand(28,90)+dot(62,89,4,'#c13530')+
+          group('postmark',arm(72,73)+stamp+hand(72,73))
+      }
+      return arm(26,91)+sheet+path('M28 93L39 82L47 89L53 85L62 94Z',teal)+dot(54,84,2,'#d33c37')+hand(26,91)+
+        group('pencil',arm(70,76)+line('M60 86L86 57',board,4)+line('M59 87L65 80',gold,4)+
+          path('M56 86L62 86Q61 93 51 95Z',ink)+hand(70,76))
+    }
     if(action==='scope'){
       const scope=trim('M59 42L67 41L67 49L59 48Z',brass)+
         trim('M66 40L87 36L87 54L66 50Z',teal)+
