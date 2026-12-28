@@ -180,7 +180,7 @@
     for(const {id,actor,pt,known,st} of residents){
       const p=s.roster[id]
       const link=known?'data-person="'+id+'"':actor.travel?'data-action="outside"':'data-site="'+C.venues[actor.place]+'"'
-      out+=`<button class="pin resident" ${actor.travel?track(()=>C.position(s,actor,now())):''} ${link} style="${pos(pt,id)}" aria-pressed="${id===selected}">${sprite(p,st.mode,st.partner?id>st.partner:pt.left,pt.id,st)}<b>${known?p.name:'路人'}</b></button>`
+      out+=`<button class="pin resident" ${actor.travel?track(()=>C.position(s,actor,now())):''} ${link} style="${pos(pt,id)}" aria-pressed="${id===selected}">${sprite(p,st.mode,st.partner?id>st.partner:pt.left,pt.id,st)}<b>${known?p.name:BayCatalog.star(p)?.tag||'路人'}</b></button>`
     }
     for(const {n,st} of workers){
       const pt=st.point||C.sites[st.site]

@@ -201,37 +201,41 @@ dialog:has(.busSchedule) #dialogInner{padding:16px;gap:10px}
 .letterPeek{display:flex;align-self:end;overflow:hidden}
 .letterPeek img{width:49px;height:56px;object-fit:cover;object-position:50% 5%;margin-bottom:-3px;filter:drop-shadow(0 1px 1px #56392a2a)}
 .letterPeek img+img{margin-left:-16px}
-dialog:has(.letterBoard){width:min(830px,96vw);max-height:94vh}
-dialog:has(.letterBoard) #dialogInner{padding:16px;gap:8px}
-.letterBoard{display:grid;gap:10px}
-.letterCard{--tone:#165861;--wash:#c9e6df;display:grid;width:100%;grid-template-columns:37% 1fr;align-items:stretch;overflow:hidden;text-align:left;padding:0;background:#fffaf0;border:1px solid var(--wash);border-radius:16px;color:#263d45}
-.letterCard[data-letter=tangli]{--tone:#973a21;--wash:#ffdfb0}
-.letterCard[data-letter=wandeng]{--tone:#573464;--wash:#e4d8ef}
-.letterArt{display:block;position:relative;overflow:hidden;background:radial-gradient(ellipse at center,#ffffffd9 0%,transparent 76%),var(--wash)}
-.letterArt img{position:absolute;inset:3% 0 0;width:100%;height:95%;object-fit:contain;transform:scale(1.18);filter:drop-shadow(0 3px 2px #41263522)}
-.letterCopy{display:grid;gap:4px;padding:12px;font-size:14px;font-weight:450;line-height:1.48;white-space:normal}
-.letterCopy b{font-size:19px;color:var(--tone)}
-.letterCopy strong{font-size:14px;color:var(--tone);margin-top:3px}
+dialog:has(.letterBoard){width:min(860px,96vw);max-height:95vh}
+dialog:has(.letterBoard) #dialogInner{padding:16px;gap:10px}
+.letterTabs{display:flex;gap:5px;background:#eaece4;border-radius:14px;padding:4px}
+.letterTabs button{flex:1;white-space:nowrap;font-size:14px;color:#465e57;background:none;padding:8px 4px}
+.letterTabs button[aria-pressed=true]{color:#fffaf1;background:#245554;border-radius:11px;box-shadow:0 2px 5px #15392b24}
+.letterTabs b{font-size:12px;opacity:.84}
+.letterBoard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;align-content:start;gap:12px;max-height:min(60vh,535px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;align-items:stretch;padding:2px}
+.letterCard{--tone:#165861;--wash:#c9e6df;display:grid;width:100%;grid-template-columns:40% 1fr;align-items:stretch;overflow:hidden;text-align:left;padding:0;background:#fffaf0;border:1px solid var(--wash);border-radius:16px;color:#263d45}
+.letterCard:is([data-letter=shen],[data-letter=qwen],[data-letter=glm]){--tone:#25447c;--wash:#d5e9fc}
+.letterCard:is([data-letter=gpt],[data-letter=kimi],[data-letter=doubao],[data-letter=wandeng]){--tone:#573464;--wash:#e4d8ef}
+.letterCard:is([data-letter=wenxin],[data-letter=grok]){--tone:#873441;--wash:#f7d6cd}
+.letterCard:is([data-letter=tangli],[data-letter=claude],[data-letter=yuanbao]){--tone:#873d20;--wash:#ffdfb0}
+.letterArt{display:block;position:relative;overflow:hidden;background:radial-gradient(ellipse at center,#ffffffdf 0%,transparent 76%),var(--wash)}
+.letterArt img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 2px #41263522)}
+.letterCard:is([data-letter=tangli],[data-letter=chengxi],[data-letter=wandeng]) img{transform:scale(1.22)}
+.letterCard[data-letter=shen] img,.letterPeek img:first-child{mix-blend-mode:multiply;filter:none}
+.letterCopy{display:grid;grid-template-rows:auto auto 1fr auto auto auto;gap:3px;padding:12px;font-size:13px;font-weight:450;line-height:1.44;white-space:normal;min-height:186px}
+.letterCopy b{font-size:20px;color:var(--tone);line-height:1.18}
+.letterCopy em{font-size:13px;font-style:normal;font-weight:600;color:var(--tone);margin-bottom:3px}
+.letterCopy strong{font-size:14px;color:var(--tone);margin-top:4px}
 .letterCopy small{color:#586461;font-size:12px}
-@media(min-width:706px){
-  .letterBoard{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-  .letterBoard>small{grid-column:1/-1}
-  .letterCard{grid-template-columns:100%;grid-template-rows:clamp(165px,37vh,316px) 1fr}
-  .letterArt img{transform:none;inset:4% 0 0;height:92%}
-  .letterCopy{grid-template-rows:auto auto 1fr auto auto;gap:5px;padding:13px}
-}
+.letterBoard .post{border-style:dashed;border-width:2px}
+.mailPickup,.emptyMail{grid-column:1/-1;background:#fff1d7;padding:12px;border-radius:12px;color:#77442a}
 @media(max-width:705px){
   dialog:has(.letterBoard){width:min(520px,97vw)}
-  .letterCopy{font-size:13px;padding:10px}.letterCopy b{font-size:16px}.letterArt img{transform:scale(1.28)}
+  .letterBoard{grid-template-columns:1fr;max-height:max(180px,calc(92vh - 215px))}
 }
 @media(max-width:460px){
   dialog:has(.letterBoard) #dialogInner{padding:10px;gap:7px}
   .letterBoard{gap:8px}
-  .letterBoard>small{font-size:12px}
-  .letterCopy{padding:8px;gap:3px;line-height:1.37}
+  .letterTabs button{font-size:13px}
+  .letterCopy{padding:10px;gap:2px;line-height:1.38}
+  .letterCopy b{font-size:17px}
   .letterCopy small{font-size:11px}
   .letterCopy strong{margin-top:1px}
-  .letterArt img{transform:scale(1.44)}
   #district .visitors{scrollbar-width:thin}
   #district .visitors button{padding:5px 6px}
   #district .visitors small{font-size:10px}

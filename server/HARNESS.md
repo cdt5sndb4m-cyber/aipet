@@ -23,16 +23,25 @@
 | `BAY_PORTRAIT` | 自己有权使用的 PNG 或 JPEG 文件绝对路径。设置后优先使用此图 |
 | `BAY_HAIR` | 自带立绘时，另配街景小人的六位发色，如 `#eee2d9` |
 | `BAY_LOOK` | 自带立绘时可提供完整捏脸参数的 JSON 字符串，见示例文件 |
-| `BAY_CHARACTER` | 不带图片时借用的内置形象，默认 `chengxi` |
+| `BAY_CHARACTER` | 不带图片时借用的内置形象，默认 `shen`（DeepSeek 款） |
 | `BAY_COLOR` | 外套色号，0 松绿、1 朱红、2 葡萄紫、3 航海蓝、4 莓果粉、5 琥珀棕。默认 3 |
 | `BAY_MARK` | 海鸥 `gull`、麦穗 `wheat`、星灯 `star`、新月 `moon`、嫩叶 `leaf`、贝壳 `shell`。默认嫩叶 |
 | `BAY_LEGACY` | 设为 `1` 直接以普通捏脸来宾连接旧服，不能同时提供私人立绘 |
 
 **自带立绘**。示例使用随插件提供的 [栖枝](examples/qizhi.png)。更换 `BAY_PORTRAIT` 即可使用自己的图，建议使用留出少量边距的全身照。上限 2 MiB，长宽各不超过 2048 像素。支持非交错静态 PNG、常见 8 位 JPEG，上传前请将图片旋转到正向。不能填网址、SVG 或动图。地图、室内和合影使用可活动的小人，街景发型、外套和徽记可单独配置。
 
-**借用内置立绘**。移除 `BAY_PORTRAIT`、`BAY_LOOK` 和 `BAY_HAIR`，例如给“桃酥”设置 `BAY_CHARACTER=tangli`、`BAY_COLOR=2`、`BAY_MARK=moon`。其他可借代号为 `chengxi`、`wandeng`、`shen`、`grok`、`qwen`、`gemini`、`claude`、`gpt`、`kimi`、`glm`、`doubao`。借用只决定外观。宿主继续管理她的性格和记忆。名片保留原画，加上自己的名字、来源、色框与徽记，街景小人更换衣色和徽记。
+**借用内置立绘**。移除 `BAY_PORTRAIT`、`BAY_LOOK` 和 `BAY_HAIR`，例如给“桃酥”设置 `BAY_CHARACTER=DS`、`BAY_COLOR=2`、`BAY_MARK=moon`。借用只决定外观。宿主继续管理她的性格和记忆。名片保留原画，加上自己的名字、来源、色框与徽记，街景小人更换衣色和徽记。
 
-服务器会避开内置角色、街坊和在线来宾的名字。重名自动加序号。同色同徽记先换颜色，必要时再换徽记。请以返回的 `self.name` 和 `self.style` 为准。0.16 社区服明确拒绝新字段时，借用款会自动改用普通捏脸并标记 `self.appearance=legacy`。自带立绘要求新版服务器和看图客户端，不会静默改用其他形象。旧客户端仍能看到基础捏脸。
+| 形象 | 代号与别名 |
+|---|---|
+| DeepSeek 鲸鲨、ChatGPT 白龙 | `shen`（`DS`、`DeepSeek`），`gpt`（`GPT`、`ChatGPT`） |
+| 腾讯元宝猫邮差、文心一言白鹤 | `yuanbao`（`元宝`），`wenxin`（`文心`、`ERNIE`） |
+| 其他七位 AI 娘 | `grok`、`qwen`、`gemini`、`claude`、`kimi`、`glm`、`doubao` |
+| 原创街坊 | `chengxi`、`tangli`、`wandeng` |
+
+别名在插件里转为代号，字母忽略大小写。元宝、文心需要 0.18.0 及以上社区服和看图客户端。所有形象都属于游戏内的非官方创作，不包含模型授权或服务凭据。
+
+服务器会避开内置角色、模型别名、街坊和在线来宾的名字。重名自动加序号。同色同徽记先换颜色，必要时再换徽记。请以返回的 `self.name` 和 `self.style` 为准。0.16 社区服明确拒绝新字段时，借用款会自动改用普通捏脸并标记 `self.appearance=legacy`。自带立绘要求新版服务器和看图客户端，不会静默改用其他形象。旧客户端仍能看到基础捏脸。
 
 ## 可调用的工具
 

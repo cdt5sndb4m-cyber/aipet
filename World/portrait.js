@@ -228,8 +228,8 @@
     if(companion&&root.BayIdentity?.valid(companion)&&companion.model!=='custom'){
       const model=companion.model
       body=image(model+'_idle.png')
-      if(bust)box=({chengxi:'250 -4 664 565',tangli:'229 -4 677 587',wandeng:'323 -6 615 533'})[model]||'200 32 854 712'
-      else if(!root.BayIdentity.native(model))box='0 0 1254 1254'
+      if(bust)box=({chengxi:'250 -4 664 565',tangli:'229 -4 677 587',wandeng:'323 -6 615 533',yuanbao:'213 -8 760 628',wenxin:'211 -4 728 634'})[model]||'200 32 854 712'
+      else if(!['chengxi','tangli','wandeng'].includes(model))box='0 0 1254 1254'
       const [x,y,w,h]=box.split(' ').map(Number)
       body+=root.BayIdentity.pin(companion,x+w*.8,y+h*.22,w*.096)
     }else{
@@ -243,7 +243,7 @@
 
   // 放大时重绘一份独立的全身像，避免原图所在的面板刷新后影响灯箱或更改表单。
   function expand(trigger){
-    const figure=trigger.querySelector('svg[data-look]'),img=trigger.querySelector('img')
+    const figure=trigger.querySelector('svg[data-look],svg[data-folk]'),img=trigger.querySelector('img')
     if(!figure&&!img)return
     const dialog=document.createElement('dialog')
     dialog.className='portraitViewer'
@@ -251,7 +251,9 @@
     const close=document.createElement('button')
     close.type='button'
     close.textContent='收起'
-    if(figure){
+    if(figure?.dataset.folk){
+      dialog.innerHTML=root.BayFaces.draw({id:figure.dataset.folk,look:root.BayFaces.defaults,coat:0})
+    }else if(figure){
       const [coat,...parts]=Array.from(figure.dataset.look,Number)
       const look=Object.fromEntries(Object.keys(root.BayFaces.defaults).map((key,i)=>[key,parts[i]]))
       dialog.innerHTML=root.BayFaces.draw({look,coat})

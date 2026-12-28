@@ -304,7 +304,7 @@
           f.ties[key]={meals:count,day:day(s.now)}
           log(s,'table',[],byId(id).name+'和'+byId(q.id).name+'在'+C.sites[p.site].title+'第 '+count+' 次同桌吃饭',{place:p.site})
         }
-        if(kind==='inspection'||kind==='loaf'||kind==='releaseFlour')shifts.handle(s,kind,id)
+        if(['inspection','loaf','releaseFlour','post'].includes(kind))shifts.handle(s,kind,id)
         if(kind==='shelf'){
           const j=f.jobs[id].shift(),store=stock(s,id)
           f.returns[j.worker]=s.now

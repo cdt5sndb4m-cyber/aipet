@@ -17,8 +17,10 @@
         }
       }
       // 避免嵌套的周记等对象与真实世界共享引用。
+      const persona=p.custom?p.bio:voice||p.bio||''
+      const identity=facts.character?'你是栖澜市居民'+p.name+'，形象是'+facts.character+'。按玩家名字称呼对方。只扮演这位居民，不冒充官方服务。':''
       return JSON.parse(JSON.stringify({protocol,actorId:id,requestId:[id,s.now,s.commands.length].join('-'),
-        persona:p.custom?p.bio:voice||p.bio||'',facts,offers}))
+        persona:identity+persona,facts,offers}))
     }
     function validate(packet,value){
       if(!value||value.protocol!==protocol||value.actorId!==packet.actorId||value.requestId!==packet.requestId||

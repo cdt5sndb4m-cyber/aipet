@@ -41,6 +41,19 @@
       a.shiftNote={at:s.now,text:'从今天送到的谷蔬里取了一份，开始揉面了。'}
     }
     function start(s,a){
+      if(a.id==='wenxin'||a.id==='yuanbao'){
+        const art=a.id==='wenxin'
+        // 到岗后才拿走这一批。工作中刚写好的卡不能混入，休息日则顺延。
+        const cards=s.ids.filter(id=>{
+          const c=s.actors[id].postcard
+          return c&&(art?c.illustrated==null:c.illustrated!=null&&c.posted==null)
+        })
+        const until=s.now+5+cards.length*(art?6:2)
+        if(cards.length&&until<a.finish){
+          a.batch={cards,until}
+          schedule(s,until,'post',a.id)
+        }
+      }
       if(a.id==='tangli')mix(s,a)
       if(a.id==='chengxi'||a.id==='wandeng'){
         a.checkAt=Math.min(a.finish-1,s.now+8)
@@ -49,7 +62,16 @@
     }
     function handle(s,kind,id){
       const a=s.actors[id]
-      if(kind==='inspection'){
+      if(kind==='post'){
+        if(a?.batch?.until!==s.now)return
+        const {cards}=a.batch,art=id==='wenxin'
+        delete a.batch
+        if(!onDuty(a,art?'books':'plaza'))return
+        for(const author of cards)s.actors[author].postcard[art?'illustrated':'posted']=s.now
+        a.shiftNote={at:s.now,text:art?'给 '+cards.length+' 张明信片画完了封面，等钟楼收件。':
+          '给 '+cards.length+' 张明信片盖好了邮戳，放进钟楼的取信格了。'}
+        log(s,'post',[id],s.roster[id].name+a.shiftNote.text,{place:a.place})
+      }else if(kind==='inspection'){
         if(!onDuty(a,id==='chengxi'?'pier':'light')||a.checkAt!==s.now)return
         const wet=weather(s)==='雨'
         // 游戏水尺按东八区日期连续涨落，约十二小时二十五分钟一周期。
@@ -84,6 +106,10 @@
     }
     function activity(s,a){
       if(a.mode!=='work')return
+      if(a.id==='shen')return {spot:'pierGoods',task:'fetch',label:'搬起鱼箱，清点渔船带回的物资'}
+      if(a.id==='gpt')return {spot:'accounts',task:'write',label:'在钟楼旁核对街区的账本'}
+      if(a.id==='wenxin')return {spot:'ink',task:'brush',label:a.batch?'给 '+a.batch.cards.length+' 张明信片画封面':'用毛笔描绘图书馆藏书票'}
+      if(a.id==='yuanbao')return {spot:'mail',task:'stamp',label:a.batch?'核对收件人，给 '+a.batch.cards.length+' 张卡片盖戳':'在钟楼分拣街坊的信件'}
       if(a.id==='tangli'){
         const b=loaf(s),spot='bench'
         if(baking(s)){
@@ -105,7 +131,10 @@
       if(!n)return null
       return {at:n.at,when:(day(n.at)===day(s.now)?'今天':'第 '+(day(n.at)+1)+' 天')+' '+clock(n.at),text:n.text}
     }
-    return {reserve,baking,start,handle,label,activity,note}
+    function mail(s){
+      return s.ids.filter(id=>s.actors[id].postcard).map(id=>({id,...s.actors[id].postcard})).sort((a,b)=>b.written-a.written)
+    }
+    return {reserve,baking,start,handle,label,activity,note,mail}
   }
   create.gauge=gauge
   if(typeof module==='object')module.exports=create

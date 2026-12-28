@@ -2,7 +2,7 @@
 (function(root){
   'use strict'
   const F=typeof module==='object'?require('./fixtures'):BayFixtures
-  const marks={bench:[54,133],rail:[117,210],lantern:[342,210],stall0:[126,209],stall1:[241,209],stall2:[356,209],till:[212,149],dock:[111,141],brew:[127,141],stove:[116,133],
+  const marks={pierGoods:[370,210],accounts:[370,204],ink:[364,153],mail:[110,153],bench:[54,133],rail:[117,210],lantern:[342,210],stall0:[126,209],stall1:[241,209],stall2:[356,209],till:[212,149],dock:[111,141],brew:[127,141],stove:[116,133],
     shelf:[332,142],entry:[240,231],seat0:[62,222],seat1:[151,222],seat2:[329,222],seat3:[418,222],
     tray0:[98,214],tray1:[115,214],tray2:[365,214],tray3:[382,214]}
   // 以脚底为锚点。柜台背面是操作区，椅背到柜台之间留过道，桌脚挡住前方。
@@ -117,6 +117,18 @@
     const age=Number.isFinite(ms)?Math.floor(ms%60000):0
     const blocks=floor(shop,seated,F.tables(b.id)>1)
     let back='',front='',actors='',visitors='',css=''
+    if(local&&(b.id==='zhonglou1'||b.id==='tushu1')){
+      const mail=b.id==='zhonglou1',x=marks[mail?'mail':'ink'][0]
+      front+=box(x-53,138,106,23,wood,3)+box(x-55,135,110,7,'#bf7850',2)+box(x-54,135,109,2,gold)
+      if(mail){
+        front+=box(x-52,142,104,17,slate)
+        for(let i=0;i<4;i++)front+=box(x-50+i*25,143,23,14,'#285254')+box(x-46+i*25,146,15,3,ink)+box(x-42+i*25,151,7,3,cream)
+        back+=box(x-54,108,24,27,'#a53530',3)+box(x-52,114,20,3,ink)+box(x-48,123,12,7,cream)
+      }else{
+        back+=box(x+29,125,22,11,'#396175',2)+oval(x+40,125,11,3,ink)
+        front+=box(x-45,145,90,9,'#955031')+box(x-10,146,20,2,gold)
+      }
+    }
     if(shop||seated){
       if(!b.bazaar&&!b.orchard)back=equipment(kitchen,cast.some(p=>p.state.task==='cook'))
       if(shop&&!b.bazaar&&!b.orchard)back+=shelf(stock||0)

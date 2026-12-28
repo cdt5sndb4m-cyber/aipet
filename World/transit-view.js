@@ -14,7 +14,7 @@
       rect(-65,-66,130,6,gold)+rect(53,-55,6,55,ink)+rect(44,-63,26,25,ink,9)+text(57,-45,'站',gold,16)
   }
   function face(w,x,y,size){
-    const player=w.ix===undefined?w:C.appearance(w.ix)
+    const player=w.ix===undefined?w:{id:'city'+w.ix,...C.appearance(w.ix)}
     return BayFaces.draw(player,true).replace('<svg ',`<svg x="${x}" y="${y}" width="${size}" height="${size}" `)
   }
   function coach(b,aboard){

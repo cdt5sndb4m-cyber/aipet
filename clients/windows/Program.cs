@@ -157,12 +157,12 @@ internal sealed class TownWindow : Form
                           $('#fullName').value='小禾'
                           $('#homeKey').value='boli88_2105'
                           click('#settle .primary')
-                          if(read().ids.length!==13||!read().actors.guest1||read().player.contacts.guest1)throw Error('resident')
+                          if(read().ids.length!==15||!read().actors.guest1||read().player.contacts.guest1)throw Error('resident')
                           click('#dialog [data-action="close"]')
                           const save=localStorage.getItem('aipet.bay.v1')
                           window.bayImport(save)
                           click('#accept')
-                          if(read().player.look.extra!==1||read().ids.length!==13)throw Error('migration')
+                          if(read().player.look.extra!==1||read().ids.length!==15)throw Error('migration')
                           return 'ok'
                         }catch(e){return e.stack || String(e)}
                       })()
@@ -210,8 +210,8 @@ internal sealed class TownWindow : Form
                           walker.className='pin resident'
                           walker.innerHTML=BayView.sprite({id:'gpt'},'walk')
                           document.querySelector('#pins').append(walker)
-                          const frame=getComputedStyle(walker.querySelector('.walking'))
-                          const fits=frame.backgroundSize==='600% 100%' && frame.width==='43px'
+                          const feet=walker.querySelector('[data-face=gpt] [data-motion=walk] .bay-leg-a')
+                          const fits=!!feet&&!!walker.querySelector('image[href="folk-stars.png"]')
                           walker.remove()
                           if(!fits)return false
                           document.querySelector('#fold').click()

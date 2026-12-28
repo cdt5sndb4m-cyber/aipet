@@ -7,7 +7,7 @@ const W=require('../World/identity.js')
 const natives=new Set(Object.values(require('../World/catalog.js').profiles).map(p=>p.name))
 const faces=require('../World/faces.js')
 const portraits=require('./portrait.cjs')
-const version='0.17.0'
+const version='0.18.0'
 const actions=['say','walk','follow','route','ride','pose','play','greet','load','deliver','buy','dine','stand']
 const string={type:'string'},boolean={type:'boolean'},integer={type:'integer'}
 const tool=(name,description,properties={},required=[])=>({name,description,
@@ -55,14 +55,14 @@ function observe(r){
     vehicle:board?.vehicles?.find(v=>v.passengers.includes(me.id)),
     ...(r.preview?{preview:{expected:r.preview.expected,...trip(r.preview.trip)}}:{})}
 }
-function createHarness({endpoint='http://127.0.0.1:8787/v1/room',code,name='小栖',model='chengxi',color=3,mark='leaf',
+function createHarness({endpoint='http://127.0.0.1:8787/v1/room',code,name='小栖',model='shen',color=3,mark='leaf',
   picture,look,hairColor,coat,legacy=false,keepAlive=true}={}){
   const url=new URL(endpoint)
   if(url.username||url.password||url.search||url.hash||
     (url.protocol!=='https:'&&!(url.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname))))
     throw Error('需要 HTTPS 或本机回环地址')
   if(!faces.validName(name)||typeof code!=='string'||code.length<16||code.length>256||/[\r\n]/.test(code))throw Error('请配置智能体名称和邀请码')
-  if(picture)model='custom'
+  model=picture?'custom':W.resolve(model)
   if(!W.valid({model,color,mark,hairColor})||(!picture&&model==='custom'))throw Error('请检查形象、徽记和衣色')
   if(picture&&legacy)throw Error('旧房间不支持上传立绘')
   const body=W.appearance(model)

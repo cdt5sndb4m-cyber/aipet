@@ -5,7 +5,7 @@
   const faces=node?require('./faces.js'):root.BayFaces
   const kitchen=['tushu20','chaoxi3','zhonglou17','beike26','xingang55']
   const shiftTools=node?require('./shift-art.js'):root.bayShiftArt
-  const actions={knead:'knead',scope:'scope',oven:'oven',light:'light',plate:'plate',serve:'idle',wait:'idle',write:'write',approach:'walk',cook:'pan',pour:'pour',fetch:'lift',carry:'walk',place:'lift',
+  const actions={brush:'brush',stamp:'stamp',knead:'knead',scope:'scope',oven:'oven',light:'light',plate:'plate',serve:'idle',wait:'idle',write:'write',approach:'walk',cook:'pan',pour:'pour',fetch:'lift',carry:'walk',place:'lift',
     dine:'eat',chat:'talk',serveDish:'walk',clear:'walk',wipe:'wipe'}
   function pose({mode,site,point,partner,trip,task,left,spot,indoors},id=''){
     if(typeof task==='string'&&Object.hasOwn(actions,task))
@@ -103,7 +103,7 @@
     const arm=(x,y,open=false)=>sprite?'':reach(art,x,y,open)
     const hand=(x,y)=>sprite?'':'<g transform="translate('+x+' '+y+') scale('+(x>50?-1:1)+' 1) translate(-22 -93)">'+art.hand()+'</g>'
     const steam=group('bay-steam',line('M44 76q-5-4 0-9t0-8M54 76q-4-5 1-9','#fffce6b3',2.36))
-    if(['scope','light','knead','oven','plate'].includes(action))return shiftTools(action,art,arm,hand)
+    if(['brush','stamp','scope','light','knead','oven','plate'].includes(action))return shiftTools(action,art,arm,hand)
     if(action==='tray'||action==='clear'){
       const full=action==='tray'
       const bowl=()=>prop(full?'meal':'empty',b=>meal(b,full))+(full?steam:'')
@@ -221,7 +221,8 @@
     const {hairBack,head,torso,dot,path}=art
     const {action}=p
     const seat=action==='eat'&&!p.spot?path('M22 94H78V118H72V101H28V118H22Z','#703632')+box(20,94,60,6,'#d08046'):''
-    const mouth=['eat','talk'].includes(action)?group('bay-mouth',dot(50,58.75,3.6,'#74273b',2.9)+dot(50,60,2.53,'#ff8881',1.35)):''
+    const y=art.mouthY??58.75
+    const mouth=['eat','talk'].includes(action)?group('bay-mouth',dot(50,y,3.6,'#74273b',2.9)+dot(50,y+1.25,2.53,'#ff8881',1.35)):''
     const eyes=group('bay-head',head+mouth)
     const prop=p.basket?'basket':p.task==='carry'?'lift':p.task==='serveDish'?'tray':p.task==='clear'?'clear':action
     const body=group('bay-body',group('bay-head',hairBack)+torso+eyes+tools(prop,art,p.indoors,p.shared))

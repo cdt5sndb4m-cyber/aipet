@@ -47,17 +47,26 @@
     return ''
   }
   function context(s,id) {
-    const a=s.actors[id]
+    const a=s.actors[id],hero=base.star(s.roster[id])
     return {speaker:s.roster[id].name, player:s.player.name, acquaintance:s.player.contacts[id]?.since??null, time:stamp(s.now), weather:weather(s), where:location(s,id),
+      ...(hero?{character:hero.label+' · '+hero.motif,occupation:s.roster[id].job}:{}),
+      ...(a.postcard?{postcard:postStatus(s,a)}:{}),
       personalGoal:s.roster[id].goal, practice:a.skill, kept:a.kept,
       week:api.week.summary(s,a),
-      ...(s.arrivals&&!s.roster[id].custom&&s.roster[id].intro?{onShift:api.daily.shifts.activity(s,a)?.label||null,
+      ...(s.arrivals&&!s.roster[id].custom?{onShift:api.daily.shifts.activity(s,a)?.label||null,
         fieldNote:api.daily.shifts.note(s,a)}:{}),
       address:a.travel?C.position(s,a).street:C.address(C.roomFor(s,id,a.place)),
       lesson:a.guided?{method:s.roster[id].lesson,usedAlone:a.learned}:null,
       date:a.date ? {when:stamp(a.date.at),where:places[a.date.place].name,confirm:a.date.needsConfirmation}:null,
       note:a.note, experiences:a.memory.slice(-7).map(e=>stamp(e.time)+' '+e.text),
       recent:a.messages.slice(-10).map(({role,text})=>({role,text}))}
+  }
+  function postStatus(s,a){
+    const c=a.postcard
+    if(!c)return '我想在下次练习后给你写一张。'
+    if(c.claimed!=null)return '你在'+stamp(c.claimed)+'从钟楼取走了那张卡片。'
+    if(c.posted!=null)return '已经盖好邮戳了，去老城钟楼的取信格看看吧。'
+    return c.illustrated!=null?'画已经配好了，等钟楼的邮差盖戳。':'写好了，等图书馆那边配画。'
   }
   function reply(s,a,text) {
     const f=context(s,a.id)
@@ -75,7 +84,14 @@
     }
     if (s.now>=s.cityAt && /住哪|你家|门牌|几楼/.test(text)) return '我家在'+C.address(C.roomFor(s,a.id,'home'))+'。'
     if (s.now>=s.cityAt && /哪条街|地址|哪一栋/.test(text)) return '我现在在'+f.address+'。'
-    const profile=s.roster[a.id]
+    const profile=s.roster[a.id],hero=base.star(profile)
+    if(hero){
+      if(/自我介绍|你是谁|怎么称呼|叫什么/.test(text)||/你是/.test(text)&&[hero.label,hero.tag,...(hero.aliases||[])].some(k=>text.toLowerCase().includes(k.toLowerCase())))
+        return base.introduction(profile)
+      if(/明信片|取信|寄给我/.test(text)&&s.actors.yuanbao&&s.actors.wenxin)return postStatus(s,a)
+      if(/在忙|工作|值班|干嘛|做什么|在干什么/.test(text)&&f.onShift)return '我在'+f.onShift+'。'
+      if(/值班记录|刚才|刚刚/.test(text)&&f.fieldNote)return f.fieldNote.when+'，'+f.fieldNote.text
+    }
     if(!profile.custom&&profile.intro){
       if(/自我介绍|你是谁|怎么称呼|你好|初次见面/.test(text))return profile.intro
       if(/刚才|现在|水位|几级|出炉|什么时候烤|闪了几下|灯亮|值班记录/.test(text)){
@@ -107,7 +123,7 @@
     if (/练习|陪练|学会/.test(text)) return a.learned?'上次一起练的，我自己也能做了。现在一次 40 分钟。':
       a.guided?'我们一起练过了。还没自己试过呢。':a.mode==='coach'?'正和你一起练呢。':'我在练「'+f.personalGoal+'」，有空陪我一起吗？'
     if (/记得|记住|上次我说|备忘/.test(text)) return a.note===redacted?redacted:a.note?'你让我记住的是「'+a.note+'」。':'我这里还没记下这件事。'
-    if (/在哪|哪里|干嘛|在忙|做什么/.test(text)) return '我在'+f.where+'。'
+    if (/在哪|哪里|干嘛|在忙|做什么|在干什么|现在在/.test(text)) return '我在'+f.where+'。'
     if (/约|见面|几点/.test(text)) return f.date?'说好了，'+f.date.when+'，'+f.date.where+'。':'还没定呢。你挑个时间和地方？'
     if (/昨天|今天|最近|刚才|后来/.test(text)) {
       const event=a.memory.slice().reverse().find(e=>day(e.time)===day(s.now)-Number(text.includes('昨天')))
@@ -115,6 +131,13 @@
     }
     if (/饿|吃饭|吃了/.test(text)) return needs(s,a).hunger>=55?'嗯，有点饿了。':'吃过了，还不饿。'
     if (/睡|累/.test(text)) return needs(s,a).energy<30?'是有点累了。待会儿就去歇着。':'还好，不太困。'
+    if(hero?.topic.test(text))return hero.answer
+    if(hero&&/你好|在吗|嗨|早安|晚上好/.test(text)){
+      if(a.id==='shen')return '我在呀。'+s.player.name+'，你慢慢讲。'
+      if(a.id==='gpt')return '收到，'+s.player.name+'。要聊多久？我先把翅膀收好。'
+      if(a.id==='yuanbao')return '叮铃！我在，你说。'
+      if(a.id==='wenxin')return '嗯，听着呢。笔放下了。'
+    }
     if (/谢谢|辛苦/.test(text)) return a.id==='glm'?'小事。':'嗯，听到了。你也歇一会儿。'
     if (/你好|在吗|嗨/.test(text)) return a.id==='glm'?'在。说吧。':a.id==='kimi'?'嗯。我在。':'在呢，刚才在'+a.reason+'。'
     return '这句我没太听懂。'
@@ -152,7 +175,8 @@
     set(a,!legacy||kind==='shared'?'together':'empty',place,s.now+15,'和你一起坐一会儿')
   }
   function newcomer(s,c) {
-    const validId=k=>typeof k==='string'&&Object.hasOwn(base.profiles,k)&&(base.ids.includes(k)||!!s.arrivals)
+    const validId=k=>typeof k==='string'&&Object.hasOwn(base.profiles,k)&&(base.ids.includes(k)||
+      !!s.arrivals&&base.arrivals.some(p=>p.id===k)||!!s.correspondents)
     if(typeof c.name!=='string'||!/^[\p{L}\p{N}·]{1,10}$/u.test(c.name))throw Error('名字请用 1 到 10 个汉字、字母或数字')
     if(s.player.name===c.name||s.ids.some(k=>s.roster[k].name===c.name)||C.staff.some(n=>n.name===c.name)||s.floor?.supply&&X.roles.some(([name])=>name===c.name))throw Error('镇上已经有人用这个名字了')
     if(!validId(c.model)||!validId(c.job)||!validId(c.template)||![0,45,105,180,250,310].includes(c.tint)) throw Error('请选择外观、工作和爱好')
@@ -205,6 +229,13 @@
       return '时蔬下锅了，'+clock(s.now+10)+' 开饭'
     }
     if(p.site!==c.site||p.room!==site.rooms[0].key)throw Error('请先走到这家店')
+    if(c.type==='collectMail'){
+      if(!s.correspondents||c.site!==C.venues.plaza)throw Error('请到老城钟楼取信')
+      const mail=api.daily.shifts.mail(s).filter(c=>c.posted!=null&&c.claimed==null)
+      if(!mail.length)throw Error('取信格里还没有新的明信片')
+      for(const {id} of mail)s.actors[id].postcard.claimed=s.now
+      return '取出了 '+mail.length+' 张明信片'
+    }
     if(c.type==='greens'){
       if(!s.groceries||!G.market(c.site))throw Error('请到便民集市')
       if(p.greens>=3)throw Error('最多携带三篮菜')
@@ -375,7 +406,7 @@
       if(['name','go','clock'].includes(input.type))throw Error('实时小镇不支持这项操作')
       if(!s.player.look&&input.type!=='avatar')throw Error('请先创建你的角色')
     }else if(input.type==='avatar')throw Error('此存档尚未切换到实时模式')
-    const town=['ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
+    const town=['collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
     if(!town && !s.ids.includes(input.id)) throw Error('角色或操作无效')
     const c={time:s.now,id:town?'player':input.id,type:input.type}
     if(c.type==='moveIn'){

@@ -124,18 +124,23 @@
       for(const id of live){
         const known=P.known(s,id),a=s.actors[id],st={...BayMotion.local(s,a),...E.daily.actor(s,a)}
         const link=known?'data-person="'+id+'"':there?'data-meet="'+id+'"':'disabled'
-        cast.push({state:st,link,name:known?s.roster[id].name:there?'打招呼':'路人',
+        cast.push({state:st,link,name:known?s.roster[id].name:B.star(s.roster[id])?.tag||(there?'打招呼':'路人'),
           art:p=>V.sprite(s.roster[id],p.mode,p.left??(st.partner?id>st.partner:!!s.player.busy),b.id,p)})
       }
       const stock=b.bazaar?s.groceries?.rows[b.zone].stock||0:b.kind==='shop'?E.counter(s,b.id).stock:null
       const scene=BayVenue.render(b,s.now%1440,rain(),stock,cast,s.timeline?E.real.wall(s)+Date.now()%60000:Date.now(),true,BayFixtures.dirty(s.floor?.orders||[],b.id,s.now))
-      const desc=live.map(id=>P.known(s,id)?s.roster[id].name+' · '+(E.daily.actor(s,s.actors[id]).label||s.actors[id].reason):'一位还没认识的居民').concat(crew.map(n=>n.name+' · '+E.daily.status(s,n).label))
+      const desc=live.map(id=>{
+        const p=s.roster[id],hero=B.star(p),known=P.known(s,id)
+        const who=known?p.name:hero?.motif
+        if(!who)return '一位还没认识的居民'
+        return (hero?hero.label+' · ':'')+who+' · '+(E.daily.actor(s,s.actors[id]).label||s.actors[id].reason)
+      }).concat(crew.map(n=>n.name+' · '+E.daily.status(s,n).label))
       for(const p of freight){
         if(p.partner&&p.id>p.partner&&freight.some(q=>q.id===p.partner&&q.partner===p.id))continue
         desc.push(p.name+' · '+p.label)
       }
       if(s.player.room===room.key)desc.unshift('你在这里')
-      const greet=!there?'':live.filter(id=>!P.known(s,id)).map(id=>`<button data-meet="${id}" class="primary">向${s.actors[id].mode==='work'?'值班的':'身旁的'}居民打招呼</button>`).join('')
+      const greet=!there?'':live.filter(id=>!P.known(s,id)).map(id=>`<button data-meet="${id}" class="primary">向${B.star(s.roster[id])?.motif||(s.actors[id].mode==='work'?'值班的居民':'身旁的居民')}打招呼</button>`).join('')
       return `<div class="room ${b.kind}">${scene}</div>
         <small>${desc.join('　')||'这里看起来很安静。'}</small>${greet}`
     }
@@ -214,7 +219,7 @@
       const h=i>=0&&s.groceries?.rows[b.zone].homes[i]
       const today=h&&S.details(s.groceries.rows[z.n],z,s.now,i)[0]
       const link=h&&BayTransit.links.find(l=>l.worker.room===room.key)
-      const family=h?`${today?BayMarket.card(z,today,s.now):''}<section class="bayRecipe"><button type="button" class="hostArt" aria-label="查看住户全身立绘" data-zoom-art>${BayFaces.draw(C.appearance(z.locals[i].ix))}</button>
+      const family=h?`${today?BayMarket.card(z,today,s.now):''}<section class="bayRecipe"><button type="button" class="hostArt" aria-label="查看住户全身立绘" data-zoom-art>${BayFaces.draw({id:z.locals[i].id,...C.appearance(z.locals[i].ix)})}</button>
         <b>${z.locals[i].name}家的厨房 · 余 ${h.pantry} 篮${h.carry?' · 在途 '+h.carry+' 篮':''}</b>
         <small>下班 ${E.clock(z.locals[i].end)} · 已买 ${h.bought} 篮 · 已吃 ${h.meals} 餐</small>
         <small>现金 ${h.cash} 枚 · 工资 ${h.wages} 枚 · 菜钱 ${h.spent} 枚 · 房租 ${h.rent} 枚</small>
@@ -231,42 +236,72 @@
       const draw=!minutes&&page&&!s.player.pages.some(x=>x.site===ref)?
         `<button data-sketch="${ref}">街边速写 · 《${page[0]}》 · ${E.sketches.minutes(s)} 分钟</button>`:''
       const submit=!minutes&&ref===E.sketches.shop&&offer.staff?'<button data-action="publish">交三幅街景 · 8 金币</button>':''
+      const mail=ref===C.venues.plaza?E.daily.shifts.mail(s).filter(c=>c.posted!=null&&c.claimed==null):[]
+      const mailbox=mail.length&&!minutes?`<button class="primary" data-collect-mail>从钟楼取信格取出 ${mail.length} 张明信片</button>`:''
       modal(b.title,`<small>${C.roads[b.road].block} · ${b.address}</small>
-        <select id="door" ${fair?'hidden':''} aria-label="楼层和房号">${list}</select>${inside(b,room.key)}
+        <select id="door" ${fair?'hidden':''} aria-label="楼层和房号">${list}</select>${mailbox}${inside(b,room.key)}
         <p ${fair||h?'hidden':''}>${person&&!P.known(s,person)?'这里住着一位邻居。08:00 到 22:00 可以来敲门。':person && room.kind==='vacant'?esc(s.roster[person].bio)||'新搬来的邻居。':ref==='boli66'?'全天营业，三班店员轮流照看货架。':room.detail}</p>
         ${receipt?'<strong>'+receipt+'</strong>':''}${family}${BayBusView.option(s,ref)}${fair}${fair&&b.bazaar&&!busy?nextDoor(s,z):''}${fair&&b.bazaar&&!busy&&minutes?'<small>'+route+' · 约 '+path.meters+' 米</small>':travel}${kitchen}${draw}${submit}${request}${depot}${checkout}${personInfo}${!request?task(s.player):""}
         <div class="actions"><button data-action="directory">其他街道</button><button data-action="bag">我的口袋</button></div>`)
       $('door').onchange=e=>visit(ref,e.target.value)
     }
-    function letters(){
-      const s=state()
+    function letters(page='stars',top=0){
+      const s=state(),stars=Object.keys(B.stars).filter(id=>s.actors[id])
+      const folk=B.arrivals.map(p=>p.id).filter(id=>s.actors[id])
+      const mail=E.daily.shifts.mail(s),ready=mail.filter(c=>c.posted!=null&&c.claimed==null)
+      const tabs=[['stars','AI 娘',stars.length],['locals','街坊',folk.length],['mail','钟楼信箱',ready.length||'']]
+      if(!tabs.some(([k])=>k===page))page='stars'
+      const nav=tabs.map(([k,title,count])=>`<button data-letters="${k}" aria-pressed="${k===page}">${title} <b>${count}</b></button>`).join('')
       const copy={
         chengxi:['码头观测员','今早的潮水退到第几级台阶了？我留了半页纸，等你来画。'],
         tangli:['面包试烤师','我在试做辫子面包。先吃脆边，还是先揪软心？'],
         wandeng:['夜航灯巡检员','黄围巾，圆眼镜。看见星灯晃两下，就是我在打招呼。']
       }
-      const rows=B.arrivals.filter(p=>s.actors[p.id]).map(({id})=>{
-        const p=s.roster[id],a=s.actors[id],here=P.locate(s,id)
-        const [title,note]=copy[id]
-        const onSite=here.site&&a.place!=='home'&&['rest','practice','work','eat'].includes(a.mode)&&E.open(a.place,s.now)
-        const ref=onSite?here.site:C.venues[p.work]
-        const known=P.known(s,id)
-        const status=onSite?'现在在这里':E.week.isOff(s,id,E.day(s.now))?'今日轮休':'平日'
-        return `<button class="letterCard" data-letter="${id}" data-site="${ref}">
+      function card(id){
+        const p=s.roster[id],a=s.actors[id],hero=B.star(p),hint=P.hint(s,id)
+        const {site,publicNow,usual}=hint,b=C.sites[site]
+        const known=P.known(s,id),off=E.week.isOff(s,id,E.day(s.now))
+        const title=hero?.label||copy[id][0],note=hero?.note||copy[id][1]
+        const status=publicNow?'此刻在场':!usual?'常去':off?'今日轮休':'通常值班'
+        const schedule=usual?E.clock(p.start)+' – '+E.clock(p.end):'在家办公'
+        const caption=known?p.name+' · '+(hero?.motif||'已相识'):hero?.motif||'尚未认识'
+        return `<button class="letterCard" data-letter="${id}" data-site="${site}">
           <span class="letterArt"><img src="${id}_idle.png" alt="${title}"></span>
-          <span class="letterCopy"><small>${E.clock(p.start)} – ${E.clock(p.end)}　${known?'已认识':'值班时段'}</small>
-          <b>${known?p.name+' · ':''}${title}</b><span>${note}</span>
-          <strong>${C.sites[ref].title}　›</strong><small>${status} · ${C.sites[ref].address}</small></span></button>`
-      })
-      modal('街角留言板',`<section class="letterBoard"><small>点纸条看路线，见面后再打招呼。</small>${rows.join('')}</section>`)
+          <span class="letterCopy"><b>${title}</b><em>${caption}</em><span>${note}</span>
+          <strong>${b.title}　›</strong><small>${status} · ${b.address}</small>
+          <small>${schedule}${publicNow&&a.mode==='work'?'　当班中':''}</small></span></button>`
+      }
+      function inbox(){
+        const counter=ready.length?`<button class="mailPickup" data-site="${C.venues.plaza}">去老城钟楼取信 · ${ready.length} 张　›</button>`:''
+        const stack=mail.map(c=>{
+          const p=s.roster[c.id],hero=B.star(p),claimed=c.claimed!=null
+          const stage=claimed?'已签收':c.posted!=null?'等你来取':c.illustrated!=null?'等邮差盖戳':'等图书馆配画'
+          const place=B.places[c.place].name
+          return `<article class="letterCard post" data-letter="${p.id}"><span class="letterArt"><img src="${p.id}_idle.png" alt=""></span>
+            <span class="letterCopy"><b>${p.name}</b><em>${hero.label} · ${stage}</em>
+            <span>${claimed?hero.card:'完成「'+p.goal+'」的第 '+c.practice+' 次练习后写下。'}</span>
+            <strong>${place} · ${E.stamp(c.written)}</strong>
+            <small>${c.posted!=null?'钟楼邮戳 · '+E.stamp(c.posted):'还在制作中'}</small></span></article>`
+        }).join('')
+        return counter+(stack||'<p class="emptyMail">信箱还是空的。和 AI 娘打过招呼后，等她下一次完成自己的练习。</p>')
+      }
+      const box=page==='mail'
+      const instruction=box?'每人一张。图书馆配画，钟楼盖戳，轮休就顺延。取回后可在这里重读。':
+        '点纸条看公共门牌，走到她身边打招呼。'+(page==='stars'?'这里是非官方拟人角色，聊天默认在本地运行。':'')
+      const rows=box?inbox():(page==='stars'?stars:folk).map(card).join('')
+      modal('街角留言板',`<nav class="letterTabs">${nav}</nav><small>${instruction}</small>
+        <section class="letterBoard" data-page="${page}">${rows}</section>`)
+      $('dialog').querySelector('.letterBoard').scrollTop=top
     }
     function neighbors(){
       const s=state()
       const list=C.staff.map(n=>{
         const st=E.daily.status(s,n)
-        return `<button data-npc="${n.id}" class="entry-row">${V.citizen(n,st)}<span>${n.name} · ${C.sites[n.site].title}<small>${st.label}　${E.clock(n.start)}–${E.clock(n.end)}</small></span></button>`
+        return `<button data-npc="${n.id}" class="folkCard">${V.citizen(n,st)}<span><b>${n.name}</b><small>${C.sites[n.site].title}</small>
+          <small>${E.clock(n.start)}–${E.clock(n.end)}</small></span><em>${st.label}</em></button>`
       })
-      modal('街坊与店员',(s.arrivals?'<button data-letters>街角留言板 · 新邻居的纸条　›</button>':'')+'<small>选一位街坊，看看当班、回家和约饭时都在做什么。</small><div id="crewList" class="street-index">'+list.join('')+'</div>')
+      modal('街坊与店员','<small>老城 · '+E.clock(s.now)+'　点开查看班次、约饭和最近的经历。</small><div id="crewList">'+list.join('')+'</div>'+
+        (s.arrivals?'<button data-letters>街角留言板 · AI 娘和街坊　›</button>':''))
     }
     function npc(id){
       const s=state(),n=C.staff.find(n=>n.id===id),st=E.daily.status(s,n),ref=n.site
@@ -283,7 +318,7 @@
         st.mode==='home'&&st.spot?'没等到位子，我回来自己做点吃的。':
         st.mode==='home'?'我下班了。想找我可以等到 '+E.clock(n.start)+' 再来店里。':'我在'+st.point.street+'，还在路上。'
       V.focus(st.point||C.sites[st.site],true)
-      const figure=BayFaces.draw(BayFaces.staffLook(C.staff.indexOf(n)))
+      const figure=BayFaces.draw({id:n.id,...BayFaces.staffLook(C.staff.indexOf(n))})
       modal(n.name,`<section class="clerkPortrait">
         <button type="button" data-zoom-art aria-label="查看店员全身立绘">${figure}</button>
         <div><strong>${st.site?C.sites[st.site].title:st.point.street} · ${st.label}</strong>
@@ -310,7 +345,7 @@
       if(!free.length)return modal('新居民','<p>现有公寓都住满了。</p>')
       modal('新居民入住',`<form id="settle" class="guest">
         <div class="guest-preview"><img alt="形象预览" id="preview"><label>名字<input id="fullName" required maxlength="10" placeholder="例如 小禾"></label></div>
-        <div class="address-grid"><label>形象<select id="modelId">${options(p=>p.name+'款')}</select></label>
+        <div class="address-grid"><label>形象<select id="modelId">${options(p=>(B.star(p)?.label||p.name)+'款')}</select></label>
         <label>配色<select id="tint">${[0,45,105,180,250,310].map((n,i)=>`<option value="${n}">${['原色','杏黄','青柠','海蓝','紫藤','蔷薇'][i]}</option>`).join('')}</select></label></div>
         <label>自带立绘（可选，优先使用透明全身图）<input id="portrait" type="file" accept="image/png,image/jpeg,image/webp"></label>
         <label>住址<select id="homeKey">${free.map(k=>`<option value="${k}" ${k===key?'selected':''}>${C.address(C.doors[k])}</option>`).join('')}</select></label>
@@ -394,7 +429,11 @@
       else if(d.watch){$('dialog').close();V.watchBus(d.watch)}
       else if(d.unfollow!==undefined)V.unwatch()
       else if(d.dinners!==undefined)dinners()
-      else if(d.letters!==undefined)letters()
+      else if(d.letters!==undefined)letters(d.letters)
+      else if(d.collectMail!==undefined){
+        const line=act('collectMail',{site:C.venues.plaza})
+        afterTravel();letters('mail');notice(line)
+      }
       else if(d.give){
         const site=C.doors[d.give].site
         const line=act('leaveGreens',{site,room:d.give})
@@ -429,7 +468,8 @@
       const r=C.doors[$('door')?.value]
       if(!$('dialog').open)return
       const stationPage=$('dialog').querySelector('[data-station]'),roster=$('dialog').querySelector('[data-roster]')
-      if($('dialog').querySelector('.letterBoard'))letters()
+      const board=$('dialog').querySelector('.letterBoard')
+      if(board)letters(board.dataset.page,board.scrollTop)
       else if(stationPage)station(Number(stationPage.dataset.station))
       else if(roster)modal('通勤与串门',BayBusView.detail(state(),BayTransit.riders[Number(roster.dataset.roster)]))
       else if(r)visit(r.site,r.key)

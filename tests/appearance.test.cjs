@@ -56,6 +56,53 @@ test('同一位居民每次配装相同，店员和街坊在各自名册内不�
 const fs=require('node:fs')
 const path=require('node:path')
 const vm=require('node:vm')
+test('店员、供货员和通勤者在名册、街头、用餐和聊天时都能凭面貌与衣色认出来',()=>{
+  const folk=require('../World/folk'),sheets=new Set(),seen=new Set()
+  const staff=C.staff.map((n,i)=>({id:n.id,...F.staffLook(i)}))
+  const carriers=Array.from({length:4},(_,i)=>({id:'supply'+i,...F.staffLook(i)}))
+  const residents=C.zones.slice(1).flatMap(z=>z.locals.map(p=>({id:p.id,...C.appearance(p.ix)})))
+  for(const p of residents){
+    const f=folk.design(p),key=[f.index,f.coat,f.color].join('/')
+    assert.ok(!seen.has(key),key)
+    seen.add(key)
+  }
+  assert.equal(seen.size,1701)
+  assert.equal(new Set([...staff,...carriers].map(p=>folk.design(p).index)).size,24)
+  for(const p of [...staff,...carriers,...residents.slice(0,32)]){
+    const f=folk.design(p)
+    const poses=[F.draw(p,true),F.draw(p),M.draw(p,{mode:'walk'}),M.draw(p,{task:'dine'}),M.draw(p,{task:'chat'})]
+    for(const html of poses){
+      assert.ok(html.includes('data-face="'+f.index+'"'))
+      assert.ok(html.includes('data-folk="'+p.id+'"'))
+      sheets.add(html.match(/href="(folk-\w+\.png)"/)[1])
+    }
+    checkPaint(poses.join(''))
+  }
+  assert.equal(sheets.size,2)
+  for(const file of [...sheets,'folk-stars.png','wenxin_idle.png','yuanbao_idle.png']){
+    const data=fs.readFileSync(path.join(__dirname,'../World/portraits',file))
+    assert.equal(data[25],6)
+    assert.ok(data.readUInt32BE(16)>=1200&&data.readUInt32BE(20)>=1200)
+  }
+  assert.ok(!folk.design({id:'player'}))
+  assert.ok(!folk.design({id:'npc0" onclick='}))
+})
+test('主角和街坊在地图上有自己的动作头像，自带立绘和捏脸不会被套用',()=>{
+  const W=require('../World/identity'),B=require('../World/catalog')
+  for(const p of Object.values(B.profiles)){
+    const html=M.draw(W.local(p),{mode:'walk'})
+    assert.ok(html.includes('data-face="'+p.id+'"')&&html.includes('folk-stars.png'))
+    assert.match(html,/bay-leg-a/)
+    checkPaint(html)
+  }
+  assert.equal(W.local({...B.roster.shen,picture:'image'}),null)
+  assert.doesNotMatch(M.draw({id:'player',look:F.defaults,coat:1},{mode:'walk'}),/folk-/)
+  for(const [id,task,prop] of [['wenxin','brush','bay-pencil'],['yuanbao','stamp','bay-postmark']]){
+    const html=M.draw(W.local(B.profiles[id]),{task})
+    assert.ok(html.includes(prop))
+    checkPaint(html)
+  }
+})
 function portraitRenderer(){
   const context={BayFaces:F,BayIdentity:require('../World/identity')}
   vm.runInNewContext(fs.readFileSync(require.resolve('../World/portrait'),'utf8'),context)

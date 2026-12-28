@@ -56,7 +56,7 @@ test('新建角色五官和外套跨端还原，拒绝未来档、非法形象�
     assert.throws(()=>F.validate({...character.look,[k]:'0'}))
   }
   const v=JSON.parse(E.save(s))
-  assert.equal(v.version,13)
+  assert.equal(v.version,14)
   for(const x of [{timeline:null},{wallTime:0},{timeline:{...v.timeline,count:2}},{timeline:{...v.timeline,epochDay:-1}}])
     assert.throws(()=>E.load(JSON.stringify({...v,...x})))
   const ahead=worldAt('2037-06-05T12:15:00Z').api
@@ -200,7 +200,7 @@ test('v7 结算过的购物和余额原样带入，v9 可在采购途中重放�
   wait(380);e.real.sync(copy)
   assert.ok(copy.floor.supply.truck)
   const raw=e.save(copy),data=JSON.parse(raw)
-  assert.equal(data.version,13)
+  assert.equal(data.version,14)
   assert.equal(e.save(e.load(raw).state),raw)
   for(const chain of [null,{count:4,start:550},{count:3,start:-1},{count:3,start:931}])
     assert.throws(()=>e.load(JSON.stringify({...data,chain})),/启用时间/)
@@ -220,7 +220,7 @@ test('乘车须赶上真实班次，途中站点、车内和下车后存档重�
   const clean=value=>JSON.parse(JSON.stringify(value))
   assert.deepEqual(clean(s.player.trip),clean({...trip,seat:1,missed:0,ranks:[0],legs:[{...trip.legs[0],seat:1,missed:0,ranks:[0]}]}))
   const raw=JSON.parse(e.save(s))
-  assert.equal(raw.version,13)
+  assert.equal(raw.version,14)
   assert.throws(()=>e.load(JSON.stringify({...raw,version:10})),/不符/)
   for(const moment of [trip.wait,trip.leave,trip.off,trip.off+1]){
     wait(moment-s.now);e.real.sync(s)
@@ -361,7 +361,7 @@ test('本地玩家走到集市共用库存，在家炒菜吃饭，旧版不能�
   assert.equal(copy.player.greens,0)
   assert.throws(()=>e.command(copy,dinner))
   const data=JSON.parse(e.save(copy))
-  assert.equal(data.version,13)
+  assert.equal(data.version,14)
   const other=e.load(JSON.stringify(data)).state
   data.version=8
   assert.throws(()=>e.load(JSON.stringify(data)),/不符/)
@@ -373,11 +373,11 @@ test('本地玩家走到集市共用库存，在家炒菜吃饭，旧版不能�
   assert.equal(e.load(e.save(other)).state.player.suppers,1)
 })
 
-test('十二位居民自然相识。早班观潮、咖啡店试烤、晚班巡灯都有作息、私聊和独立周作品',()=>{
+test('十四位居民自然相识。早班观潮、咖啡店试烤、晚班巡灯都有作息、私聊和独立周作品',()=>{
   const {api:e,wait}=worldAt('2026-12-27T00:00:00Z'),s=e.real.fresh(1)
   e.command(s,character)
-  assert.equal(s.ids.length,12)
-  assert.equal(new Set(s.ids.map(id=>s.roster[id].name)).size,12)
+  assert.equal(s.ids.length,14)
+  assert.equal(new Set(s.ids.map(id=>s.roster[id].name)).size,14)
   const shifts=[['chengxi','chaoxi21','水尺'],['tangli','boli92','面包'],['wandeng','dengshou2','夜航']]
   for(const [id,site,topic] of shifts){
     const p=s.roster[id],a=s.actors[id]
@@ -417,6 +417,7 @@ test('v12 进城时才安排新邻居，不覆写旧名、地址、联系人或�
   const {api:e,wait}=worldAt('2026-12-27T02:00:00Z')
   const old=JSON.parse(e.save(e.real.fresh(1),true))
   delete old.arrivals
+  delete old.correspondents
   old.version=12
   const resident={type:'moveIn',name:'澄汐',home:'chaoxi7_306',model:'kimi',tint:0,template:'doubao',job:'gpt',bio:'老邻居'}
   old.commands=[{...character,id:'player',time:0},{...resident,id:'guest1',time:1},
@@ -428,10 +429,10 @@ test('v12 进城时才安排新邻居，不覆写旧名、地址、联系人或�
   const before=JSON.stringify([s.actors.shen,s.player,s.stores,s.roster.guest1]),fund=s.floor.fund
   assert.equal(e.real.sync(s),true)
   assert.equal(e.real.sync(s),false)
-  assert.equal(s.ids.length,13)
+  assert.equal(s.ids.length,15)
   assert.equal(s.arrivals.start,600)
   assert.equal(s.arrivals.count,6)
-  assert.equal(s.floor.fund,fund-24)
+  assert.equal(s.floor.fund,fund-40)
   assert.equal(JSON.stringify([s.actors.shen,s.player,s.stores,s.roster.guest1]),before)
   assert.equal(s.roster.guest1.home,'chaoxi7_306')
   assert.equal(s.roster.chengxi.name,'澄汐·2')
@@ -442,17 +443,145 @@ test('v12 进城时才安排新邻居，不覆写旧名、地址、联系人或�
   wait(32);e.real.sync(s)
   for(const privateData of [true,false]){
     const save=e.save(s,privateData),data=JSON.parse(save)
-    assert.equal(data.version,13)
+    assert.equal(data.version,14)
     assert.equal(data.arrivals.count,privateData?6:4)
     assert.equal(save.includes('私密'),privateData)
     const copy=e.load(save).state
-    assert.equal(copy.ids.length,14)
+    assert.equal(copy.ids.length,16)
     assert.equal(copy.player.contacts.shen.since,550)
     assert.equal(copy.roster.guest2.model,'tangli')
     assert.equal(copy.floor.fund,s.floor.fund)
     assert.equal(e.save(copy,privateData),save)
     for(const x of [{start:0,count:2},{start:633,count:2},{start:600,count:91},{start:450,count:-1}])
       assert.throws(()=>e.load(JSON.stringify({...data,arrivals:x})))
+  }
+})
+
+test('模型拟人形象有独立介绍。公共线索不暴露住宅、路上位置或提前添加联系人',()=>{
+  const {api:e,wait}=worldAt('2026-12-26T16:00:00Z'),s=e.real.fresh(1),B=require('../World/catalog')
+  e.command(s,character)
+  assert.equal(Object.keys(B.stars).length,11)
+  assert.equal(new Set(Object.values(B.stars).map(p=>p.card)).size,11)
+  for(const id of Object.keys(B.stars)){
+    const p=s.roster[id],hint=e.presence.hint(s,id)
+    assert.equal(hint.publicNow,false)
+    assert.ok(Object.values(e.city.venues).includes(hint.site))
+    assert.notEqual(hint.site,e.city.roomFor(s,id,'home').site)
+    assert.ok(B.introduction(p).includes(p.name))
+    assert.throws(()=>e.command(s,{type:'chat',text:'你好',id}),/还不认识/)
+  }
+  assert.equal(e.presence.hint(s,'glm').site,e.city.venues.books)
+  assert.equal(Object.keys(s.player.contacts).length,0)
+  wait(550);e.real.sync(s)
+  assert.ok(e.presence.hint(s,'shen').publicNow)
+  e.command(s,{type:'depart',site:'chaoxi21'})
+  wait(s.player.trip.until-s.now);e.real.sync(s)
+  e.command(s,{type:'introduce',id:'shen'})
+  assert.match(s.actors.shen.messages.at(-1).text,/小鲸.*DeepSeek/)
+  assert.match(e.reply(s,s.actors.shen,'尾巴上是什么？'),/星座/)
+  assert.match(e.reply(s,s.actors.shen,'我们怎么认识的'),/渡轮码头/)
+  assert.match(e.reply(s,s.actors.shen,'你在忙什么'),/鱼箱/)
+  assert.match(e.reply(s,s.actors.shen,'现在在哪里'),/潮汐路/)
+  e.command(s,{type:'chat',id:'shen',text:'早',online:true})
+  const packet=e.agents.observe(s,'shen','喜欢看海')
+  assert.match(packet.persona,/小鲸.*DeepSeek.*喜欢看海/)
+  assert.match(packet.facts.occupation,/物资/)
+  assert.ok(!packet.facts.postcard)
+  assert.ok(!s.player.contacts.gpt)
+  assert.throws(()=>e.agents.observe(s,'gpt'))
+})
+
+test('跨天明信片由练习、实际到岗、配画和盖戳触发。可中途换设备，须到钟楼才能取一次',()=>{
+  const {api:e,wait}=worldAt('2026-12-26T16:00:00Z')
+  let s=e.real.fresh(1)
+  e.command(s,character)
+  const until=t=>{assert.ok(t>=s.now);wait(t-s.now);e.real.sync(s)}
+  const go=site=>{e.command(s,{type:'depart',site});until(s.player.trip.until)}
+  const meet=id=>e.command(s,{type:'introduce',id})
+  const collect=()=>e.command(s,{type:'collectMail',site:'zhonglou1'})
+  until(490);go('zhonglou1');meet('yuanbao');meet('gpt')
+  assert.match(s.actors.gpt.messages.at(-1).text,/小G.*ChatGPT/)
+  assert.match(e.reply(s,s.actors.gpt,'跑步的时候呢'),/龙翼/)
+  assert.match(e.reply(s,s.actors.gpt,'现在在忙吗'),/账本/)
+  assert.throws(collect,/取信格/)
+  until(550);go('chaoxi21');meet('shen')
+  until(895);go('tushu1');meet('wenxin')
+  assert.equal(e.presence.locate(s,'wenxin').task,'brush')
+  until(1200)
+  assert.ok(s.actors.yuanbao.postcard.illustrated)
+  assert.ok(!s.actors.gpt.postcard.illustrated,'到岗之后写的信等下一班')
+  const save=e.save(s,true)
+  until(2300)
+  assert.equal(s.actors.wenxin.batch.cards.length,3)
+  const intermediate=e.save(s)
+  s=e.load(intermediate).state
+  assert.equal(e.save(s),intermediate)
+  until(3370)
+  const cards=e.daily.shifts.mail(s)
+  assert.equal(cards.length,4)
+  for(const c of cards){
+    assert.ok(s.player.contacts[c.id].since<=c.written&&c.written<c.illustrated&&c.illustrated<c.posted)
+    assert.equal(e.week.isOff(s,'wenxin',e.day(c.illustrated)),false)
+    assert.equal(e.week.isOff(s,'yuanbao',e.day(c.posted)),false)
+    assert.equal(c.claimed,undefined)
+  }
+  const offline=e.load(save).state
+  e.real.sync(offline)
+  assert.deepEqual(e.daily.shifts.mail(offline),cards)
+  assert.throws(collect,/走到/)
+  assert.throws(()=>e.command(s,{type:'collectMail',site:'tushu1'}),/钟楼/)
+  go('zhonglou1')
+  assert.match(collect(),/4 张/)
+  assert.throws(collect,/取信格/)
+  assert.match(e.context(s,'shen').postcard,/取走/)
+  const claimed=s.now
+  until(9*1440)
+  for(const personal of [true,false]){
+    const v=e.save(s,personal),copy=e.load(v).state
+    assert.equal(e.save(copy,personal),v)
+    assert.equal(e.daily.shifts.mail(copy).length,4)
+    assert.ok(e.daily.shifts.mail(copy).every(c=>c.claimed===claimed))
+    assert.ok(copy.actors.yuanbao.earned>0&&copy.actors.wenxin.earned>0)
+    assert.ok(copy.actors.yuanbao.album.length&&copy.actors.wenxin.album.length)
+  }
+})
+
+test('v13 先回放原班表，v14 再入住。自建邻居借用形象和职业后仍保留自己的身份',()=>{
+  const {api:e}=worldAt('2026-12-27T02:00:00Z')
+  const old=JSON.parse(e.save(e.real.fresh(1),true))
+  old.version=13
+  delete old.correspondents
+  const guest={type:'moveIn',name:'金铃',home:'zhonglou5_506',model:'shen',tint:45,template:'gpt',job:'gpt',bio:'我叫金铃'}
+  old.commands=[{...character,id:'player',time:0},{...guest,id:'guest1',time:1},
+    {type:'depart',id:'player',site:'chaoxi21',time:500},{type:'introduce',id:'shen',time:550},
+    {type:'chat',id:'shen',time:551,text:'私人记录',online:false}]
+  const open=()=>e.load(JSON.stringify(old)).state
+  const s=open()
+  assert.equal(s.ids.length,13)
+  assert.equal(s.actors.wenxin,undefined)
+  assert.equal(JSON.parse(e.save(s)).version,13)
+  const tooEarly={...guest,id:'guest2',time:552,home:'boli88_2105',name:'旧班',model:'wenxin'}
+  assert.throws(()=>e.load(JSON.stringify({...old,commands:[...old.commands,tooEarly]})),/外观/)
+  const cash=s.floor.fund,store=JSON.stringify(s.stores)
+  assert.ok(e.real.sync(s))
+  assert.equal(s.floor.fund,cash-16)
+  assert.equal(JSON.stringify(s.stores),store)
+  assert.equal(s.roster.yuanbao.name,'金铃·2')
+  assert.notEqual(s.roster.yuanbao.home,guest.home)
+  assert.equal(s.roster.guest1.home,guest.home)
+  assert.equal(s.actors.shen.postcard,undefined)
+  assert.equal(e.real.sync(s),false)
+  assert.ok(!e.context(s,'guest1').character)
+  assert.doesNotMatch(e.reply(s,s.actors.guest1,'你是谁'),/白龙|鲸鲨/)
+  assert.equal(e.command(s,{...guest,name:'铃芽',model:'wenxin',job:'wenxin',template:'yuanbao',home:'boli88_2105'}),'guest2')
+  for(const personal of [true,false]){
+    const raw=e.save(s,personal),data=JSON.parse(raw)
+    assert.equal(data.correspondents.count,personal?5:4)
+    assert.equal(data.correspondents.start,600)
+    assert.equal(raw.includes('私人记录'),personal)
+    assert.equal(e.save(e.load(raw).state,personal),raw)
+    for(const marker of [null,{count:-1,start:600},{count:8,start:600},{count:2,start:602},{count:3,start:0}])
+      assert.throws(()=>e.load(JSON.stringify({...data,correspondents:marker})))
   }
 })
 

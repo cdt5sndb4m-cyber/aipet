@@ -63,8 +63,82 @@
       intro:'叫我晚灯就行。晚上在塔下看见提星灯的人，招一下手，我就知道是你。',
       topic:'巡灯|星灯|夜航|修灯|眼镜|手灯',answer:'从海上望过来，每盏灯都有自己的节奏。等我把间隔标完，你也能认出回家的方向。'}
   ]
-  const profiles={...roster,...Object.fromEntries(arrivals.map(p=>[p.id,p]))}
-  const catalog = { places, roster, ids, arrivals, profiles, shops: Object.keys(places).filter(k => places[k].item) }
+  // v14 的两位居民有独立的入住边界。不能插到旧档九人或十二人的班表里。
+  const correspondents=[
+    {id:'yuanbao',name:'金铃',home:'zhonglou5_506',wake:365,sleep:1330,work:'plaza',start:450,end:725,
+      job:'在钟楼分拣信件',hobby:'pier',goal:'收集码头寄来的异形邮戳',food:'canteen',yes:'好呀！听见铃声就招手！',
+      lesson:'按邮戳外圈给拓印排版',followup:'照你教的从外圈开始排，小船的桅杆一根也没被挡住！',
+      bio:'金发猫耳邮差。喜欢用拟声词，兴奋时铃铛会响。看重寄信人的心意，从不拆看别人的信。'},
+    {id:'wenxin',name:'墨羽',home:'tushu9_406',wake:540,sleep:1480,work:'books',start:850,end:1110,
+      job:'在图书馆绘制明信片',hobby:'plaza',goal:'用毛笔记下老城的街声',food:'cafe',yes:'好，我洗过笔就来。',
+      lesson:'给钟声的余韵留一块空白',followup:'试着在你说的地方停笔了。留白那一段，像是钟声还在水面上走。',
+      bio:'戴红梳和白鹤羽的写字人。偏爱水墨，话少，喜欢留意一条街上的声音，再把它画下来。'}
+  ]
+  // 公开的拟人形象与私下交换的昵称分开。顺序只影响留言板，不参与日程或随机数。
+  const stars={
+    shen:{label:'DeepSeek',tag:'DS',motif:'鲸鲨女仆',aliases:['深度求索'],
+      note:'尾巴尖上有一小片白斑。看见我数漏了哪一箱鱼，悄悄提醒我呀。',
+      intro:'我叫小鲸。大家也叫我 DS，DeepSeek 那只蓝尾巴的鲸鲨。别急，慢慢说，我在听。',
+      topic:/鱼鳍|尾巴|鲸鲨|鱼箱|菜谱|白斑/,answer:'尾巴上的白点？小时候我把它们连成星座。低头数着数着，就忘了自己还在数鱼箱……',
+      card:'要是把海浪也写进菜谱，一定是「小火，慢慢熬」。等汤暖了，分你一碗。'},
+    gpt:{label:'ChatGPT',tag:'GPT',motif:'银翼白龙',
+      note:'跑一圈只算两只脚落地的距离。翅膀？收起来了，欢迎监督。',
+      intro:'我是小G，ChatGPT 白龙。名字记下了。还有件事，跑步的时候不许替我数翅膀扇了几次。',
+      topic:/龙角|翅膀|白龙|跑步|步频|账本/,answer:'已确认，龙翼会替我省掉半圈力气。所以训练的时候我把它们收好。嗯，逆风也算。',
+      card:'训练表上多留了一栏，叫「边跑边说话还能笑出来」。这项得两个人才能测。'},
+    yuanbao:{label:'腾讯元宝',tag:'元宝',motif:'招财猫邮差',aliases:['Yuanbao'],
+      note:'铃一响，钟楼的信就分好啦。看见金色猫耳了吗？',
+      intro:'叮铃！我是金铃，元宝家的猫邮差。包里有很多故事，我只看信封哦。',
+      topic:/信包|猫耳|邮戳|铃铛|信封/,answer:'我最喜欢船形的邮戳。把两张信封并起来，就像两条小船挤在码头等风！',
+      card:'今天挑了一个小小的船锚戳。希望你在城里跑累的时候，也有个喜欢的地方停一停。'},
+    wenxin:{label:'文心一言',tag:'文心',motif:'衔墨白鹤',aliases:['ERNIE'],
+      note:'白鹤羽，朱漆梳。想听听你会用什么字写雨落在瓦上的声音。',
+      intro:'我是墨羽，文心一言的那只白鹤。你刚才叫我的声音，我想用一笔很长的横来写。',
+      topic:/毛笔|鹤羽|朱漆|水墨|落笔/,answer:'鹤羽只别在发间。画雨的时候，我把笔尖轻轻抖一抖，让墨自己落下来。',
+      card:'画钟楼时，我把最浓的墨留给了檐下。那里正好能站两个人，等一场雨停。'},
+    gemini:{label:'Gemini',tag:'双子',motif:'星瞳猫耳娘',
+      note:'一只眼睛看海，一只看天。快猜猜我的相机拍到哪边啦？',
+      intro:'诶，你在看我的眼睛吗？我是小双，Gemini 的双子猫！要看我拍的云吗～',
+      topic:/异色|猫耳|相机|云朵/,answer:'我想拍两朵一模一样的云。每次快对上，风就把它们吹成猫耳朵啦～',
+      card:'这朵云像猫，那朵也像猫！把卡片倒过来看看，它们在拿尾巴拉钩呢～'},
+    claude:{label:'Claude',tag:'Claude',motif:'向日葵藏书家',
+      note:'怀里那本旧书还差一片书签。你会选花瓣，还是一张旧车票？',
+      intro:'叫我小克就好。Claude，爱给旧书续上几页的那个。你读到哪儿会舍不得翻页？',
+      topic:/向日葵|旧书|书签|花瓣/,answer:'我会选旧车票。读到这里时在往哪儿去，过了许多年也能想起来。',
+      card:'一张纸有两面，一面留给故事，另一面留给读故事的人。背面就交给你了。'},
+    qwen:{label:'通义千问',tag:'千问',motif:'执扇大小姐',aliases:['Qwen','通义'],
+      note:'折扇背面画的是老港。哼，本小姐当然记得每一艘船的位置。',
+      intro:'我是小千，通义千问。扇子稍微借你挡挡太阳，别碰到背面的画哦。',
+      topic:/折扇|扇子|大小姐|扇面/,answer:'扇面得先画远处的山，再添船。要是先画了船，本小姐总舍不得把船画小。',
+      card:'这幅港景我只拓了一张。纸薄，拿稳些。才没有特意挑你会喜欢的颜色。'},
+    grok:{label:'Grok',tag:'Grok',motif:'红黑战斧少女',
+      note:'白金双马尾，黑红裙。借把螺丝刀，别问我为什么不用斧子。',
+      intro:'喂，我是小格，Grok。斧头我自己拿得动。倒是你，走夜路记得带灯。',
+      topic:/战斧|斧子|双马尾|螺丝刀/,answer:'用斧头拧螺丝？你想让整座塔的灯都歇一天啊。',
+      card:'上坡那段别跟我抢速度。路口我会等，别摔了。'},
+    kimi:{label:'Kimi',tag:'Kimi',motif:'月光女仆',
+      note:'星空披风上的小月亮，和天上的不总是一个形状。',
+      intro:'嗯，我叫小月。Kimi。看见月亮发夹，就知道是我了。',
+      topic:/月亮|月相|披风|发夹/,answer:'发夹是弯月。月圆的时候，我把它留给看不见月亮的人。',
+      card:'卡片上空了一小角。抬起来，对准今晚的月亮。'},
+    glm:{label:'智谱 GLM',tag:'GLM',motif:'飞檐白狐',aliases:['智谱'],
+      note:'黑帽檐，白尾巴。若在书架间捡到半张数独，请留最后一格。',
+      intro:'小谱。智谱 GLM，那只白狐。最后一格留给你。',
+      topic:/白狐|狐狸|数独|尾巴|帽檐/,answer:'尾巴挡住了答案？很好。再试一次。',
+      card:'最后一格，填你第一次遇到我的那天。这个题允许有很多解。'},
+    doubao:{label:'豆包',tag:'豆包',motif:'紫发放映员',aliases:['Doubao'],
+      note:'抱着小电视的是我！想录下全城开店时第一声「早」。',
+      intro:'我是小豆，豆包！我跟你讲，海风一吹，我的双马尾就会跑进镜头里！',
+      topic:/小电视|玩偶|镜头|短片|双马尾/,answer:'小电视是我的试映观众！我给它看第一遍，第二遍才敢拿给别人看。',
+      card:'这一格是片尾彩蛋！把卡片贴在耳边，海浪的声音就拜托你配啦！'}
+  }
+  const star=p=>p&&!p.custom&&Object.hasOwn(stars,p.id)?stars[p.id]:null
+  function introduction(p){
+    if(p.custom)return ''
+    return star(p)?.intro.replaceAll(profiles[p.id].name,p.name)||p.intro
+  }
+  const profiles={...roster,...Object.fromEntries([...arrivals,...correspondents].map(p=>[p.id,p]))}
+  const catalog = { places, roster, ids, arrivals, correspondents, profiles, stars, star, introduction, shops: Object.keys(places).filter(k => places[k].item) }
   if (typeof module === 'object') module.exports = catalog
   else root.BayCatalog = catalog
 })(globalThis)

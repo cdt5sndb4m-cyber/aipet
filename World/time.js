@@ -16,6 +16,7 @@
       s.timeline={epochDay:Math.floor(now/day),start:0,count:0,fresh:true}
       E.daily.setup(s)
       E.welcome(s)
+      E.welcome(s,'correspondents')
       advance(s,now%day)
       return s
     }
@@ -30,9 +31,10 @@
       }
       const until=now-s.timeline.epochDay*day
       if(until<s.now)throw Error('设备时间早于存档，请校准设备后再打开。')
-      const changed=until!==s.now||!s.arrivals
+      const changed=until!==s.now||!s.correspondents
       if(until!==s.now)advance(s,until)
       E.welcome(s)
+      E.welcome(s,'correspondents')
       return changed
     }
     function wall(s){return (s.timeline.epochDay*day+s.now-east)*minute}
