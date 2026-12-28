@@ -36,6 +36,7 @@ button:disabled{opacity:.5;cursor:default}
 #pose button{padding-inline:1px}
 #angles{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
 #angles button{padding:5px 0;font-size:18px}
+#angles .fine{grid-column:span 4;font-size:14px}
 .options select{font-size:15px}
 .options label{min-width:0}
 #caption{font-size:13px;letter-spacing:.16em;color:#ae5b32}
@@ -118,8 +119,9 @@ if(window.BayMotion&&window.BayCity){
     if(!sprite)return
     heading=n
     BayMotion.orient(sprite,n)
-    for(const el of by('angles').children)el.setAttribute('aria-pressed',el.value===String(n))
-    by('label').textContent=profiles.shen.name+'　·　走路　/　'+BayMotion.angles.find(([v])=>v===n)[2]
+    for(const el of by('angles').querySelectorAll('button[value]'))el.setAttribute('aria-pressed',el.value===String(n))
+    const label=BayMotion.angles.find(([v])=>v===n)?.[2]||((n>0?'右':'左')+Math.abs(n)*45+'°')
+    by('label').textContent=profiles.shen.name+'　·　走路　/　'+label
   }
   for(const [n,arrow,name] of BayMotion.angles){
     const b=document.createElement('button')
@@ -128,6 +130,16 @@ if(window.BayMotion&&window.BayCity){
     b.title=name
     b.setAttribute('aria-label',name)
     b.onclick=()=>point(n)
+    by('angles').append(b)
+  }
+  for(const step of [-.5,.5]){
+    const b=document.createElement('button')
+    b.className='fine'
+    b.textContent=step<0?'左转 22.5°':'右转 22.5°'
+    b.onclick=()=>{
+      const n=heading+step
+      point(n>4?n-8:n<=-4?n+8:n)
+    }
     by('angles').append(b)
   }
   const buttons=Object.entries(tasks).map(([key,title])=>{

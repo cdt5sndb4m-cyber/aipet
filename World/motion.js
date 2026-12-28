@@ -186,22 +186,58 @@
     })+hand(70,83))
     return ''
   }
-  // 以屏幕下方为正面，右转为正。每个视角占两行各 12 帧，左侧三个方向复用镜像。
+  // 以屏幕下方为正面。八个路向之间各有一幅转身姿势，每幅共用两行 24 帧。
   const angles=[[0,'↓','正面'],[1,'↘','右前'],[2,'→','右侧'],[3,'↗','右后'],[4,'↑','背面'],[-3,'↖','左后'],[-2,'←','左侧'],[-1,'↙','左前']]
   function heading(dx,dy){
     const sector=Math.round(Math.atan2(dx,dy)*4/Math.PI)
     return sector===-4?4:sector||0
   }
+  const rowFor=n=>Number.isInteger(n)?Math.abs(n):5+Math.floor(Math.abs(n))
+  const isFacing=n=>Number.isFinite(n)&&n> -4&&n<=4&&Number.isInteger(n*2)
   function turn(n){
-    return `translate(${n<0?100:0}px,${-Math.abs(n)*250}px) scaleX(${n<0?-1:1})`
+    return `translate(${n<0?100:0}px,${-rowFor(n)*250}px) scaleX(${n<0?-1:1})`
+  }
+  // 按最短方向走，每小步 22.5°。穿过背面时 4 的下一帧是 -3.5。
+  function turnPath(from,to){
+    if(!isFacing(from)||!isFacing(to))return []
+    let d=to-from
+    if(d>4)d-=8
+    if(d< -4)d+=8
+    const path=[]
+    for(let i=1;i<=Math.abs(d)*2;i++){
+      const n=from+Math.sign(d)*i/2
+      path.push(n>4?n-8:n<=-4?n+8:n)
+    }
+    return path
   }
   // 镜像会交换近侧腿与远侧腿。同时交换上下半周期，仍由原来的脚承重。
   const weight=n=>n<0?'-125px':'0px'
-  function orient(el,n){
-    if(!angles.some(([k])=>k===n))return
+  const turning=new WeakMap()
+  function showAngle(el,n){
+    el.dataset.facing=String(n)
     el.style.transform=turn(n)
-    el.style.setProperty('--shen-view',Math.abs(n))
+    el.style.setProperty('--shen-view',rowFor(n))
     el.style.setProperty('--near-foot',weight(n))
+  }
+  function orient(el,n,animate=false){
+    if(!isFacing(n))return
+    const pending=turning.get(el)
+    if(pending!==undefined){
+      root.clearTimeout(pending)
+      turning.delete(el)
+    }
+    const from=Number(el.dataset.facing)
+    if(!animate||!isFacing(from)||root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+      return showAngle(el,n)
+    const path=turnPath(from,n)
+    const delay=Math.min(125,420/Math.max(1,path.length-1))
+    function next(){
+      turning.delete(el)
+      if(!el.isConnected||!path.length)return
+      showAngle(el,path.shift())
+      if(path.length)turning.set(el,root.setTimeout(next,delay))
+    }
+    next()
   }
   let courseId=0
   function stride(p){
@@ -211,20 +247,31 @@
       const key='shen-turn-'+(++courseId)
       // 与室内移动共用拐点和累计路长。只改变图集行，脚步动画连续播放。
       const frames=[]
+      let previous,started
+      const add=(t,n,end='')=>frames.push(`${t}%${end}{transform:${turn(n)};--shen-view:${rowFor(n)};--near-foot:${weight(n)}}`)
       for(let i=1;i<line.length;i++){
         if(length[i]<=length[i-1])continue
         const direction=heading(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1])
         if(!frames.length)angle=direction
-        const end=i===line.length-1?',100%':''
-        frames.push(`${length[i-1]/length.at(-1)*100}%${end}{transform:${turn(direction)};--shen-view:${Math.abs(direction)};--near-foot:${weight(direction)}}`)
+        const t=length[i-1]/length.at(-1)*100
+        if(previous!==undefined&&previous!==direction){
+          const steps=turnPath(previous,direction)
+          // 在弯前转身，到达拐点时面向下一段路。短路段最多用后一半转身。
+          const dt=Math.min(125/600,420/600/(steps.length-1),(t-started)/2/(steps.length-1))
+          steps.slice(0,-1).forEach((n,j)=>add(t-(steps.length-j-1)*dt,n))
+        }
+        add(t,direction,length[i]===length.at(-1)?',100%':'')
+        previous=direction
+        started=t
       }
       route=';--turns:'+key
       css='<style>@keyframes '+key+'{'+frames.join('')+'}</style>'
     }
     const eyes=puppet.clip('M0 0H100V50H0Z',
       '<g class="shen-gaze"><g class="shen-blink"><image href="shen_lids.png" width="1200" height="100"/></g></g>')
-    const body=`<g data-stride="shen" style="transform:${turn(angle)};--shen-view:${Math.abs(angle)};--near-foot:${weight(angle)}${route}">`+
-      '<g class="shen-half"><g class="shen-strip"><image href="shen_stride.png" width="1200" height="1250"/></g></g>'+
+    const body=`<g data-stride="shen" data-facing="${angle}" style="transform:${turn(angle)};--shen-view:${rowFor(angle)};--near-foot:${weight(angle)}${route}">`+
+      '<g class="shen-half"><g class="shen-strip"><image href="shen_stride.png" width="1200" height="1250"/>'+
+      '<image href="shen_turn.png" y="1250" width="1200" height="1000"/></g></g>'+
       '<g class="shen-eyes">'+eyes+'</g></g>'
     return `<g data-motion="walk" data-task="${p.task||''}" style="${phase(p)}">`+
       css+puppet.clip('M0 0H100V122H0Z',body)+'</g>'
@@ -255,7 +302,7 @@
     const p=pose(state,person.id)
     if(p.id==='shen'&&!person.companion&&!person.custom&&!person.picture&&!person.ornament){
       p.stride=true
-      p.heading=Number.isInteger(state.heading)&&state.heading>=-3&&state.heading<=4?state.heading:(p.left?-2:2)
+      p.heading=isFacing(state.heading)?state.heading:(p.left?-2:2)
       p.course=state.course
     }
     p.basket=!!state.basket
@@ -321,7 +368,7 @@
             const at=raw[i]
             if(previous&&(at.x!==previous.x||at.y!==previous.y)){
               const n=heading(at.x-previous.x,at.y-previous.y)
-              if(n!==walker.heading)orient(stride,n)
+              if(n!==walker.heading)orient(stride,n,walker.heading!==undefined)
               walker.heading=n
             }
             walker.previous=at
@@ -335,7 +382,7 @@
     update()
     if(!timer&&paths.size)timer=setInterval(update,125)
   }
-  const api={pose,draw,local,overlay,follow,groups,slots,spread,angles,heading,orient}
+  const api={pose,draw,local,overlay,follow,groups,slots,spread,angles,heading,orient,turnPath}
   if(node)module.exports=api
   else root.BayMotion=api
 })(globalThis)

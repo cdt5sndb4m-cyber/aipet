@@ -50,9 +50,9 @@ function routeCue(time){
   const root=routePoint(cycle)
   const looking=routePoint(cycle+.065)
   const heading=abs(looking.angle)*4/PI
-  const key=heading<1.75?Math.round(heading*2)/2:Math.round(heading)
+  const key=Math.round(heading*2)/2
   const dir=(key===0||key===4||looking.angle>=0)?1:-1
-  const view=key===.5||key===1.5?1:key
+  const view=key
   const fraction=(cycle+(dir<0?.5:0))%1
   const anticipation=routePoint(cycle+.26)
   const turn=dir*sin(anticipation.angle-root.angle)*2
@@ -67,8 +67,8 @@ function routeCue(time){
     const side=(f.leg===0?-1:1)*dir*52
     return [(at.x-root.x+cos(at.angle)*side)*dir,at.y-root.y-sin(at.angle)*side]
   }
-  const tailTuck=smooth(.54,.95,cycle)*(1-smooth(7,9,cycle))
-  return {view,key,dir,fraction,turn,look,blink,breeze,yaw,foot,root,cycle,tailTuck}
+  const tailSide=clamp(4.45*sin((cycle-.56)*tau/stridesPerLoop),-1,1)
+  return {view,key,dir,fraction,turn,look,blink,breeze,yaw,foot,root,cycle,tailSide}
 }
 function orbit(r,time,close,still){
   const t=walkCycle(time),cue=routeCue(t)

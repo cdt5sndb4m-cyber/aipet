@@ -1,6 +1,39 @@
 # 小鲸海滨散步的原画与补充素材
 
-正面使用项目的[小鲸立绘](../../World/art/shen_idle.png)，文中称为 `original.png`。以下内容记录使用内置 ImageGen 补画的角度和海滨场景。原图按下列顺序作参考，最终图集由绘制程序离线分层、投影、采样。左侧三个角度在游戏内镜像显示。
+## 0.21.10 · 三张转身补稿
+
+使用内置 ImageGen 的参考图编辑模式，输出透明 PNG。下列链接指向保存的画稿，附每次使用的完整提示词。分层、关节定位、步态和尾鳍运动由[本地绘制程序](README.md)完成。导出九个角度，左侧七个角度镜像复用。
+
+### [forward.png](poses/forward.png)
+
+正面走姿。依次参考[站立原画](../../World/art/shen_idle.png)与[斜前稿](poses/turnright.png)。站立插图保留原版。
+
+```text
+One additional professionally painted game animation cel for our original character 小鲸. Draw ONE single full body illustration on a truly transparent 1024x1536 portrait canvas. Use first reference as the exact character design and second as proportion/style calibration. Keep the quality and exact face and dress design. Change ONLY the pose to a perfectly STRAIGHT-ON front turntable view. Her face, eyes, chin, bow, waist, knees, shoe tips directly face the camera, level shoulders, centered spine, head straight, NO tilting, direct cheerful gaze. Very small open smiling mouth and warm blush exactly as in reference. Blue fin ears with blue ribbon on each side, white frilled headband and curved single forelock. Long wavy navy to sky-blue curls flow out softly to BOTH sides of her head, taper off at the waist, in balanced natural loose waves behind the body. Dress EXACTLY as supplied, same puff sleeves, long ink blue sleeves, cuffs trimmed with fine gold, small white ruffled apron with gold whale fluke embroidery, four brass buttons on belt, the two small gold hem bows, gold wave scrolls, same double ivory petticoat. Relaxed neutral stance for a walk rig. Both arms drop loosely DOWN at sides, hands brush outside edge of skirt, fingers pointing at the ground, NOT raised. Blue tail FULLY HIDDEN behind her skirt in this view for separate animation layer, no visible tail. Feet slightly apart, legs straight, both matching ruffled white ankle socks and Mary Jane pumps perfectly facing forward, uncrossed. Follow the proportions in second reference: top of hair tuft to chin 25 percent of height, skirt ends at 71 percent, feet at 99 percent. Full silhouette, entire character from top curl to shoes nearly filling the frame with small clear margin, no clipping. Same detailed anime brushwork, soft ambient lighting, clear crisp thin outlines, same color palette. No text, no labels, no ground or shadow, nothing else, single front-facing figure, actual transparent alpha.
+```
+
+### [rearturn.png](poses/rearturn.png)
+
+侧后过渡。依次参考[背面稿](poses/back.png)与[侧面稿](poses/profile.png)。游戏只用左边一幅作 112.5°。
+
+```text
+Use case: illustration-story. Transparent production sprite sheet for our original indie game character 小鲸. In-between drawing for the two supplied reference paintings. Draw exactly TWO separate complete full-length hand painted cels on ONE 1536x1024 transparent landscape canvas, side by side with clear space and no overlap, exactly matching the character and art style in the reference. The purpose is to add two missing angles between the supplied views, not repeat them. Orthographic character rotation, both face away and toward screen RIGHT.
+LEFT HALF: a near-profile, just starting to turn her back, 22 degrees past right-facing profile into the distance. You can still see her nose and a small slice of one smiling blue eye at the right edge of her face. Mostly side view with a little of her back bow visible behind. Intermediate between the second reference's side and the first reference's right cel.
+RIGHT HALF: almost a full back view, turn 22 degrees towards screen right from straight back. Her face is hidden. The giant ivory back bow is a little left of the center of her back. Both ears seen, her right ear more prominent. Between the two views of the first reference.
+Both standing in the SAME very relaxed neutral pose, arms hanging by the sides with fingers loose pointing down, no raised, reaching or bent forward arms. Each cel anatomically complete: two legs, two shoes, two arms. Feet a little apart with clear separation between calves, shoes facing direction of each pose. Flowing blue wavy hair flowing to the LEFT behind her, white ruffled hairband and single curved forelock, little fin ears and blue bows, the same dark ink blue long sleeve dress with puff shoulders, lace, white frilled apron, gold bows and wave embroidery on hem, deep double ivory petticoat, ruffled ankle socks, same heels and indigo Mary Jane shoes. Single blue whale tail curling to screen LEFT from behind the skirt in each cel. Keep the same apparent size, body proportions, scale, soft linework, shadows, colors and level of painted detail as the provided sheet. Top of hair to bottom of shoes nearly fills canvas height, align both figures on the same baseline. Keep all hair, tails and shoes fully in frame. Crisp antialiased alpha edges. No text, no props or labels, no ground, no background, no shadow on background.
+```
+
+### [rearwind.png](poses/rearwind.png)
+
+近背面过渡。参考[背面稿](poses/back.png)的左侧人物。该图分配给 157.5° 的朝向。
+
+```text
+Use case: stylized-concept. For our original video game we need ONE missing in-between hand-painted anime animation cel of exactly this character, a SINGLE transparent full body character cutout, portrait canvas 1024x1536. Use the LEFT straight-back character in the reference as the base, keeping the same camera height, precise body proportions, painterly detailing, lighting and costume. Rotate that LEFT back view a mere 15 degrees to her right (clockwise, slightly toward screen right). The result must be very close to directly seen from behind. This is NOT a three-quarter angle. Hair covers her entire face and neck, absolutely no face, cheek, nose or eyes visible. Both fin ears visible either side of her head with her right ear more prominent. The ivory bow on her back centers just a little left of the spine. Both of her hands hang down naturally. Her right sleeve and hand visible at her side in front of the right edge of her skirt. Her left arm partly hidden behind the left side of the skirt. Stand upright, knees and feet slightly apart, both shoes pointing away from the viewer and just slightly toward screen RIGHT, see the backs of both heels. The wind blows long wavy blue hair to screen LEFT slightly more than the left figure but less than the right figure, keep the beautiful flowing pale blue curled locks. Her one and only blue whale tail arches up to her LEFT from the left of her skirt. Preserve exactly all hems, stripes, ruffles, bows and golden wave motifs. Crisp linework, fully finished color and shadows. Entire figure fills almost the height of the frame, leave a narrow clear margin above the ahoge and below the heels. No other figures. Single character, real transparency, nothing else in the image, no floor, no shadow, no text.
+```
+
+## 早期画稿记录
+
+下文的 `original.png` 指[站立原画](../../World/art/shen_idle.png)。最初正面直接从站立原画拆分，现已换用上面的正面走姿。`turnleft.png` 保留作参考，当前构建不再读取。
 
 ## 海滨步道 · poses/promenade.png
 

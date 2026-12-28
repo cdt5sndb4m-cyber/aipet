@@ -5,7 +5,7 @@ const fs=require('node:fs')
 const path=require('node:path')
 
 // Sample the same vertex functions as the offline renderer, without browser rasterization.
-const source=['render','front','gait','profile','sleeves','angles','stage'].map(name=>
+const source=['render','front','rear','gait','profile','sleeves','angles','stage'].map(name=>
   fs.readFileSync(path.join(__dirname,'../tools/shen',name+'.js'),'utf8')).join('\n')
 const {directionCell:paint,routeCue,routePoint,strideAt,WALK_PERIOD}=vm.runInNewContext(
   source+'\n;({directionCell,routeCue,routePoint,strideAt,WALK_PERIOD})')
@@ -32,7 +32,21 @@ test('海滨绕行切换朝向时支撑脚的落点固定，屈膝不拉长腿',
     }
   }
   assert.ok(contacts>2000)
-  assert.equal(angles.size,12)
+  assert.equal(angles.size,16)
+})
+
+test('转身时两片尾鳍保持原宽，尾柄扫过背面后仍连在鳍根',()=>{
+  for(let k=0;k<=160;k++){
+    const cue=routeCue(5.7+k/100)
+    if(cue.key!==4)continue
+    const layers=new Map()
+    paint({grid(name,area,n,m,fn){layers.set(name,fn)}},cue.fraction,4,(x,y)=>[x,y],cue)
+    const fin=layers.get('rearFin')
+    const [a,b]=fin(35,408),[c,d]=fin(161,408)
+    assert.ok(Math.abs(Math.hypot(a-c,b-d)-126*1519/1013)<1e-6)
+    const [x,y]=fin(94,496),[u,v]=layers.get('stalk')(48,0,.5,0)
+    assert.ok(Math.hypot(x-u,y-v)<1e-6)
+  }
 })
 
 test('海滨路线在八个转弯和首尾衔接处保持位置和行走方向连续',()=>{
@@ -52,7 +66,7 @@ test('游戏眼睑图按三个正面朝向、四帧和两个支撑脚排列',()=
 // Distances inside the face, across the shoulders and on the belt must not
 // change with arm swing. Measurements are in the source painting coordinates.
 const checks=[
-  ['top',[[589,277,685,240],[555,450,711,450],[575,548,701,548]]],
+  ['top',[[465,305,566,305],[398,497,626,497],[491,588,548,588],[516,441,491,614]]],
   ['tunic1',[[462,204,521,204],[388,320,540,320],[430,404,520,404],[493,303,492,410],[414,347,513,406]]],
   ['dress',[[673,290,756,290],[558,502,712,502],[602,610,726,610]]],
   ['tunic3',[[1164,191,1225,191],[1101,330,1240,330],[1131,403,1200,403],[1080,402,1235,405]]],
@@ -80,15 +94,14 @@ test('小鲸五个视角的头部、肩宽和腰带在整个步态中保持原�
 })
 
 test('斜向、转身和侧身时双手保持低于腰带，侧面摆臂与异侧脚同步',()=>{
-  for(const key of [0,.5,1,1.5,2,3]){
-    const view=Number.isInteger(key)?key:1
+  for(const key of [0,.5,1,1.5,2,2.5,3,3.5]){
     for(let i=0;i<96;i++){
       const arms=[]
       const fraction=i/96
       paint({grid(name,area,n,m,transform){
         if(name==='sleeve')arms.push(transform)
-      }},fraction,view,(x,y)=>[x,y],{key})
-      assert.equal(arms.length,2)
+      }},fraction,key,(x,y)=>[x,y],{key})
+      assert.equal(arms.length,key===3.5?1:2)
       for(const [index,at] of arms.entries()){
         const [x,y]=at(521,845),[sx,sy]=at(584,597)
         assert.ok(y>728 && y-sy>154,'wrist too high '+[key,index,i,x,y])

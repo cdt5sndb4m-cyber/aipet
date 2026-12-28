@@ -2,6 +2,12 @@
 
 当前提供测试版。安装与构建方法见[试玩说明](docs/海湾生活试用.md)。
 
+## 0.21.10 · 2026-12-28
+
+- 小鲸原装空手行走时新增八个[转身姿势](docs/screenshots/bay-shen-tour.png)。街上临时改向时从当前姿势接着转，室内会在到达拐角前转身。重新绘制正面走姿，保留站立原画。
+- [试衣镜](docs/screenshots/bay-shen-stride.gif)的「原装走路」会转一圈。离线试衣间可以暂停，按 22.5° 向左或向右转。
+- Windows 和 Android 更新至 0.21.10，Android 版本号 32，iOS 构建号 68。存档保持 v19。
+
 ## 0.21.9 · 2026-12-28
 
 - 小鲸穿原装空手[走路](docs/screenshots/bay-shen-stride.gif)时放下双手，手臂随对侧腿前后摆动。转到斜前方时，远侧的手会被裙摆挡住。[同一步的新旧姿势](docs/screenshots/bay-shen-arms.png)

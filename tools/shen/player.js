@@ -65,9 +65,9 @@ async function start(){
   const images={}
   for(const [name,src] of Object.entries(ART)){
     const img=new Image();img.src=src;await img.decode();images[name]=img;if(name==='profile')buildWalk(renderer,img)
-    else renderer.texture(name,img)
+    else if(name==='original'||name==='promenade')renderer.texture(name,img)
   }
-  prepare(renderer,images.original,images.midturn)
+  prepare(renderer,images)
   eyelids(renderer);clothesForAngles(renderer,images);paintWind(renderer);wire()
   window.drawWalkCell=drawWalkCell
   window.seekShen=(sec,z=0)=>{manual=true;playing=false;compareArt(false);t=sec;zoom=zoomTarget=z;label();return draw(sec,z)}
@@ -83,6 +83,6 @@ function drawWalkCell(fraction,i=2,blink=0){
     texture:renderer.texture,
     grid(name,...args){if(name==='lids')renderer.grid(name,...args)}
   }:renderer
-  directionCell(target,fraction,i,(x,y)=>[768+x*.574,933+(y-groundY)*.574],{blink})
+  directionCell(target,fraction,i,(x,y)=>[768+x*.574,933+(y-groundY)*.574],{blink,key:i})
   return canvas
 }

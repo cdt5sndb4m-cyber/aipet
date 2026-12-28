@@ -1,54 +1,47 @@
-// Work in painting coordinates, projecting onto the scene only after posing.
-// Keep the head above the nape (660,340) and the belt centred on (649,558).
-function rig(p,map){
-  const hipX=p.hipX
-  const cost=cos(p.lean),sint=sin(p.lean),cosh=cos(p.roll),sinh=sin(p.roll)
+// The standing portrait leans over and crosses her legs. This forward-facing
+// walk cel has its own level collar, shoulder sockets and eye coordinates.
+function prepareFront(r,source){
+  const c=layer(1024,1536)
+  c.drawImage(source,0,0)
+  const edge='M370 568Q398 555 433 573Q418 635 394 683Q359 749 347 771L320 815L310 844L285 888L279 885L283 856L267 915L250 916L246 869L254 840L279 794L274 788L295 743Q285 717 298 701L338 665L354 629L365 620Z'
+  for(const right of [false,true]){
+    c.save()
+    if(right){c.translate(1026,0);c.scale(-1,1)}
+    const clip=new Path2D(edge)
+    c.clip(clip)
+    const textile=c.createLinearGradient(286,700,395,771)
+    textile.addColorStop(0,'#332947');textile.addColorStop(.45,'#50486b')
+    textile.addColorStop(.57,'#302944');textile.addColorStop(1,'#241d39')
+    c.fillStyle=textile;c.fillRect(232,548,231,394)
+    const ribbon=c.createLinearGradient(305,611,372,696)
+    ribbon.addColorStop(0,'#ffeddf');ribbon.addColorStop(.68,'#d3babe');ribbon.addColorStop(1,'#8d7794')
+    shape(c,'M340 602Q384 609 454 624L276 798L219 780Z',ribbon)
+    shape(c,'M358 593L398 569L389 625L322 697Z','#6585ad')
+    shape(c,'M272 775L423 646L246 891Z','#413657')
+    line(c,'M240 896Q281 868 328 916','#deac65',3)
+    c.restore()
+  }
+  erase(c,'M349 1094L390 1047L425 1055L450 1050L484 1054L513 1060L539 1053L583 1053L607 1068L629 1068L657 1070L686 1110V1536H338Z')
+  r.texture('top',c.canvas)
+}
+function walkFront(r,g,project,cue,shift){
+  const tilt=rad*(-g.lean+.85*g.turn),nod=rad*(g.head+.55*g.lean+3.6*g.look-1.8*g.turn)
   function trunk(x,y){
-    const h=1-smooth(576,1040,y),w=1-smooth(614,851,y)
-    const u=x-649,v=y-558
-    return [x+hipX*h+w*(u*(cost-1)-v*sint),y+w*(v*(cost-1)+u*sint)]
+    const [a,b]=rot(x-514,y-609,tilt)
+    return project(a+shift,606+b+g.settle)
   }
-  function deform(x,y,tail=false){
-    let X=x,Y=y
-    if(y<515&&!tail){
-      // The nape, base of skull and collar share weights, keeping the jaw on the neck.
-      const h=1-smooth(322,421,y)
-      const u=x-660,v=y-340
-      X+=h*((cosh-1)*u-sinh*v)
-      Y+=h*((cosh-1)*v+sinh*u)
-      const tuft=smooth(588,443,x)*smooth(135,32,y)
-      X+=tuft*(p.lock*.82)
-      Y+=tuft*(-p.lock)
-      const left=smooth(518,399,x)*bell(y,320,64)
-      const right=smooth(748,901,x)*bell(y,213,62)
-      Y+=(right*(x-747)+left*(514-x))*p.fin
-      X+=3*(left+right)*p.fin
-      const curl=smooth(320,385,y)*smooth(432,390,y)*(bell(x,547,25)+bell(x,759,20))
-      X+=curl*p.lock*.55
-      Y+=curl*p.lock*.16
-    }
-    if(y>265&&y<696&&!tail){
-      const left=smooth(550,296,x)*smooth(268,558,y)*(1-smooth(571,682,y))
-      const right=smooth(777,871,x)*smooth(249,416,y)*smooth(555,440,y)
-      const follow=left+right
-      X+=follow*(p.hair*.84+p.lock*sin(y*.031))
-      Y+=follow*(-p.hair*.45+p.lock*cos(x*.029))
-    }
-    if(tail||x>864&&y>633){
-      const w=(tail?1:smooth(879,942,x))*smooth(774,556,y)
-      const [u,v]=rot(x-943,y-717,p.tailFlex*w)
-      const fishtail=w*bell(y,510,85)*sin(p.tailFlex*4)
-      X+=943+u-x
-      Y+=717+v-y+fishtail*(x-956)*.18
-    }
-    if(y>565&&y<1066){
-      const edge=clamp(abs(x-624)/280)
-      const w=smooth(560,807,y)*smooth(1003,860,y)*smooth(954,861,x)
-      const flutter=w*(7.6*beat(p.t,3,-.006*x)+2.6*beat(p.t,5,.022*x))
-      X+=edge*w*p.hair*.32+flutter*.55
-      Y+=(.15+edge)*flutter*.65
-    }
-    return map(...trunk(X,Y))
+  function pose(x,y){
+    const [a,b]=rot(x-514,y-398,nod*smooth(432,381,y))
+    const free=smooth(133,295,abs(x-514))*smooth(300,492,y)*smooth(722,610,y)
+    const hem=smooth(662,1000,y)
+    const wave=sin(g.phase+x*.008+y*.004)
+    return trunk(514+a+free*(14*wave+12*g.breeze+10*g.drag)+hem*12*g.drag,
+      398+b+free*(11*g.swing+10*wave)+hem*(8*sin(g.phase*2+x*.013)+.038*(x-514)*g.swing))
   }
-  return {trunk:(x,y)=>map(...trunk(x,y)),deform:(x,y)=>deform(x,y),tail:(x,y)=>deform(x,y,true)}
+  const side=cue.tailSide??-.70
+  r.grid('fluke',[75,407,331,646],26,36,(x,y)=>
+    trunk(514+(x-450)*1.56*side,1.48*y+28+11*g.drag+abs(x-223)*.11*g.swing))
+  r.grid('top',[90,0,930,1100],81,99,pose)
+  if(g.blink)drawLids(r,0,g.blink,pose)
+  for(const near of [false,true])paintSleeve(r,g,near,0,armAnchors[0][near?0:1],.96,trunk)
 }

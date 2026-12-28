@@ -3,9 +3,10 @@
 const sleeveJoints=[[584,597],[558,705],[521,845],[482,968]]
 // The puffy shoulder stays sewn to the bodice. Pivot the sleeve inside it.
 const armAnchors={
-  0:[[559,482],[768,500]],.5:[[412,380],[551,382]],
+  0:[[400,569],[626,569]],.5:[[412,380],[551,382]],
   1:[[401,381],[518,384]],1.5:[[1141,394],[1212,389]],
-  2:[[584,594],[675,583]],3:[[1221,368],[1169,374]]
+  2:[[584,594],[675,583]],2.5:[[495,361],[478,373]],
+  3:[[1221,368],[1169,374]],3.5:[[451,381],[263,399]]
 }
 function shoulderTravel(g,angle,near,scale){
   const stride=(near?1:-1)*scale*cos(g.phase+.14)
@@ -87,10 +88,10 @@ function erase(c,path){
 }
 // Replace the raised forearm at the collar with the unobstructed bow, trim
 // and buttons from the other painting. The standing portrait stays intact.
-function lowerCollar(c,midturn,turning=false){
+function lowerCollar(c,midturn){
   c.save()
   c.globalCompositeOperation='source-over'
-  if(turning)c.transform(.777,-.018,.035,.782,-48,6)
+  c.transform(.777,-.018,.035,.782,-48,6)
   const clip='M526 490Q536 483 561 480L574 478L582 463L595 442L609 431Q616 383 660 388L678 391L677 418L662 442L661 471L637 519L617 536L601 562L541 585L519 554Z'
   c.clip(new Path2D(clip))
   const cloth=c.createLinearGradient(527,490,618,514)
@@ -115,7 +116,7 @@ function revealSkirt(c,left,top,right,bottom){
 }
 function freeTurn(c,key,midturn){
   if(key===.5){
-    lowerCollar(c,midturn,true)
+    lowerCollar(c,midturn)
     erase(c,'M543 388Q557 389 567 376L573 391L723 494V610H626L592 517L556 468L530 440Z')
     revealSkirt(c,510,413,547,458)
   }else{
