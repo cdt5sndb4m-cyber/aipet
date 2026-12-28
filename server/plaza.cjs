@@ -268,12 +268,16 @@ function createRoom({players,agents,now=Date.now,file}){
       }
     }
     const b=blocks.get(member.site)
+    // 旧客户端不能识别分层字段。给它的快照与合影投影到旧格式，不修改在场者或历史记录。
+    const visible=p=>member.look.iris===undefined&&p.look.iris!==undefined?
+      {...profile(p),look:faces.classic(p.look)}:profile(p)
+    const events=(b?.events||[]).map(e=>e.kind==='photo'?{...e,sitters:e.sitters.map(visible)}:e)
     return {protocol,now:time,self:member.id,...(data.action==='join'?{session:key}:{}),
       district:1,...(preview?{preview}:{}),town:T.snapshot(town,member,[...members.values()],time),
-      members:[...members.values()].map(p=>({...profile(p),site:p.site,trip:p.trip&&structuredClone(p.trip),
+      members:[...members.values()].map(p=>({...visible(p),site:p.site,trip:p.trip&&structuredClone(p.trip),
         ...(p.order?{...T.sitting(town,p,neighbor(p)),invite:p.invite}:{} )})),
       round:b?.round??0,waiting:b?.waiting?{id:b.waiting.id,until:b.waiting.until}:null,
-      pose:b?.pose?{...b.pose}:null,events:b?b.events.slice():[]}
+      pose:b?.pose?{...b.pose}:null,events}
   }
   return {handle,expire}
 }

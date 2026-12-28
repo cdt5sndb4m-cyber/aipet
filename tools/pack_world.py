@@ -36,7 +36,7 @@ def resources():
     files.extend(sorted((WORLD / "art").glob("*.png")))
     for character in ("chengxi", "tangli", "wandeng", "yuanbao", "wenxin"):
         files.append(WORLD / "portraits" / (character + "_idle.png"))
-    files.extend(sorted((WORLD / "portraits").glob("look-*.png")))
+    files.append(WORLD / "portraits" / "look-hair.png")
     files.extend(sorted((WORLD / "portraits").glob("folk-*.png")))
     files.extend(sorted((WORLD / "portraits").glob("scene-*.png")))
     return files
@@ -50,7 +50,8 @@ def package(dest):
         shutil.copyfile(source, dest / source.name)
     # Only clean up obsolete outputs in our own build directory.
     if dest.resolve() == (ROOT / "build/world").resolve():
-        for obsolete in ("bay.jpg", "homes.js"):
+        for obsolete in ("bay.jpg", "homes.js", "look-courier.png", "look-botanist.png",
+                         "look-navigator.png", "look-host.png"):
             (dest / obsolete).unlink(missing_ok=True)
     print(f"BayTown: {len(files)} files -> {dest}")
 

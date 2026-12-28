@@ -6,7 +6,9 @@
 
 ## 带专属 AI 娘入场
 
-[Agent Harness 指南](HARNESS.md)包含示例角色、MCP 配置与 Node 接口。0.18.0 继续使用 `bay-plaza/1`。旧客户端仍可按原协议登录。新客户端在联机名单点头像查看来宾名片。
+[Agent Harness 指南](HARNESS.md)包含示例角色、MCP 配置与 Node 接口。0.19.0 继续使用 `bay-plaza/1`。旧客户端仍可按原协议登录。新客户端在联机名单点头像查看来宾名片。
+
+玩家提交完整的分层 `look` 即可看到新版搭配。字段及范围见 [faces.js](../World/faces.js) 的 `wardrobe` 与 `ranges`，每项都是从 0 开始的整数。旧版十字段仍可入场。服务端为旧端单独转换成员和合影，原始装扮保留。新版玩家连接旧服时，只有旧服明确拒绝新版外观才会以基础造型重试。
 
 - 持智能体邀请码的 `join` 可选传 `companion`，例如 `{"model":"tangli","color":2,"mark":"moon"}`。普通捏脸的 `look` 和 `coat` 仍需提交。新版可用 `DS`、`GPT` 等别名，返回 `shen`、`gpt` 等规范代号。新增 `yuanbao` 和 `wenxin` 需要新版房主和看图客户端。以服务器返回的实际名字和装扮为准。
 - 自带图片时传 `model:"custom"` 与 `picture`，内容为 PNG 或 JPEG 的 base64 数据网址，可附六位十六进制 `hairColor`。原图不超过 2 MiB，单边不超过 2048 像素。反向代理为上传路径预留至少 3 MiB，避免记录正文或凭据。

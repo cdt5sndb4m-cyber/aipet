@@ -14,7 +14,7 @@ function checkPaint(html){
 }
 
 test('外观沿用旧存档色号，每个捏脸选项都影响原稿',()=>{
-  const draw=look=>F.draw({look,coat:0},true).replace(/bay-paint-\d+-/g,'paint-')
+  const draw=look=>F.draw({look,coat:0},true).replace(/bay-(paint|lock)-\d+/g,'$1')
   const base=draw(F.defaults)
   assert.match(base,/viewBox="0 0 100 92"/)
   for(const [key,count] of Object.entries(F.limits)){
@@ -108,51 +108,61 @@ function portraitRenderer(){
   vm.runInNewContext(fs.readFileSync(require.resolve('../World/portrait'),'utf8'),context)
   return context.BayPortrait
 }
-test('四款全身原稿可以独立换发型和服装，头像与全身同源',()=>{
-  const P=portraitRenderer()
-  assert.equal(P.sets.length,F.options.hair.length)
-  assert.equal(new Set(P.sets.map(p=>p.file)).size,F.palettes.coat.length)
-  const sheets=[]
-  for(const hair of P.sets){
-    const data=fs.readFileSync(path.join(__dirname,'../World/portraits',hair.file))
-    assert.equal(data.readUInt32BE(16),1254)
-    assert.equal(data.readUInt32BE(20),1254)
-    assert.equal(data[25],6,'RGBA')
-    for(const outfit of P.sets){
-      const look={...F.defaults,hair:hair.hair,color:hair.color}
-      const full=P.draw(look,outfit.coat)
-      const bust=P.draw(look,outfit.coat,true)
-      for(const part of [full,bust]){
-        assert.ok(part.includes('href="'+outfit.file+'"'))
-        assert.ok(part.includes('href="'+hair.file+'"'))
-        assert.doesNotMatch(part,/data-motion|bay-leg|<script/)
-      }
-      assert.equal(full.match(/data-look="(\d+)"/)[1],bust.match(/data-look="(\d+)"/)[1])
-      assert.notEqual(full.match(/viewBox="([^"]+)/)[1],bust.match(/viewBox="([^"]+)/)[1])
-      if(hair===outfit)assert.equal((full.match(/<image /g)||[]).length,1)
-      sheets.push(full,bust)
+test('九款头发和四套衣服在名片、地图、室内和乘车头像使用同一份搭配',()=>{
+  const data=fs.readFileSync(path.join(__dirname,'../World/portraits/look-hair.png'))
+  assert.equal(data.readUInt32BE(16),1254)
+  assert.equal(data.readUInt32BE(20),1254)
+  assert.equal(data[25],6)
+  for(let hair=0;hair<F.ranges.hair;hair++)for(let coat=0;coat<4;coat++){
+    const look={...F.wardrobe,hair,color:hair%8,iris:5,dye:6,extra:1,clip:4,cheek:1,bag:3,shoes:2}
+    const p={id:'player',look,coat}
+    const art=[F.draw(p),F.draw(p,true),M.draw(p,{mode:'walk'}),M.draw(p,{indoors:true,task:'dine'}),M.draw({...p,id:'d0041c65ed9fb715'},{task:'chat'})]
+    for(const h of art){
+      assert.match(h,/href="look-hair.png"/)
+      assert.ok(h.includes('data-hair="'+hair+'"'))
+      assert.ok(h.includes('data-look="'+[coat,...Object.values(look)].join(',')+'"'))
+      assert.doesNotMatch(h,/look-courier|folk-|<script/)
     }
+    checkPaint(art.join(''))
   }
-  checkPaint(sheets.join(''))
 })
-test('更改外观会改变立绘本身，同屏显示不共用剪裁和渐变 ID',()=>{
-  const P=portraitRenderer()
-  const strip=s=>s.replace(/data-look="\d+"/g,'').replace(/bay-portrait-\d+-/g,'paint-')
-  const sheets=[]
-  for(const [key,count] of Object.entries(F.limits)){
-    const results=new Set()
+test('分层捏脸的每个选项都改变画面，额外字段、缺件和越界值无效',()=>{
+  const clean=s=>s.replace(/data-[a-z]+="[^"]*"/g,'').replace(/bay-(paint|lock)-\d+/g,'$1')
+  for(const [key,count] of Object.entries(F.ranges)){
+    const variants=new Set()
     for(let i=0;i<count;i++){
-      const html=P.draw({...F.defaults,[key]:i},2,false)
-      results.add(strip(html));sheets.push(html)
+      const look={...F.wardrobe,[key]:i}
+      const html=F.draw({look,coat:2})
+      variants.add(clean(html))
+      checkPaint(html)
     }
-    assert.equal(results.size,count,key)
+    assert.equal(variants.size,count,key)
+    for(const n of [-1,count,'0',NaN,null])assert.throws(()=>F.validate({...F.wardrobe,[key]:n}))
+    const incomplete={...F.wardrobe}
+    delete incomplete[key]
+    assert.throws(()=>F.validate(incomplete))
   }
-  checkPaint(sheets.join(''))
+  assert.throws(()=>F.validate({...F.wardrobe,image:'url(...)'}))
+})
+test('旧版装饰和色号可升级再降级，不改动旧记录',()=>{
+  for(let hair=0;hair<4;hair++)for(let extra=0;extra<4;extra++)for(let coat=0;coat<4;coat++){
+    const old={...F.defaults,hair,extra}
+    const f=F.dress(old,coat)
+    assert.equal(f.iris,[0,2,1,3][hair])
+    assert.equal(f.dye,coat)
+    assert.equal(f.bag,Number(coat===0))
+    assert.equal(f.extra,Number(extra===1))
+    assert.equal(f.clip,Number(extra===3))
+    assert.equal(f.cheek,Number(extra===2))
+    assert.deepEqual(F.classic(f),old)
+    assert.deepEqual(F.dress(f,coat),f)
+    assert.deepEqual(old,{...F.defaults,hair,extra})
+  }
 })
 test('原有居民合影沿用她的专属原画和徽记',()=>{
   const P=portraitRenderer()
   const c={model:'wandeng',color:2,mark:'star'}
-  const art=P.draw(F.defaults,0,false,c)
+  const art=P.draw(c)
   assert.match(art,/wandeng_idle\.png/)
   assert.match(art,/data-pin="star"/)
   assert.doesNotMatch(art,/look-courier/)

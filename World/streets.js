@@ -120,7 +120,7 @@
       const there=s.player.site===b.id&&!s.player.busy
       const cast=crew.map(n=>({state:n,name:n.name,link:`data-npc="${n.id}"`,art:st=>V.citizen(n,st)}))
       for(const p of freight)cast.push({state:p,name:p.name,art:st=>V.walker(p,st)})
-      if(s.player.look&&s.player.room===room.key)cast.push({state:P.locate(s),name:'我',art:st=>V.walker({...s.player,id:'player'},st)})
+      if(s.player.look&&s.player.room===room.key)cast.push({state:P.locate(s),name:'我',link:'type="button" data-zoom-art aria-label="查看我的全身造型"',art:st=>V.walker({...s.player,id:'player'},st)})
       for(const id of live){
         const known=P.known(s,id),a=s.actors[id],st={...BayMotion.local(s,a),...E.daily.actor(s,a)}
         const link=known?'data-person="'+id+'"':there?'data-meet="'+id+'"':'disabled'

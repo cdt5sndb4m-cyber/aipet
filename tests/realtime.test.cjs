@@ -665,3 +665,24 @@ test('试烤从实收原料预留一份，面板、库存与动作同步，售�
   assert.ok(X.valid(s.floor.supply,s.now,true))
   assert.equal(e.save(e.load(e.save(s)).state),e.save(s))
 })
+
+test('分层衣橱随存档跨端迁移，旧档换装前保持 v14，换装后不能伪称旧版',()=>{
+  const {api:e}=worldAt('2026-12-28T02:00:00Z'),s=e.real.fresh(94)
+  e.command(s,character)
+  const old=JSON.parse(e.save(s))
+  assert.equal(old.version,14)
+  const upgraded=e.load(JSON.stringify(old)).state
+  const look={...F.wardrobe,hair:8,color:7,extra:2,iris:5,brow:3,cheek:1,clip:4,dye:7,bag:3,shoes:2,nose:2}
+  e.command(upgraded,{...character,look})
+  for(const personal of [false,true]){
+    const raw=JSON.parse(e.save(upgraded,personal))
+    assert.equal(raw.version,15)
+    assert.deepEqual(raw.commands[0].look,old.commands[0].look)
+    const copy=e.load(JSON.stringify(raw)).state
+    assert.deepEqual({...copy.player.look},look)
+    assert.equal(copy.player.coat,character.coat)
+    assert.throws(()=>e.load(JSON.stringify({...raw,version:14})),/不符/)
+    raw.commands.at(-1).look.clip=90
+    assert.throws(()=>e.load(JSON.stringify(raw)),/外观/)
+  }
+})

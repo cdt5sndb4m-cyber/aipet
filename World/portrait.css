@@ -11,15 +11,14 @@
 .sitting:before{content:"";position:absolute;left:11%;width:78%;aspect-ratio:1;top:7%;border-radius:50%;background:linear-gradient(165deg,#fffde2,#ffd491 70%,#ffd49547);border:2px solid #fffbed;box-shadow:0 0 0 5px #fff7d658,0 0 0 6px #fffbe7dd}
 .harborPrint{position:absolute;inset:0;height:100%;width:100%;pointer-events:none}
 #facePreview{position:absolute;inset:10px 0 0;display:grid;place-items:center;align-content:stretch;background:none;cursor:zoom-in;border-radius:12px;outline-offset:-4px;padding:0;width:100%;height:calc(100% - 10px)}
-#facePreview:before{content:"";position:absolute;bottom:1.7%;width:52%;height:4.6%;background:radial-gradient(closest-side,#18424b87,#285b5e47 63%,transparent)}
 #facePreview:active{transform:none}
 #facePreview svg{position:absolute;bottom:2.5%;display:block;width:99%;height:97%;filter:drop-shadow(0 3px 2px #562e4138)}
-#facePreview[data-mode=face] svg{bottom:0;max-height:91%;height:auto;width:100%}
+#facePreview[data-mode=face] svg{overflow:hidden;bottom:0;max-height:91%;height:auto;width:100%}
 #facePreview[data-mode=face]:before,.sitting:has([data-mode=face]) .harborPrint{display:none}
 .sitting:has([data-mode=face]):before{top:auto;bottom:0;width:115%;left:-8%}
 #facePreview:disabled{opacity:1;cursor:default}
-#facePreview[data-mode=walk] svg{bottom:17%;width:68%;height:60%;overflow:visible}
-#facePreview:not([data-mode=full]):before,#facePreview:disabled+.zoomMark{display:none}
+#facePreview[data-mode=walk] svg{bottom:8%;width:87%;height:80%;overflow:visible}
+#facePreview:disabled+.zoomMark{display:none}
 .zoomMark{position:absolute;right:14px;top:14px;width:31px;height:31px;border-radius:50%;background:#fffdf0d9;pointer-events:none;color:#2a5758;box-shadow:0 1px 4px #25504f2b}
 .zoomMark:before,.zoomMark:after{content:"";position:absolute;display:block}
 .zoomMark:before{width:10px;height:10px;left:7px;top:7px;border:2px solid currentColor;border-radius:50%;background:linear-gradient(currentColor,currentColor) center/2px 7px no-repeat,linear-gradient(currentColor,currentColor) center/7px 2px no-repeat}
@@ -38,15 +37,24 @@
 .creator .actions button{font-size:15px;padding:11px 10px}
 .creator .actions .primary{flex-grow:2}
 .parts{min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#bad2c9 transparent;scroll-padding:5px;padding-right:4px}
-.looks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:2px 0 7px}
+.looks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:2px 0 7px}
 .looks button{--tint:#ffd4ab;min-width:0;padding:2px 0 0;background:linear-gradient(165deg,#fffdf4,var(--tint));border:1px solid #274e4926;border-radius:13px;color:var(--ink);overflow:hidden;outline-offset:-3px}
 .looks button:nth-child(2){--tint:#bbe0c5}
 .looks button:nth-child(3){--tint:#b0cfe9}
 .looks button:nth-child(4){--tint:#e4c0d5}
-.looks svg{display:block;width:100%;height:clamp(48px,7.4vh,72px);margin:auto;overflow:hidden}
+.looks svg{display:block;width:100%;height:clamp(84px,18vh,165px);margin:auto;overflow:hidden}
 .looks span{font-size:13px;display:block;background:#fffcf482;line-height:1.9}
 .looks button:hover,.looks [aria-pressed=true]{border-color:#225d5b;box-shadow:inset 0 0 0 1px #225d5b}
 .looks [aria-pressed=true] span{background:#225d5b;color:#fff}
+.wardrobe{display:grid;min-height:0;min-width:0;grid-template-rows:auto minmax(0,1fr);gap:8px}
+.categories{display:flex;background:#e9efe6;border-radius:13px;gap:2px;padding:4px}
+.categories button{flex:1;min-width:0;padding:8px 0;background:none;font-size:14px;color:#376158;white-space:nowrap;border-radius:10px}
+.categories button[aria-pressed=true]{background:#225d5b;color:#fff;box-shadow:0 2px 3px #14383424}
+.parts section[hidden]{display:none}
+.parts section>small{font-size:12px;color:#587269;display:block;margin-top:3px}
+.looks button:nth-child(5){--tint:#c9cfe1}
+.looks button:nth-child(6){--tint:#e1cff4}
+#restore{color:#315f55;background:#edf2e6}
 .part{display:block;min-inline-size:0;padding:6px 0;margin:0;border:0;border-bottom:1px solid #e9ece2}
 .part:last-child{border-bottom:0}
 .part legend{float:left;min-width:43px;line-height:32px;font-size:13px;color:#4b6660;padding:0}
@@ -60,6 +68,14 @@
 .part span.paint{font-size:0;padding:4px;gap:0}
 .part .paint:before,.part .outfit:before{content:'';display:block;width:25px;height:25px;background:var(--swatch);border-radius:6px;box-shadow:inset 0 0 0 1px #58321a12}
 .part .outfit:before{border-radius:50%;width:14px;height:14px;border:1px solid #ffffff67}
+.part.sampleGrid legend{float:none;text-align:left}
+.part.sampleGrid>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.part.sampleGrid.coat>div{grid-template-columns:repeat(2,minmax(0,1fr))}
+.part.sampleGrid label span{display:grid;grid-template-columns:100%;text-align:center;border-radius:13px;gap:0;border:1px solid #d5e5d9;background:linear-gradient(160deg,#fffcf2,#e1eee3);padding:5px 0}
+.part.sampleGrid label input:checked+span{color:#104f45;background:linear-gradient(145deg,#fff3ce,#f5d59e);border-color:#205953;box-shadow:inset 0 0 0 1px #205953}
+.part.sampleGrid i,.part.sampleGrid svg{display:block;width:100%;height:clamp(55px,10vh,90px);pointer-events:none}
+.part.sampleGrid.coat i,.part.sampleGrid.coat svg{height:clamp(85px,15vh,140px)}
+.part.sampleGrid label input{z-index:1}
 .part [type=range]{min-width:0;margin:0;width:100%;height:28px;padding:0;accent-color:var(--ink)}
 
 @media(max-width:758px){
@@ -81,7 +97,6 @@
   #facePreview{height:calc(100% - 5px);inset:4px 0 0 -5%}
   #facePreview[data-mode=face] svg{width:81%;height:99%;max-height:none;left:4%}
   .sitting:has([data-mode=face]):before{top:5%;height:115%;left:40%;width:auto}
-  #facePreview:before{width:34%}
   #facePreview[data-mode=walk] svg{width:52%;height:65%}
   .previewModes{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:grid;gap:5px;background:#fffdfa5c;padding:4px;border-radius:12px}
   .previewModes button{padding:7px 11px;font-size:13px}
@@ -118,6 +133,25 @@
   .identityLine #nick,.creator .actions button{padding:6px 8px}
 }
 
+@media(max-width:670px){
+  .looks svg{height:clamp(64px,11dvh,105px)}
+  .part.sampleGrid i,.part.sampleGrid svg{height:clamp(50px,7.9dvh,74px)}
+  .part.sampleGrid.coat i,.part.sampleGrid.coat svg{height:clamp(70px,10.5dvh,96px)}
+  .wardrobe{gap:4px}
+  .part:has(.paint)>div{gap:3px}
+  .part label span.paint{padding:3px}
+  .part span.paint:before{width:clamp(19px,6.3vw,25px);height:clamp(19px,6.3vw,25px)}
+  .categories button{font-size:13px;padding:6px 0}
+  .creator .actions{flex-wrap:nowrap;gap:5px}
+  .creator .actions button{white-space:nowrap;padding:9px 7px}
+  #facePreview[data-mode=face] svg{height:96%;width:86%;left:4%;bottom:3%}
+  #facePreview[data-mode=walk] svg{width:80%;bottom:7%}
+}
+@media(min-width:671px){
+  #facePreview svg,#facePreview[data-mode=face] svg{height:90%;top:5%;bottom:auto}
+  .sitting:has([data-mode=face]):before{bottom:auto;top:12%}
+  #facePreview[data-mode=face] svg{height:auto;width:100%;top:50%;transform:translateY(-50%);border-radius:0 0 46% 46%}
+}
 /* 人物卡和全屏看图共用一套立绘。 */
 .portraitViewer{position:fixed;padding:0;max-width:none;max-height:none;width:100%;height:100%;margin:0;background:radial-gradient(ellipse at 50% 35%,#41778088,transparent 70%);border:0;border-radius:0;cursor:zoom-out;touch-action:pinch-zoom}
 .portraitViewer[open]{display:grid;place-items:center}

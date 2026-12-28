@@ -141,14 +141,15 @@ internal sealed class TownWindow : Form
                           if(!$('#avatar') || $('[data-step],#pace,#jump,[data-go]')) throw Error('creation or live time')
                           click('#shuffle')
                           $('#nick').value='远舟'
-                          for(const [k,n] of Object.entries({...BayFaces.defaults,hair:2,color:1,extra:1,coat:1}))
+                          for(const [k,n] of Object.entries({...BayFaces.wardrobe,hair:7,color:4,extra:1,coat:1,clip:2,cheek:1,iris:5,dye:3,bag:3,shoes:2}))
                             $('#avatar').elements.namedItem(k).value=String(n)
-                          $('#nick').dispatchEvent(new Event('input',{bubbles:true}))
-                          if(!$('#facePreview svg')) throw Error('face preview')
+                          click('[data-avatar-view="walk"]')
+                          const code=$('#facePreview svg')?.dataset.look
+                          if(!code || !$('#facePreview [data-hair="7"]') || !$('#facePreview [data-motion="walk"]'))throw Error('face preview')
                           click('#avatar .primary')
                           const game=read()
-                          if(game.player.look?.hair!==2 || game.player.coat!==1 || game.player.name!=='远舟')throw Error('avatar')
-                          if(!$('.walker svg')||!$('.portrait-mini svg')||!$('#sync').textContent.includes('东八区'))throw Error('player')
+                          if(game.player.look?.hair!==7 || game.player.coat!==1 || game.player.name!=='远舟')throw Error('avatar')
+                          if($('.walker svg')?.dataset.look!==code||$('.portrait-mini svg')?.dataset.look!==code||!$('#sync').textContent.includes('东八区'))throw Error('player')
                           if(Math.abs(Date.now()-BayWorld.real.wall(game))>61000) throw Error('UTC+8')
                           click('[data-action="gather"]')
                           if(!$('#dialog').textContent.includes('公共场所'))throw Error('gather')
@@ -162,7 +163,7 @@ internal sealed class TownWindow : Form
                           const save=localStorage.getItem('aipet.bay.v1')
                           window.bayImport(save)
                           click('#accept')
-                          if(read().player.look.extra!==1||read().ids.length!==15)throw Error('migration')
+                          if(read().player.look.extra!==1||read().player.look.bag!==3||$('.portrait-mini svg')?.dataset.look!==code||read().ids.length!==15)throw Error('migration')
                           return 'ok'
                         }catch(e){return e.stack || String(e)}
                       })()
