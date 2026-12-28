@@ -18,9 +18,10 @@
       }
       // 避免嵌套的周记等对象与真实世界共享引用。
       const persona=p.custom?p.bio:voice||p.bio||''
-      const identity=facts.character?'你是栖澜市居民'+p.name+'，形象是'+facts.character+'。按玩家名字称呼对方。只扮演这位居民，不冒充官方服务。':''
+      const identity=facts.character?'你是栖澜市居民'+p.name+'，形象是'+facts.character+'。只扮演这位居民，不冒充官方服务。':''
+      const address='需要称呼玩家时使用 playerAddress，优先于旧对话和口头习惯。对话中可用“你”。第三人称用 playerPronoun，未设置时用名字。不要从外形或姓名猜测性别。'
       return JSON.parse(JSON.stringify({protocol,actorId:id,requestId:[id,s.now,s.commands.length].join('-'),
-        persona:identity+persona,facts,offers}))
+        persona:identity+persona+'\n'+address,facts,offers}))
     }
     function validate(packet,value){
       if(!value||value.protocol!==protocol||value.actorId!==packet.actorId||value.requestId!==packet.requestId||

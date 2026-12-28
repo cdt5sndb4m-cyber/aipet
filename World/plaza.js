@@ -129,10 +129,15 @@
           let r
           // 旧服明确拒绝协议字段才退回普通版型。网络失败、重名或邀请码错误不重试。
           const simple=BayFaces.basic({look:full,coat})
-          try{
-            r=await post(c,{action:'join',name,look:full,coat,fashion:1})
-          }catch(err){
-            if(c!==connection||err.status!==400||err.message!=='不接受这个字段')throw err
+          const {frame,...withoutFrame}=full
+          for(const variant of [{look:full,frames:1},{look:withoutFrame}]){
+            try{
+              r=await post(c,{action:'join',name,coat,fashion:1,...variant})
+              if(!variant.frames&&frame!==undefined)c.original={look:full,coat}
+              break
+            }catch(err){
+              if(c!==connection||err.status!==400||err.message!=='不接受这个字段')throw err
+            }
           }
           if(!r)for(const style of [simple.look,BayFaces.previous(full),BayFaces.classic(full)]){
             try{

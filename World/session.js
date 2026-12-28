@@ -49,7 +49,8 @@
   }
   function context(s,id) {
     const a=s.actors[id],hero=base.star(s.roster[id])
-    return {speaker:s.roster[id].name, player:s.player.name, acquaintance:s.player.contacts[id]?.since??null, time:stamp(s.now), weather:weather(s), where:location(s,id),
+    return {speaker:s.roster[id].name, player:s.player.name, playerAddress:P.callName(s.player), playerPronoun:P.pronoun(s.player),
+      acquaintance:s.player.contacts[id]?.since??null, time:stamp(s.now), weather:weather(s), where:location(s,id),
       ...(hero?{character:hero.label+' · '+hero.motif,occupation:s.roster[id].job}:{}),
       ...(a.postcard?{postcard:postStatus(s,a)}:{}),
       personalGoal:s.roster[id].goal, practice:a.skill, kept:a.kept,
@@ -78,6 +79,13 @@
   }
   function reply(s,a,text) {
     const f=context(s,a.id)
+    if(/怎么称呼我|怎么叫我|你叫我什么|我的称呼|我该怎么被称呼/.test(text))return '我叫你“'+f.playerAddress+'”，对吧？'
+    if(/我叫什么|我的名字/.test(text))return '你叫'+f.player+'。'+(f.playerAddress!==f.player?'平时我叫你'+f.playerAddress+'。':'')
+    if(s.player.identity&&/^(你好|在吗|嗨|早安|晚上好)[呀啊嘛吗！!？?。～~\s]*$/.test(text)){
+      if(a.id==='shen')return '我在呀。'+f.playerAddress+'，你慢慢讲。'
+      if(a.id==='gpt')return '收到，'+f.playerAddress+'。要聊多久？我先把翅膀收好。'
+      return f.playerAddress+'，'+(a.id==='glm'?'我在。说吧。':a.id==='yuanbao'?'叮铃！我在，你说。':'你好呀。'+(a.reason?'我刚才在'+a.reason+'。':''))
+    }
     if(f.clothing&&/穿什么|今天穿|衣柜|鞋子|这身|买衣服|衣服|裙子|穿搭|外套|雨靴/.test(text)){
       const c=f.clothing,last=c.purchased.at(-1)
       if(c.trying)return '正在织岸试'+c.trying+'，还没付钱呢。你觉得合适吗？'
@@ -149,8 +157,8 @@
     if (/睡|累/.test(text)) return needs(s,a).energy<30?'是有点累了。待会儿就去歇着。':'还好，不太困。'
     if(hero?.topic.test(text))return hero.answer
     if(hero&&/你好|在吗|嗨|早安|晚上好/.test(text)){
-      if(a.id==='shen')return '我在呀。'+s.player.name+'，你慢慢讲。'
-      if(a.id==='gpt')return '收到，'+s.player.name+'。要聊多久？我先把翅膀收好。'
+      if(a.id==='shen')return '我在呀。'+f.playerAddress+'，你慢慢讲。'
+      if(a.id==='gpt')return '收到，'+f.playerAddress+'。要聊多久？我先把翅膀收好。'
       if(a.id==='yuanbao')return '叮铃！我在，你说。'
       if(a.id==='wenxin')return '嗯，听着呢。笔放下了。'
     }
@@ -329,6 +337,7 @@
       if(s.ids.some(id=>s.roster[id].name===c.name)||C.staff.some(n=>n.name===c.name)||s.floor?.supply&&X.roles.some(([name])=>name===c.name))throw Error('镇上已经有人用这个名字了')
       if(!Number.isInteger(c.coat)||c.coat<0||c.coat>=(c.type==='avatar'&&c.look.bottom!==undefined?faces.options.coat.length:4))throw Error('请选择外套')
       if(c.type==='avatar'){
+        if(c.identity!==undefined)c.identity=P.identity(c.identity)
         if(c.closet!==undefined){
           if(c.look.bottom===undefined)throw Error('请使用新版衣橱')
           c.closet=faces.closet(c.closet)
@@ -338,11 +347,12 @@
         tailor.check(s.player,{...c.look,coat:c.coat})
         if(c.closet)for(const row of c.closet)tailor.check(s.player,row)
         if(c.closet)s.player.closet=c.closet.map(row=>({...row}))
+        if(c.identity!==undefined)s.player.identity={...c.identity}
         s.player.look={...c.look}
       }
       s.player.coat=c.coat
       s.player.name=c.name
-      return '大家会叫你'+c.name
+      return '大家会叫你'+P.callName(s.player)
     }
     if(c.type==='moveIn')return newcomer(s,c)
     if(c.id==='player')return streetAction(s,c)
@@ -445,6 +455,7 @@
       c.name=input.name;c.coat=input.coat??s.player.coat
       if(c.type==='avatar'){
         c.look=input.look
+        if(input.identity!==undefined)c.identity=input.identity
         if(input.closet!==undefined)c.closet=input.closet
       }
     }

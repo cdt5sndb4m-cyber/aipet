@@ -28,6 +28,7 @@
     }else if(figure){
       const [coat,...parts]=figure.dataset.look.split(',').map(Number)
       const look=Object.fromEntries(Object.keys(root.BayFaces.wardrobe).map((key,i)=>[key,parts[i]]))
+      if(figure.dataset.frame!==undefined)look.frame=Number(figure.dataset.frame)
       dialog.innerHTML=root.BayFaces.draw({look,coat})
     }else dialog.append(img.cloneNode(false))
     dialog.append(close)

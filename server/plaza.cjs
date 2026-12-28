@@ -194,7 +194,8 @@ function createRoom({players,agents,now=Date.now,file}){
     expire(time)
     let member=members.get(key),preview
     if(data.action==='join'){
-      fields(data,['name','look','coat','companion','fashion'])
+      fields(data,['name','look','coat','companion','fashion','frames'])
+      if(data.frames!==undefined&&(data.frames!==1||data.fashion!==1))fail(400,'外形选项无效')
       if(data.fashion!==undefined&&data.fashion!==1)fail(400,'穿搭选项无效')
       const role=key===agents?'agent':key===players?'player':null
       if(!role)fail(401,'邀请码无效')
@@ -207,9 +208,11 @@ function createRoom({players,agents,now=Date.now,file}){
       let look
       try{look=faces.validate(data.look)}catch{fail(400,'角色外观无效')}
       member={id:token().slice(0,16),name,role,look,coat,site:D.start,trip:null,seen:time,last:null,cash:0,cargo:false,goods:[]}
+      if(look.frame!==undefined&&!data.frames)fail(400,'外形选项无效')
       if(data.fashion){
         if(look.bottom===undefined)fail(400,'角色外观无效')
         member.fashion=true
+        member.frames=data.frames===1
       }
       if(data.companion!==undefined){
         try{Object.assign(member,wardrobe.reserve(data,active))}
@@ -276,6 +279,7 @@ function createRoom({players,agents,now=Date.now,file}){
     // 旧客户端不能识别分层字段。给它的快照与合影投影到旧格式，不修改在场者或历史记录。
     const visible=p=>{
       const data=profile(p)
+      if(!member.frames)delete data.look.frame
       if(!member.fashion)Object.assign(data,faces.basic(p))
       if(member.look.iris===undefined&&p.look.iris!==undefined)data.look=faces.classic(p.look)
       else if(member.look.bottom===undefined&&p.look.bottom!==undefined)data.look=faces.previous(p.look)

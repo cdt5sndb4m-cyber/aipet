@@ -139,7 +139,12 @@ internal sealed class TownWindow : Form
                         const read=()=>BayWorld.load(localStorage.getItem('aipet.bay.v1')).state
                         try {
                           if(!$('#avatar') || $('[data-step],#pace,#jump,[data-go]')) throw Error('creation or live time')
+                          if(!$('#avatar [name=gender][value=unspecified]:checked') || !$('#facePreview [data-frame="2"]'))throw Error('player defaults')
+                          $('#avatar [name=gender][value=male]').click()
+                          if(!$('#facePreview [data-frame="2"]'))throw Error('gender changed frame')
+                          $('#avatar [name=frame][value="1"]').click()
                           click('#shuffle')
+                          if(!$('#avatar [name=gender][value=male]:checked') || !$('#facePreview [data-frame="1"]'))throw Error('identity lost')
                           $('#nick').value='远舟'
                           for(const [k,n] of Object.entries({...BayFaces.wardrobe,hair:7,color:4,extra:1,coat:1,clip:2,cheek:1,iris:5,dye:3,bag:3,shoes:2,bottom:3,hem:1,sole:2}))
                             $('#avatar').elements.namedItem(k).value=String(n)
@@ -153,7 +158,7 @@ internal sealed class TownWindow : Form
                           if(!code || !$('#facePreview [data-hair="7"]') || !$('#facePreview [data-motion="walk"]'))throw Error('face preview')
                           click('#avatar .primary')
                           const game=read()
-                          if(game.player.closet?.[0]?.bottom!==3 || game.player.look?.hair!==7 || game.player.coat!==1 || game.player.name!=='远舟')throw Error('avatar')
+                          if(game.player.identity?.gender!=='male'||game.player.look?.frame!==1||game.player.closet?.[0]?.bottom!==3 || game.player.look?.hair!==7 || game.player.coat!==1 || game.player.name!=='远舟')throw Error('avatar')
                           if($('.walker svg')?.dataset.look!==code||$('.portrait-mini svg')?.dataset.look!==code||!$('#sync').textContent.includes('东八区'))throw Error('player')
                           if(Math.abs(Date.now()-BayWorld.real.wall(game))>61000) throw Error('UTC+8')
                           click('[data-action="gather"]')
@@ -168,7 +173,7 @@ internal sealed class TownWindow : Form
                           const save=localStorage.getItem('aipet.bay.v1')
                           window.bayImport(save)
                           click('#accept')
-                          if(read().player.closet?.[0]?.hem!==1||read().player.look.extra!==1||read().player.look.bag!==3||$('.portrait-mini svg')?.dataset.look!==code||read().ids.length!==15)throw Error('migration')
+                          if(read().player.identity?.gender!=='male'||read().player.look?.frame!==1||read().player.closet?.[0]?.hem!==1||read().player.look.extra!==1||read().player.look.bag!==3||$('.portrait-mini svg')?.dataset.look!==code||read().ids.length!==15)throw Error('migration')
                           return 'ok'
                         }catch(e){return e.stack || String(e)}
                       })()
@@ -216,6 +221,13 @@ internal sealed class TownWindow : Form
                           walker.className='pin resident'
                           walker.innerHTML=BayView.sprite({id:'gpt'},'walk')
                           document.querySelector('#pins').append(walker)
+                          // 街上的小G会按天气、场合自行换鞋。分别检查当日穿搭和原装的骨骼。
+                          const active=walker.querySelector('[data-rig=gpt] [data-motion=walk]')
+                          const steps=active?.querySelectorAll('.bay-shin .bay-ankle .figure-foot')
+                          const live=active?.querySelector('.figure-head image[href="gpt_idle.png"]')&&
+                            active.querySelectorAll('.bay-elbow').length===2&&steps.length===2&&
+                            [...steps].every(shoe=>shoe.querySelector('image:is([href="gpt_idle.png"],[href="wear-stride.png"])'))
+                          walker.innerHTML=BayMotion.draw(BayIdentity.local(BayCatalog.profiles.gpt),{task:'approach'})
                           const feet=walker.querySelector('[data-face=gpt] [data-motion=walk] .bay-leg-a')
                           const head=walker.querySelector('[data-painting=gpt] [data-bone=neck] .figure-head image')
                           const shoes=walker.querySelectorAll('.bay-shin .bay-ankle .figure-foot')
@@ -223,7 +235,7 @@ internal sealed class TownWindow : Form
                             head?.getAttribute('href')==='gpt_idle.png'&&walker.querySelectorAll('[data-bone=knee]').length===2&&
                             [...shoes].every(shoe=>shoe.querySelector('image[href="gpt_idle.png"]'))
                           walker.remove()
-                          if(!fits)return false
+                          if(!live||!fits)return false
                           document.querySelector('#fold').click()
                           return document.body.classList.contains('folded')
                         })()

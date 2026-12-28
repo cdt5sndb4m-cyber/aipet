@@ -232,6 +232,7 @@
       modal(b.title,`<small>${C.roads[b.road].block} · ${b.address}</small>
         <select id="door" ${fair?'hidden':''} aria-label="楼层和房号">${list}</select>${mailbox}${inside(b,room.key)}${fitting}
         <p ${fair||h?'hidden':''}>${person&&!P.known(s,person)?'这里住着一位邻居。08:00 到 22:00 可以来敲门。':person && room.kind==='vacant'?esc(s.roster[person].bio)||'新搬来的邻居。':ref==='boli66'?'全天营业，三班店员轮流照看货架。':room.detail}</p>
+        ${!minutes&&s.player.look&&offer?.staff&&!fitting&&!receipt?'<small data-greeting>'+offer.staff.name+'说「'+P.callName(s.player)+'，'+(!offer.stock?'今天这份卖完了，等补货再来吧。':seats.length?'坐下吃，还是带走？':'要来一份'+offer.item+'吗？')+'」</small>':''}
         ${receipt&&!fitting?'<strong>'+receipt+'</strong>':''}${family}${BayBusView.option(s,ref)}${fair}${fair&&b.bazaar&&!busy?nextDoor(s,z):''}${fair&&b.bazaar&&!busy&&minutes?'<small>'+route+' · 约 '+path.meters+' 米</small>':travel}${kitchen}${draw}${submit}${request}${depot}${checkout}${personInfo}${!request?task(s.player):""}
         <div class="actions"><button data-action="directory">其他街道</button><button data-action="bag">我的口袋</button></div>`)
       $('door').onchange=e=>visit(ref,e.target.value)

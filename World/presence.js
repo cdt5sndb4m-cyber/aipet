@@ -9,6 +9,29 @@
       return {name:'新住户',site:C.doors[home].site,room:home,trip:null,busy:null,contacts:{},
         cash:60,items:[],ledger:{},pages:[],published:0,coat:0}
     }
+    // 身份仅由玩家本人设置，称呼不会从脸、穿着或玩家名推断。
+    const genders={unspecified:'不说明',male:'男',female:'女',nonbinary:'非二元'}
+    function identity(value){
+      if(!value||typeof value!=='object'||Array.isArray(value))throw Error('请检查身份设置')
+      const {gender,mode,nickname}=value
+      if(typeof gender!=='string'||!Object.hasOwn(genders,gender)||!['auto','name','custom'].includes(mode)||
+        !Object.hasOwn(value,'gender')||!Object.hasOwn(value,'mode')||Object.keys(value).length!==(mode==='custom'?3:2))
+        throw Error('请检查性别和称呼')
+      if(mode==='custom'){
+        if(!Object.hasOwn(value,'nickname')||typeof nickname!=='string'||!/^[\p{L}\p{N}·]{1,10}$/u.test(nickname))
+          throw Error('请用 1 到 10 个汉字、字母或数字填写称呼')
+        return {gender,mode,nickname}
+      }
+      return {gender,mode}
+    }
+    function callName({identity:i,name}){
+      if(i?.mode==='custom')return i.nickname
+      if(i?.mode==='auto')return name+({male:'先生',female:'女士'}[i.gender]||'')
+      return name
+    }
+    function pronoun(player){
+      return {male:'他',female:'她',nonbinary:'TA'}[player.identity?.gender]||null
+    }
     function locate(s,id='player'){
       if(id==='player'){
         const {site,room,trip,busy}=s.player
@@ -128,7 +151,8 @@
       const page=s.player.pages.find(x=>x.who.includes(id))
       const greeting=page?'我看过你画《'+page.title+'》，还记得吗？':atHome?'原来你也住这附近。':mode==='work'?'我还在忙，收工后再聊。':'很高兴碰到你。'
       const first=catalog.introduction(resident)
-      message(a,s.now,first?s.player.name+'，'+first+(page?' '+greeting:''):s.player.name+'，你好，我是'+resident.name+'。'+greeting)
+      const name=callName(s.player)
+      message(a,s.now,first?name+'，'+first+(page?' '+greeting:''):name+'，你好，我是'+resident.name+'。'+greeting)
       return '认识了'+resident.name
     }
     function engage(s,a,kind){
@@ -146,7 +170,7 @@
       const a=s.ids.map(id=>s.actors[id]).find(a=>a.mode==='coach'||a.mode==='together'||(a.mode==='empty'&&a.follow))
       if(a)engage(s,a,a.mode==='coach'?'coach':a.place==='home'?'share':'attend')
     }
-    return {player,locate,describe,ensureFree,plan,leaveBy,depart,settle,known,hint,requireHere,introduce,engage,migrate,home}
+    return {player,genders,identity,callName,pronoun,locate,describe,ensureFree,plan,leaveBy,depart,settle,known,hint,requireHere,introduce,engage,migrate,home}
   }
   if(typeof module==='object')module.exports=createPresence
   else root.createBayPresence=createPresence

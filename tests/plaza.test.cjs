@@ -137,3 +137,21 @@ test('三代来宾同服只发送穿在身上的衣物，合影按各自支持�
   assert.deepEqual(full.events.at(-1).sitters[0].look,style)
   assert.doesNotMatch(JSON.stringify(full),/closet|commands/)
 })
+
+test('外形只同步到声明支持的客户端，旧版合影保留衣服，私人称呼不进房间',async t=>{
+  const f=await serve(t),F=require('../World/faces')
+  const p={...join('星船'),...F.starter(),fashion:1,frames:1}
+  await f.post(f.players,{...p,identity:{gender:'male',mode:'name'}},400)
+  await f.post(f.players,{...p,frames:2},400)
+  const a=await f.post(f.players,p)
+  const b=await f.post(f.players,{...join('澜风'),fashion:1,look:F.wardrobe})
+  assert.equal(a.members[0].look.frame,2)
+  const {frame,...basic}=p.look
+  assert.deepEqual(b.members[0].look,basic)
+  const ask=await f.post(a.session,{action:'pose',ticket:null})
+  const image=await f.post(b.session,{action:'pose',ticket:ask.pose.ticket})
+  assert.deepEqual(image.events.at(-1).sitters[0].look,basic)
+  const full=await f.post(a.session,poll)
+  assert.deepEqual(full.events.at(-1).sitters[0].look,p.look)
+  assert.doesNotMatch(JSON.stringify(full),/playerPronoun|playerAddress|identity|gender|nickname/)
+})
