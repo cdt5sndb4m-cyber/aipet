@@ -74,6 +74,7 @@ button:disabled{opacity:.5;cursor:default}
     <label id="district" hidden>外区居民编号　0 至 1700<input id="index" type="number" min="0" max="1700" step="1" value="20"></label>
     <div id="pose" role="group" aria-label="动作"></div>
     <div id="angles" role="group" aria-label="行走方向" hidden></div>
+    <button id="greet" hidden>和小鲸打招呼</button>
     <div class="options">
       <label>上衣<select id="coat"></select></label>
       <label>下装<select id="bottom"></select></label>
@@ -113,12 +114,13 @@ if(window.BayMotion&&window.BayCity){
   group('供货员',Array.from({length:4},(_,i)=>['supply'+i,'供货员 '+(i+1)]))
   who.value='shen'
   let task='approach',original=false,paused=false,heading=1
-  function point(n){
+  function point(n,greet=false){
     const sprite=stage.querySelector('[data-stride]')
     by('angles').hidden=!sprite
+    by('greet').hidden=!sprite||by('pause').disabled
     if(!sprite)return
     heading=n
-    BayMotion.orient(sprite,n)
+    BayMotion.orient(sprite,n,greet,greet)
     for(const el of by('angles').querySelectorAll('button[value]'))el.setAttribute('aria-pressed',el.value===String(n))
     const label=BayMotion.angles.find(([v])=>v===n)?.[2]||((n>0?'右':'左')+Math.abs(n)*45+'°')
     by('label').textContent=profiles.shen.name+'　·　走路　/　'+label
@@ -279,6 +281,11 @@ if(window.BayMotion&&window.BayCity){
   by('prev').onclick=()=>{who.selectedIndex=(who.selectedIndex+who.length-1)%who.length;setup()}
   by('next').onclick=()=>{who.selectedIndex=(who.selectedIndex+1)%who.length;setup()}
   mode.onclick=()=>draw(!original)
+  by('greet').onclick=()=>{
+    paused=false
+    freeze()
+    point(0,true)
+  }
   by('pause').onclick=()=>{paused=!paused;freeze()}
   by('reset').onclick=()=>{task='wait';paused=false;setup()}
   by('missing').hidden=true

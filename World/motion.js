@@ -212,14 +212,34 @@
   }
   // 镜像会交换近侧腿与远侧腿。同时交换上下半周期，仍由原来的脚承重。
   const weight=n=>n<0?'-125px':'0px'
+  // The 24 face patches for a given expression share one row. Keep the
+  // three back views outside the atlas, also when walking backwards through it.
+  const faceRow=n=>Math.abs(n)>2.5?-60:Math.abs(n)*2
+  // First acquire the next path with the eyes. Use the same timing on the
+  // street, at an indoor corner and in the mirror. Braking rounds off the turn.
+  function turnPlan(from,to){
+    const steps=turnPath(from,to)
+    if(!steps.length)return []
+    const end=steps.length,span=Math.min(490,75+end*52)
+    const positions=[from,...steps]
+    return positions.map((n,i)=>{
+      const d=positions[i+1]-n
+      const ahead=(Math.abs(d)>4?-d:d)*(n<0?-1:1)
+      const at=i?102+Math.round(span*(.5-Math.asin(1-2*i/end)/Math.PI)):0
+      return {n,at,focus:i===end?null:ahead>0?1:2}
+    })
+  }
   const turning=new WeakMap()
-  function showAngle(el,n){
-    el.dataset.facing=String(n)
+  function showAngle(el,n,focus=null){
+    if(el.dataset.facing!==String(n))el.dataset.facing=String(n)
     el.style.transform=turn(n)
     el.style.setProperty('--shen-view',rowFor(n))
+    el.style.setProperty('--face-row',faceRow(n))
     el.style.setProperty('--near-foot',weight(n))
+    if(focus===null)el.style.removeProperty('--intent')
+    else el.style.setProperty('--intent',focus)
   }
-  function orient(el,n,animate=false){
+  function orient(el,n,animate=false,greet=false){
     if(!isFacing(n))return
     const pending=turning.get(el)
     if(pending!==undefined){
@@ -227,15 +247,26 @@
       turning.delete(el)
     }
     const from=Number(el.dataset.facing)
-    if(!animate||!isFacing(from)||root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
-      return showAngle(el,n)
-    const path=turnPath(from,n)
-    const delay=Math.min(125,420/Math.max(1,path.length-1))
+    const reduced=root.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const plan=animate&&!reduced?turnPlan(from,n):[]
+    const expression=el.querySelector('.shen-gaze')
+    expression.removeAttribute('data-greet')
+    function arrive(){
+      showAngle(el,n)
+      if(greet&&!reduced){
+        // Read the reset style so a second greeting starts at its first frame.
+        root.getComputedStyle(expression).animationName
+        expression.setAttribute('data-greet','')
+      }
+    }
+    if(!plan.length)return arrive()
     function next(){
       turning.delete(el)
-      if(!el.isConnected||!path.length)return
-      showAngle(el,path.shift())
-      if(path.length)turning.set(el,root.setTimeout(next,delay))
+      if(!el.isConnected)return
+      const step=plan.shift()
+      if(!plan.length)return arrive()
+      showAngle(el,step.n,step.focus)
+      turning.set(el,root.setTimeout(next,plan[0].at-step.at))
     }
     next()
   }
@@ -248,17 +279,17 @@
       // 与室内移动共用拐点和累计路长。只改变图集行，脚步动画连续播放。
       const frames=[]
       let previous,started
-      const add=(t,n,end='')=>frames.push(`${t}%${end}{transform:${turn(n)};--shen-view:${rowFor(n)};--near-foot:${weight(n)}}`)
+      const add=(t,n,end='',focus=null)=>frames.push(`${t}%${end}{transform:${turn(n)};--shen-view:${rowFor(n)};--near-foot:${weight(n)};--face-row:${faceRow(n)};--intent:${focus??'initial'}}`)
       for(let i=1;i<line.length;i++){
         if(length[i]<=length[i-1])continue
         const direction=heading(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1])
         if(!frames.length)angle=direction
         const t=length[i-1]/length.at(-1)*100
         if(previous!==undefined&&previous!==direction){
-          const steps=turnPath(previous,direction)
-          // 在弯前转身，到达拐点时面向下一段路。短路段最多用后一半转身。
-          const dt=Math.min(125/600,420/600/(steps.length-1),(t-started)/2/(steps.length-1))
-          steps.slice(0,-1).forEach((n,j)=>add(t-(steps.length-j-1)*dt,n))
+          const plan=turnPlan(previous,direction),end=plan.at(-1).at
+          // Each crossing occupies one minute. Reserve at most half a short leg.
+          const scale=Math.min(1/600,(t-started)/(2*end))
+          for(const p of plan.slice(0,-1))add(t-(end-p.at)*scale,p.n,'',p.focus)
         }
         add(t,direction,length[i]===length.at(-1)?',100%':'')
         previous=direction
@@ -267,9 +298,10 @@
       route=';--turns:'+key
       css='<style>@keyframes '+key+'{'+frames.join('')+'}</style>'
     }
-    const eyes=puppet.clip('M0 0H100V50H0Z',
-      '<g class="shen-gaze"><g class="shen-blink"><image href="shen_lids.png" width="1200" height="100"/></g></g>')
-    const body=`<g data-stride="shen" data-facing="${angle}" style="transform:${turn(angle)};--shen-view:${rowFor(angle)};--near-foot:${weight(angle)}${route}">`+
+    const eyes=puppet.clip('M35 15H70V35H35Z',
+      '<g transform="translate(35 15)"><g class="shen-gaze"><g class="shen-cheek"><g class="shen-patches">'+
+      '<image href="shen_lids.png" width="840" height="960"/></g></g></g></g>')
+    const body=`<g data-stride="shen" data-facing="${angle}" style="transform:${turn(angle)};--shen-view:${rowFor(angle)};--near-foot:${weight(angle)};--face-row:${faceRow(angle)}${route}">`+
       '<g class="shen-half"><g class="shen-strip"><image href="shen_stride.png" width="1200" height="1250"/>'+
       '<image href="shen_turn.png" y="1250" width="1200" height="1000"/></g></g>'+
       '<g class="shen-eyes">'+eyes+'</g></g>'
@@ -382,7 +414,7 @@
     update()
     if(!timer&&paths.size)timer=setInterval(update,125)
   }
-  const api={pose,draw,local,overlay,follow,groups,slots,spread,angles,heading,orient,turnPath}
+  const api={pose,draw,local,overlay,follow,groups,slots,spread,angles,heading,orient,turnPath,turnPlan}
   if(node)module.exports=api
   else root.BayMotion=api
 })(globalThis)

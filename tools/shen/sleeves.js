@@ -19,11 +19,11 @@ function reach(g,near,yaw){
   const beat=g.phase+(near?0:PI)
   const drive=cos(beat-.04),follow=cos(beat-.39),relax=cos(beat-.81)
   const travel=sin(yaw),across=cos(yaw)
-  const arc=1-.09*abs(g.turn)+.05*g.breeze
+  const arc=1-.19*abs(g.turn)+.05*g.breeze+.044*g.inhale
   const angles=[
     [-.16+arc*.42*drive-.02*sign,.32-.07*drive],
     [.27+arc*.51*follow+.066*cos(2*beat-.3),.29-.12*follow],
-    [.04+arc*.46*relax+.028*sign,.05-.115*relax]
+    [.04+arc*.44*relax+.028*sign+.042*sin(2*beat-.92),.05-.115*relax]
   ]
   return angles.map(([a,b])=>{
     const forward=sin(a),side=-sign*sin(b)*cos(a)

@@ -1,50 +1,137 @@
-// Eyelids in the same painting coordinates as the face. The open part exposes
-// the original iris. Only the lid and the lash are painted over it.
-const eyelidArt=[
-  {origin:[403,247],eyes:[
-    [465,305,-.025,-1,25,22,'M416 304L425 303L421 294L434 296Q447 273 477 282L489 294L485 323Q471 331 449 326L428 318Z'],
-    [566,305,.025,1,25,22,'M541 297Q558 272 586 285L597 294L609 291L603 301L617 302L602 316Q579 333 554 325L543 320Z']
-  ]},
-  {origin:[378,132],eyes:[
-    [463,198,-.18,-1,19,16,'M436 202L442 195L446 187L452 184L463 179Q477 176 485 187L481 204Q474 214 458 211L443 208Z'],
-    [519,188,-.16,1,10.1,15,'M510 181L516 169L524 166L535 174L530 184L527 198L517 200L511 195Z']
-  ]},
-  {origin:[608,207],eyes:[
-    [710,298,-.10,-1,20,25,'M674 302L685 291L691 277L698 278Q709 269 720 270L724 274L733 282L726 288L725 314Q723 329 697 313Z']
-  ]}
-]
-let lids
-function eyelids(){lids=layer(690,414)}
-function drawLids(r,view,amount,pose){
-  if(amount<.015)return
-  const c=lids,{origin:[l,t],eyes}=eyelidArt[view]
-  c.resetTransform()
-  c.clearRect(0,0,c.canvas.width,c.canvas.height)
-  c.setTransform(3,0,0,3,-3*l,-3*t)
-  for(const [x,y,angle,side,w,h,boundary] of eyes){
+// Iris and lid geometry in source pixels. Preserve the real painted iris,
+// including the tiny secondary highlights. Only the exposed sclera moves
+// relative to it. A separate skin mask hides the mouth behind relaxed lips.
+const faces={
+  0:{art:'forward',origin:[401,246],eyes:[
+    [465.5,308.5,18.6,18.8,-1,26,22,'M436 307Q442 289 465 290Q485 290 486 304L484 322Q474 328 459 326Q441 324 436 311Z'],
+    [567,308,18.5,18.8,1,26,22,'M548 302Q551 288 569 290Q590 290 595 307Q594 323 573 326Q558 326 548 322Z']
+  ],mouth:[516.5,354,20,24,0,'M494 348Q516 344 539 348Q539 378 516 378Q494 376 494 348Z']},
+  .5:{art:'turnright',origin:[383,134],eyes:[
+    [468.5,203.3,12.4,13.2,-1,18,15,'M450 205Q459 189 476 191Q486 193 485 206Q482 216 466 216Q451 215 450 205Z'],
+    [526.5,189.5,7.2,12.6,1,9.3,14,'M519 185Q526 174 534 179Q540 187 534 198Q527 206 520 196Z']
+  ],mouth:[510.6,226,10.6,15.6,-.21,'M497 225Q501 221 522 220Q524 239 512 242Q497 242 497 225Z']},
+  1:{art:'midturn',origin:[380,130],eyes:[
+    [467.6,199,11.6,12.6,-1,17.6,15.2,'M448 203Q452 192 465 189Q477 184 482 195Q482 210 468 211Q453 212 448 203Z'],
+    [518.4,187.2,5.8,11.6,1,8.6,13.4,'M512 187Q514 177 521 176Q528 178 525 192Q523 201 515 197Q512 195 512 187Z']
+  ],mouth:[503.5,223.5,10.2,15.4,-.22,'M489 224Q500 219 516 218Q516 239 504 241Q489 240 489 224Z']},
+  1.5:{art:'turnright',origin:[1110,132],eyes:[
+    [1216.5,197.5,6.6,13.4,-1,13.6,16.2,'M1200 198Q1204 187 1218 185Q1225 186 1223 203Q1221 211 1216 210Q1201 208 1200 198Z']
+  ],mouth:[1236.3,230.2,6,11.2,.075,'M1228 227L1244 228Q1240 243 1234 244Q1227 238 1228 227Z']},
+  2:{art:'profile',origin:[613,238],eyes:[
+    [715.4,300,9.2,20.2,-1,18.5,23,'M691 303Q694 288 715 282Q727 279 724 310Q723 321 717 320Q697 318 691 303Z']
+  ],mouth:[742.5,351.6,8.6,18,.07,'M734 348L753 350Q746 372 741 371Q731 365 734 348Z']},
+  2.5:{art:'rearturn',origin:[424,129],eyes:[
+    [540.2,187.4,3.3,11.6,-1,8,13,'M532 187Q533 181 542 177L543 178Q545 186 541 199Q536 195 532 187Z']
+  ],mouth:[546.4,219.8,3.9,9,.16,'M543 215L551 217L546 229Q540 226 543 215Z']}
+}
+let faceCanvas
+function prepareFaces(images){
+  faceCanvas=layer(684,423)
+  for(const face of Object.values(faces))face.image=images[face.art]
+}
+function iris(c,face,eye,x,y){
+  const [cx,cy,rx,ry,side,w,h,path]=eye
+  const along=rx/ry
+  const shift=clamp(x,-1,1)*(x>0?.29:.44)*rx
+  const squeeze=abs(x)*(.045+.05*(1-along))
+  c.save()
+  c.clip(new Path2D(path))
+  const shade=c.createLinearGradient(cx,cy-h,cx,cy+h)
+  shade.addColorStop(0,'#967b97');shade.addColorStop(.46,'#f6e7ec')
+  shade.addColorStop(.75,'#fffafa')
+  c.fillStyle=shade;c.fillRect(cx-w*2,cy-h*2,4*w,4*h)
+  c.translate(cx+shift,cy+ry*y*.21)
+  c.scale(1-squeeze,1)
+  c.beginPath();c.ellipse(0,0,rx,ry,0,0,tau)
+  c.clip()
+  c.fillStyle='#343261';c.fillRect(-rx,-ry,rx*2,ry*2)
+  c.drawImage(face.image,cx-rx,cy-ry,rx*2,ry*2,-rx,-ry,rx*2,ry*2)
+  c.restore()
+}
+function expression(c,view,face,{x=0,y=0,close=0,smile=0}){
+  const [mx,my,mw,mh,angle,d]=face.mouth
+  const skin=c.createLinearGradient(mx,my-mh*.28,mx,my+mh*1.15)
+  skin.addColorStop(0,'#fcddd2');skin.addColorStop(1,view>=1.5?'#fbdbd0':'#fdded4')
+  shape(c,d,skin)
+  c.save();c.translate(mx,my);c.rotate(angle)
+  c.scale(mw/20,mh/24)
+  c.lineCap='round'
+  const open=clamp(smile)
+  const w=14+5*open
+  if(open>.04){
+    const path='M-'+w+' 0 Q0 '+(-5*open)+' '+w+' 0 C'+(w*.75)+' '+(26*open)+' '+(-w*.82)+' '+(26*open)+' -'+w+' 0'
     c.save()
-    c.clip(new Path2D(boundary))
-    c.translate(x,y);c.rotate(angle);c.scale(side*w/22,h/22)
-    const skin=c.createLinearGradient(0,-29,0,22)
-    skin.addColorStop(0,'#ffceb8')
-    skin.addColorStop(.45,'#ffdbcc')
-    skin.addColorStop(.8,'#ffe5d6')
-    skin.addColorStop(1,'#ffccb9')
-    c.globalAlpha=smooth(0,.26,amount)
-    c.fillStyle=skin;c.fillRect(-50,-46,102,93)
-    const top=mix(-37,15,amount),bottom=mix(42,15,amount)
-    if(amount<.99){
-      c.globalCompositeOperation='destination-out'
-      shape(c,'M-22 4Q0 '+top+' 22 1Q0 '+bottom+' -22 4Z','#000')
-      c.globalCompositeOperation='source-over'
-    }
+    const blush=c.createLinearGradient(0,0,0,21*open)
+    blush.addColorStop(0,'#932e34');blush.addColorStop(.63,'#e47972');blush.addColorStop(1,'#f9ac9d')
+    shape(c,path,blush);c.clip(new Path2D(path))
+    c.beginPath();c.ellipse(0,17*open,16,12*open,0,0,tau)
+    c.fillStyle='#f9aa9c';c.fill()
+    if(open>.3)shape(c,'M-12 -3H12Q1 '+(8*open)+' -14 -3','#fffaf3')
     c.restore()
-    c.save();c.translate(x,y);c.rotate(angle);c.scale(side*w/22,h/22)
-    c.globalAlpha=smooth(0,.26,amount)
-    shape(c,'M-22 4Q0 '+(top-6)+' 22 -2Q31 1 34 -5L28 3L32 5Q26 7 21 4Q0 '+(top+2)+' -22 4Z','#442137')
-    line(c,'M16 0q6 -1 8 -5','#652736',1.4)
-    c.restore()
+    line(c,path,'#aa4a44',.93)
+  }else{
+    line(c,'M-14 1Q-1 8 14 0','#ac544b',1.85)
+    line(c,'M-3 9Q0 10 4 9','#fff9f4',1.6)
   }
-  r.texture('lids',c.canvas,0,true)
-  r.grid('lids',[0,0,690,414],36,24,(x,y)=>pose(l+x/3,t+y/3))
+  c.restore()
+  for(const e of face.eyes){
+    iris(c,face,e,x,y)
+    if(close>.012)lid(c,e,view,close,smile)
+  }
+}
+function drawFace(r,view,mood,pose){
+  const face=faces[view]
+  if(!face)return
+  const c=faceCanvas,[x,y]=face.origin
+  c.resetTransform();c.clearRect(0,0,c.canvas.width,c.canvas.height)
+  c.setTransform(3,0,0,3,-x*3,-y*3)
+  expression(c,view,face,mood)
+  r.texture('face',c.canvas,0,true)
+  r.grid('face',[0,0,684,423],36,24,(u,v)=>pose(x+u/3,y+v/3))
+}
+// Bounds include the painted lashes, but stop short of the eyebrow and fringe.
+const lashes={
+  0:['M425 305Q429 301 430 289L435 286L441 279L448 283Q464 278 477 285Q489 291 488 307Q485 327 462 328Q439 327 425 309Z',
+     'M544 303Q546 288 558 284Q572 279 582 282L586 278L591 285L599 286L597 293L605 303L607 305L600 311Q590 332 562 327Q544 326 544 303Z'],
+  .5:['M440 207L442 204L442 199L446 196L448 190L453 190Q463 182 476 182L483 186L486 196Q491 212 470 217Q453 218 440 209Z','M517 187Q518 176 528 170L533 168L536 171L539 178L540 179L539 182Q540 201 528 203Q518 203 519 190Z'],
+  1:['M436 203L441 198L442 194L446 191L448 186L452 187Q467 175 481 182Q489 197 478 207Q462 219 439 205Z',
+     'M511 185Q514 172 524 167L527 169L530 175L531 177L529 182Q527 201 518 200Q513 200 511 185Z'],
+  1.5:['M1186 200L1199 188L1195 184L1205 179Q1219 168 1227 182L1224 210Q1217 216 1203 208Z'],
+  2:['M673 302L685 291L691 277L698 278Q709 269 720 270L724 274L734 282L726 288L726 318Q723 329 697 315Z'],
+  2.5:['M526 189Q534 170 547 169L546 191L541 201L532 194Z']
+}
+function lid(c,eye,view,amount,smile){
+  const [ix,iy,rx,ry,side,w,h]=eye
+  const off=view>=1.5?.54:view>.1?.23:.12
+  const x=ix+off*w*side,y=iy-.1*h
+  const roll=view===0?0:view<1.5?-.19:-.12
+  const boundary=lashes[view][faces[view].eyes.indexOf(eye)]
+  c.save()
+  const art=c.getTransform()
+  c.translate(x,y);c.rotate(roll);c.scale(side*w/22,h/22)
+  const skin=c.createLinearGradient(ix,iy-ry*1.45,ix,iy+ry*1.2)
+  skin.addColorStop(0,'#fdd6cb');skin.addColorStop(.45,'#fdddd2')
+  skin.addColorStop(.76,'#ffdbcd');skin.addColorStop(1,'#f9c7b9')
+  c.globalAlpha=smooth(0,.24,amount)
+  const top=mix(-42,14-24*smile,amount),bottom=mix(40,14-24*smile,amount)
+  const opening='M-22 4Q0 '+top+' 22 1Q0 '+bottom+' -22 4Z'
+  const p=new Path2D(opening)
+  p.rect(-65,-55,130,110)
+  // Feather the matte across both the painted lash and the entire sclera,
+  // so a highlight cannot escape from under the lid when the gaze moves.
+  c.save()
+  c.clip(p,'evenodd')
+  c.setTransform(art)
+  c.fillStyle=c.strokeStyle=skin
+  c.lineJoin='round'
+  for(const d of [eye[6],boundary]){
+    const mask=new Path2D(d)
+    c.fill(mask)
+    c.lineWidth=view===0?3:1.65;c.stroke(mask)
+    c.save();c.globalAlpha*=.35;c.lineWidth*=1.7;c.stroke(mask);c.restore()
+  }
+  c.restore()
+  shape(c,'M-22 4Q0 '+(top-6)+' 22 -2Q31 1 34 -5L28 3L32 5Q26 7 21 4Q0 '+(top+2)+' -22 4Z','#442137')
+  line(c,'M16 0q6 -1 8 -5','#652736',1.45)
+  c.restore()
 }

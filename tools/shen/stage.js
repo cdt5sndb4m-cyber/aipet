@@ -44,20 +44,43 @@ function routePoint(cycle){
   const angle=atan2(mix(sin(a),sin(b),t),mix(cos(a),cos(b),t))
   return {x:x*2*STEP,y:y*2*STEP,angle}
 }
+// A single encounter spans the loop seam. Notice the viewer on the way
+// in, meet their eyes, smile and acknowledge, then check the next corner.
+// Eye targets settle sooner than the head. Angles stay in the cel's space.
+function attention(t,dir,key,turn){
+  const beat=t>6?t-WALK_PERIOD:t
+  const meet=band(beat,-1.36,-1.24,.28,.43)
+  const smile=band(beat,-.96,-.48,.41,1.10)
+  const notice=band(beat,-1.28,-.98,.36,.65)
+  const nod=band(beat,-.66,-.45,-.4,-.11)-.31*band(beat,-.28,-.07,.03,.25)
+  const glance=band(t,1.88,2.03,2.37,2.56)
+  const blink=max(
+    band(beat,-1.08,-1.01,-.976,-.83),
+    band(beat,-.55,-.45,-.36,-.17),
+    band(t,2.31,2.385,2.41,2.55),
+    band(t,9.59,9.65,9.69,9.83))
+  const aim=clamp(turn*1.37-.58*glance+dir*.11*sin(3.1*beat),-1,1)
+  const x=mix(aim,-clamp(key*1.65),meet)
+  const y=.76*glance-.21*meet+.15*nod+.08*sin(beat*2)
+  return {face:{x,y,smile,close:blink},nod:9*nod,blink,
+    lead:clamp(turn*.95-notice*min(1,key)*.94,-1,1)}
+}
 function routeCue(time){
   const t=walkCycle(time)*stridesPerLoop/WALK_PERIOD,u=t*tau/stridesPerLoop
   const cycle=t+.29+.056*sin(2*u-.8)+.031*sin(3*u+1)+.019*sin(4*u-.62)
+    -.45*sin(u)*exp(6*(cos(u)-1))
   const root=routePoint(cycle)
-  const looking=routePoint(cycle+.065)
+  const looking=routePoint(cycle+.085)
   const heading=abs(looking.angle)*4/PI
   const key=Math.round(heading*2)/2
   const dir=(key===0||key===4||looking.angle>=0)?1:-1
   const view=key
+  const between=sin(looking.angle*dir-key*PI/4)
   const fraction=(cycle+(dir<0?.5:0))%1
-  const anticipation=routePoint(cycle+.26)
+  const anticipation=routePoint(cycle+.34)
   const turn=dir*sin(anticipation.angle-root.angle)*2
-  const look=.31*sin(3*u+.61)+.94*band(t,.23,.59,.91,1.50)-.8*band(t,2.42,2.95,3.28,3.96)+.78*band(t,7.01,7.55,8.1,8.73)
-  const blink=max(band(t,.275,.351,.409,.503),band(t,2.87,2.95,2.994,3.09),band(t,7.34,7.414,7.475,7.57),band(t,8.98,9.056,9.10,9.20))
+  const gaze=attention(walkCycle(time),dir,key,turn)
+  const inhale=.82*sin(3*u+1.37)+.18*sin(6*u+1.84)
   const breeze=.42*sin(5*u)+.74*sin(3*u-.65)
   const yaw=root.angle*dir
   // A planted foot is attached to its own station on the curve, even when
@@ -68,15 +91,16 @@ function routeCue(time){
     return [(at.x-root.x+cos(at.angle)*side)*dir,at.y-root.y-sin(at.angle)*side]
   }
   const tailSide=clamp(4.45*sin((cycle-.56)*tau/stridesPerLoop),-1,1)
-  return {view,key,dir,fraction,turn,look,blink,breeze,yaw,foot,root,cycle,tailSide}
+  return {view,key,dir,fraction,turn,inhale,between,...gaze,breeze,yaw,foot,root,cycle,tailSide}
 }
 function orbit(r,time,close,still){
   const t=walkCycle(time),cue=routeCue(t)
   const {root,dir,view:i,fraction}=cue
   const unit=.46,z=.235,cx=768+root.x*unit,cy=870+root.y*unit*z
   const map=(x,y)=>[cx+x*unit*dir,cy+(y-groundY)*unit]
-  const zoom=1+1.45*close
-  r.begin(zoom,mix(768,cx,close),mix(512,min(813,cy-133),close))
+  const face=close<0,k=abs(close)
+  const zoom=1+(face?1.86:1.45)*k
+  r.begin(zoom,mix(768,cx,k),mix(512,face?cy-546:min(813,cy-133),k))
   r.time(t*tau/WALK_PERIOD)
   r.quad('promenade',[0,0,1774,887],(x,y)=>[-256+x*1024/887,y*1024/887],{kind:2})
   petals(r,t,false)

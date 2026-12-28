@@ -45,23 +45,34 @@ async function render(page){
     }
     const b64=sheet([0,1,2,3,4])
     const turn=sheet([.5,1.5,2.5,3.5])
-    // Four eyelid frames per visible angle, at phases 8..11 and the opposite
-    // stance 20..23. The eye layer runs on its own clock, not on every step.
-    const eyes=ctx(12*w,2*140)
-    const close=[.48,1,.96,.43]
-    for(let view=0;view<3;view++)for(let half=0;half<2;half++)for(let j=0;j<4;j++){
-      const src=window.drawWalkCell((8+half*12+j)/24,view,close[j])
-      small.clearRect(0,0,768,960)
-      small.drawImage(src,384,32,768,960,0,0,768,960)
-      const x=(4*view+j)*w,y=140*half
-      eyes.drawImage(small.canvas,0,0,768,384,x,y,w,140)
-      const data=eyes.getImageData(x,y,w,140).data
-      if(!data.some((a,i)=>i%4===3&&a>160))throw Error('Empty eyelid patch')
+    // The same face patch follows the skull through 24 frames, including
+    // when a look or a blink begins in the middle of the stride.
+    const expressions=[
+      {x:1},{x:-1,y:-.18},{x:-.32,y:.92},{close:.54},{close:1},
+      {smile:.45,x:-.6},{smile:.96},{close:1,smile:.92}
+    ]
+    const visible=[0,.5,1,1.5,2,2.5],pw=98,ph=56
+    const eyes=ctx(24*pw,visible.length*expressions.length*ph)
+    for(const [index,face] of expressions.entries())for(const [v,view] of visible.entries()){
+      for(let j=0;j<24;j++){
+        const src=window.drawWalkCell(j/24,view,face,true)
+        small.clearRect(0,0,768,960)
+        small.drawImage(src,384,32,768,960,0,0,768,960)
+        const x=j*pw,y=ph*(index*visible.length+v)
+        eyes.drawImage(small.canvas,98*768/w,42*960/h,pw*768/w,ph*960/h,x,y,pw,ph)
+        const data=eyes.getImageData(x,y,pw,ph).data
+        let pixels=0
+        for(let i=3;i<data.length;i+=4)if(data[i]>=80){
+          const a=(i>>2)%pw,b=Math.floor(i/(4*pw))
+          if(!a||!b||a===pw-1||b===ph-1)throw Error('Clipped face '+[index,view,j,a,b])
+          pixels++
+        }
+        if(pixels<10)throw Error('Empty face '+[index,view,j])
+      }
     }
     return {b64,turn,eyelids:eyes.canvas.toDataURL().split(',')[1]}
   })
-  fs.writeFileSync(path.join(path.dirname(file),'shen_lids.png'),Buffer.from(eyelids,'base64'))
-  for(const [name,data] of [['stride',b64],['turn',turn]]){
+  for(const [name,data] of [['stride',b64],['turn',turn],['lids',eyelids]]){
     const target=path.join(path.dirname(file),'shen_'+name+'.png')
     const frames=Buffer.from(data,'base64')
     const info=await sharp(frames).png({palette:true,colours:256,quality:100,dither:.14,effort:7}).toFile(target)

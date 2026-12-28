@@ -152,6 +152,24 @@ test('小鲸转身从当前朝向沿短弧逐格经过中间姿势，背面左�
   }
 })
 
+test('小鲸先移眼后转身，镜像时注视方向同步翻转，转完放开表情',()=>{
+  for(let i=-3.5;i<=4;i+=.5)for(let j=-3.5;j<=4;j+=.5){
+    const plan=M.turnPlan(i,j)
+    if(i===j){assert.equal(plan.length,0);continue}
+    assert.deepEqual(plan.map(p=>p.n),[i,...M.turnPath(i,j)])
+    assert.equal(plan[0].at,0)
+    assert.ok(plan[1].at>=100)
+    assert.ok(plan.at(-1).at<=600)
+    assert.equal(plan.at(-1).focus,null)
+    for(let k=1;k<plan.length;k++){
+      const start=plan[k-1],end=plan[k]
+      assert.ok(end.at>start.at)
+      const dx=Math.sin((end.n-start.n)*Math.PI/4)*(start.n<0?-1:1)
+      assert.equal(start.focus,dx>0?1:2)
+    }
+  }
+})
+
 test('室内绕过柜台和餐椅的同一条路线同时驱动位置和朝向',()=>{
   const V=require('../World/venue'),p=require('../World/identity').local({id:'shen'})
   const context={BayFixtures:require('../World/fixtures'),BayRoomArt:()=>''}
@@ -165,7 +183,7 @@ test('室内绕过柜台和餐椅的同一条路线同时驱动位置和朝向',
     assert.equal(position.at(-1),100)
     const turns=[...html.matchAll(/([\d.]+)%(?:,100%)?\{transform:translate\(\d+px,\s*(-?\d+)px\)/g)]
     const actual=turns.map(m=>Math.abs(Number(m[2]))/250)
-    assert.deepEqual(actual,spot==='stove'?[4,4,8,3,7,2]:[3,7,2,6,1,5,0])
+    assert.deepEqual(actual,spot==='stove'?[4,4,4,8,3,7,2]:[3,3,7,2,2,6,1,5,0])
     rows.forEach((n,i)=>{
       const at=turns.findIndex(m=>Math.abs(Number(m[1])-position[i])<1e-8)
       assert.equal(actual[at],n)

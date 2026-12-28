@@ -293,6 +293,8 @@ dialog.lookStudio{box-sizing:border-box;width:min(608px,96vw);max-width:none;max
 .lookCompass button[data-spin]{color:#285354;background:#f8e2af;font-weight:600}
 .lookActions [aria-pressed=true],.lookCompass [aria-pressed=true]{background:#256960;color:#fffce8}
 .studioNote{margin-top:14px;padding-top:12px;border-top:1px solid #dee5dc}
+.studioNote button{flex-shrink:0}
+.studioNote button[data-greet]{background:#f8e2af;color:#285354;font-weight:600}
 .studioNote small{color:#4f6a6c;font-size:13px}
 .studioNote button{white-space:nowrap;background:transparent;text-decoration:underline;text-underline-offset:4px}
 @media(max-width:510px){
