@@ -4,6 +4,14 @@
 
 你搬进了玻璃塔路 88 号的 2102 室。先给自己捏张脸，换件外套，出门看看。现实里是早上七点，栖澜市也刚到七点。有人去码头上班，有人在家睡懒觉。你能遇见谁，得看什么时候、走到哪条街。
 
+## 0.21.5 · 试着笑一下
+
+![三套玩家造型分别交谈、行走和用餐](docs/screenshots/bay-expression.gif)
+
+打开「我的一天 → 调整形象」，点「交谈」再换个嘴型。点人物，选「看表情」，可以[停在说话的一瞬](docs/screenshots/bay-expression-face.png)。切到「用餐」时，试试给同一个人换件外套，看看袖口怎么跟着手腕转。
+
+[衣橱预览](docs/screenshots/bay-expression-editor.png) · [手机布局](docs/screenshots/bay-expression-phone.png) · [渡轮码头值班的街坊](docs/screenshots/bay-expression-pier.png) · [和小G合照](docs/screenshots/bay-expression-pair.png)
+
 ## 0.21.4 · 你看我哪里变了？
 
 ![林舟穿着领航制服，和小G在老城钟楼合影](docs/screenshots/bay-pair-tower.png)

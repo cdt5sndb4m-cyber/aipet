@@ -26,10 +26,12 @@
     const shin=pin('knee',[x,y],section(y-4*scale,v+3*scale)+ankle,'bay-shin')
     return pin('hip',origin,section(-1,y+4*scale)+shin,'bay-leg-'+side)
   }
-  function arm(src,[x,y,u,v,path],scale=1){
+  function arm(src,[x,y,u,v,path],scale=1,[lift,curl]=[]){
+    const turn=(angle,cx,cy,part)=>angle?move('rotate('+angle+' '+cx+' '+cy+')',part):part
     const piece=(a,b)=>clip(path,clip(windowAt(a,b),typeof src==='function'?src():src))
     const elbow=pin('elbow',[u,v],piece(v-3*scale,1255),'bay-elbow')
-    return pin('shoulder',[x,y],piece(-1,v+3*scale)+elbow)
+    const upper=piece(-1,v+3*scale)+turn(curl,u,v,elbow)
+    return turn(lift,x,y,pin('shoulder',[x,y],upper))
   }
   // 正面与背面有不同的覆盖顺序。后腿穿过前腿的部分用同色衬片向膝后延长。
   const crossing={

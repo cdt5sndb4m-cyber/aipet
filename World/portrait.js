@@ -21,6 +21,9 @@
     const close=document.createElement('button')
     close.type='button'
     close.textContent='收起'
+    const mode=trigger.id==='facePreview'?trigger.dataset.mode:
+      figure?.dataset.look?figure.querySelector('[data-motion]')?.dataset.motion:null
+    const preview=['walk','talk','eat'].includes(mode)
     if(figure?.dataset.original||figure?.dataset.wearing){
       dialog.append(figure.cloneNode(true))
     }else if(figure?.dataset.folk){
@@ -29,9 +32,32 @@
       const [coat,...parts]=figure.dataset.look.split(',').map(Number)
       const look=Object.fromEntries(Object.keys(root.BayFaces.wardrobe).map((key,i)=>[key,parts[i]]))
       if(figure.dataset.frame!==undefined)look.frame=Number(figure.dataset.frame)
-      dialog.innerHTML=root.BayFaces.draw({look,coat})
+      dialog.innerHTML=preview?root.BayMotion.draw({look,coat,id:'preview'},{mode},true):root.BayFaces.draw({look,coat})
     }else dialog.append(img.cloneNode(false))
     dialog.append(close)
+    if(preview){
+      const controls=document.createElement('div'),body=dialog.querySelector('svg')
+      controls.className='actionViewer'
+      const focus=document.createElement('button'),pause=document.createElement('button')
+      focus.textContent='看表情'
+      focus.setAttribute('aria-pressed','false')
+      pause.textContent='暂停动作'
+      pause.setAttribute('aria-pressed','false')
+      focus.onclick=()=>{
+        const zoom=focus.getAttribute('aria-pressed')!=='true'
+        body.setAttribute('viewBox',zoom?(mode==='eat'?'19 14 62 56':'19 0 62 56'):'0 0 100 122')
+        focus.setAttribute('aria-pressed',String(zoom))
+        focus.textContent=zoom?'看全身':'看表情'
+      }
+      pause.onclick=()=>{
+        const stopped=dialog.classList.toggle('paused')
+        pause.setAttribute('aria-pressed',String(stopped))
+        pause.textContent=stopped?'继续动作':'暂停动作'
+      }
+      controls.append(focus,pause)
+      controls.onclick=e=>e.stopPropagation()
+      dialog.append(controls)
+    }
     document.body.append(dialog)
     dialog.addEventListener('close',()=>dialog.remove(),{once:true})
     dialog.onclick=()=>dialog.close()

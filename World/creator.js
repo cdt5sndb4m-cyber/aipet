@@ -97,6 +97,8 @@
           <button type="button" data-avatar-view="full">全身</button>
           <button type="button" data-avatar-view="face">头像</button>
           <button type="button" data-avatar-view="walk">行走</button>
+          <button type="button" data-avatar-view="talk">交谈</button>
+          <button type="button" data-avatar-view="eat">用餐</button>
         </div>
       </div>
       <div class="identityLine"><label>名字<input id="nick" name="name" placeholder="给自己取个名字" value="${player.name==='新住户'?'':player.name}" required maxlength="10" autocomplete="off"></label>
@@ -175,13 +177,16 @@
     for(const tab of form.querySelectorAll('[data-garment]'))tab.onclick=()=>{
       rail(Number(tab.dataset.garment))
       form.querySelector('.parts').scrollTop=0
-      preview(frame.dataset.mode==='walk'?'walk':'full')
+      preview(keepAction('full'))
     }
     rail(0)
+    // 调整五官、切换衣橱时继续预览正在试的动作。
+    function moving(mode){return ['walk','talk','eat'].includes(mode)}
+    function keepAction(otherwise){return moving(frame.dataset.mode)?frame.dataset.mode:otherwise}
     function preview(mode=frame.dataset.mode||'full',refresh=true){
       const avatar=read(form)
       frame.dataset.mode=mode
-      frame.disabled=mode==='walk'
+      frame.setAttribute('aria-label',moving(mode)?'放大查看动作和表情':'放大全身立绘')
       for(const tab of views)tab.setAttribute('aria-pressed',String(tab.dataset.avatarView===mode))
       for(const button of choices){
         const s=sets[button.dataset.outfit]
@@ -193,7 +198,7 @@
         const matches=avatar.coat===s.coat&&Object.keys(s.look).every(k=>avatar.look[k]===s.look[k])
         button.setAttribute('aria-pressed',String(matches))
       }
-      frame.innerHTML=mode==='walk'?BayMotion.draw({...avatar,id:'preview'},{mode:'walk'}):F.draw(avatar,mode==='face')
+      frame.innerHTML=moving(mode)?BayMotion.draw({...avatar,id:'preview'},{mode},true):F.draw(avatar,mode==='face')
       if(mode==='face')frame.querySelector('svg').setAttribute('viewBox','0 0 100 84')
       if(page===5)displayRack(avatar)
       if(page===6&&refresh){
@@ -208,7 +213,8 @@
       if(key)form.querySelectorAll('.sampleGrid.'+key+' i').forEach(node=>{
         const i=Number(node.closest('label').querySelector('input').value)
         if(key==='hair'){
-          node.innerHTML=F.draw({...avatar,look:{...avatar.look,hair:i}},true,art=>art.head)
+          node.innerHTML=F.draw({...avatar,look:{...avatar.look,hair:i}},true,art=>art.hairBack+art.atHead(art.head))
+            .replace('0 0 100 92','22 -1 56 49')
           return
         }
         const sample={coat:key==='coat'?i:avatar.coat,look:{...avatar.look,bag:0}}
@@ -224,11 +230,11 @@
         form.querySelector('#rack'+n).hidden=n!==i
       })
       form.querySelector('.parts').scrollTop=0
-      preview(frame.dataset.mode==='walk'?'walk':[1,2].includes(i)?'face':'full')
+      preview(keepAction([1,2].includes(i)?'face':'full'))
     }
     function apply({coat,look}){
       for(const [key,v] of Object.entries({...look,coat}))form.elements.namedItem(key).value=String(v)
-      preview('full')
+      preview(keepAction('full'))
     }
     for(const tab of views)tab.onclick=()=>preview(tab.dataset.avatarView,false)
     for(const button of choices)button.onclick=()=>apply(sets[button.dataset.outfit])
@@ -236,9 +242,9 @@
     form.oninput=e=>{
       const key=e.target.name
       if(['name','gender','addressMode','nickname'].includes(key))return greeting()
-      if(key==='frame')return preview(frame.dataset.mode==='walk'?'walk':'full',false)
+      if(key==='frame')return preview(keepAction('full'),false)
       const mode=['coat','bottom','hem','sole','shoes','dye','bag'].includes(key)?'full':'face'
-      preview(frame.dataset.mode==='walk'?'walk':mode,['dye','color','hem','sole'].includes(key))
+      preview(keepAction(mode),['dye','color','hem','sole'].includes(key))
     }
     document.getElementById('restore').onclick=()=>{restoreIdentity();apply(original)}
     document.getElementById('shuffle').onclick=()=>{

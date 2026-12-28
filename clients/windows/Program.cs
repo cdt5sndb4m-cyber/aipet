@@ -153,6 +153,19 @@ internal sealed class TownWindow : Form
                           if(document.querySelectorAll('#avatar .bottom i svg').length!==6)throw Error('separates')
                           click('#avatar [data-page="5"]')
                           click('#hang')
+                          click('[data-avatar-view="talk"]')
+                          if(document.querySelectorAll('#facePreview [data-mouth]').length!==3 ||
+                             document.querySelectorAll('#facePreview [data-tress="7"]').length!==2)throw Error('speech or braids')
+                          click('#avatar [data-page="1"]')
+                          if(!$('#facePreview [data-motion="talk"]'))throw Error('action lost on tab change')
+                          click('[data-avatar-view="eat"]')
+                          click('#facePreview')
+                          click('.portraitViewer .actionViewer button')
+                          click('.portraitViewer .actionViewer button+button')
+                          if(!$('.portraitViewer.paused .bay-spoon') ||
+                             $('.portraitViewer svg').dataset.look!==$('#facePreview svg').dataset.look ||
+                             $('.portraitViewer svg').dataset.frame!=='1')throw Error('meal preview')
+                          click('.portraitViewer>button')
                           click('[data-avatar-view="walk"]')
                           const code=$('#facePreview svg')?.dataset.look
                           if(!code || !$('#facePreview [data-hair="7"]') || !$('#facePreview [data-motion="walk"]'))throw Error('face preview')

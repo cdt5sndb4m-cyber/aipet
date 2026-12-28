@@ -190,33 +190,10 @@
   const eyeSpan=f=>13.5+(f.gap-3)*.82
   function complexion(b,f,s){
     const {p,l,o,sun,pair,at}=b
-    const chin=f.frame===1?[
-      'Q80 53 70 59Q63 64 54 66.8Q50 68 46 66.8Q37 64 30 59Q20 53 21 40',
-      'Q78 52 72 57L60 64Q50 69.8 40 64L28 57Q22 52 21 40',
-      'C78 55 68 60 54 66Q50 68 46 66C32 60 22 55 21 40'
-    ][f.shape]:[
-      'Q80 53 69 60Q50 74 31 60Q20 53 21 40',
-      'C78 54 66 62 55 66Q50 68.4 45 66C34 62 22 54 21 40',
-      'C78 54 65 61 54 66Q50 68.9 46 66C35 61 22 54 21 40'
-    ][f.shape]
+    // 底稿已有腮红，雀斑与面饰随眼睛的位置独立绘制。
     pair(()=>{
-      p('M24 47C15 39 14 54 22 55Q27 56 26 51Z',s.base,s.ink,.76)
-      p('M21 51Q16 46 20 51Q18 48 22 49Z',s.shadow)
-      l('M19.8 53Q21 54 22 53',s.light,.6)
-    })
-    const outline='M21 40Q22 15 50 16Q78 15 79 40'+chin+'Z'
-    p(outline,sun(48,50,31,s.light,s.base,s.base,s.base,s.shade,s.shadow),s.ink,.56)
-    p(outline,b.lin(50,27,50,65,s.ink+'75',s.shadow+'18',s.base+'00',s.light+'1a',s.shadow+'24'))
-    p('M23 40Q28 29 49 28T77 41Q65 34 60 36Q43 34 23 40Z',s.shadow+'20')
-    // 靠近发际线的暖投影和颧骨的透光。
-    pair(()=>{
-      o(32.6,53.7,8.8,5.8,sun(32.6,53.6,8.6,s.rose+(f.frame?'61':'8a'),s.rose+(f.frame?'31':'46'),s.rose+'00'))
+      o(32.6,53.7,8.8,5.8,sun(32.6,53.6,8.6,s.rose+'25',s.rose+'12',s.rose+'00'))
       at(50-eyeSpan(f),eyeLine(f),1,1,()=>l('M-9 -.5Q-6 -6 0 -6Q4 -6 8 -2',s.shadow+'26',.56))
-      p('M23 40Q22 48 28 56L24 53Q21 50 23 40',s.shadow+'41')
-      l('M30 55Q36 56 39 54',s.shade+'46',.32)
-      if(!f.frame)l('M28.6 54.3l-.7 1.5m2.7-1.3l-.7 1.44m2.6-1.28l-.69 1.3m2.5-1.42l-.6 1.14',s.shadow+'9c',.48)
-      l('M28 52.9l1.2 .08',s.light,.43)
-      o(30.3,53.1,.3,.24,s.light)
       if(f.cheek===1){
         for(const [x,y,r] of [[29,53,.62],[32,54,.68],[34,52,.62],[36,54.7,.52],[39,53.6,.48],[43,54.2,.39]])
           o(x,y,r,r*.86,s.ink+'cb')
@@ -227,35 +204,52 @@
       p('M67 54C64 50 61 54 67 57.6C73 54 70 50 67 54','#d73e59',s.ink,.33)
       o(65.4,53.9,.45,.45,cream)
     }
-    if(f.nose===1){
-      p('M50 50.5L48.6 53.8L51.9 53.6L50 54.8Z',s.shadow)
-      l('M49.5 51.5L49 53',s.light,.92)
-    }else if(f.nose===2){
-      o(50,53.1,2.1,1.63,sun(50,52.45,2,s.light,s.shade,s.shadow))
-      o(49.6,52.65,.65,.45,cream)
-    }else{
-      p('M50 50.1L48.83 53.6L50.5 54.3L51.35 53.55L49.98 53Z',s.shadow+'88')
-      l('M49.4 53.8l.8 .4',s.ink+'b3',.45)
+  }
+
+  // 底稿以耳根与下巴定位，最外层沿用颈部支点。肤色只调这层，保留瞳孔、牙齿的本色。
+  let tintId=0
+  function cutout(file,[l,t,r,b],x,y,w,h){
+    const path='M'+l+' '+t+'H'+r+'V'+b+'H'+l+'Z'
+    return puppet.move('translate('+x+' '+y+') scale('+w/(r-l)+' '+h/(b-t)+') translate('+
+      -(l+r)/2+' '+ -(t+b)/2+')',puppet.clip(path,puppet.image(file,1254)))
+  }
+  const jawlines=[
+    [[10,87,412,566],[424,87,824,578],[842,87,1238,581]],
+    [[10,656,412,1156],[422,656,824,1167],[840,656,1238,1167]]
+  ]
+  function foundation(f){
+    const row=f.frame===1?1:0,area=jawlines[row][f.shape]
+    const h=row?54:57
+    const face=cutout('wear-complexion',area,50,68-h/2,71,h)
+    return toneSkin(f.skin,face)
+  }
+  function toneSkin(skin,face){
+    if(!skin)return face
+    const id='bay-skin-'+(++tintId)
+    const tint=['R','G','B'].map((channel,i)=>{
+      const value=k=>parseInt(skinTones[k].base.slice(1+i*2,3+i*2),16)
+      return '<feFunc'+channel+' type="linear" slope="'+value(skin)/value(0)+'"/>'
+    }).join('')
+    return '<defs><filter id="'+id+'" color-interpolation-filters="sRGB"><feComponentTransfer>'+tint+
+      '</feComponentTransfer></filter></defs>'+puppet.group('filter="url(#'+id+')"',face)
+  }
+  // 同一行是闭口表情，第二行是开口与收口，最后一行是鼻尖。末两列为脸部局部尺寸。
+  const marks=[
+    [90,196,359,308,10,3.7],[521,211,734,267,8,2],[922,194,1166,285,9.8,3.3],
+    [78,563,369,728,13,7],[518,573,734,715,9,5.5],[979,563,1109,704,5.1,5.3],
+    [149,980,279,1114,4.8,4.5],[568,992,680,1105,3.7,3.5],[974,970,1108,1097,5,4.3]
+  ]
+  function features(f,action){
+    const mark=(i,y)=>{
+      const area=marks[i],img=cutout('wear-expression',area,50,y,area[4],area[5])
+      return i>=3&&i<=5?img:puppet.group('style="filter:contrast(1.2) brightness('+(1-f.skin*.105)+')"',img)
     }
-    o(49.6,52.8,.64,.48,s.light)
-    const lip=f.shape===1?.7:0
-    at(50,58+lip,1,1,()=>{
-      if(f.mouth===0){
-        p('M-4 -.25Q0 1.02 4 -.66Q1.3 2.12 -1 1.28Z',s.rose+'60')
-        l('M-4 -.35Q-.7 1.78 3.66 -.52',s.ink,.58)
-        p('M2.65 .19Q3.43 -.91 4.12 -.86Q4.19 -.16 2.65 .19',s.ink)
-      }else if(f.mouth===1){
-        l('M-2.45 .32Q-.42 -.68 1.75 .1',s.ink,.84)
-        o(2.7,.34,.38,.31,s.ink)
-      }else if(f.mouth===3){
-        l('M-4 -.42C-3 2.3 -.7 2.05 0 .01C.52 2.2 3 2.3 4 -.42',s.ink,.88)
-      }else{
-        p('M-4.9 -1Q-.9 -.11 4.9 -1.3Q4.4 4 .54 4.1Q-3.7 4 -4.9 -1Z','#9b354c','#672238',.56)
-        p('M-3.65 1.22Q.3 -.23 3.93 1Q.67 6.8 -3.65 1.22Z','#ff8781')
-        p('M-4.4 -.88Q0 -.19 4.47 -1.14L3.74 -.09Q-.2 .61 -4 -.1Z',cream)
-      }
-      l(f.mouth===2?'M-.97 5.07l1.41 -.1':'M-.93 2.49l1.65 -.1',s.light,.58)
-    })
+    const speech=action==='talk'||action==='eat'
+    const mouth=(name,i)=>puppet.group('data-mouth="'+name+'" data-lip="'+i+'"'+(name==='rest'?'':' opacity="0"'),
+      mark(i,(f.shape===1?58.8:58.4)+(i>=3?.75:0)))
+    // 选了开怀大笑也要能在音节间闭嘴。
+    return mark([7,6,8][f.nose],53)+mouth('rest',speech&&f.mouth===2?0:[0,1,3,2][f.mouth])+
+      (speech?mouth('say',f.mouth===2?3:4)+mouth('round',5):'')
   }
 
   // 刘海前留出一层淡眉，调高眼睛时也能看清眉形。
@@ -279,7 +273,7 @@
   ]
   function expression(f){
     const [lx,rx,y,w,h]=(f.frame?gaze:eyeArt)[f.eye],center=eyeLine(f),dx=eyeSpan(f)
-    const color=['hue-rotate(226deg)','none','hue-rotate(148deg)','hue-rotate(197deg)','hue-rotate(297deg)','hue-rotate(183deg)'][f.iris]
+    const color=f.eye===1?'none':['hue-rotate(226deg)','none','hue-rotate(148deg)','hue-rotate(197deg)','hue-rotate(297deg)','hue-rotate(183deg)'][f.iris]
     const factor=f.frame?(f.frame===1?.069:.075):[.066,.062,.068,.069][f.eye]
     // 上下眼睑与瞳孔共用原画裁片，向上、下留出弧度，眼距仍由玩家单独控制。
     const rise=f.frame?[.087,.079,.08,.091][f.eye]:[.071,.066,.069,.074][f.eye]
@@ -501,6 +495,11 @@
       lin(49,55,51,65,s.shadow,s.shadow,s.shade,s.base,s.light),s.shadow,.41)
     p('M45 55Q50 57 55 55L54.5 58Q50 60.7 45.5 58Z',s.ink+'41')
   }
+  // 领口原稿是为衣架绘制的。让颈侧高光渐隐在立领内侧，遮住空领口的上沿。
+  function collar({p,lin},s){
+    p('M45.8 55.2Q50 57 54.2 55.2L54.4 58.2Q50 62 45.6 58.2Z',
+      lin(49,55,50,60,s.shadow,s.shade,s.shade,s.base+'00'))
+  }
   // 挎包跟躯干，放在手臂和动作道具后，坐下也不会留在原地。
   function carry(b,bag,c){
     const {o,p,l,lin}=b,ink='#432335'
@@ -557,7 +556,7 @@
   const place=(name,transform,content)=>content?'<g class="figure-'+name+'" transform="'+transform+'">'+content+'</g>':''
   const atHead=art=>place('head','translate(50 36) scale(.518) translate(-50 -67)',art)
   const atChest=art=>place('chest','translate(50 39) scale(.64 .82) translate(-50 -64)',art)
-  function draw(player,portrait=false,rig=null){
+  function draw(player,portrait=false,rig=null,detail=false){
     const f=dress(player.look,player.coat)
     const resident=!rig&&player.companion&&!player.dressed?null:folk?.design(player)
     const baseSet=shop.signature(resident?.index===player.id?player.id:'')
@@ -581,11 +580,12 @@
     const trousers=bottom===2||bottom===6
     const uniform=(!player.dressed||player.uniform)&&typeof resident?.index==='number'?player.id:''
     const model=typeof resident?.index==='string'?resident.index:''
-    const outfit=atelier.wardrobe({id,model,set,coat,bottom,shoes,f,uniform,tailored,skin,
+    const outfit=atelier.wardrobe({id,model,set,coat,bottom,shoes,f,uniform,tailored,skinFilter:art=>toneSkin(skin,art),
       color:player.companion?.color??(resident&&Number.isInteger(resident.index)?resident.tint:null),
       rearHair:player.rearHair,ornament:player.ornament})
     const painted=set&&coat===set[0]&&bottom===set[1]&&shoes===set[2]&&!(player.rearHair>=0)
-    const pixel=!!rig&&!!root.document&&!!root.Path2D
+    // 近景保留矢量眉形、镜框和衣领。街景小人继续复用光栅缓存。
+    const pixel=!!rig&&!portrait&&!detail&&!!root.document&&!!root.Path2D
     const ink='#312038',paper=cream
     const path=(d,color,more='')=>'<path d="'+d+'" fill="'+color+'" '+more+'/>'
     const dot=(x,y,rx,color,ry=rx)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="'+color+'"/>'
@@ -593,33 +593,42 @@
     const piece=(name,keys,fn)=>layer(name+':'+id+':'+keys.join(':')+(motif?.hair||'')+(cloth||''),fn,pixel)
     const hair=[f.hair,f.color]
     // 玩家画稿的横幅比居民宽。以下巴为支点校正，后发、镜框、表情和聊天口型沿同一条中线移动。
-    const headWidth=f.frame===1?.77:f.frame===2?.79:.81
+    const headWidth=f.frame===1?.7:f.frame===2?.717:.738
     const headLayer=resident?atHead:art=>atHead(place('profile',
-      'translate(50 63.5) scale('+headWidth+' .958) translate(-50 -67)',art))
+      'translate(50 60.5) scale('+headWidth+' .89) translate(-50 -67)',art))
     const part={
-      trousers,
-      atHead:headLayer,atChest,ink,paper,dot,line,path,mouthY:resident?.mouth??(f.shape===1?58.7:58),
+      trousers,cutout,
+      atHead:headLayer,atChest,ink,paper,dot,line,path,
       prop:(key,paint)=>layer('prop:'+key,paint,pixel),
       get back(){return model?outfit.back:atChest(motif?.back)},
       get hairBack(){
         if(model||resident&&player.rearHair!=null)return outfit.hair
-        return resident||layered?'':headLayer(piece('back',[...hair,f.hair===2?coat:0],b=>backHair(b,f,h,c)))
+        if(resident)return ''
+        if(layered){
+          const back=locks.rear(f.hair,f.color)
+          return back?headLayer(back):''
+        }
+        return headLayer(piece('back',[...hair,f.hair===2?coat:0],b=>backHair(b,f,h,c)))
       },
-      get head(){
+      get head(){return part.headFor('idle')},
+      headFor(action){
         if(resident)return resident.head+outfit.clip+(!localActor&&motif?outfits.pin(player.companion,68,32,7):'')
-        const face=piece('face',[f.skin,f.shape,f.mouth,f.nose,f.cheek,f.frame,f.gap,f.height],b=>complexion(b,f,s))
-        const eyes=expression(f)
+        const face=foundation(f)+piece('face',[f.skin,f.cheek,f.gap,f.height],b=>complexion(b,f,s))
+        const open=expression(f)
+        const eyes=f.eye===1||portrait?open:puppet.group('data-lid="open"',open)+
+          puppet.group('data-lid="shut" opacity="0"',expression({...f,eye:1}))
         const top=layered?locks.draw(f.hair,f.color):piece('front',hair,b=>frontHair(b,f,h))
         const brow=piece('brow',[f.color,f.brow,f.gap,f.height,+!!f.extra,f.frame],b=>brows(b,f,h))
         const extra=f.extra||f.clip?piece('extra',[f.extra,f.clip,f.gap,f.height,coat],b=>ornaments(b,f,c)):''
-        return face+'<g class="bay-eyes" style="transform-origin:50px '+eyeLine(f)+'px">'+eyes+'</g>'+top+brow+extra+(motif?.top||'')
+        return face+features(f,action)+'<g class="bay-eyes">'+eyes+'</g>'+top+brow+extra+(motif?.top||'')
       },
       get lower(){return trousers?part.pants(0)+part.pants(1)+outfit.hem:outfit.hem},
       flared:bottom>0&&bottom%2===1||id==='doubao',
       get hem(){return outfit.hem},
       get jacket(){
         const straps=bag?atChest(piece('carry',[bag],b=>carry(b,bag,c))):''
-        return atChest(piece('neck',[skin],b=>neck(b,s)))+part.upper+(outfit.custom?.apron||'')+straps+
+        const neckline=!resident&&outfit.custom?atChest(piece('collar',[skin],b=>collar(b,s))):''
+        return atChest(piece('neck',[skin],b=>neck(b,s)))+part.upper+neckline+(outfit.custom?.apron||'')+straps+
           (bag&&bag<4?atChest(outfit.bag(bag)):'')
       },
       get torso(){return part.hem+part.jacket},
@@ -633,6 +642,7 @@
       get upper(){return outfit.upper+(!player.dressed&&!localActor?atChest(motif?.front):'')},
       get sleeve(){return outfit.sleeve},
       tailoredArm:outfit.custom?.arm,
+      reachSleeve:outfit.custom?.reach,
       hand:()=>outfit.hold,
       get tote(){return piece('whale',[],b=>carry(b,4,c))},
       get footwear(){return outfit.step(0).sample+outfit.step(1).sample},
