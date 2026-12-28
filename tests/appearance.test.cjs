@@ -196,7 +196,7 @@ test('常穿架的数量与字段受约束，拒绝重复、未知部件或把�
   const sets=Array.from({length:6},(_,bottom)=>F.suit({coat:1,look:{...F.wardrobe,bottom}}))
   assert.deepEqual(F.closet(sets),sets)
   for(const list of [null,{},new Array(1),[...sets,sets[0]],[sets[0],sets[0]],[{...sets[0],key:'x'}],
-    [{...sets[0],hair:1}],[{...sets[0],coat:4}],[{...sets[0],sole:8}],[{...sets[0],hem:'1'}]])
+    [{...sets[0],hair:1}],[{...sets[0],coat:F.options.coat.length}],[{...sets[0],sole:8}],[{...sets[0],hem:'1'}]])
     assert.throws(()=>F.closet(list))
   const old={...F.layers,dye:5}
   for(let i=0;i<4;i++){

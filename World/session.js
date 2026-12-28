@@ -5,6 +5,7 @@
   const base=node?require('./catalog.js'):root.BayCatalog
   const X=node?require('./supply.js'):root.BaySupply
   const C=api.city, P=api.presence, G=api.groceries
+  const tailor=node?require('./tailor.js'):root.BayTailor
   const faces=node?require('./faces.js'):root.BayFaces
   const {places,shops}=node?require('./catalog.js'):root.BayCatalog
   const {clock,day,stamp,location,needs,weather,advance,log,message,buy,set,DAY}=api
@@ -55,11 +56,18 @@
       week:api.week.summary(s,a),
       ...(s.arrivals&&!s.roster[id].custom?{onShift:api.daily.shifts.activity(s,a)?.label||null,
         fieldNote:api.daily.shifts.note(s,a)}:{}),
+      ...(s.tailoring?{clothing:clothing(s,id)}:{}),
       address:a.travel?C.position(s,a).street:C.address(C.roomFor(s,id,a.place)),
       lesson:a.guided?{method:s.roster[id].lesson,usedAlone:a.learned}:null,
       date:a.date ? {when:stamp(a.date.at),where:places[a.date.place].name,confirm:a.date.needsConfirmation}:null,
       note:a.note, experiences:a.memory.slice(-7).map(e=>stamp(e.time)+' '+e.text),
       recent:a.messages.slice(-10).map(({role,text})=>({role,text}))}
+  }
+  function clothing(s,id){
+    const w=s.dressers[id],{suit,sky,occasion,trial}=api.dressing.current(s,id)
+    return {preference:tailor.styles[w.style],weather:sky,occasion:tailor.occasions[occasion],
+      wearing:tailor.slots.map(k=>faces.options[k][suit[k]]),trying:trial?.item||null,
+      purchased:w.receipts.map(r=>tailor.find(r.id).item)}
   }
   function postStatus(s,a){
     const c=a.postcard
@@ -70,6 +78,14 @@
   }
   function reply(s,a,text) {
     const f=context(s,a.id)
+    if(f.clothing&&/穿什么|今天穿|衣柜|鞋子|这身|买衣服|衣服|裙子|穿搭|外套|雨靴/.test(text)){
+      const c=f.clothing,last=c.purchased.at(-1)
+      if(c.trying)return '正在织岸试'+c.trying+'，还没付钱呢。你觉得合适吗？'
+      if(/买|衣柜|织岸/.test(text))return last?'上次在织岸挑了'+last+'。我比较喜欢'+c.preference+'这种搭配。':'我还没去织岸添过衣服，先把饭钱留出来。'
+      const top=c.wearing[0],shoes=c.wearing[2]
+      return c.occasion==='居家'?'我在家，换了件'+top+'。':c.weather==='雨'&&shoes==='灯塔雨靴'?'下雨啦，我穿了'+top+'和灯塔雨靴，踩水也不怕。':
+        (c.occasion==='上班'?'上班要穿得利落些，':c.occasion==='赴约'?'出来见面，':'今天')+'我穿了'+top+'，配'+c.wearing[1]+'和'+shoes+'。'
+    }
     if(s.timeline&&/猜拳|和谁玩|谁赢|玩了什么/.test(text)){
       const game=a.memory.slice().reverse().find(e=>e.kind==='play')
       if(!game)return '最近还没碰上一起玩的人。'
@@ -254,6 +270,7 @@
     }
     const offer=counter(s,c.site)
     if(!offer?.staff)throw Error('店员已下班')
+    if(c.type==='purchase'&&c.sku!==undefined)return api.dressing.purchase(s,c)
     if(c.type==='acceptJob'){
       if(!site.place || offer.stock>2 || p.errand || p.lastDelivery===day(s.now))throw Error('暂无可接的补货委托')
       p.errand={site:c.site,by:offer.staff.id,loaded:false}
@@ -310,7 +327,7 @@
       if(c.type==='avatar')c.look=faces.validate(c.look)
       if(typeof c.name!=='string'||!/^[\p{L}\p{N}·]{1,10}$/u.test(c.name))throw Error('请用 1 到 10 个汉字、字母或数字取名')
       if(s.ids.some(id=>s.roster[id].name===c.name)||C.staff.some(n=>n.name===c.name)||s.floor?.supply&&X.roles.some(([name])=>name===c.name))throw Error('镇上已经有人用这个名字了')
-      if(![0,1,2,3].includes(c.coat))throw Error('请选择外套')
+      if(!Number.isInteger(c.coat)||c.coat<0||c.coat>=(c.type==='avatar'&&c.look.bottom!==undefined?faces.options.coat.length:4))throw Error('请选择外套')
       if(c.type==='avatar'){
         if(c.closet!==undefined){
           if(c.look.bottom===undefined)throw Error('请使用新版衣橱')
@@ -318,6 +335,8 @@
         }
         if((c.look.bag===4||c.closet?.some(row=>row.bag===4))&&!faces.ownsTote(s.player))
           throw Error('先去钟楼大道 9 号的织岸服装店买一个帆布包吧')
+        tailor.check(s.player,{...c.look,coat:c.coat})
+        if(c.closet)for(const row of c.closet)tailor.check(s.player,row)
         if(c.closet)s.player.closet=c.closet.map(row=>({...row}))
         s.player.look={...c.look}
       }
@@ -437,6 +456,7 @@
       if(c.type==='chat') c.online=input.online===true
       if(c.type==='answer'&&!legacy&&input.proposal)c.proposal=input.proposal
     }
+    if(c.type==='purchase'&&input.sku!==undefined)c.sku=input.sku
     if(c.type==='dine')c.seat=input.seat
     if(c.type==='ride')c.run=input.run
     if(c.type==='leaveGreens')c.room=input.room

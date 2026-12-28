@@ -24,9 +24,9 @@ test('八区所有楼栋均能往返老城，街景投影与全城寻路的门�
       assert.equal(D.valid(id),['shop','facility'].includes(b.kind))
       const route=C.route('boli88',id)
       assert.equal(route.meters,C.route(id,'boli88').meters)
-      for(const [i,p] of route.points.entries()){
+      for(const [i,p] of route.nodes.entries()){
         if(!i)continue
-        const prev=route.points[i-1]
+        const prev=route.nodes[i-1]
         assert.ok(p.street&&p.d>prev.d&&(p.x===prev.x||p.y===prev.y))
       }
     }
@@ -135,4 +135,56 @@ test('各街区均能实际到场取景，跨区作品可以读档、投稿和�
   E.command(s,{type:'publish'})
   assert.equal(s.player.cash,68)
   assert.deepEqual(E.load(E.save(s)).state.player,s.player)
+})
+
+test('所有门牌的院内便道都接上实际街面，步行至两类车站全程连续',()=>{
+  const setbacks=new Set(),widths=new Set(),styles=new Set()
+  for(const z of C.zones){
+    const art=C.geography.segments(z.n)
+    for(const s of art){
+      styles.add(s.type)
+      const m=C.geography.curve(s.i,s.j,s.v,.5)
+      assert.ok(Math.hypot(m.x-z.x-s.pts[32],m.y-z.y-s.pts[33])<1e-7)
+    }
+    for(const r of z.roads)for(const id of r.sites){
+      const b=C.sites[id],q=C.geography.road(b.gridX,b.gridY+60,false)
+      assert.ok(Math.hypot(b.entrance.x-q.x,b.entrance.y-q.y)<1e-7)
+      assert.ok(q.y>b.y)
+      for(const dy of [0,66,132]){
+        const foot=C.geography.forecourt(id,0,dy)
+        assert.ok(foot.y>b.y-60&&Number.isFinite(foot.x))
+        if(dy===66)assert.ok(foot.y<q.y+30)
+      }
+      setbacks.add(Math.round(q.y-b.y))
+      widths.add(b.lotWidth)
+      for(const stop of ['v'+z.n,'h'+z.n]){
+        const p=C.route(id,stop),end=C.stops[stop]
+        assert.equal(p.points[0].x,b.x)
+        assert.equal(p.points[0].y,b.y)
+        assert.equal(p.points.at(-1).d,p.distance)
+        assert.ok(Math.hypot(p.points.at(-1).x-end.x,p.points.at(-1).y-end.y)<1e-7)
+        for(let i=1;i<p.points.length;i++){
+          const a=p.points[i-1],v=p.points[i]
+          assert.ok(v.d>a.d&&Math.hypot(v.x-a.x,v.y-a.y)<90,id+' → '+stop)
+        }
+      }
+    }
+  }
+  assert.ok(setbacks.size>65&&widths.size>60&&styles.size>=6)
+  assert.ok(C.streets.filter(r=>r.court).length>200)
+})
+
+test('纵向车站之间需走到十字路口再转弯，跨街区动作不会斜穿街坊',()=>{
+  for(const [a,b] of [['v0','v7'],['v60','v61'],['v63','v0'],['h0','v63'],['v0','zhonglou9']]){
+    const path=C.route(a,b)
+    for(let i=1;i<path.nodes.length;i++){
+      const p=path.nodes[i-1],q=path.nodes[i]
+      if(p.x!==q.x)assert.equal((q.y-325)%385,0)
+    }
+    for(let i=1;i<path.points.length;i++){
+      const p=path.points[i-1],q=path.points[i]
+      assert.ok(Math.hypot(p.x-q.x,p.y-q.y)<100)
+    }
+    assert.equal(path.meters,C.route(b,a).meters)
+  }
 })

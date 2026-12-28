@@ -191,6 +191,7 @@
       if(s.now>=s.cityAt)offerHelp(s,a)
       return choose(s,a)
     }
+    if (task==='shop')return api.dressing.arrive(s,a)
     if (task==='peer') return a.visit ? week.arrive(s,a) : choose(s,a)
     if (task==='cook') {
       set(a,'cook','home',s.now+activityMinutes.cook,'在厨房做饭')
@@ -291,6 +292,7 @@
         return walk(s,a,'home','cook')
       return walk(s,a,choices[0],'meal')
     }
+    if (energy>=24&&hunger<61&&api.dressing.shopping(s,a,room))return walk(s,a,'boutique','shop')
     if (room>=travel*2+duration(a,'practice') && !a.practiced && energy>=30) {
       const hobby=week.planPractice(s,a)
       const indoors=['cafe','books','canteen','home'].includes(hobby)
@@ -316,6 +318,7 @@
       a.effort+=2; a.place=dest; a.travel=null
       return enter(s,a,task)
     }
+    if (a.mode==='shop')api.dressing.finish(s,a)
     if (a.mode==='peerWait') week.cancelVisit(s,a)
     else if (a.mode==='review') week.finishReview(s,a)
     else if (a.mode==='work') {
@@ -374,7 +377,7 @@
       const g=s.groceries,B=groceries.transit,p=s.player.trip
       const event=B.midnight(p.since)+B.decision
       if(s.now<event&&until>=event&&p.until>event){
-        groceries.advance(g,event,t=>weather(s,t)==='雨')
+        groceries.advance(g,event,t=>weather(s,t)==='雨',t=>weather(s,t))
         s.player.trip=B.resolve(g,B.plan(p.from,p.to,p.since,g.transit.rain),g.transit.tickets.at(-1))
       }
     }
@@ -400,7 +403,7 @@
       // encounter 只匹配尚未到期的人，避免把相邻的两次访问当作见面。
       for (const id of s.ids) if(s.actors[id].next===tick) finish(s,s.actors[id])
     }
-    if(s.groceries)groceries.advance(s.groceries,until,t=>weather(s,t)==='雨')
+    if(s.groceries)groceries.advance(s.groceries,until,t=>weather(s,t)==='雨',t=>weather(s,t))
     s.now=until
     return s
   }
@@ -411,6 +414,7 @@
   function moveIn(s,profile) {
     const id=profile.id,p=s.roster[id]=profile
     s.ids.push(id)
+    if(s.tailoring)api.dressing.moveIn(s,id)
     const a=s.actors[id]=actor(id,{template:profile.template,ate:s.now-90,woke:s.now})
     if(s.floor?.supply){a.cash=Math.min(a.cash,s.floor.fund);s.floor.fund-=a.cash}
     const t=s.now%DAY
@@ -455,6 +459,7 @@
   }
   const groceries=node?require('./groceries.js'):root.BayGroceries
   const api={groceries,create,city,moveIn,welcome,advance,needs,weather,clock,stamp,day,location,open,minutes,freeAt,log,message,encounter,buy,set,pair,own,DAY}
+  api.dressing=(node?require('./wardrobe.js'):root.createBayWardrobe)(api,roll)
   api.daily=(node?require('./daily.js'):root.createBayDaily)({...api,roll,places,off:(s,id,d)=>week.isOff(s,id,d)})
   api.social=(node?require('./social.js'):root.createBaySocial)({...api,roll},catalog)
   api.presence=(node?require('./presence.js'):root.createBayPresence)(api)

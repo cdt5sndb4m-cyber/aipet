@@ -56,7 +56,7 @@
     const k=run.dir===1?step:7-step,j=step===7?k:k+run.dir
     const station=l.stops[k],target=l.stops[j],depart=departure(run,k)
     const progress=step===7?0:Math.max(0,(t-depart)/(l.step-1))
-    const x=station.x+(target.x-station.x)*progress,y=station.y+(target.y-station.y)*progress
+    const {x,y}=station===target?station:C.geography.between(station,target,progress)
     const lane=step===7&&run.next?Math.min(1,(t-run.end)/(run.next-1-run.end)):0
     const side=run.dir*19*(1-2*lane)
     return {x:x+(l.axis==='v'?-side:0),y:y+(l.axis==='h'?side:0),run,k,station,target,depart,parked:step===7,open:t<depart||step===7,

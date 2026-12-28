@@ -115,7 +115,7 @@
       oval(x-5,183,6,4,'#89b655')+oval(x+4,182,5,6,'#568c58')+oval(x,179,4,4,'#ffbd52')
   }
   // 只有固定坐标表内的工位可进入 DOM。来宾和未分配工位的人保持可横向浏览。
-  function render(b,t,rain,stock,cast,ms,local=true,dirty=[]){
+  function render(b,t,rain,stock,cast,ms,local=true,dirty=[],rack=null){
     const home=b.kind==='home'||b.kind==='neighbor',shop=b.kind==='shop'||b.bazaar||b.orchard
     const seated=F.food.includes(b.id)||home
     const kitchen=home?'stove':F.takes(b.id)
@@ -189,7 +189,7 @@
       actors+=draw(`class="tenant ${chair?'diner':'staffer'} ${walking?'crossing':''} ${serving?'server':''}" data-spot="${spot}" style="${style}"`,{...state,left:!walking&&serving?spot==='tray0'||spot==='tray2':left,indoors:true})
     }
     const counter=shop||seated?svg('worktop',worktop(kitchen,shop)):''
-    return (css?'<style>'+css+'</style>':'')+BayRoomArt(b,t,rain,stock,local,ms)+svg('behind',back)+actors+counter+svg('infront',front)+
+    return (css?'<style>'+css+'</style>':'')+BayRoomArt(b,t,rain,stock,local,ms,rack)+svg('behind',back)+actors+counter+svg('infront',front)+
       `<div class="present ${home?'living':seated?'aisle':''}">${visitors}</div>`
   }
   const api={render,marks,floor,path,clear}

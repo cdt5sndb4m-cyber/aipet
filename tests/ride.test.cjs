@@ -266,7 +266,7 @@ test('社区 v5 保留搭班记录，新增岗位从次日开放，伪造调度�
   fs.writeFileSync(file,JSON.stringify(s))
   const out=openWorld(file,ms(1440+1150))
   const g=out.state.groceries
-  assert.equal(out.state.version,6)
+  assert.equal(out.state.version,7)
   assert.equal(g.transit.routesAt,base+2880)
   assert.deepEqual(g.transit.records.slice(0,B.directCount),s.groceries.transit.records)
   assert.equal(B.snapshot(g).extended,false)

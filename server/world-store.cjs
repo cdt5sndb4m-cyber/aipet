@@ -7,6 +7,7 @@ const F=require('../World/fixtures.js')
 const T=require('./town.cjs')
 const G=require('../World/groceries.js')
 const X=require('../World/supply.js')
+const W=require('../World/tailor.js')
 const natural=n=>Number.isSafeInteger(n)&&n>=0
 function fixtures(s){
   const taken=new Set()
@@ -40,9 +41,9 @@ function fixtures(s){
   return T.venues.every(id=>{
     const b=s.stores[id],j=b.job
     if(j==null)return true
-    if(!Number.isSafeInteger(j.at)||j.at>s.minute||j.end<=s.minute||j.units!==1||b.stock>=3||
+    if(!Number.isSafeInteger(j.at)||j.at>s.minute||j.end<=s.minute||!(j.units===1&&b.stock<3||id===W.site&&j.units===0&&!j.delivered)||
       typeof j.delivered!=='boolean'||!s.people.some(p=>p.mode==='work'&&p.id===j.worker&&p.site===id))return false
-    const expected=F.shift(id,j.worker,j.at,1,j.delivered)
+    const expected=F.shift(id,j.worker,j.at,j.units,j.delivered)
     return expected&&Object.keys(expected).every(k=>j[k]===expected[k])
   })
 }
@@ -52,8 +53,26 @@ function portions(s){
     return n+b?.stock+b?.sold+(b?.job?.units||0)
   },0)
 }
+function validClothes(s){
+  const c=s.clothes
+  if(!c||!W.goods.every(({id})=>natural(c.rack?.[id])&&c.rack[id]<=3&&natural(c.sold?.[id])&&
+    natural(c.received?.[id])&&c.rack[id]+c.sold[id]===c.received[id]))return false
+  const owned=W.rack()
+  return C.staff.every(({id})=>{
+    const w=c.dressers?.[id],initial=W.wardrobe(s.opened,id)
+    if(!w||w.style!==initial.style||w.tint!==initial.tint||w.pace!==initial.pace||
+      !Array.isArray(w.receipts)||w.receipts.length>W.goods.length)return false
+    const seen=new Set()
+    for(const r of w.receipts){
+      if(!W.find(r?.id)||seen.has(r.id)||!Number.isSafeInteger(r.at)||r.at>s.minute||r.at<s.opened||
+        ++owned[r.id]>c.sold[r.id])return false
+      seen.add(r.id)
+    }
+    return true
+  })
+}
 function valid(s){
-  return s?.version===6&&G.valid(s.groceries,s.minute,false)&&Number.isSafeInteger(s.minute)&&Number.isSafeInteger(s.opened)&&s.opened<=s.minute&&
+  return s?.version===7&&s.groceries?.outlets===true&&validClothes(s)&&G.valid(s.groceries,s.minute,false)&&Number.isSafeInteger(s.minute)&&Number.isSafeInteger(s.opened)&&s.opened<=s.minute&&
     natural(s.credit)&&natural(s.fund)&&Array.isArray(s.news)&&s.news.length<=64&&
     s.people?.length===C.staff.length&&C.staff.every(({id},i)=>{
       const p=s.people[i]
@@ -118,6 +137,11 @@ function openWorld(file,now){
     catch{throw Error('联机世界记录无效，停止以保护原文件')}
     state.version=6
     upgrade=true
+  }
+  if(state?.version===6&&Number.isSafeInteger(state.opened)){
+    if(!state.clothes)T.wardrobe(state)
+    else if(state.groceries?.rows)G.enableClothes(state.groceries)
+    state.version=7;upgrade=true
   }
   if(!valid(state))throw Error('联机世界记录无效，停止以保护原文件')
   // 临时来宾不跨重启。未兑换的工钱回到合作社，不保存来宾身份。

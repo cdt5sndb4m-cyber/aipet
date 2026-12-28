@@ -5,7 +5,7 @@
   const G=typeof module==='object'?require('./groceries.js'):root.BayGroceries
   const X=typeof module==='object'?require('./supply.js'):root.BaySupply
   const createShifts=typeof module==='object'?require('./shifts.js'):root.createBayShifts
-  function daily({city:C,day,weather,log,roll,places,clock,off}){
+  function daily({city:C,dressing,day,weather,log,roll,places,clock,off}){
     const staff=C.staff, byId=id=>staff.find(n=>n.id===id)
     const bond=(a,b)=>[a,b].sort().join('/')
     const retail=staff.filter(n=>C.sites[n.site].goods)
@@ -277,7 +277,11 @@
       if(f.orders)f.orders=F.active(f.orders,s.now)
       while(f.events[0]?.at===s.now){
         const {id,kind}=f.events.shift()
-        if(kind==='day')midnight(s)
+        if(kind==='day'){
+          midnight(s)
+          if(s.tailoring)dressing.plan(s)
+        }
+        if(kind==='browse'||kind==='reserve'||kind==='checkout')dressing.staffEvent(s,kind,id)
         if(kind==='supply')provision(s)
         if(kind==='wage'){
           const {paid,dues}=pay(s,f.wallets[id],5)
@@ -308,6 +312,8 @@
         if(kind==='shelf'){
           const j=f.jobs[id].shift(),store=stock(s,id)
           f.returns[j.worker]=s.now
+          if(j.garments)dressing.hang(s,j.garments)
+          if(!j.units)continue
           store.stock+=j.units
           if(!f.retail[id])store.received+=j.units
           log(s,'delivery',[],byId(j.worker).name+'在'+C.sites[id].title+'上架了 '+j.units+' 份货物',
@@ -318,6 +324,8 @@
     function status(s,n,t=s.now){
       const st=C.status(n,t,weather(s,t)==='雨'),f=s.floor
       if(!f)return st
+      const visit=dressing?.staffStatus(s,n,t)
+      if(visit)return visit
       if(st.mode==='work'){
         const serving=F.service(f.orders||[],n.site,t)
         if(serving)return {...st,...serving}
@@ -351,6 +359,7 @@
           F.sameTable(a.dining,b.dining)&&s.bonds[[a.id,b.id].sort().join('/')])
         return F.dining(a.dining,s.now,other?.dining)
       }
+      if(a.mode==='shop')return {spot:'shelf',task:'wait'}
       if(a.mode==='queue')return {spot:'entry',task:'wait'}
       if(s.player.busy?.kind==='share'&&s.player.busy.id===a.id)return {spot:'seat1',task:'dine'}
       return {}
@@ -359,7 +368,7 @@
       const st=F.dining(p,s.now),a=s.actors[p.chat]
       return a?.dining&&F.sameTable(p,a.dining)?{...st,task:'chat',partner:a.id,label:'和'+s.roster[a.id].name+'聊天'}:st
     }
-    return {shifts,setup,pay,startSupply,offer,enableService,stand,menu,book,diner,status,actor,settle,free,pending,receive,plan,low,companion}
+    return {schedule,shifts,setup,pay,startSupply,offer,enableService,stand,menu,book,diner,status,actor,settle,free,pending,receive,plan,low,companion}
   }
   if(typeof module==='object')module.exports=daily
   else root.createBayDaily=daily

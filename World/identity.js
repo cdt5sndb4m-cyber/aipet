@@ -51,6 +51,7 @@
     const model=p.model||p.id
     if(!p.custom&&!p.picture&&catalog.ids.includes(p.id))
       return {...appearance(model),id:p.id}
+    if(p.custom&&!p.picture&&catalog.ids.includes(model))return {...appearance(model),id:p.id,companion:{model,color:(p.tint||0)%6,mark:'shell'}}
     if(!native(model)||p.picture)return null
     const i=locals.indexOf(model)
     const c={model,color:[0,1,2,0,1][i],mark:marks[i]}

@@ -169,6 +169,8 @@
   }
   const roomLabel=r=>r.building+' · '+r.floor+' 楼 '+r.door+' 室'
   const address=room=>sites[room.site].address+' · '+roomLabel(room)
+  // 织岸有独立的零售库存，不加入餐厅与外送委托。
+  venues.boutique='zhonglou9'
   function roomFor(s,id,place) {
     return place==='home'?doors[s.roster[id].home || homes[id]]:sites[venues[place]].rooms[0]
   }
@@ -181,11 +183,12 @@
       stops[id]={id,zone:z.n,x:z.x+x,y:z.y+y,curb:true,title:z.name+(axis==='h'?'大道站':'西街站')}
     }
   }
+  const geography=(typeof module==='object'?require('./geography'):root.createCityPlan)({zones,grid,sites,stops,left,span})
   const routeCache=new Map()
   function route(from,to) {
     const key=from+'/'+to
     if(routeCache.has(key))return routeCache.get(key)
-    const src=sites[from]||stops[from],dst=sites[to]||stops[to], points=[{x:src.x,y:src.y,d:0}]
+    const src=sites[from]||stops[from],dst=sites[to]||stops[to], points=[{x:src.gridX,y:src.gridY,d:0}]
     let distance=0
     function add(x,y,street){
       const prev=points.at(-1)
@@ -194,8 +197,8 @@
       points.push({x,y,d:distance,street})
     }
     if(from!==to){
-      const start=src.y+(src.curb?0:60),end=dst.y+(dst.curb?0:60)
-      add(src.x,start,roads[src.road]?.name||src.title)
+      const start=src.gridY+(src.curb?0:60),end=dst.gridY+(dst.curb?0:60)
+      add(src.gridX,start,roads[src.road]?.name||src.title)
       const across=(x,y)=>{
         const last=points.at(-1).x
         const markers=lanes.map((_,i)=>left+i*span).filter(n=>n>Math.min(last,x)&&n<Math.max(last,x))
@@ -205,14 +208,24 @@
           add(stop,y,grid[Math.round((y-325)/385)*24+index].name)
         }
       }
-      if(start!==end){
-        const costs=lanes.map((_,i)=>Math.abs(src.x-left-i*span)+Math.abs(dst.x-left-i*span))
-        const lane=costs.indexOf(Math.min(...costs)),x=left+lane*span
-        across(x,start); add(x,end,lanes[lane])
+      // 西街站在两处路口之间，横穿街区时必须先走到真实路口。
+      const verticalA=src.curb&&from[0]==='v',verticalB=dst.curb&&to[0]==='v'
+      if(verticalA&&verticalB&&src.gridX!==dst.gridX){
+        const cross=start+(end<start?-201:184)
+        add(src.gridX,cross,lanes[(src.gridX-left)/span])
+        across(dst.gridX,cross)
+        add(dst.gridX,end,lanes[(dst.gridX-left)/span])
+      }else if(start!==end){
+        const costs=lanes.map((_,i)=>Math.abs(src.gridX-left-i*span)+Math.abs(dst.gridX-left-i*span))
+        const lane=verticalA?(src.gridX-left)/span:verticalB?(dst.gridX-left)/span:costs.indexOf(Math.min(...costs))
+        across(left+lane*span,start); add(left+lane*span,end,lanes[lane])
       }
-      across(dst.x,end); add(dst.x,dst.y,roads[dst.road]?.name||dst.title)
+      across(dst.gridX,end); add(dst.gridX,dst.gridY,roads[dst.road]?.name||dst.title)
     }
-    const result={from,to,points,distance,meters:Math.round(distance*.40)}
+    // 计程沿用街道里程，绘制与行走取同一份折线。只算 ETA 时不展开整条长途路径。
+    let trace
+    const result={from,to,nodes:points,distance,meters:Math.round(distance*.40),
+      get points(){return trace??=geography.trace(points,src,dst)}}
     if(routeCache.size>=4096)routeCache.delete(routeCache.keys().next().value)
     routeCache.set(key,result)
     return result
@@ -274,7 +287,7 @@
     return {site:n.home,mode:'home',label:'下班在家'}
   }
   const itinerary=streets=>(streets.length<=5?streets:[streets[0],streets[1],'途经 '+(streets.length-4)+' 条街',...streets.slice(-2)]).join(' → ')
-  const api={itinerary,zones,wards,area,project,tile,locals,appearance,streets,roads,sites,stops,homes,doors,venues,lanes,width,height,left,span,roomLabel,address,roomFor,
+  const api={geography,itinerary,zones,wards,area,project,tile,locals,appearance,streets,roads,sites,stops,homes,doors,venues,lanes,width,height,left,span,roomLabel,address,roomFor,
     route,point,duration,trip,position,staff,status,onDuty,vacancies,occupied}
   if(typeof module==='object')module.exports=api
   else root.BayCity=api

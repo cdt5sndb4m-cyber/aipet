@@ -7,11 +7,11 @@
   const phase=t=>t<330||t>=1140?'night':t<435?'dawn':t<1010?'day':'dusk'
   const isOpen=(b,t)=>b.kind!=='shop'||!!C.onDuty(b.id,t)
   const key=(t,rain)=>phase(t)+'/'+rain+'/'+shops.map(b=>+isOpen(b,t)).join('')
-  const level=b=>b.levels??(b.id==='boli88'?7:b.kind==='home'?3:b.kind==='neighbor'?1:
+  const level=b=>b.levels?Math.min(b.levels,Math.max(1,Math.floor((b.headroom-110)/32)+1)):(b.id==='boli88'?7:b.kind==='home'?3:b.kind==='neighbor'?1:
     ['boli92','chaoxi11','boli100','zhonglou13','tushu1','tushu16','heishi8'].includes(b.id)?2:1)
   const tower=b=>['dengshou2','zhonglou1'].includes(b.id)
   const height=b=>tower(b)?218:level(b)===7?245:110+(level(b)-1)*32
-  const span=b=>Math.floor(572/C.tile(b.zone).streets.find(v=>v.id===b.road).sites.length)
+  const span=b=>b.lotWidth
   function paint(canvas,t,rain,n=0){
     const C=BayCity.tile(n),ward=BayCity.zones[n].ward
     if(canvas.dataset.light===key(t,rain)&&Number(canvas.dataset.zone)===n)return
@@ -107,77 +107,244 @@
         if(dim)glow(x+i,v+6,10,'#ffae50',.62)
       }
     }
-    function skyline(x,y,w,h){
-      grad(x,y,w,h,tint('#1a284e','#93d5e3','#716794'),sky,tint('#82668c','#fff3c8','#ffe79b'))
-      for(let j=0;j<76;j++)if(night)box(x+rand()*w,y+rand()*h*.55,rand()*1.8,1,'#fce2bda1')
-      for(let i=0;i<3;i++){
-        let u=x
-        while(u<x+w){
-          const bw=13+Math.floor(rand()*41),bh=Math.floor(h*(.16+rand()*.58-i*.07))
-          const top=y+h-bh
-          const color=night?['#4c507c','#323e6a','#1e3054'][i]:['#89b6bc','#7197a0','#557688'][i]
-          box(u,top,bw,bh,color);box(u+4,top-5,bw*.5,7,color)
-          if(rand()>.7){box(u+7,top-21,1,18,color);box(u+6,top-22,3,2,'#ff9776')}
-          for(let a=4;a<bw-4;a+=6)for(let b=5;b<bh-7;b+=8)if(rand()<.42)box(u+a,top+b,3,3,
-            pick(dim?['#ffa96c99','#a4b8dcaa','#fae098cf']:['#d6ead97d','#2f5b6b55']))
-          u+=bw+rand()*7
+    const geom=BayCity.geography,z=BayCity.zones[n]
+    const coast=[0,7].includes(ward)
+    const bank=x=>1156+25*Math.sin((x+z.x)/245)+19*Math.sin((x+z.x)/97+Math.floor(n/8)*.9)+11*Math.sin((x+z.x)/54)
+    const inland=n<56
+    const opposite=x=>1229+13*Math.sin((x+z.x)/183)+9*Math.cos((x+z.x)/47)
+    const tip=x=>ward===0&&n%8===1?Math.min(1,Math.max(0,(2216-x)/204)):
+      ward===7&&n%8===6?Math.min(1,Math.max(0,(x-94)/195)):1
+    const turf=tint('#283f4f',ward===1?'#9cb760':'#86b477','#7b9262')
+    const gravel=tint('#625975','#dec69b','#c99880')
+    const paving=tint('#514c68','#e9d4a7','#ca9984')
+    const asphalt=tint('#293456','#6c7984','#594c69')
+    function line(points,color,width,dash=[]){
+      g.save()
+      g.lineJoin='round';g.lineCap='round'
+      if(dash.length){g.setLineDash(dash);g.lineCap='butt'}
+      path(color,points,width)
+      g.restore()
+    }
+    function shore(){
+      const edge=[],far=[]
+      for(let x=-10;x<=W+12;x+=8){
+        const y=bank(x),south=inland?Math.max(y+38,opposite(x)):H+50
+        edge.push(x,y+(1-tip(x))*37)
+        far.unshift(x,y+37+tip(x)*(south-y-37))
+      }
+      const rim=edge.concat(far)
+      if(ward===7)line(edge,tint('#6e566e','#ffd890','#eeb779'),112)
+      else{
+        line(edge,ink,49)
+        line(edge,gravel,44)
+        line(edge,cream,3)
+      }
+      if(inland){
+        line(far,ink,25);line(far,paving,21);line(far,cream,3)
+      }
+      path(sea,rim)
+      g.save();g.clip()
+      grad(0,1090,W,320,tint('#2e6080','#75d1c9','#69bdb5'),sea,tint('#112446','#187399','#2d6484'))
+      for(let i=0;i<3300;i++){
+        const x=rand()*W,y=1100+rand()*300
+        box(x,y,rand()*31,rand()*3,pick(['#edfff757','#17547855','#173c6545','#a0f8fa52']))
+      }
+      if(inland)line(far,'#e2ffedb0',9)
+      line(edge,'#e2ffedb0',10)
+      line(edge,'#fff8d15c',29,[20,11])
+      for(let j=0;j<9;j++){
+        const x=50+rand()*(W-100)
+        const y=bank(x)+(inland?Math.max(22,(opposite(x)-bank(x))*.62):57+rand()*104)
+        if(Math.abs(x-800)>110&&(!inland||opposite(x)-bank(x)>68))skiff(x,y,inland?.56:.62+rand()*.59)
+      }
+      g.restore()
+      for(const anchor of [285,570,1120,1390,1840,2070]){
+        const x=Math.round(anchor+rand()*122-61)
+        if(tip(x)<1||rand()<.23)continue
+        const y=bank(x)-14,h=inland?Math.floor(Math.max(31,(opposite(x)-y)*.63)):68+Math.floor(rand()*99)
+        box(x-19,y,52,h+9,'#132c4866')
+        box(x-18,y,36,h,ink)
+        for(let dy=1;dy<h-5;dy+=7)box(x-16,y+dy,32,6,pick([gravel,'#b97850','#c89062']))
+        for(let k=0;k<h;k+=29)for(const side of [-15,15]){
+          box(x+side-3,y+k-6,7,14,ink);oval(x+side,y+k-6,4,2,cream)
+        }
+        light(x-15,y+h-6,.76)
+      }
+    }
+    function field(x,y,w,h){
+      g.save();g.translate(x,y);g.rotate((rand()-.5)*.64)
+      box(-5,-5,w+10,h+10,tint('#344452','#bfd171','#ad9d57'))
+      for(let j=0;j<h;j+=11){
+        box(0,j,w,9,pick(night?['#273443','#2e424f']:['#94b450','#aac853','#849e4c']))
+        for(let a=0;a<w;a+=11)box(a,j,6,3,night?'#424f5a':'#dee872')
+      }
+      g.restore()
+    }
+    function fountain(x,y){
+      oval(x+4,y+5,42,23,'#192d3d55')
+      oval(x,y,41,23,ink);oval(x,y-4,39,21,cream);oval(x,y-4,35,17,sea)
+      oval(x,y-4,28,14,'#79d2cb')
+      for(const d of [-1,1]){
+        for(let t=0;t<=1;t+=.1)oval(x+d*26*t,y-19-64*t*(1-t)+14*t,1.75,2,'#edffef')
+      }
+      box(x-4,y-29,8,27,cream);oval(x,y-28,15,6,ink);oval(x,y-30,15,6,cream)
+      oval(x,y-31,12,4,'#8de2d4');oval(x,y-39,5,10,cream)
+      if(dim)glow(x,y-12,45,'#a4fff5',.44)
+    }
+    function courtyard(r){
+      const c=r.court
+      if(!c)return
+      const x=c.x-z.x,y=c.y-z.y,w=Math.min(71,c.size*.46)
+      oval(x+3,y-9,w,49,paving);oval(x+2,y-10,w-5,44,gravel)
+      if(c.kind===0){fountain(x,y);return}
+      if(c.kind===1){
+        tree(x+6,y-13,97,green)
+        planter(x-w*.68,y+13,2*w*.68)
+        return
+      }
+      // 院内有遮阳伞、露天茶座或果蔬摊，留出通往旁边门牌的路。
+      const color=c.kind===2?'#e55b4a':'#308b89'
+      if(c.kind===2){
+        for(const k of [-1,1]){
+          const a=x+k*w*.48,b=y+18*k
+          oval(a+5,b+4,24,12,'#362d404d')
+          for(const side of [-1,1]){
+            oval(a+side*18,b-1,6,4,ink);oval(a+side*18,b-3,6,4,'#b57441')
+          }
+          oval(a,b-5,14,8,ink);oval(a,b-7,13,7,cream);box(a-1.5,b-33,3,29,ink)
+          oval(a,b-31,24,14,ink);oval(a,b-32,23,13,color)
+          for(const d of [-1,1])path(cream,[a,b-36,a+d*20,b-39,a+d*22,b-29,a,b-36,a+d*13,b-21,a+d*4,b-19])
+        }
+      }else{
+        box(x-32,y-41,64,49,ink);box(x-29,y-31,58,37,'#a65e3f')
+        for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++)
+          oval(x-24+i*19+j*5,y-18+k*5,3,3,['#ffa42e','#98bc41','#ef6551'][i])
+        box(x-38,y-69,76,41,ink)
+        for(let i=0;i<8;i++){
+          const a=x-36+i*9
+          box(a,y-67,9,36,i%2?cream:color)
+          oval(a+4,y-32,5,5,i%2?cream:color)
+        }
+        box(x-34,y-47,68,4,'#40354f45')
+      }
+      if(dim)glow(x,y-30,46,lamp,.42)
+    }
+    function roadArt(linework){
+      // 先铺所有路肩再刷路面，保证十字路口连续。人行巷、堤岸、干道各用一套材质。
+      const color=kind=>kind==='path'?gravel:kind==='garden'?tint('#766385','#e3c185','#dfac74'):
+        kind==='lane'?tint('#625571','#bb9782','#af8777'):kind==='quay'?tint('#575575','#c08a61','#b87155'):asphalt
+      for(const {pts,width:w,type} of linework){
+        if(type==='path'){line(pts,'#718247',w+7);continue}
+        line(pts,'#2438404d',w+36);line(pts,ink,w+30);line(pts,paving,w+26);line(pts,cream,w+7);line(pts,ink,w+4)
+      }
+      for(const {pts,width:w,type} of linework)line(pts,color(type),w)
+      for(const {pts,width:w,type} of linework){
+        const main=type==='main',drive=main||type==='street',inner=pts.slice(6,-6)
+        if(type==='path'){
+          line(inner,cream,9,[4,7]);continue
+        }
+        if(drive){
+          line(inner,main?'#ffd27db8':'#fce7bc99',2,main?[22,16]:[8,18])
+          for(const start of [true,false]){
+            const k=start?6:pts.length-8,x=pts[k],y=pts[k+1],angle=Math.atan2(pts[k+3]-y,pts[k+2]-x)
+            g.save();g.translate(x,y);g.rotate(angle)
+            for(let a=-w*.36;a<w*.4;a+=7)box(-10,a,20,3.6,'#fff6d8ac')
+            box(start?15:-16,-w*.38,2,w*.76,'#f5e4ccaa')
+            g.restore()
+          }
+        }else if(type==='quay')line(inner,'#45253355',w-1,[1.75,8])
+        else if(type==='lane'){
+          line(inner,'#ffedbe40',w-3,[1,9])
+          line(inner,'#49293933',1)
+        }
+        for(let k=4;k<pts.length-6;k+=2){
+          const x=pts[k],y=pts[k+1],angle=Math.atan2(pts[k+3]-y,pts[k+2]-x)
+          if(x< -70||y< -70||x>W+70||y>H+70)continue
+          g.save();g.translate(x,y);g.rotate(angle)
+          for(let a=0;a<6;a++)box(rand()*16,(rand()-.5)*w*.9,1+rand()*7,1.3,pick(['#fef6c73b','#27213940','#fff2df26']))
+          if(main&&k>=10&&k<pts.length-12)for(const side of [-1,1])
+            box(0,side*(w/2-4),14,1.8,'#fff0d2b0')
+          g.restore()
         }
       }
     }
     function ground(){
-      grad(0,0,W,H,sea,tint('#142e56','#4fbfca','#427999'),sea)
-      const paving=tint('#4f5772','#e7bc93','#bd8781')
-      const road=tint('#273456','#68778a','#594c69')
-      box(32,23,W-64,1178,ink)
-      box(35,28,W-70,1160,paving)
-      for(const r of C.streets){
-        const x=r.x,y=r.y
-        const width=C.span
-        g.save();g.beginPath();g.rect(x+38,y-289,width-76,323);g.clip()
-        box(x+38,y-289,width-76,295,tint('#223f4c','#7eab70','#5c7870'))
-        seed=14209+x+y+n*617
-        if([2,4,5].includes(ward)||['boli','xingang','zhonglou','heishi','tushu'].includes(r.id)){
-          skyline(x+39,y-289,width-78,175)
-        }else{
-          grad(x+39,y-289,width-78,174,sky,tint('#89638a','#fff7bf','#fec995'))
-          for(let a=0;a<3;a++){
-            const ridge=[x,y-108]
-            for(let i=0;i<=width;i+=6)ridge.push(x+i,y-214+a*32+Math.sin(i/51+a*2)*28+rand()*6)
-            path((night?['#505784','#294a67','#143753']:['#82a4ad','#539692','#407967'])[a],[...ridge,x+width,y-96])
-          }
+      seed=158071+n*24973
+      box(0,0,W,H,turf)
+      const segments=geom.segments(n)
+      for(let i=0;i<480;i++){
+        const x=rand()*W,y=rand()*H
+        oval(x,y,23+rand()*104,14+rand()*42,pick(['#fae88b27','#174e5330','#8ec56122','#74d1b122']))
+      }
+      flecks(0,0,W,H,13000,['#174e4538','#f7ffe437','#f6de8727'],6)
+      if(ward===1)for(let i=0;i<63;i++)field(rand()*W,rand()*H,88+rand()*242,54+rand()*92)
+      // 街心小径、绿地和树丛顺着本街的弯曲程度落在建筑后面。
+      for(const [i,r] of C.streets.entries()){
+        const a=i%3+n%8*3,b=Math.floor(i/3)+Math.floor(n/8)*3,trail=[]
+        const above=(u,d)=>{
+          const p=geom.curve(a,b,false,u)
+          return [p.x-z.x,p.y-z.y-d]
         }
-        for(let k=0;k<21;k++)tree(x+43+k*31,y-94-rand()*36,48+rand()*72,pick([blue,green,green,blue,blue,maple]))
-        box(x+36,y-69,width-79,48,ink)
-        for(let i=41;i<width-39;i+=26)for(let l=0;l<4;l++)
-          box(x+i-(l%2)*13,y-68+l*11,25,10,pick([paving,paving,paving,metal]))
-        box(x+38,y-44,width-76,3,cream)
-        if(dim)for(let j=0;j<r.sites.length;j++)glow(C.sites[r.sites[j]].x,y-44,43,'#f89956',.36)
-        g.restore()
-      }
-      for(const y of [325,710])for(let x=132;x<2183;x+=28){
-        if([800,1510].some(u=>Math.abs(u-x)<54))continue
-        crown(x,y+74,16+rand()*7,pick([green,blue,blue]))
-      }
-      for(const x of [90,800,1510,2220]){
-        box(x-37,32,74,1082,ink);box(x-36,32,72,1082,road)
-        for(let y=49;y<1092;y+=30)box(x-1,y,2,15,'#f5d39a99')
-        for(let j=0;j<3;j++){
-          const v=325+j*385
-          for(const dir of [-1,1])for(let i=-22;i<=22;i+=7)
-            box(x+i-2,v+dir*47-9,4,18,'#edddb496')
-          for(let y=v-270;y<v-76;y+=108){light(x-44,y,.85);light(x+45,y+33,.85)}
+        const urban=[2,4,5].includes(ward)
+        for(let j=0;j<=20;j++)trail.push(...above(j/20,207+Math.sin(j*.35+i)*44))
+        line(trail,urban?gravel:tint('#585471','#cfca88','#ca9d73'),urban?29:15)
+        if(urban)line(trail,cream,1.7,[11,16])
+        const [cx,cy]=above(.24+rand()*.58,211)
+        if(!urban&&i%3===1){
+          oval(cx,cy,104,44,gravel);oval(cx,cy,97,40,sea)
+          oval(cx-9,cy+2,70,29,tint('#264f6c','#52bdb8','#5bb5ab'))
+          flecks(cx-60,cy-18,120,32,38,['#a6e3c687'],12)
+        }
+        for(let j=0;j<6;j++){
+          const [x,y]=above(.1+rand()*.8,168+rand()*119)
+          for(let a=0;a<(urban?3:7);a++)tree(x-49+rand()*98,y+rand()*47,41+rand()*61,pick([blue,green,green,blue,maple]))
         }
       }
-      for(const y of [325,710,1095]){
-        box(54,y-34,W-108,68,road)
-        for(const x of [90,800,1510]){
-          box(x+36,y-37,638,4,ink)
-          box(x+36,y+34,638,4,ink);box(x+36,y+36,638,2,cream)
-          for(let i=69;i<660;i+=36)box(x+i,y,19,2,'#ffcc7c88')
-          for(const u of [x+54,x+654])for(let j=-22;j<=22;j+=7)box(u-10,y+j,21,4,'#ffefc7a8')
-          for(let j=0;j<120;j++)box(x+45+rand()*608,y-29+rand()*58,rand()*10,1,pick(['#c1e1f22e','#00032c41']))
-          if(dim)for(let i=100;i<670;i+=148)glow(x+i,y-14,44,'#d98b5a',.13)
+      if(coast)shore()
+      if([2,3,4,6].includes(ward)){
+        const river=[]
+        // 河道沿纵街和石桥穿过两侧地块，避免从房屋下方穿出。
+        const col=n%8*3+2,row=Math.floor(n/8)*3
+        for(let j=Math.max(0,row-1);j<Math.min(23,row+3);j++)for(let k=0;k<=32;k++){
+          const p=geom.curve(col,j,true,k/32)
+          river.push(p.x-z.x-51-15*Math.sin(p.y/97),p.y-z.y)
         }
+        line(river,ink,82);line(river,gravel,77);line(river,'#91d7bc',64)
+        line(river,sea,58);line(river,'#f2ffdf35',36,[3,24])
+      }
+      for(const b of Object.values(C.sites)){
+        const y=BayCity.sites[b.id].entrance.y-z.y
+        const w=Math.min(span(b)-4,b.park?160:126)
+        const plaza=b.id==='zhonglou1'||b.bazaar||b.title.endsWith('公园')
+        const apron=plaza?w:36+geom.hash(b.x,b.y)*24
+        const steps=b.walkway.flatMap(p=>[p.x-z.x,p.y-z.y])
+        line(steps,ink,apron+3);line(steps,plaza?paving:gravel,apron)
+        line(steps,'#684e4726',apron,[1.6,10])
+        box(b.x-w/2,b.y-41,w,59,paving)
+        box(b.x-w/2,b.y+14,w,3,'#7d544c80')
+        if(y-b.y>94&&w>104){
+          const sign=b.x%2?1:-1
+          planter(b.x+sign*41-15,b.y+38,30)
+          box(b.x-sign*41-14,b.y+27,29,10,ink)
+          box(b.x-sign*41-13,b.y+26,27,4,'#c47844')
+          box(b.x-sign*41-13,b.y+32,27,3,'#db9959')
+        }
+      }
+      C.streets.forEach(courtyard)
+      roadArt(segments)
+      for(const [i,r] of C.streets.entries()){
+        const a=n%8*3+i%3,b=Math.floor(n/8)*3+Math.floor(i/3)
+        for(let k=0;k<4;k++){
+          const pt=geom.curve(a,b,false,.18+k*.2+rand()*.08)
+          const x=pt.x-z.x,y=pt.y-z.y+geom.widths[r.type]/2+19
+          if(k===1&&i===4||coast&&y>bank(x)-4)continue
+          if(k%3===0)light(x,y,.92)
+          else if(k===1&&r.type!=='main')tree(x,y+18,66+rand()*24,pick([green,blue,maple]))
+          else planter(x-24,y+5,48)
+        }
+        if(b===23)continue
+        const q=geom.curve(a,b,true,.47)
+        if(q.y-z.y<1000&&i!==4&&r.type!=='main'&&geom.hash(a,b,4)>.64)fountain(q.x-z.x+87,q.y-z.y-48)
       }
     }
     function skiff(x,y,k){
@@ -194,80 +361,6 @@
       path(cream,[28,-54,28,-24,46,-24])
       if(dim)glow(-5,-29,21,'#feaa42',.6)
       g.restore()
-    }
-    function harbor(){
-      grad(0,1186,W,H-1186,tint('#10233e','#24738a','#44395e'),tint('#174673','#40b0ba','#595680'),sea)
-      for(let k=0;k<4900;k++){
-        const x=rand()*W,y=1186+rand()*209
-        box(x,y,2+rand()*18,rand()*1.9,pick(['#0c1d414d','#8bdedd38','#69b8e450','#fffbdf50']))
-      }
-      for(let x=49;x<W-37;x+=32){
-        box(x,1175,31,18,metal);box(x,1184,31,9,ink)
-        box(x,1174,32,3,cream);box(x,1192,33,4,'#09192baf')
-        if(x%64===49){
-          box(x-1,1150,4,26,ink);box(x,1150,3,2,gold)
-          cable(x,1153,64,6,false)
-        }
-      }
-      for(let i=0;i<14;i++){
-        const x=74+161*i
-        if(i%2===0){
-          for(let j=0;j<6;j++)crown(x+24*j,1153,13,pick([green,blue]))
-          planter(x+34,1167,49)
-        }else{
-          for(let j=0;j<2;j++){
-            const u=x+22+j*70
-            box(u,1153,47,4,'#522f36');box(u,1146,47,5,'#b16c46');box(u,1151,46,1,gold)
-            box(u+4,1157,3,6,ink);box(u+40,1157,3,6,ink)
-          }
-        }
-        light(x,1168,1.4)
-        if(i<13)cable(x,1090,161,23,true)
-        if(dim){
-          for(let j=0;j<95;j++){
-            const d=Math.pow(rand(),1.83)
-            box(x+(rand()-.5)*(27+d*42),1198+d*167,rand()*18+2,1+rand()*2,
-              pick(['#ff9c4866','#ffa353aa','#ffe7a166','#fdca7677']))
-          }
-          glow(x,1213,59,'#fa9b47',.23)
-        }
-      }
-      // 内陆河岸留出堤道与铁路，港口街区才有栈桥和泊船。
-      if(![0,7].includes(ward)){
-        box(0,1288,W,102,ink)
-        box(0,1292,W,98,tint('#25474b','#83ac63','#68784d'))
-        for(let j=0;j<52;j++){
-          const x=j*46
-          crown(x,1301,18+rand()*10,pick(ward===1?[green,green,blue]:[green,maple]))
-          if(j%4===0)light(x,1329,.65)
-        }
-        if(ward===4||ward===5){
-          box(0,1323,W,67,metal)
-          for(let j=0;j<W;j+=14)box(j,1329,6,50,ink)
-          for(const y of [1333,1369])box(0,y,W,4,cream)
-          for(let j=0;j<10;j++){
-            const x=88+j*175
-            box(x-4,1332,173,40,ink)
-            box(x,1322,162,43,pick(['#b45537','#296479','#317760']))
-            for(let k=7;k<160;k+=11)box(x+k,1325,3,37,'#ffffff25')
-            box(x,1322,162,3,cream)
-          }
-        }else for(let j=0;j<41;j++)tree(j*56,1400,45+rand()*60,pick([blue,green,maple]))
-        return
-      }
-      for(let i=0;i<5;i++){
-        const x=202+481*i
-        for(let j=0;j<18;j++){
-          box(x,1176+j*7,48,7,ink);box(x+2,1176+j*7,44,6,tint('#7a5360','#ad7253','#965847'))
-          box(x,1176+j*7,47,1,'#f9c484a1')
-          if(j%5===1)for(const a of [1,43]){
-            box(x+a-3,1168+j*7,8,18,ink);box(x+a-3,1168+j*7,8,3,cream)
-          }
-        }
-        skiff(x-55,1260,1);skiff(x+112,1314,.73)
-        light(x+9,1294)
-      }
-      for(let i=0;i<6;i++)skiff(66+i*420,1357-i%2*42,.66)
     }
     function windows(x,y,w,h,on){
       box(x-2,y-3,w+4,h+6,ink)
@@ -473,39 +566,27 @@
       planter(x,-1,23);planter(x+w-22,3,22)
     }
     function block(r,i){
-      const y=r.y-60
       r.sites.forEach((id,k)=>{
         const b=C.sites[id],w=span(b)
-        g.save();g.translate(b.x,y)
+        g.save();g.translate(b.x,b.y)
         seed=1881+n*211+i*495+k*371
-        oval(6,3,w*.6,11,'#12102d77')
+        const foot=Math.min(116,w-13)/2
+        path('#15243850',[-foot,2,-foot+23,-22,foot+33,-22,foot+3,7])
+        oval(4,3,foot+6,9,'#12102d63')
+        if(!b.levels&&!tower(b)&&height(b)>b.headroom)g.scale(1,Math.max(.68,b.headroom/height(b)))
         if(tower(b))landmark(b,true)
         else if(b.park||['tushu26','chaoxi21','chaoxi15','dengshou9','yunshang12'].includes(id))landmarkPark(b,w)
         else facade(b,i*7+k)
-        if(k===0||k===r.sites.length-1)tree((w/2+5)*(k===0?-1:1),6,96,pick([green,maple]))
+        if(w>121&&(k===0||k===r.sites.length-1))tree((w/2-1)*(k===0?-1:1),6,70+rand()*42,pick([green,maple]))
         if(k<r.sites.length-1){
           const d=(C.sites[r.sites[k+1]].x-b.x)/2
-          light(d,13)
+          if(w>103)light(d,13)
         }
         g.restore()
       })
     }
     ground()
     C.streets.forEach(block)
-    harbor()
-    // 相邻街区在路口拼接，纵线跨过沿河步道，再接到下一街区。
-    const asphalt=tint('#273456','#68778a','#594c69')
-    if(n<56){
-      box(756,1130,88,H-1130,ink)
-      box(764,1110,72,H-1110,asphalt)
-      for(let j=1120;j<H;j+=30)box(799,j,2,15,'#f5d39a99')
-      for(let j=1134;j<H;j+=24){
-        box(757,j,6,12,gold);box(837,j,6,12,gold)
-      }
-    }
-    if(n>=8)box(764,0,72,33,asphalt)
-    if(n%8!==0)box(0,676,55,68,asphalt)
-    if(n%8!==7)box(W-55,676,55,68,asphalt)
     if(!sun&&!night)grad(0,0,W,H,'#f7825752','#f5a84716','#70307433')
     if(rain){
       box(0,0,W,H,'#24456442')
@@ -525,11 +606,11 @@
   function signs(n=0){
     const C=BayCity.tile(n)
     const label=(x,y,text,size,color,more='')=>`<text x="${x}" y="${y}" font-size="${size}" fill="${color}" text-anchor="middle" font-weight="700" ${more}>${text}</text>`
-    const road=r=>`<g class="avenue" transform="translate(${r.x+C.span/2} ${r.y+40})">
+    const road=r=>`<g class="avenue" transform="translate(${r.sign.x-BayCity.zones[n].x+(r===C.streets[4]?132:0)} ${r.sign.y-BayCity.zones[n].y+BayCity.geography.widths[r.type]/2+16})">
       <g class="streetName"><rect x="-65" y="-13" width="130" height="26" rx="7" fill="#172339" stroke="#98bcba"/>
       ${label(0,6,r.name,17,'#fff7d9')}</g></g>`
     const front=b=>{
-      const w=Math.min(119,span(b)-5),h=height(b)
+      const w=Math.min(119,span(b)-5),h=tower(b)?height(b):Math.min(height(b),b.headroom)
       const size=Math.min(16,Math.floor((w-8)/b.title.length))
       const plate=Math.min(w,b.title.length*size+16)
       return `<g class="front" transform="translate(${b.x} ${b.y})" data-site="${b.id}" role="button" tabindex="0" aria-label="${b.address} ${b.title}">
@@ -547,10 +628,11 @@
   }
   // 独立于游戏时钟的装饰动画。每条光带只移动几像素。
   function water(n=0){
-    const depth=[0,7].includes(C.zones[n].ward)?179:81
+    if(![0,7].includes(C.zones[n].ward))return ''
+    const depth=n<56?19:134
     let out=''
     for(let j=0;j<96;j++){
-      const x=35+(j*193)%2250,y=1200+(j*161)%depth
+      const x=35+(j*193)%2250,y=(n<56?1189:1252)+(j*161)%depth
       out+=`<path d="M${x} ${y}h${4+j%14}" stroke="#ffedc2" stroke-width="2"/>`
     }
     return `<svg class="sea-light" aria-hidden="true" viewBox="0 0 ${W} ${H}">${out}</svg>`
@@ -563,9 +645,8 @@
   function panels(n,x,y,w,h){
     const list=[],z=C.zones[n]
     const wide=C.zones[1].x,tall=C.zones[8].y
-    for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
-      const col=n%8+i,row=Math.floor(n/8)+j
-      if(col<0||col>7||row<0||row>7)continue
+    const first=C.area({x:x+z.x,y:y+z.y}),last=C.area({x:x+w+z.x,y:y+h+z.y})
+    for(let row=Math.floor(first/8);row<=Math.floor(last/8);row++)for(let col=first%8;col<=last%8;col++){
       const id=col+row*8,dx=C.zones[id].x-z.x,dy=C.zones[id].y-z.y
       const x0=Math.max(x,dx+(col?90:0)),y0=Math.max(y,dy+(row?100:0))
       const x1=Math.min(x+w,dx+(col<7?wide+90:W)),y1=Math.min(y+h,dy+(row<7?tall+100:H))

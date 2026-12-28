@@ -471,7 +471,7 @@ test('旧社区服从存量开账，领走的谷蔬在退出或重启时归仓�
   delete s.today.sourcing;delete s.today.rent
   fs.writeFileSync(file,JSON.stringify(s))
   const first=openWorld(file,midnight)
-  assert.equal(first.state.version,6)
+  assert.equal(first.state.version,7)
   assert.equal(first.state.supply.opening,14)
   assert.deepEqual(first.state.stores,s.stores)
   const m={...stranger,site:'xingang70'}
@@ -526,7 +526,7 @@ test('社区 v4 升级不把上班中的人挪走，无人时跨区往来，车�
   s.version=4;delete s.groceries.transit
   fs.writeFileSync(file,JSON.stringify(s))
   const first=openWorld(file,midnight+490*minute)
-  assert.equal(first.state.version,6)
+  assert.equal(first.state.version,7)
   const l=B.links[1]
   assert.equal(B.activity(l,first.state.minute,false,T.snapshot(first.state,stranger).transit),null)
   const now=midnight+day+490*minute
@@ -578,7 +578,7 @@ test('社区 v3 保留逐户收支，升级后无人在线也会交友，赴约�
   s.version=3
   fs.writeFileSync(file,JSON.stringify(s))
   const first=openWorld(file,midnight+900*minute)
-  assert.equal(first.state.version,6)
+  assert.equal(first.state.version,7)
   assert.equal(first.state.groceries.rows[2].sold,s.groceries.rows[2].sold)
   assert.equal(first.state.groceries.socialAt,s.minute+1)
   const next=structuredClone(first.state)
@@ -615,7 +615,7 @@ test('社区 v2 原地升级，配送中重启、来宾和街坊共用菜摊；�
   delete s.groceries;s.version=2
   fs.writeFileSync(file,JSON.stringify(s))
   const a=openWorld(file,midnight+minute*660)
-  assert.equal(a.state.version,6)
+  assert.equal(a.state.version,7)
   const z=C.zones[2],run=a.state.groceries.rows[2].run
   const before=openWorld(file,T.wall(run.until)-1)
   assert.deepEqual(before.state.groceries.rows[2].run,run)
@@ -642,4 +642,64 @@ test('社区 v2 原地升级，配送中重启、来宾和街坊共用菜摊；�
   again.groceries.rows[2].homes[0].pantry++
   fs.writeFileSync(file,JSON.stringify(again))
   assert.throws(()=>openWorld(file,T.wall(run.until)),/记录无效/)
+})
+
+test('社区服来宾亲自送货再买雨靴，更新库存与穿着，兼容仅认识基础款的旁观者',t=>{
+  const F=require('../World/faces')
+  let now=midnight+10*60*minute
+  const opts={players:randomUUID(),agents:randomUUID(),file:temp(t),now:()=>now}
+  const {handle}=createRoom(opts)
+  const guest=handle(opts.players,{...join('水手甲'),look:F.wardrobe,fashion:1})
+  const send=(action,data={})=>{now+=1500;return handle(guest.session,{action,...data})}
+  function go(to){
+    const moved=send('walk',{to})
+    now=moved.members.find(p=>p.id===guest.self).trip.until
+    return send('poll')
+  }
+  go('xingang70')
+  send('load')
+  go('boli66')
+  assert.equal(send('deliver').town.purse.cash,5)
+  const rail=r=>r.town.shops.find(p=>p.site==='zhonglou9').rack
+  const before=go('zhonglou9')
+  assert.throws(()=>send('buy',{expected:'灯塔雨靴/0'}),/价格|菜单/)
+  const expected='灯塔雨靴/4'
+  const worn=send('buy',{expected})
+  assert.equal(rail(worn).wellies,rail(before).wellies-1)
+  assert.equal(worn.town.purse.cash,1)
+  assert.deepEqual(worn.town.purse.clothes,['wellies'])
+  const self=r=>r.members.find(p=>p.id===guest.self)
+  assert.equal(self(worn).look.shoes,3)
+  assert.throws(()=>send('buy',{expected}),/买过/)
+  const observer=handle(opts.agents,{...join('码头观察员'),look:F.wardrobe})
+  assert.equal(rail(observer),undefined)
+  assert.equal(self(observer).look.shoes,0)
+  assert.equal(self(send('poll')).look.shoes,3)
+})
+
+test('世界 v6 原库存及现金不动，空服会购物，重启复原并拒绝改过的衣架',t=>{
+  const file=temp(t),s=T.fresh(midnight)
+  s.version=6
+  delete s.clothes
+  delete s.groceries.outlets
+  for(const r of s.groceries.rows.slice(1)){
+    delete r.rack;delete r.unpacked
+    for(const p of r.homes){delete p.clothes;delete p.fitted}
+  }
+  fs.writeFileSync(file,JSON.stringify(s))
+  const w=openWorld(file,midnight)
+  assert.equal(w.state.version,7)
+  assert.deepEqual(w.state.stores,s.stores)
+  assert.equal(T.total(w.state),680)
+  w.tick(midnight+8*day)
+  assert.equal(T.total(w.state),680)
+  assert.ok(Object.values(w.state.clothes.dressers).some(d=>d.receipts.length))
+  assert.ok(w.state.groceries.rows.slice(1).some(r=>r.homes.some(p=>p.clothes)))
+  const again=openWorld(file,midnight+8*day)
+  assert.deepEqual(again.state.clothes,w.state.clothes)
+  again.state.clothes.rack.mary++
+  const bad=JSON.stringify(again.state)
+  fs.writeFileSync(file,bad)
+  assert.throws(()=>openWorld(file,midnight+8*day),/无效/)
+  assert.equal(fs.readFileSync(file,'utf8'),bad)
 })

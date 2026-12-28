@@ -27,7 +27,7 @@ dialog:has(#atlas) #dialogInner{gap:11px;padding:16px}
 #atlas:not([hidden]){display:grid;gap:10px}
 .atlasLand{position:relative;display:grid;grid-template-columns:repeat(4,1fr);aspect-ratio:480/232;background:#5795a2;isolation:isolate;border-radius:14px;overflow:hidden}
 .atlasLand svg{position:absolute;z-index:-1;width:100%;height:100%;pointer-events:none}
-.atlasLand button{place-self:center;background:#153b4ee8;color:#fff6dc;border-radius:9px;font-size:13px;padding:6px 9px;box-shadow:0 2px 4px #173e5166}
+.atlasLand button{place-self:center;transform:translateY(-7px);background:#153b4ee8;color:#fff6dc;border-radius:9px;font-size:13px;padding:6px 9px;box-shadow:0 2px 4px #173e5166}
 .atlasLand button[aria-pressed=true]{color:#402f21;background:#ffdf88;box-shadow:0 0 0 2px #ffeebb,0 3px 5px #173e5166}
 .atlasFacts,.atlasTrip{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px}
 .atlasFacts span{font-size:12px;color:#48635f}

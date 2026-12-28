@@ -12,9 +12,12 @@
     if(!Array.isArray(town.people)||town.people.length!==C.staff.length||
       !Array.isArray(town.shops)||town.shops.length>30||!Array.isArray(town.news)||town.news.length>64||
       !Array.isArray(town.purse.goods)||!town.shops.every(s=>D.valid(s.site)))throw Error('街区资料无效')
+    for(const shop of town.shops)if(shop.rack){
+      if(shop.site!==BayTailor.site||!BayTailor.goods.every(g=>Number.isInteger(shop.rack[g.id])&&shop.rack[g.id]>=0&&shop.rack[g.id]<=3))throw Error('服装店库存无效')
+    }
     for(const p of town.people){
       const n=byId(p.id),valid=v=>v===n.home||D.valid(v)
-      if(!n||p.name!==n.name||![0,1,2,3].includes(p.coat)||!Array.isArray(p.friends))throw Error('街坊资料无效')
+      if(!n||p.name!==n.name||!Number.isInteger(p.coat)||!BayFaces.options.coat[p.coat]||!Array.isArray(p.friends))throw Error('街坊资料无效')
       if(p.trip){
         const {from,to,since,until}=p.trip
         if(p.site!==null||!valid(from)||!valid(to)||from===to||!Number.isSafeInteger(since)||
@@ -46,8 +49,7 @@
           const q=C.point(C.route(t.from,t.to),(at-t.since)/(t.until-t.since))
           return C.project({...q,y:q.y+10},area)
         }
-        const b=C.project(C.sites[p.site],area)
-        return {x:b.x+seat.dx,y:b.y+65+seat.dy}
+        return C.project(C.geography.forecourt(p.site,seat.dx,seat.dy),area)
       }
       const q=position(now),w=Math.max(56,p.name.length*18+14)
       ink+=`<g ${t?track(position):''} transform="translate(${q.x} ${q.y})">
@@ -67,14 +69,14 @@
     const dirty=[0,1,2,3].filter(i=>shop?.tables?.[i]==='dirty')
     const locals=BayMotion.groups((r.town?.people||[]).filter(p=>p.site===me.site)).flat()
     const cast=[...locals,...neighbors(b.zone,r.now,r.town).filter(p=>p.site===me.site),...BayMarket.crew(r.town?.supply?.workers,true).filter(p=>p.site===me.site),...guests.filter(p=>p.site===me.site)]
-    const key=JSON.stringify([me.site,minute,stock,cast,dirty])
+    const key=JSON.stringify([me.site,minute,stock,cast,dirty,shop?.rack,r.town?.sky])
     if(stage.dataset.snapshot===key)return
     stage.dataset.snapshot=key
     const scroll=stage.querySelector('.present')?.scrollLeft||0
     door.querySelector('summary').textContent='近看 · '+b.title
-    stage.innerHTML=BayVenue.render(b,minute,false,Number.isInteger(stock)?stock:null,
+    stage.innerHTML=BayVenue.render(b,minute,r.town?.sky==='雨',Number.isInteger(stock)?stock:null,
       cast.map(p=>({state:p,name:p.id===me.id?'我':p.name,
-        link:p.id===me.id?'type="button" data-zoom-art aria-label="查看我的全身造型"':'',art:st=>'<span class="clerk">'+BayMotion.draw(p,st)+'</span>'})),r.now,false,dirty)
+        link:p.id===me.id?'type="button" data-zoom-art aria-label="查看我的全身造型"':'',art:st=>'<span class="clerk">'+BayMotion.draw(p,st)+'</span>'})),r.now,false,dirty,shop?.rack)
     stage.querySelector('.present').scrollLeft=scroll
   }
   function mount(send,clock,esc,route){
@@ -137,6 +139,12 @@
         <small>${C.sites[site].address} · ${desc}</small>
         <div class="wares"><span>${esc(item)} · ${esc(price)} 枚</span>
         <em>${stock?'余 '+esc(stock)+' 份':'售罄'}</em></div>
+        ${shop.rack?'<small>联机穿搭 · 到店后点击购买并换上，保留至离开房间</small><div class="clothGrid">'+BayTailor.goods.map(g=>{
+          const icon=BayFaces.sample(BayTailor.tryOn(me,g,BayFaces),g.key)
+          const count=shop.rack[g.id],owned=town.purse.clothes?.includes(g.id)
+          return `<button type="button" data-trade="buy" data-expected="${g.item}/${g.price}" ${!there||!name||!count||me.seat!=null||owned||town.purse.cash<g.price?'disabled':''}>
+            ${icon}<b>${g.item}</b><small>${owned?'已买':g.price+' 枚'} · 余 ${count}</small></button>`
+        }).join('')+'</div>':''}
         ${BayMarket.tag(shop.supply)}
         ${shop.ready?`<small>${clock(shop.ready)} 预计上架 · 正在备货</small>`:''}
         ${dinner(shop,me,town,members)}
@@ -161,6 +169,7 @@
       return `<article class="townCard">
         <div class="citizenName"><button type="button" data-zoom-art aria-label="查看街坊全身立绘">${BayFaces.draw(p)}</button><div><strong>${p.name}</strong>
         <small>${esc(status)}</small></div>${at?greet(p):routeBtn(p.site,me)}</div>
+        ${p.dressed?'<small>'+esc(p.style)+' · '+BayFitting.names({coat:p.coat,...p.look})+'</small>':''}
         <small>喜欢${esc(p.interest)} · 已交班 ${esc(p.shifts)} 次</small>
         ${names.length?'<small>朋友　'+names.join('、')+'</small>':''}
         ${p.memory?'<p>'+esc(p.memory)+'</p>':p.last?'<p>'+esc(p.last)+'</p>':''}</article>`
@@ -171,6 +180,7 @@
       const stamp=t=>new Date(t+28800000).toISOString().slice(5,10)+' '+clock(t).slice(0,5)
       return `<div class="townReport"><strong>海湾合作社 · 今日</strong>
         <div>${line(sold,'卖出 / 份')}${line(sales,'营收 / 枚')}${line(wages,'发薪 / 枚')}</div>
+        ${town.sky?'<small>'+esc(town.sky)+' · 织岸今天卖出 '+esc(town.today.garments||0)+' 件服装</small>':''}
         <small>周转金 ${esc(town.fund)} 枚 · 补货 ${esc(made)} 份 · 食宿 ${esc(dues)} 枚</small>
         ${town.supply?'<small>采购与运费 '+esc(town.today.sourcing)+' 枚 · 租金回流 '+esc(town.today.rent)+' 枚</small>':''}
         <small>街坊相聚 ${esc(met)} 次 · 已结交 ${esc(town.friendships)} 对朋友</small></div>

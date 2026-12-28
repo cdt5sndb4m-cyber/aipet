@@ -17,6 +17,7 @@
       E.daily.setup(s)
       E.welcome(s)
       E.welcome(s,'correspondents')
+      E.dressing.setup(s)
       advance(s,now%day)
       return s
     }
@@ -31,10 +32,11 @@
       }
       const until=now-s.timeline.epochDay*day
       if(until<s.now)throw Error('设备时间早于存档，请校准设备后再打开。')
-      const changed=until!==s.now||!s.correspondents
+      const changed=until!==s.now||!s.correspondents||!s.tailoring
       if(until!==s.now)advance(s,until)
       E.welcome(s)
       E.welcome(s,'correspondents')
+      E.dressing.setup(s)
       return changed
     }
     function wall(s){return (s.timeline.epochDay*day+s.now-east)*minute}

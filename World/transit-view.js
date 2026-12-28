@@ -14,7 +14,7 @@
       rect(-65,-66,130,6,gold)+rect(53,-55,6,55,ink)+rect(44,-63,26,25,ink,9)+text(57,-45,'站',gold,16)
   }
   function face(w,x,y,size){
-    const player=w.ix===undefined?w:{id:'city'+w.ix,...C.appearance(w.ix)}
+    const player=w.dressed||w.ix===undefined?w:{id:'city'+w.ix,...C.appearance(w.ix)}
     return BayFaces.draw(player,true).replace('<svg ',`<svg x="${x}" y="${y}" width="${size}" height="${size}" `)
   }
   function coach(b,aboard){
@@ -54,12 +54,13 @@
   }
   function entities(n,t,rain,network,player,guests=[]){
     const moving=B.movement(t,rain,network,player,guests),items=[]
+    if(network?.outfits)for(const p of moving)if(p.who.ix!==undefined)p.who=BayGroceries.dress(B.actor(p.who),network.outfits)
     const own=p=>p.id===-1||p.guest&&p.who.me
     const nameOf=p=>own(p)?'我':p.who.name
     for(const axis of ['h','v']){
       const l=B.lineFor(n,axis),stop=C.stops[axis+n]
-      items.push({key:axis+n,x:stop.x+(axis==='h'?-122:138),y:stop.y+(axis==='h'?77:36),
-        click:`data-bus="${n}"`,art:()=>shelter(l,n)})
+      items.push({key:axis+n,x:stop.x+(axis==='h'?-87:66),y:stop.y+(axis==='h'?82:9),
+        click:`data-bus="${n}"`,art:()=>'<g transform="scale(.69)">'+shelter(l,n)+'</g>'})
     }
     for(const b of B.buses(t,n,360)){
       const list=moving.filter(p=>p.point.run===b.run.id)
@@ -85,7 +86,7 @@
     }
     for(const {list,x,y} of clusters)for(const [i,p] of list.entries()){
       const q=p.point
-      const mine=own(p),who=p.guest?p.who:p.id===-1?{...p.who,id:'player'}:B.actor(p.who)
+      const mine=own(p),who=p.guest||p.who.dressed?p.who:p.id===-1?{...p.who,id:'player'}:B.actor(p.who)
       const standing=q.mode==='wait',line=standing&&q.total>1,tag=nameOf(p)
       const title={wait:q.full?'等下一班':'等车',board:'上车',alight:'下车',transfer:'换乘',night:'夜归'}[q.mode]
       const compact=line||q.mode==='board'&&!mine
@@ -181,11 +182,11 @@
   }
   function overlay(trip){
     if(!trip?.legs?.length)return ''
-    const pos=n=>[n%8*60+30,Math.floor(n/8)*29+14]
+    const pos=p=>BayAtlas.project(p.x,p.y)
     const ink=[],dots=[]
     for(const [i,a] of trip.legs.entries()){
-      const [x,y]=pos(C.stops[a.on].zone),[dx,dy]=pos(C.stops[a.exit].zone)
-      const d='M'+x+' '+y+'L'+dx+' '+dy
+      const [x,y]=pos(C.stops[a.on]),[dx,dy]=pos(C.stops[a.exit])
+      const d='M'+C.route(a.on,a.exit).points.map(pos).join('L')
       ink.push(`<path d="${d}" stroke="#fffae2" stroke-width="9"/><path d="${d}" stroke="${a.on[0]==='h'?'#006a62':'#b94620'}" stroke-width="5"/>`)
       dots.push(`<circle cx="${x}" cy="${y}" r="${i?7:6}" fill="${i?'#ffdf68':'#d04028'}" stroke="#fff6de" stroke-width="3"/>`)
       if(i+1===trip.legs.length)dots.push(`<circle cx="${dx}" cy="${dy}" r="7" fill="#18374a" stroke="#fff6de" stroke-width="3"/>`)

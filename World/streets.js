@@ -56,29 +56,15 @@
       modal('栖澜市',`<input type="search" id="finder" placeholder="搜索全市街道、店名或门牌" aria-label="查门牌">
         <div id="atlas"></div><div id="roadIndex" class="street-index"></div>`)
       const atlas=$('atlas'),index=$('roadIndex'),finder=$('finder')
-      const colors=['#93c5b7','#a8cc8c','#d6c494','#dda9a1','#89b7c2','#ebb177','#cca9be','#7fc5bc']
       function draw(){
         const z=C.zones[n],entry=z.market||'zhonglou1'
         const from=s.player.site||s.player.trip.to
         const path=C.route(from,entry)
         const trip=s.player.trip?.run?s.player.trip:s.groceries&&!s.player.trip&&BayTransit.plan(from,entry,s.now,rain())
         const routeText=trip?BayBusView.linesOf(trip)+' · '+E.clock(trip.until)+' 到':''
-        // 图块位置与路网一致。金色描边是浏览范围，红点是玩家所在的街区。
-        const blocks=C.zones.map(q=>{
-          const x=q.n%8*60,y=Math.floor(q.n/8)*29
-          const plan=q.roads.map((r,i)=>{
-            const seed=(q.n*13+i*17)%7
-            return `<path d="M${i%3*19+4} ${Math.floor(i/3)*9+4}h${15-seed}v5h-${15-seed}Z"
-              fill="${seed===0?'#499677':seed<4?'#fff7d5':'#f5ddba'}" opacity=".8"/>`
-          }).join('')
-          return `<g transform="translate(${x} ${y})"><rect x="1" y="1" width="58" height="27" fill="${colors[q.ward]}" rx="3"/>
-            ${plan}${q.n===n?'<rect x="1" y="1" width="58" height="27" fill="#ffd46455" stroke="#ffef7f" stroke-width="3" rx="3"/>':''}
-            ${q.n===here?'<circle cx="11" cy="11" r="7" fill="#c23d30" stroke="#fff" stroke-width="3"/>':''}</g>`
-        }).join('')
+        const blocks=BayAtlas.map(n,here,trip)
         atlas.innerHTML=`<div class="atlasFacts"><b>${C.wards.length} 区　${C.zones.length} 街区</b><span>${C.streets.length} 条街 · ${Object.keys(C.sites).length} 栋楼</span></div>
-          <div class="atlasLand"><svg viewBox="0 0 480 232" preserveAspectRatio="none" aria-hidden="true">${blocks}
-          <path d="M0 114Q80 115 143 120T280 112T410 121L480 117M238 0Q229 40 239 79T238 153T245 232" fill="none" stroke="#458da7" stroke-width="7"/>
-          <path d="M60 106v17M178 109v18M299 104v16M422 112v16M226 58h17M230 174h16" stroke="#fff6db" stroke-width="5"/>${BayBusView.overlay(trip)}</svg>
+          <div class="atlasLand"><svg viewBox="0 0 480 232" preserveAspectRatio="none" aria-hidden="true">${blocks}</svg>
           ${C.wards.map(([name],i)=>`<button data-ward="${i}" aria-pressed="${i===z.ward}">${name}区</button>`).join('')}</div>
           <div class="atlasFacts"><b>${z.region} · ${z.theme}</b><span class="atlasHere">我在${C.zones[here].name}</span></div>
           <div class="atlasZones">${C.zones.filter(q=>q.ward===z.ward).map(q=>`<button data-zone="${q.n}" aria-pressed="${q.n===n}">${q.name}</button>`).join('')}</div>
@@ -128,7 +114,7 @@
           art:p=>V.sprite(s.roster[id],p.mode,p.left??(st.partner?id>st.partner:!!s.player.busy),b.id,p)})
       }
       const stock=b.bazaar?s.groceries?.rows[b.zone].stock||0:b.kind==='shop'?E.counter(s,b.id).stock:null
-      const scene=BayVenue.render(b,s.now%1440,rain(),stock,cast,s.timeline?E.real.wall(s)+Date.now()%60000:Date.now(),true,BayFixtures.dirty(s.floor?.orders||[],b.id,s.now))
+      const scene=BayVenue.render(b,s.now%1440,rain(),stock,cast,s.timeline?E.real.wall(s)+Date.now()%60000:Date.now(),true,BayFixtures.dirty(s.floor?.orders||[],b.id,s.now),s.floor?.retail[b.id]?.rack)
       const desc=live.map(id=>{
         const p=s.roster[id],hero=B.star(p),known=P.known(s,id)
         const who=known?p.name:hero?.motif
@@ -199,20 +185,14 @@
             return `<button data-dine="${seat}" data-expected="${offer.item}/${offer.price}" data-ref="${ref}" ${!served||!offer.stock||s.player.cash<offer.price?'disabled':''}
               ${dirty?'data-dirty':''}>${seat<2?'一':'二'}桌 · ${seat%2?'右':'左'}<small>${hint}</small></button>`
           }).join('')}</div>`:''
-      const owned=ref==='zhonglou9'&&BayFaces.ownsTote(s.player)
       const buy=label=>`<button data-buy="${ref}" data-expected="${offer.item}/${offer.price}" class="primary">${label}</button>`
-      const checkout=offer?`<div class="prom"><div class="detail"><strong>${offer.item} · ${offer.price} 金币</strong><span>余 ${offer.stock} 份</span></div>
+      const checkout=offer&&ref!=='zhonglou9'?`<div class="prom"><div class="detail"><strong>${offer.item} · ${offer.price} 金币</strong><span>余 ${offer.stock} 份</span></div>
         ${BayMarket.tag(offer.supply)}
         ${jobEnd?`<small>${E.clock(jobEnd)} 预计上架 · 在途货物暂不出售</small>`:''}
         ${offer.staff?`<button data-npc="${offer.staff.id}">${offer.staff.name} 当班 · 查看班次</button>`:'<small>已打烊，下个班次再来吧。</small>'}
         <small>累计营业额 ${offer.sales} · 你的零钱 ${s.player.cash}</small>
-        ${!minutes&&offer.staff&&offer.stock&&(ref!=='zhonglou9'||owned)?buy(seats.length?'外带一份':owned?'再买一个':'买一份'):''}${meal}</div>`:''
-      const fitting=ref==='zhonglou9'&&!minutes&&s.player.look?`<section class="tailor">
-        <button type="button" data-zoom-art aria-label="放大试背帆布包的效果">${BayFaces.draw({...s.player,look:{...BayFaces.dress(s.player.look,s.player.coat),bag:4}})}</button>
-        <div><strong>织岸试衣镜 · 鲸鱼帆布包</strong>
-          <small>${owned?'已购入，换着背无需再付钱。':!offer.staff?'试背效果 · 等店员上班后再来购买。':!offer.stock?'这一批卖完了，补货后再来吧。':'试背效果 · 余 '+offer.stock+' 个 · 你的零钱 '+s.player.cash+' 金币'}</small>
-          ${owned?'<button type="button" class="primary" data-action="wearTote">背上帆布包</button>':offer.staff&&offer.stock?buy('买下 · '+offer.price+' 金币'):''}
-          <button type="button" data-action="fitting">搭配衣服</button></div></section>`:''
+        ${!minutes&&offer.staff&&offer.stock?buy(seats.length?'外带一份':'买一份'):''}${meal}</div>`:''
+      const fitting=ref==='zhonglou9'&&s.tailoring?BayFitting.store(s,offer,!minutes,receipt):''
       const job=s.player.errand
       const canAccept=offer?.staff && b.place && offer.stock<=2 && !job && s.player.lastDelivery!==E.day(s.now)
       const action=canAccept?['acceptJob','接下补货委托 · 5 金币']:
@@ -227,10 +207,13 @@
       const h=i>=0&&s.groceries?.rows[b.zone].homes[i]
       const today=h&&S.details(s.groceries.rows[z.n],z,s.now,i)[0]
       const link=h&&BayTransit.links.find(l=>l.worker.room===room.key)
-      const family=h?`${today?BayMarket.card(z,today,s.now):''}<section class="bayRecipe"><button type="button" class="hostArt" aria-label="查看住户全身立绘" data-zoom-art>${BayFaces.draw({id:z.locals[i].id,...C.appearance(z.locals[i].ix)})}</button>
+      const neighbor=h&&G.local(s,z.n,rain())[i]
+      const wardrobe=h&&G.wardrobe(z.locals[i].id,h.clothes||0)
+      const family=h?`${today?BayMarket.card(z,today,s.now):''}<section class="bayRecipe"><button type="button" class="hostArt" aria-label="查看住户全身立绘" data-zoom-art>${BayFaces.draw(neighbor)}</button>
         <b>${z.locals[i].name}家的厨房 · 余 ${h.pantry} 篮${h.carry?' · 在途 '+h.carry+' 篮':''}</b>
         <small>下班 ${E.clock(z.locals[i].end)} · 已买 ${h.bought} 篮 · 已吃 ${h.meals} 餐</small>
         <small>现金 ${h.cash} 枚 · 工资 ${h.wages} 枚 · 菜钱 ${h.spent} 枚 · 房租 ${h.rent} 枚</small>
+        ${neighbor.dressed?'<small>偏爱'+BayTailor.styles[wardrobe.style]+' · 今日穿搭 '+BayFitting.names({coat:neighbor.coat,...neighbor.look})+'</small><small>代售摊购入 '+(wardrobe.receipts.map(q=>BayTailor.find(q.id).item).join('、')||'暂无')+' · 共 '+G.clothesCost(h.clothes)+' 枚</small>':''}
         <small>请客 ${h.given} 次 · 受邀吃饭 ${h.received} 次 · 你送来 ${h.presents} 篮</small>
         ${link?`<button data-commuter="${link.id}">查看跨区通勤表</button>`:''}
         ${friends(s,z,i,minutes)}
@@ -249,7 +232,7 @@
       modal(b.title,`<small>${C.roads[b.road].block} · ${b.address}</small>
         <select id="door" ${fair?'hidden':''} aria-label="楼层和房号">${list}</select>${mailbox}${inside(b,room.key)}${fitting}
         <p ${fair||h?'hidden':''}>${person&&!P.known(s,person)?'这里住着一位邻居。08:00 到 22:00 可以来敲门。':person && room.kind==='vacant'?esc(s.roster[person].bio)||'新搬来的邻居。':ref==='boli66'?'全天营业，三班店员轮流照看货架。':room.detail}</p>
-        ${receipt?'<strong>'+receipt+'</strong>':''}${family}${BayBusView.option(s,ref)}${fair}${fair&&b.bazaar&&!busy?nextDoor(s,z):''}${fair&&b.bazaar&&!busy&&minutes?'<small>'+route+' · 约 '+path.meters+' 米</small>':travel}${kitchen}${draw}${submit}${request}${depot}${checkout}${personInfo}${!request?task(s.player):""}
+        ${receipt&&!fitting?'<strong>'+receipt+'</strong>':''}${family}${BayBusView.option(s,ref)}${fair}${fair&&b.bazaar&&!busy?nextDoor(s,z):''}${fair&&b.bazaar&&!busy&&minutes?'<small>'+route+' · 约 '+path.meters+' 米</small>':travel}${kitchen}${draw}${submit}${request}${depot}${checkout}${personInfo}${!request?task(s.player):""}
         <div class="actions"><button data-action="directory">其他街道</button><button data-action="bag">我的口袋</button></div>`)
       $('door').onchange=e=>visit(ref,e.target.value)
     }
@@ -319,23 +302,25 @@
       const meals=s.floor?.ties[key]?.meals||0
       const table=plan&&s.now<plan.leave?`<button data-site="${plan.site}">${E.clock(plan.arrive)} · ${C.sites[plan.site].title}
         <small>${friend?'约了'+friend.name+' · 累计同桌 '+meals+' 次':'今天自己吃'} · ${E.clock(plan.leave)} 前离店</small></button>`:''
-      const line=st.mode==='work'?(sale.stock?'今天还有 '+sale.stock+' 份'+sale.item+'，一份 '+sale.price+' 金币。':'今天已经卖完啦。'):
+      const line=st.mode==='work'&&ref===BayTailor.site&&s.tailoring?'试衣镜在这边，今天还有 '+Object.values(s.floor.retail[ref].rack).reduce((a,b)=>a+b,0)+' 件衣服和鞋子。':st.mode==='work'?(sale.stock?'今天还有 '+sale.stock+' 份'+sale.item+'，一份 '+sale.price+' 金币。':'今天已经卖完啦。'):
+        st.mode==='shop'?'我挑中了这件，试试看合不合身。':
         st.mode==='queue'?'还没空桌，我再等一会儿。':
         st.mode==='meal'?'我在'+C.sites[st.site].title+(plan?.item?'，今天点了'+plan.item+'。':'，今天带了便当。'):
         st.mode==='talk'?'吃好了，在'+C.sites[st.site].title+st.label+'呢。':
         st.mode==='home'&&st.spot?'没等到位子，我回来自己做点吃的。':
         st.mode==='home'?'我下班了。想找我可以等到 '+E.clock(n.start)+' 再来店里。':'我在'+st.point.street+'，还在路上。'
       V.focus(st.point||C.sites[st.site],true)
-      const figure=BayFaces.draw({id:n.id,...BayFaces.staffLook(C.staff.indexOf(n))})
+      const figure=BayFaces.draw(BayFitting.person(s,n.id)||{id:n.id,...BayFaces.staffLook(C.staff.indexOf(n))})
       modal(n.name,`<section class="clerkPortrait">
         <button type="button" data-zoom-art aria-label="查看店员全身立绘">${figure}</button>
         <div><strong>${st.site?C.sites[st.site].title:st.point.street} · ${st.label}</strong>
           <small>${E.clock(n.start)}–${E.clock(n.end)} · ${b.title}</small>
           <p data-crew="${id}">“${line}”</p></div>
         </section>
+        ${BayFitting.summary(s,id)}
         ${s.floor?.wallets?'<small>随身 '+s.floor.wallets[id]+' 枚 · 交班结算工钱与食宿</small>':''}
         ${table}
-        ${st.partner||st.mode==='meal'||st.mode==='queue'?`<button data-site="${st.site}" class="primary">看看现场 · ${C.sites[st.site].title}</button>`:
+        ${st.partner||st.mode==='meal'||st.mode==='shop'||st.mode==='queue'?`<button data-site="${st.site}" class="primary">看看现场 · ${C.sites[st.site].title}</button>`:
           st.point?'<button data-action="close" class="primary">在街上看</button>':''}
         <button data-site="${ref}">去店里看看</button>
         <button data-room="${n.homeRoom.key}">住处 · ${C.address(n.homeRoom)}</button>
@@ -344,7 +329,7 @@
     function bag(){
       const p=state().player
       modal('我的口袋',`<h2>${p.cash} 金币</h2><button data-room="${P.home}">我的厨房 · 时蔬 ${p.greens||0} 篮</button>${task(p)}<small>当前位置 · ${P.describe(state())}。从地图点进商店，步行到店后可以向当班店员买东西。</small>
-        ${BayFaces.ownsTote(p)?'<button data-action="wearTote">织岸鲸鱼帆布包 · 试背</button>':'<button data-site="zhonglou9">去织岸服装店看看</button>'}
+        <button data-site="zhonglou9">逛织岸服装店</button><button data-action="fitting">打开我的衣柜</button>
         <div class="street-index">${p.items.slice().reverse().map(x=>`<button data-site="${x.site}" class="entry-row"><span>${x.item} · ${x.price} 金币<small>${E.stamp(x.time)} · ${x.clerk} · ${C.sites[x.site].title}</small></span></button>`).join('')||'还没有购物记录。'}</div><button data-action="directory">去逛街</button>`)
     }
     function newcomer(key){
@@ -466,6 +451,23 @@
         const line=act(d.greens?'greens':'supper',{site,expected:d.expected})
         afterTravel();visit(site,key,line)
       }
+      else if(d.showRail!==undefined)$('dialog').querySelector('.tailorShop').scrollIntoView({block:'center'})
+      else if(d.tryPiece||d.dressPiece||d.purchasePiece){
+        const s=state(),T=BayTailor,site=T.site
+        const item=d.tryPiece||d.dressPiece||d.purchasePiece
+        const top=$('dialog').scrollTop
+        let line=''
+        if(d.purchasePiece)line=act('purchase',{site,sku:item==='tote'?undefined:item,expected:d.expected})
+        if(d.dressPiece){
+          const player=s.player
+          const sample=BayFitting.preview(player,item)
+          act('avatar',{...sample,name:player.name})
+          line='已经穿好了。'
+        }
+        if(!d.tryPiece){afterTravel();visit(site)}
+        $('dialog').querySelector('.tailorShop').outerHTML=BayFitting.store(s,E.counter(s,site),s.player.site===site&&!s.player.trip&&!s.player.busy,line,item)
+        $('dialog').scrollTop=top
+      }
       else if(d.buy){
         const ref=d.buy
         const line=act('purchase',{site:ref,expected:d.expected})
@@ -481,7 +483,16 @@
       if(board)letters(board.dataset.page,board.scrollTop)
       else if(stationPage)station(Number(stationPage.dataset.station))
       else if(roster)modal('通勤与串门',BayBusView.detail(state(),BayTransit.riders[Number(roster.dataset.roster)]))
-      else if(r)visit(r.site,r.key)
+      else if(r){
+        const selected=$('dialog').querySelector('.tailorShop')?.dataset.selection
+        const scroll=$('dialog').scrollTop
+        visit(r.site,r.key)
+        if(selected){
+          const el=$('dialog').querySelector('.tailorShop')
+          if(el?.querySelector('[data-try-piece]'))el.outerHTML=BayFitting.store(state(),E.counter(state(),r.site),state().player.site===r.site&&!state().player.busy,'',selected)
+          $('dialog').scrollTop=scroll
+        }
+      }
       else if($('visitList')){
         const top=$('visitList').scrollTop
         dinners()

@@ -8,7 +8,19 @@
   const group=(x,y,art)=>`<g transform="translate(${x} ${y})">${art}</g>`
   const ink='#34243a',wood='#7f4540',oak='#ba7047',trim='#eca967',ivory='#ffedbe'
   // 织岸后墙的衣杆，前面的帆布包货架由库存驱动。
-  function garmentRail(){
+  function garmentRail(rack){
+    if(rack){
+      const F=root.BayFaces,T=root.BayTailor
+      return box(293,21,172,130,ink,5)+box(297,24,164,122,'#643e42',4)+box(299,29,160,3,trim)+
+        box(296,89,166,6,oak)+box(297,126,61,4,trim)+T.goods.map((g,i)=>{
+          const shoe=i>=4,x=shoe?300+(i-4)*29:300+i*40,y=shoe?100:33
+          const count=rack[g.id]||0
+          const hanger=shoe?'':group(x+19,32,'<path d="M-2 0q0 -5 4 -2t-2 5v6l-13 6h26L0 9" stroke="#efcc92" stroke-width="1.4" fill="none"/>')
+          const image=F.sample(T.tryOn({coat:0,look:F.wardrobe},g,F),g.key).replace('<svg ','<svg x="'+x+'" y="'+y+'" width="'+(shoe?29:39)+'" height="'+(shoe?21:42)+'" ')
+          return '<g data-stock="'+g.id+'" data-units="'+count+'">'+hanger+(count?image:'')+
+            repeat(count,j=>box(x+3+j*(shoe?4:6),shoe?121:82,shoe?3:5,4,ivory,1))+'</g>'
+        }).join('')
+    }
     return box(297,21,163,123,wood,6)+box(302,25,153,111,'#583645',4)+
       box(305,29,147,5,trim)+repeat(6,i=>{
         const c=['#de7454','#508890','#eab760','#b56782','#788bc7','#64b3a1'][i]
@@ -109,7 +121,7 @@
     return `<img class="backdrop" src="scene-${library?'library':'square'}.png" alt="">
       <svg class="backdrop" aria-hidden="true" viewBox="0 0 480 256">${shade?box(0,0,480,256,shade):''}${lights}${clock}${drops}</svg>`
   }
-  function interior(b,now,rain,stock,local=true,ms=Date.now()){
+  function interior(b,now,rain,stock,local=true,ms=Date.now(),rack=null){
     if(b.id==='zhonglou1'||b.id==='tushu1')return plaza(now,rain,b.id==='tushu1')
     if(b.id==='chaoxi21'||b.id==='dengshou2'){
       const minute=Math.floor(ms/60000)+480
@@ -146,7 +158,7 @@
       ${repeat(20,i=>box(i*25,0,2,162,'#67283c2e')+box(i*25+2,0,1,162,'#fff4d52b'))}
       ${box(0,0,480,12,wood)+box(0,10,480,3,trim)+box(0,132,480,32,wood)+box(0,132,480,5,trim)}
       ${windowView(dark,rain)+clock+floor+oval(223,207,154,35,'#5a293e')+oval(223,207,151,31,'#c56145')+oval(223,207,137,26,'#f1b464')+oval(223,207,130,23,'#b7554e')}
-      ${b.id==='zhonglou9'?garmentRail():shelf(store&&b.id!=='chaoxi11',stock)}
+      ${b.id==='zhonglou9'?garmentRail(rack):shelf(store&&b.id!=='chaoxi11',stock)}
       ${plant(439,193,1.8)+plant(179,118,.6)+(home?sofa:counter)+plant(24,190,1.18)}
       ${bulb(285,38)+bulb(93,30)}
       ${dark?box(0,0,480,256,'#3615421e'):''}

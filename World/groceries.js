@@ -4,6 +4,8 @@
   const C=typeof module==='object'?require('./city'):root.BayCity
   const S=typeof module==='object'?require('./supper'):root.BaySupper
   const B=typeof module==='object'?require('./transit'):root.BayTransit
+  let clothes
+  const tailor=()=>clothes??=(typeof module==='object'?require('./tailor.js'):root.BayTailor)
   const day=1440,capacity=46,opening=81,item='时蔬篮'
   const districts=C.zones.slice(1),departures=[660,1010]
   const transport=(z,rain)=>C.duration(C.route(z.orchard,z.market),rain)
@@ -76,6 +78,49 @@
     row.history.push({at,who,units,cost})
     if(row.history.length>5)row.history.shift()
   }
+  // 每个集市独立记账。衣物最多六件，将所有权压缩为六位，购入款式可直接推算支出。
+  const glyphs='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_'
+  function enableClothes(g){
+    if(g.outlets)return
+    g.outlets=true
+    for(const r of g.rows.slice(1)){
+      r.rack=tailor().rack()
+      r.unpacked=tailor().rack()
+      for(const p of r.homes){p.clothes=0;p.fitted=-1}
+    }
+  }
+  function wardrobe(id,bits){
+    const T=tailor(),w=T.wardrobe(917,id)
+    for(const [k,g] of T.goods.entries())if(bits&(1<<k))w.receipts.push({id:g.id})
+    return w
+  }
+  function clothesCost(bits){
+    return bits?tailor().goods.reduce((v,g,i)=>v+(bits&(1<<i)?g.price:0),0):0
+  }
+  function browse(g,e,t,sky){
+    const r=g.rows[e.n],p=r.homes[e.index],d=Math.floor(t/day)
+    if(p.cash<6||p.clothes===63||p.carry+p.pantry+p.parcel<1||p.fitted>=d*day)return
+    const w=wardrobe(C.zones[e.n].locals[e.index].id,p.clothes),T=tailor()
+    if(p.fitted>=0&&d-Math.floor(p.fitted/day)<w.pace)return
+    const occasion=S.paired(r,e.index)?'social':d%3===0?'work':'out'
+    const item=T.choose(w,p.cash,r.rack,sky,occasion,t,2)
+    if(!item)return
+    r.rack[item.id]--;r.pool+=item.price;p.cash-=item.price
+    p.clothes|=1<<T.goods.indexOf(item);p.fitted=t
+  }
+  function styles(g,sky){
+    if(!g?.outlets)return
+    return {sky,bits:g.rows.slice(1).map(r=>r.homes.map(p=>glyphs[p.clothes]).join('')).join('')}
+  }
+  function dress(p,data){
+    if(!data||p.ix===undefined)return p
+    const bits=typeof data.bits==='string'?glyphs.indexOf(data.bits[p.ix]):data.bits,T=tailor()
+    if(!Number.isInteger(bits)||bits<0||bits>63||!T.labels.includes(data.sky))throw Error('街坊穿搭无效')
+    const w=wardrobe(p.id,bits)
+    const occasion=p.mode==='work'?'work':p.visiting||p.mode==='visit'||p.partner?'social':p.mode==='home'||p.mode==='cook'?'home':'out'
+    const f=typeof module==='object'?require('./faces.js'):root.BayFaces
+    return T.fit(p,T.wear(w,data.sky,occasion).suit,f,p.mode==='work')
+  }
   function step(g,e,t,rain){
     const {n,kind,index:i}=e,r=g.rows[n],p=r.homes[i]
     if(kind==='load'){
@@ -90,13 +135,19 @@
       }
     }else if(kind==='deliver'){
       if(!r.run)return
+      // 午班货车顺路捎来代售箱，等到货后才可卖。
+      if(g.outlets&&i===0)for(const item of tailor().goods){
+        const units=Math.min(2,4-r.rack[item.id])
+        r.rack[item.id]+=units;r.unpacked[item.id]+=units
+      }
       r.stock+=r.run.units
       remember(r,t,-1,r.run.units,0)
       r.returned=r.run.since
       r.run=null
     }else if(kind==='pay'){
       const wage=Math.min(r.pool,2+Number(i%3===0))
-      const rent=Math.max(0,p.cash+wage-6)
+      const savings=g.outlets&&p.clothes!==63&&r.pool>34?10:6
+      const rent=Math.max(0,p.cash+wage-savings)
       r.pool+=rent-wage
       p.cash+=wage-rent
       p.wages+=wage;p.rent+=rent
@@ -120,13 +171,14 @@
       p.pantry--;p.lastMeal=t;p.meals++;r.cooked++
     }
   }
-  function advance(g,t,rainAt=()=>false){
+  function advance(g,t,rainAt=()=>false,skyAt){
     if(!Number.isSafeInteger(t)||t<g.at)throw Error('集市结算时间无效')
     const q=S.pending(g)
     let dirty=false
     for(let start=g.at+1;start<=t;){
       const base=Math.floor(start/day)*day,end=Math.min(t+1,base+day)
       const rain=rainAt(base+720)
+      const sky=g.outlets&&(skyAt?skyAt(base+720):tailor().skyAt(base+720))
       const late=g.at>=base&&g.transit.tickets.length?B.delays(B.snapshot(g),rain):undefined
       const slots=adjusted(rain,late)
       if(start===base)for(const r of g.rows)if(r?.visits.length){r.visits=[];dirty=true}
@@ -135,6 +187,7 @@
         if(events.length)dirty=true
         for(const e of events){
           step(g,e,at,rain)
+          if(e.kind==='buy'&&g.outlets)browse(g,e,at,sky)
           if(e.kind==='buy'&&at>=g.socialAt)S.meet(q,g.rows[e.n],e.n,e.index,at,rain,late?.[e.n])
         }
         if(S.settle(q,g,at))dirty=true
@@ -164,7 +217,7 @@
   function report(g,n){
     if(!n||!g)return null
     const r=g.rows[n]
-    return {n,price:price(r),stock:r.stock,run:r.run&&{...r.run},cooked:r.cooked,
+    return {n,...(g.outlets?{rack:{...r.rack},garments:r.homes.reduce((a,p)=>a+tailor().goods.filter((g,i)=>p.clothes&(1<<i)).length,0)}:{}),price:price(r),stock:r.stock,run:r.run&&{...r.run},cooked:r.cooked,
       now:g.at,visits:S.details(r,C.zones[n],g.at),
       sold:r.sold+r.exported,short:r.short,missed:r.missed,history:r.history.slice(-3).map(e=>({...e}))}
   }
@@ -237,11 +290,20 @@
       }
     }
     S.pose(cast,z,t,rain,mask[5])
-    return B.populate(cast,n,t,rain,transit)
+    const people=B.populate(cast,n,t,rain,transit)
+    return transit?.outfits?people.map(p=>dress(p,transit.outfits)):people
   }
   function local(s,n,rain){
     const r=s.groceries?.rows[n]
-    return people(n,s.now,rain,r&&flags(r,s.now),r&&B.snapshot(s.groceries))
+    const sky=s.tailoring&&(typeof module==='object'?require('./engine.js'):root.BayWorld).weather(s)
+    const cast=people(n,s.now,rain,r&&flags(r,s.now),r&&B.snapshot(s.groceries))
+    if(!s.groceries?.outlets)return cast
+    return cast.map(p=>{
+      const h=s.groceries.rows[1+Math.floor(p.ix/27)].homes[p.ix%27]
+      const q=dress(p,{sky,bits:h.clothes})
+      if(p.mode==='shop'&&h.fitted>=s.now-4)q.label='在织岸摊买了新衣'
+      return q
+    })
   }
   function valid(g,t,rainOnly){
     const nat=x=>Number.isSafeInteger(x)&&x>=0
@@ -255,19 +317,26 @@
       if(run!==null&&(!run||!nat(run.units)||!run.units||!nat(run.since)||!departures.includes(run.since%day)||
         run.since>t||run.until<=t||!(rainOnly===undefined?[false,true]:[rainOnly]).some(rain=>run.until===run.since+transport(z,rain)+2)))return false
       let cash=r.pool,sold=0,meals=0,sales=0
+      const count=g.outlets?tailor().rack():null
       for(const p of r.homes){
         if(!p||![p.cash,p.carry,p.pantry,p.wages,p.rent,p.spent,p.bought,p.meals,p.hungry,p.given,p.received,p.presents].every(nat)||
           ![p.lastTry,p.lastBuy,p.lastMeal].every(v=>Number.isSafeInteger(v)&&v>=-1&&v<=t)||
-          p.lastBuy>p.lastTry||p.cash>6||!nat(p.parcel)||p.parcel>1||p.parcel>p.presents||rainOnly===false&&p.presents||
-          p.carry+p.pantry+p.parcel>2||p.cash!==4+p.wages-p.rent-p.spent||
+          p.lastBuy>p.lastTry||p.cash>(g.outlets?10:6)||!nat(p.parcel)||p.parcel>1||p.parcel>p.presents||rainOnly===false&&p.presents||
+          p.carry+p.pantry+p.parcel>2||p.cash!==4+p.wages-p.rent-p.spent-(g.outlets?clothesCost(p.clothes):0)||
           p.bought+p.received+p.presents!==p.meals+p.pantry+p.carry+p.given+p.parcel||p.spent<p.bought||p.spent>3*p.bought)return false
+        if(g.outlets){
+          if(!nat(p.clothes)||p.clothes>63||!Number.isSafeInteger(p.fitted)||p.fitted>t||
+            (p.clothes?p.fitted<0:p.fitted!==-1))return false
+          for(const [i,g] of tailor().goods.entries())if(p.clothes&(1<<i))count[g.id]++
+        }
         sold+=p.bought;meals+=p.meals;sales+=p.spent;cash+=p.cash
       }
+      if(g.outlets&&!tailor().goods.every(({id})=>nat(r.rack?.[id])&&r.rack[id]<=4&&r.unpacked?.[id]===count[id]+r.rack[id]))return false
       return S.valid(r,z,t,g.socialAt,rainOnly)&&r.stock+(run?.units||0)<=capacity&&r.harvested===r.stock+(run?.units||0)+sold+r.exported&&
         r.receipts>=r.exported&&r.receipts<=3*r.exported&&r.cooked===meals&&r.sold===sold&&r.sales===sales&&cash===opening+27*4
     })
   }
-  const api={fresh,advance,market,buy,price,report,people,local,flags,valid,item,supper:S,accepts,leave,transit:B}
+  const api={enableClothes,clothesCost,styles,dress,wardrobe,fresh,advance,market,buy,price,report,people,local,flags,valid,item,supper:S,accepts,leave,transit:B}
   if(typeof module==='object')module.exports=api
   else root.BayGroceries=api
 })(globalThis)
