@@ -108,6 +108,8 @@ function buildWalk(r,img){
   dress.restore()
   const hems=new Path2D('M395 1142 L481 1115 L489 1119 L491 1112 Q516 1126 546 1118 L550 1107 L571 1114 L571 1127 L630 1129 L638 1124 Q663 1129 679 1114 Q682 1130 725 1129 L781 1138 L954 1190 L939 1536 H300Z')
   dress.globalCompositeOperation='destination-out';dress.fill(hems)
+  // A folded edge next to the original cuff belongs behind the moving sleeve.
+  shape(dress,'M746 682L767 702L777 733L779 749L769 733Z','#000')
   dress.globalCompositeOperation='destination-over'
   shape(dress,'M438 1079 L751 1088 L722 1129 Q676 1132 676 1119 Q618 1140 563 1123 Q516 1129 456 1113Z','#aa96af')
   line(dress,'M469 1111Q521 1133 565 1121 M641 1125Q661 1129 676 1116Q685 1132 721 1128','#65526f',1.5)

@@ -7,7 +7,7 @@ function rig(p,map){
   function trunk(x,y){
     const h=1-smooth(576,1040,y),w=1-smooth(614,851,y)
     const u=x-649,v=y-558
-    return [x+hipX*h+w*(u*(cost-1)-v*sint),y+p.bob*(.36*h+.64*w)+w*(v*(cost-1)+u*sint)]
+    return [x+hipX*h+w*(u*(cost-1)-v*sint),y+w*(v*(cost-1)+u*sint)]
   }
   function deform(x,y,tail=false){
     let X=x,Y=y
@@ -18,8 +18,8 @@ function rig(p,map){
       X+=h*((cosh-1)*u-sinh*v)
       Y+=h*((cosh-1)*v+sinh*u)
       const tuft=smooth(588,443,x)*smooth(135,32,y)
-      X+=tuft*(p.lock*.82+5*p.wave)
-      Y+=tuft*(-p.lock-3.5*p.wave)
+      X+=tuft*(p.lock*.82)
+      Y+=tuft*(-p.lock)
       const left=smooth(518,399,x)*bell(y,320,64)
       const right=smooth(748,901,x)*bell(y,213,62)
       Y+=(right*(x-747)+left*(514-x))*p.fin
@@ -34,9 +34,6 @@ function rig(p,map){
       const follow=left+right
       X+=follow*(p.hair*.84+p.lock*sin(y*.031))
       Y+=follow*(-p.hair*.45+p.lock*cos(x*.029))
-      const fingers=bell(x,639,45)*bell(y,407,53)
-      X+=fingers*(-4.4*p.notice-2.2*p.wave)
-      Y+=fingers*(-5*p.up-1.65*p.wave+4*p.nod)
     }
     if(tail||x>864&&y>633){
       const w=(tail?1:smooth(879,942,x))*smooth(774,556,y)
@@ -48,14 +45,14 @@ function rig(p,map){
     if(y>565&&y<1066){
       const edge=clamp(abs(x-624)/280)
       const w=smooth(560,807,y)*smooth(1003,860,y)*smooth(954,861,x)
-      const flutter=w*p.secondary*(6.6*beat(p.t,3,-.006*x)+2.6*beat(p.t,5,.022*x))
+      const flutter=w*(7.6*beat(p.t,3,-.006*x)+2.6*beat(p.t,5,.022*x))
       X+=edge*w*p.hair*.32+flutter*.55
-      Y+=(.15+edge)*flutter*.65+edge*w*(4.3*p.up-5.2*p.nod)
+      Y+=(.15+edge)*flutter*.65
     }
     return map(...trunk(X,Y))
   }
   const [sx,sy]=rot(19,67,p.shoulder)
-  const ex=760+sx+8*p.reach,ey=482+sy+5*p.reach
+  const ex=760+sx,ey=482+sy
   function upper(x,y){
     const [dx,dy]=rot(x-779,y-549,p.shoulder)
     const w=smooth(506,556,y+(x-768)*.33)

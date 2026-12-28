@@ -200,6 +200,7 @@
   function orient(el,n){
     if(!angles.some(([k])=>k===n))return
     el.style.transform=turn(n)
+    el.style.setProperty('--shen-view',Math.abs(n))
     el.style.setProperty('--near-foot',weight(n))
   }
   let courseId=0
@@ -215,13 +216,16 @@
         const direction=heading(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1])
         if(!frames.length)angle=direction
         const end=i===line.length-1?',100%':''
-        frames.push(`${length[i-1]/length.at(-1)*100}%${end}{transform:${turn(direction)};--near-foot:${weight(direction)}}`)
+        frames.push(`${length[i-1]/length.at(-1)*100}%${end}{transform:${turn(direction)};--shen-view:${Math.abs(direction)};--near-foot:${weight(direction)}}`)
       }
       route=';--turns:'+key
       css='<style>@keyframes '+key+'{'+frames.join('')+'}</style>'
     }
-    const body=`<g data-stride="shen" style="transform:${turn(angle)};--near-foot:${weight(angle)}${route}">`+
-      '<g class="shen-half"><g class="shen-strip"><image href="shen_stride.png" width="1200" height="1250"/></g></g></g>'
+    const eyes=puppet.clip('M0 0H100V50H0Z',
+      '<g class="shen-gaze"><g class="shen-blink"><image href="shen_lids.png" width="1200" height="100"/></g></g>')
+    const body=`<g data-stride="shen" style="transform:${turn(angle)};--shen-view:${Math.abs(angle)};--near-foot:${weight(angle)}${route}">`+
+      '<g class="shen-half"><g class="shen-strip"><image href="shen_stride.png" width="1200" height="1250"/></g></g>'+
+      '<g class="shen-eyes">'+eyes+'</g></g>'
     return `<g data-motion="walk" data-task="${p.task||''}" style="${phase(p)}">`+
       css+puppet.clip('M0 0H100V122H0Z',body)+'</g>'
   }

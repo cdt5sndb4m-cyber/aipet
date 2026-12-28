@@ -3,7 +3,7 @@ const WALK_PERIOD=10,groundY=1519
 const walkCycle=t=>(t%WALK_PERIOD+WALK_PERIOD)%WALK_PERIOD
 const band=(t,a,b,c,d)=>smooth(a,b,t)*(1-smooth(c,d,t))
 const beat=(t,n,a=0)=>sin(t*tau*n/8+a)
-const contacts=[-78,78,310,590,870,1150,1306]
+const STEP=306
 // Lower support hull, measured from the opaque outline of the actual Mary Jane.
 // Roll around each new point without moving the previous ground contact.
 const soleHull=[[-48,-6],[-44,-4],[-36,-2],[-28,-1],[60,2],[96,2],[112,0],[124,-3]]
@@ -20,23 +20,16 @@ function rocker(angle){
     prior=a;index+=sign
   }
 }
+// Keep the sole fixed in world space from the heel strike to the toe-off.
+// One unit of travel is one step. The two feet touch down half a cycle apart.
 function stepFoot(u,leg){
-  let x=contacts[leg],lift=0,pitch=0,contact='flat'
-  const lane=leg===0?9:-9
-  for(let j=leg;j<5;j+=2){
-    const a=u-j,from=contacts[j],to=contacts[j+2]
-    if(a<.025)break
-    if(a>=(j===4?1:1.065)){x=to;continue}
-    const f=clamp((a-.18)/.72)
-    const end=j===4?0.48:1
-    const kick=rad*(j===0?15:21)
-    pitch=kick*band(a,.025,.25,.39,.69)-rad*11*end*band(a,.57,.83,.9,j===4?1:1.065)
-    x=mix(from,to,ease(f))
-    const h=sin(PI*f)
-    lift=(j===0||j===4?54:72)*h*h
-    contact=a<.18?'toe':a>.90?'heel':'air'
-    break
-  }
+  const j=leg+2*Math.floor((u-leg+.91)/2)
+  const a=u-j,lane=leg===0?9:-9
+  const f=clamp((a-.155)/.763)
+  const pitch=rad*(24*band(a,.005,.257,.371,.725)-10*band(a,.62,.84,.918,1.066))
+  const x=(j-.5+2*ease(f))*STEP
+  const lift=77*sin(PI*f)**2*(1+.16*sin(tau*f))
+  const contact=a<0?'flat':a<.155?'toe':a<.918?'air':'heel'
   const {ox,oy,p,q}=rocker(pitch)
   const sole=[x+ox,groundY+lane+oy-lift]
   const ankle=[sole[0]+159*sin(pitch),sole[1]-159*cos(pitch)]
@@ -49,16 +42,28 @@ function kneeAt(hip,ankle){
   const r=sqrt(max(0,a*a-mid*mid))
   return [hip[0]+(mid*x+r*y)/d,hip[1]+(mid*y-r*x)/d]
 }
-function strideAt(fraction){
-  const u=2+2*fraction,phase=PI*u
-  const x=450+(u-2)*280
-  const contact=sin(phase-.33)
-  const bob=20.8-23.3*contact*contact
-  const feet=[stepFoot(u,0),stepFoot(u,1)]
+
+// Distance drives the limbs. Body mass follows the support foot, then settles
+// after each strike. The upper spine absorbs part of that vertical impulse.
+function strideAt(fraction,cue={}){
+  const phase=tau*fraction,u=2+2*fraction
+  const origin=u*STEP,feet=[stepFoot(u,0),stepFoot(u,1)]
+  const load=cos(phase*2-.97)
+  const bob=11+16*load+2.8*cos(phase*4-1.45)+1.6*sin(phase-.56)
+  const settle=10+12*cos(phase*2-1.30)+1.8*cos(phase*4-1.80)+1.5*sin(phase-.71)
+  const sway=sin(phase-.19)+.085*sin(3*phase+.5)
   for(const leg of feet){
-    const hipX=x+(leg.leg===0?-1:1)*cos(phase)*12
+    const hipX=origin+(leg.leg===0?-1:1)*cos(phase)*14
     leg.hip=[hipX,777+bob+leg.lane]
     leg.knee=kneeAt(leg.hip,leg.ankle)
   }
-  return {phase,bob,feet,origin:x,sway:cos(phase),drag:sin(phase-.71)}
+  // The free arm goes forward as the near heel leaves the ground. The wrist
+  // trails the elbow, and the hair and skirt trail the change of direction.
+  const arm=cos(phase-.23)+.084*cos(3*phase-.96)
+  const wrist=cos(phase-1.08)-.15*sin(2*phase-.31)
+  const head=.96*sin(phase-.63)+.85*sin(2*phase-.85)
+  const lean=1.75*cos(phase-.52)+.36*cos(2*phase-.67)
+  return {phase,bob,feet,origin,settle,sway,arm,wrist,head,lean,
+    drag:sin(phase-1.21),swing:sin(phase-.8),shift:29*sway,look:cue.look||0,
+    turn:cue.turn||0,breeze:cue.breeze||0,blink:cue.blink||0}
 }

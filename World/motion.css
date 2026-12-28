@@ -1,15 +1,27 @@
 /* SVG 关节坐标属于人偶自身，缩放镜头不会改变旋转中心。 */
 [data-motion]{pointer-events:none}
 /* 100 × 125 的单格落在 100 × 122 的人偶画框里。转向和迈步各用一层。 */
+.shen-blink{opacity:0}
 @media(prefers-reduced-motion:no-preference){
   .shen-strip{animation:shen-stride .5s steps(12,end) infinite}
   .shen-half{animation:shen-weight 1s steps(1,end) infinite}
+  .shen-eyes{transform:translateY(calc(var(--shen-view)*250px))}
+  .shen-gaze{transform:translate(calc(var(--shen-view)*-400px),calc(var(--near-foot)*.4))}
+  .shen-blink{animation:shen-blink 4s steps(1,end) infinite}
   .room .crossing [data-stride=shen]{animation:var(--turns,none) 60s steps(1,end) both;animation-delay:var(--age)!important}
 }
 @keyframes shen-stride{to{transform:translateX(-1200px)}}
 @keyframes shen-weight{
   0%,100%{transform:translateY(var(--near-foot))}
   50%{transform:translateY(calc(-125px - var(--near-foot)))}
+}
+/* 每四轮步态只眨一次，眼睑与第 8 至 11 帧的头部对齐。 */
+@keyframes shen-blink{
+  0%,12.5%,100%{opacity:0;transform:none}
+  8.333333%{opacity:1;transform:none}
+  9.375%{opacity:1;transform:translateX(-100px)}
+  10.416667%{opacity:1;transform:translateX(-200px)}
+  11.458333%{opacity:1;transform:translateX(-300px)}
 }
 [data-motion] .bay-head{transform-origin:50px 37px;animation:bay-look 3.6s ease-in-out infinite}
 .bay-leg-a{transform-origin:44px 67px}

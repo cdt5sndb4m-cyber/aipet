@@ -68,7 +68,7 @@ async function start(){
     else renderer.texture(name,img)
     if(name==='original')prepare(renderer,img)
   }
-  clothesForAngles(renderer,images);paintWind(renderer);wire()
+  eyelids(renderer);clothesForAngles(renderer,images);paintWind(renderer);wire()
   window.drawWalkCell=drawWalkCell
   window.seekShen=(sec,z=0)=>{manual=true;playing=false;compareArt(false);t=sec;zoom=zoomTarget=z;label();return draw(sec,z)}
   draw(t);statusLabel.hidden=true;requestAnimationFrame(frame)
@@ -76,9 +76,13 @@ async function start(){
 start().catch(e=>{statusLabel.textContent=String(e.message);console.error(e.stack)})
 
 // Deterministic, background-free draw call for the town map atlas exporter.
-function drawWalkCell(fraction,i=2){
+function drawWalkCell(fraction,i=2,blink=0){
   manual=true
   renderer.begin(1)
-  directionCell(renderer,fraction,i,(x,y)=>[768+x*.574,933+(y-groundY)*.574])
+  const target=blink?{
+    texture:renderer.texture,
+    grid(name,...args){if(name==='lids')renderer.grid(name,...args)}
+  }:renderer
+  directionCell(target,fraction,i,(x,y)=>[768+x*.574,933+(y-groundY)*.574],{blink})
   return canvas
 }

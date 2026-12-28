@@ -2,6 +2,12 @@
 
 当前提供测试版。安装与构建方法见[试玩说明](docs/海湾生活试用.md)。
 
+## 0.21.8 · 2026-12-28
+
+- 调整小鲸穿原装空手行走的[八向步态](docs/screenshots/bay-shen-stride.gif)。脚跟落地后肩膀再下沉，手腕和发梢稍晚回摆。正面、斜前和侧面新增[眨眼](docs/screenshots/bay-shen-blink.png)。
+- [海滨动作预览](tools/shen/README.md)改为沿弧线转弯，增加两种斜转姿势。游戏仍按街道和室内路线显示八个朝向。
+- Windows 和 Android 更新至 0.21.8，Android 版本号 30，iOS 构建号 66。存档保持 v19。
+
 ## 0.21.7 · 2026-12-28
 
 - 修复小鲸斜向和背向行走时胸口、腰带跟随头发和手臂伸缩的问题。手臂和袖口单独摆动，脸、领结与排扣保持形状。[八向行走实录](docs/screenshots/bay-shen-stride.gif)
