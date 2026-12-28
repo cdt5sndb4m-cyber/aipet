@@ -100,3 +100,21 @@ test('随仓库提供的访客程序实际加入 HTTP 房间，只向策略传�
   assert.equal(room.members.length,1)
   assert.ok(room.events.some(e=>e.kind==='say'&&e.role==='agent'&&e.text==='你好，远舟！'))
 })
+
+test('新旧玩家同服，名单和合影按各自版本显示，旧端的查看不改变新端造型',async t=>{
+  const f=await serve(t),F=require('../World/faces')
+  const style={...F.wardrobe,hair:8,color:7,iris:5,dye:7,shoes:2,bag:2,extra:2,cheek:1,clip:3}
+  await f.post(f.players,{...join('不完整'),look:{...style,extra:null}},400)
+  const a=await f.post(f.players,{...join('南风'),look:style})
+  const b=await f.post(f.players,join('晚舟'))
+  const c=await f.post(f.players,{...join('小鹿'),look:F.wardrobe})
+  assert.deepEqual(b.members[0].look,F.classic(style))
+  assert.deepEqual(c.members[0].look,style)
+  const request=await f.post(a.session,{action:'pose',ticket:null})
+  const photo=await f.post(b.session,{action:'pose',ticket:request.pose.ticket})
+  assert.deepEqual(photo.events.at(-1).sitters[0].look,F.classic(style))
+  const full=await f.post(c.session,poll)
+  assert.deepEqual(full.members[0].look,style)
+  assert.deepEqual(full.events.at(-1).sitters[0].look,style)
+  assert.deepEqual(full.events.at(-1).sitters[1].look,look)
+})

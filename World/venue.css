@@ -60,3 +60,10 @@
 @media(prefers-reduced-motion:reduce){
   .room .crossing,.room .bay-cloth,.room .burner,.room .simmer{animation:none}
 }
+
+/* 玩家在场时给室内留出看清表情的宽度。联机面板已有独立布局。 */
+#dialog:has(.room [data-zoom-art]):not(:has(.onlineLayout)){width:min(716px,95vw)}
+.room [data-zoom-art]{cursor:zoom-in}
+.room .present [data-zoom-art] b{color:#562b1d;background:#ffd67b}
+.room .present [data-zoom-art] .clerk{width:clamp(64px,24cqw,132px)}
+.room [data-zoom-art] b:after{content:' ⤢';font-size:.94em}

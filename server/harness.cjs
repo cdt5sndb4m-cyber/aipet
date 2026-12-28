@@ -70,7 +70,7 @@ function createHarness({endpoint='http://127.0.0.1:8787/v1/room',code,name='小�
   if(![0,1,2,3].includes(entry.coat))throw Error('外套无效')
   // 旧社区没有专属装扮，仍给出独立名字与旧版可见的外套、发饰。
   const plain={action:'join',name:natives.has(name)?name+'·2':name,coat:color%4,
-    look:{...entry.look,extra:[3,2,3,1,2,1][W.marks.indexOf(mark)]}}
+    look:{...faces.classic(entry.look),extra:[3,2,3,1,2,1][W.marks.indexOf(mark)]}}
   if(!legacy)entry.companion={model,color,mark,...(picture?{picture:portraits.encode(picture),
     hairColor:hairColor??faces.palettes.color[entry.look.color]}:{})}
   let session,timer,tail=Promise.resolve(),last,classic=legacy

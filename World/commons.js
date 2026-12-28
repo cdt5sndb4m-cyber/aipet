@@ -73,7 +73,8 @@
     const scroll=stage.querySelector('.present')?.scrollLeft||0
     door.querySelector('summary').textContent='近看 · '+b.title
     stage.innerHTML=BayVenue.render(b,minute,false,Number.isInteger(stock)?stock:null,
-      cast.map(p=>({state:p,name:p.id===me.id?'我':p.name,art:st=>'<span class="clerk">'+BayMotion.draw(p,st)+'</span>'})),r.now,false,dirty)
+      cast.map(p=>({state:p,name:p.id===me.id?'我':p.name,
+        link:p.id===me.id?'type="button" data-zoom-art aria-label="查看我的全身造型"':'',art:st=>'<span class="clerk">'+BayMotion.draw(p,st)+'</span>'})),r.now,false,dirty)
     stage.querySelector('.present').scrollLeft=scroll
   }
   function mount(send,clock,esc,route){

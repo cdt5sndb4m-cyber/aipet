@@ -31,6 +31,11 @@
       if(c!==connection||!$('visitors'))return
       if(!Array.isArray(r.members)||r.members.length>24||!Array.isArray(r.events)||r.events.length>50||
         !Number.isSafeInteger(r.now)||!Number.isSafeInteger(r.round))throw Error('房间数据无效')
+      if(c.original){
+        const restore=m=>{if(m.id===r.self)m.look=c.original}
+        r.members.forEach(restore)
+        for(const event of r.events)if(event.kind==='photo')event.sitters.forEach(restore)
+      }
       const members=r.members.map(m=>{
         if(!BayFaces.validName(m.name)||![0,1,2,3].includes(m.coat))throw Error('公开角色无效')
         if(m.companion!==undefined&&(m.role!=='agent'||!BayIdentity.valid(m.companion)))throw Error('来宾着装无效')
@@ -70,7 +75,7 @@
     }
     function room(c,r){
       const district=r.district===1
-      modal(district?'联机街区':'钟楼会客厅',`<small id="roomTime"></small>
+      modal(district?'联机街区':'钟楼会客厅',`<small id="roomTime"></small>${c.original?'<small>这台旧服仅支持基础造型，其他来宾看到的是简化版。</small>':''}
         <div class="onlineLayout"><section>${district?BayPromenade.html:'<div class="visitors" id="visitors"></div>'}</section>
         <section>
           ${district?BayCommons.html:''}
@@ -120,7 +125,15 @@
           if(url.pathname==='/')url.pathname='/v1/room'
           c=connection={url:url.href,token:$('roomCode').value.trim()}
           const {name,look,coat}=player()
-          const r=await post(c,{action:'join',name,look,coat})
+          const full=BayFaces.dress(look,coat)
+          let r
+          try{r=await post(c,{action:'join',name,look:full,coat})}
+          catch(err){
+            // 只有确定被旧版外观校验拒绝才重试，避免超时后重复入场。
+            if(c!==connection||err.status!==400||err.message!=='角色外观无效')throw err
+            c.original=full
+            r=await post(c,{action:'join',name,look:BayFaces.classic(full),coat})
+          }
           if(typeof r.session!=='string'||!r.session||r.session.length>256)throw Error('无效会话')
           c.token=r.session;c.joined=true
           if(c!==connection){post(c,{action:'leave'}).catch(()=>{});return}
