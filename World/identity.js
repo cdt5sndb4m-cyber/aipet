@@ -39,8 +39,11 @@
   function pin(c,x=77,y=26,r=13){
     if(!valid(c))return ''
     return '<g data-pin="'+c.mark+'" transform="translate('+x+' '+y+') scale('+r/13+')">'+
-      '<circle r="13" fill="'+colors[c.color]+'" stroke="#fff5d5" stroke-width="2"/>'+
-      '<path d="'+motifs[marks.indexOf(c.mark)]+'" fill="#fff3bd"/></g>'
+      '<circle cy="1" r="13.6" fill="#533842" opacity=".68"/>'+
+      '<circle r="13" fill="'+colors[c.color]+'" stroke="#e2ad64" stroke-width="1.8"/>'+
+      '<circle r="11.6" fill="none" stroke="#fff2ce" stroke-width=".8"/>'+
+      '<path d="'+motifs[marks.indexOf(c.mark)]+'" fill="#fff3bd" stroke="#a05634" stroke-width=".65"/>'+
+      '<path d="M-11 -1A11 11 0 0 1 3 -10Q-6 -6 -11 -1" fill="#fff9e7" opacity=".66"/></g>'
   }
   function appearance(model){
     if(!validModel(model))throw Error('形象代号无效')

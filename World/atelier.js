@@ -57,7 +57,7 @@
   const uniforms={npc3:8,npc4:8,npc5:6,npc6:6,npc7:6,npc9:7,npc11:7,npc13:6,npc15:6,npc16:7,npc19:6,supply0:7}
   const dyes=[4,155,226,344,44,228,0,218,18,210,355,290]
   // 裙装在腰头缝合，裤腿沿中缝拆开，再按膝盖高度分成上下两节。
-  function wardrobe({id,set,coat,bottom,shoes,f,uniform,tailored,color,skin,rearHair,ornament}){
+  function wardrobe({id,model=id,set,coat,bottom,shoes,f,uniform,tailored,color,skin,rearHair,ornament}){
     const row=designs[id],top=row&&coat===set[0],hem=row&&bottom===set[1],sole=row&&shoes===set[2]
     const staff=uniforms[uniform]
     const jacket=top?row[0]:-1-(staff??coat)
@@ -82,9 +82,10 @@
       return tile('lower',bottom,side?50:35.4,y,14.6,end-y,trim,(y-59)/51,(end-59)/51,half,half+.5)
     }
     return {
-      back:back(id),custom,step,trousers,
+      // 借用原型只继承背饰和后发，专属衣裙与鞋履仍按本人衣柜处理。
+      back:back(model),custom,step,trousers,
       get hair(){
-        const style=Number.isInteger(rearHair)&&rearHair>=0&&rearHair<=8?rearHair:row?.[4]
+        const style=Number.isInteger(rearHair)&&rearHair>=0&&rearHair<=8?rearHair:designs[model]?.[4]
         if(style==null)return ''
         const w=[63,58,65,72,60,64,48,46,34][style],anchor=style===7?32:style===8?21:50-w/2
         return '<g class="bay-locks" data-hair-back="'+style+'">'+tile('locks',style,anchor,style===3?16:11,w,style===7?58:69)+'</g>'

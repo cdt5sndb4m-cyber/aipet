@@ -9,6 +9,7 @@
   const faces=node?require('./faces.js'):root.BayFaces
   const {places,shops}=node?require('./catalog.js'):root.BayCatalog
   const {clock,day,stamp,location,needs,weather,advance,log,message,buy,set,DAY}=api
+  const encounters=api.encounters=(node?require('./encounters.js'):root.createBayEncounters)(api,faces,tailor)
   const redacted='（旧备忘已移除）'
   const safePlace=['store','cafe','pier','canteen','books']
   const privateTypes=['note','chat','answer']
@@ -57,7 +58,7 @@
       week:api.week.summary(s,a),
       ...(s.arrivals&&!s.roster[id].custom?{onShift:api.daily.shifts.activity(s,a)?.label||null,
         fieldNote:api.daily.shifts.note(s,a)}:{}),
-      ...(s.tailoring?{clothing:clothing(s,id)}:{}),
+      ...(s.tailoring?{clothing:clothing(s,id),...encounters.facts(s,id)}:{}),
       address:a.travel?C.position(s,a).street:C.address(C.roomFor(s,id,a.place)),
       lesson:a.guided?{method:s.roster[id].lesson,usedAlone:a.learned}:null,
       date:a.date ? {when:stamp(a.date.at),where:places[a.date.place].name,confirm:a.date.needsConfirmation}:null,
@@ -86,7 +87,9 @@
       if(a.id==='gpt')return '收到，'+f.playerAddress+'。要聊多久？我先把翅膀收好。'
       return f.playerAddress+'，'+(a.id==='glm'?'我在。说吧。':a.id==='yuanbao'?'叮铃！我在，你说。':'你好呀。'+(a.reason?'我刚才在'+a.reason+'。':''))
     }
-    if(f.clothing&&/穿什么|今天穿|衣柜|鞋子|这身|买衣服|衣服|裙子|穿搭|外套|雨靴/.test(text)){
+    const observation=f.clothing&&encounters.comment(s,a.id,text,f)
+    if(observation)return observation
+    if(f.clothing&&/穿什么|穿的什么|穿了什么|今天穿|衣柜|鞋子|这身|买衣服|衣服|裙子|穿搭|外套|雨靴/.test(text)){
       const c=f.clothing,last=c.purchased.at(-1)
       if(c.trying)return '正在织岸试'+c.trying+'，还没付钱呢。你觉得合适吗？'
       if(/买|衣柜|织岸/.test(text))return last?'上次在织岸挑了'+last+'。我比较喜欢'+c.preference+'这种搭配。':'我还没去织岸添过衣服，先把饭钱留出来。'
@@ -361,6 +364,7 @@
     if(c.type==='introduce')return P.introduce(s,c.id)
     if(!legacy&&!P.known(s,c.id))throw Error('还不认识，先在镇上当面打个招呼吧。')
     switch(c.type) {
+      case 'photo':return encounters.take(s,c.id)
       case 'suggest': return api.week.suggest(s,a,c.route)
       case 'coach': {
         const reason=lessonConflict(s,a.id)
@@ -476,6 +480,9 @@
     if (c.type==='suggest') c.route=input.route
     if(s.commands.length>=20000) throw Error('试用版操作记录已满，请先导出')
     const result=apply(s,c,legacy)
+    if(c.type==='avatar')encounters.notice(s)
+    if(c.type==='introduce')encounters.remember(s,c.id,true)
+    if(['share','attend','coach'].includes(c.type))encounters.remember(s,c.id)
     if (c.type==='note') {
       for(let i=s.commands.length-1;i>=0;i--) {
         const old=s.commands[i]

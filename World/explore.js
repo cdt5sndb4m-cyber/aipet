@@ -41,6 +41,7 @@
       ${nearby||spot('zhonglou1','老城钟楼','到广场散步')}
       ${job}<button class="entry-row" data-room="${home.key}">${thumb(home.site)}<span><b>海湾公寓 · 我家</b><small>${C.sites[home.site].address} · ${home.door} 室，换房号拜访邻居</small></span><i>›</i></button>
       </section>
+      ${BayAlbum.link(s)}
       <button class="story-link" data-action="sketchbook"><span>我的街景手账 · ${p.pages.length} / ${Object.keys(E.sketches.views).length}<small>每幅 ${E.sketches.minutes(s)} 分钟 · 攒够三张给潮汐书屋投稿</small></span><b>翻开 ›</b></button>
       <section class="outings"><h3>通讯录</h3>${known.map(id=>{
         const k=p.contacts[id],a=s.actors[id]

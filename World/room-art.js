@@ -129,7 +129,7 @@
     }
     if(b.bazaar||b.orchard)return produce(b,now,rain,stock)
     if(b.park||['tushu26','chaoxi15','dengshou9','yunshang12','beike30'].includes(b.id)){
-      return `<img class="backdrop" src="${BayScenery.print(b,now,false,local)}" alt="">`
+      return `<img class="backdrop" src="${BayScenery.print(b,now,false,local,rain)}" alt="">`
     }
     const dark=BayScenery.phase(now)==='night'
     const store=b.kind==='shop',home=b.kind==='home'||b.kind==='neighbor'
