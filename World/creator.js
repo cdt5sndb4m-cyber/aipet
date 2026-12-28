@@ -2,14 +2,16 @@
   'use strict'
   const F=BayFaces
   const labels={shape:'脸型',skin:'肤色',hair:'发型',color:'发色',eye:'眼型',gap:'眼距',height:'眼高',brow:'眉形',mouth:'嘴型',
-    extra:'眼镜',coat:'款式',iris:'瞳色',nose:'鼻子',cheek:'脸颊',clip:'发饰',dye:'衣色',shoes:'鞋子',bag:'挎包'}
+    extra:'眼镜',coat:'上装',bottom:'下装',hem:'下装色',sole:'鞋色',iris:'瞳色',nose:'鼻子',cheek:'脸颊',clip:'发饰',dye:'上装色',shoes:'鞋子',bag:'挎包'}
   const colors={skin:['杏仁','蜜桃','琥珀','棕榈','可可'],color:['墨黑','栗棕','红茶','亚麻','松青','雾紫','月白','樱粉'],
     iris:['紫藤','琥珀','碧海','靛蓝','石榴','星空'],dye:['朱红','松绿','靛蓝','莓果','葡萄','蜜橘','夜灰','湖蓝']}
+  colors.hem=colors.sole=colors.dye
+  const drafts=new WeakMap()
   const pages=[
     ['搭配',[]],['发型',['color','hair']],['五官',['shape','skin','eye','iris','brow','nose','mouth','cheek','gap','height']],
-    ['服装',['dye','coat','shoes']],['配饰',['extra','clip','bag']]
+    ['服装',[]],['配饰',['extra','clip','bag']],['常穿',[]]
   ]
-  const set=(title,coat,look)=>({title,coat,look:{...F.wardrobe,...look}})
+  const set=(title,coat,look)=>({title,coat,look:{...F.dress({...F.layers,...look},coat)}})
   const sets=[
     set('潮汐邮差',0,{hair:0,color:0,clip:4,bag:1,dye:0,brow:3}),
     set('林间写生',1,{hair:1,color:1,iris:2,extra:1,clip:3,dye:1,shoes:1,eye:2,brow:1}),
@@ -38,13 +40,14 @@
     <path d="M15 229Q23 228 27 234Q33 226 41 228M278 190Q285 190 288 194Q294 187 299 188" fill="none" stroke="#497a79" stroke-linecap="round" stroke-width="2" opacity=".7"/>
     <path d="M41 78L44 88L53 91L44 93L41 103L38 93L29 91L38 88ZM279 244L281 251L288 253L281 255L279 263L277 255L270 253L277 251Z" fill="#fffbe7"/>
   </svg>`
-  function open(player,modal){
+  function open(player,modal,start='normal'){
+    const unlocked=F.ownsTote(player)
     const original=player.look?{look:F.dress(player.look,player.coat),coat:player.coat}:sets[player.coat]||sets[0]
     const field=key=>{
-      const list=F.options[key]||colors[key]
+      const list=key==='bag'&&!unlocked?F.options.bag.slice(0,4):F.options[key]||colors[key]
       const palette=colors[key]&&F.palettes[key]
       const value=key==='coat'?original.coat:original.look[key]
-      const gallery=key==='hair'||key==='coat'
+      const gallery=['hair','coat','bottom','shoes'].includes(key)
       return `<fieldset class="part ${gallery?'sampleGrid '+key:''}"><legend>${labels[key]}</legend><div>${list?
         list.map((word,i)=>`<label title="${word}"><input type="radio" name="${key}" aria-label="${word}" value="${i}" ${i===value?'checked':''}>
         <span ${palette?'class="paint" style="--swatch:'+palette[i]+'"':''}>${gallery?'<i aria-hidden="true"></i>':''}${word}</span></label>`).join(''):
@@ -53,6 +56,17 @@
     const rack=`<div class="looks" role="group" aria-label="推荐搭配">
       ${sets.map((s,i)=>`<button type="button" data-outfit="${i}" title="试穿整套造型">${F.draw(s)}<span>${s.title}</span></button>`).join('')}
       </div><small>选一套试穿，再到其他分类里单独搭配。</small>`
+    const clothes=['上装','下装','鞋子']
+    const dressing=`<div class="garmentTabs" role="group" aria-label="选择服装部位">
+      ${clothes.map((name,i)=>`<button type="button" data-garment="${i}">${name}</button>`).join('')}</div>
+      ${[['dye','coat'],['hem','bottom'],['sole','shoes']].map(([tone,part],i)=>
+        `<div data-rail="${i}" hidden>${field(tone)}${field(part)}</div>`).join('')}`
+    const saved=`<div class="suitTitle"><b>我的常穿 <span id="suitCount"></span></b><button type="button" id="hang">收藏当前穿搭</button></div>
+      <small id="suitHint" role="status"></small><div class="suitRack" id="suitRack"></div>
+      <small>常穿只记录衣服、鞋包、眼镜和发饰。点「${player.look?'保存形象':'进入小镇'}」一起保存，关闭窗口会放弃本次修改。</small>`
+    const tote=unlocked?`<small class="toteTip">已从织岸服装店购入鲸鱼帆布包。</small>`:
+      `<small class="toteTip">想背鲸鱼帆布包？到钟楼大道 9 号的织岸服装店购买。</small>`
+    const contents=[rack,field('color')+field('hair'),pages[2][1].map(field).join(''),dressing,pages[4][1].map(field).join('')+tote,saved]
     modal(player.look?'调整形象':'创建你的角色',`<form id="avatar" class="creator">
       <div class="portrait">
         <div class="sitting">
@@ -72,7 +86,7 @@
         <div class="categories" role="group" aria-label="搭配分类">
           ${pages.map(([title],i)=>`<button type="button" data-page="${i}" aria-controls="rack${i}">${title}</button>`).join('')}
         </div>
-        <div class="parts">${pages.map(([title,keys],i)=>`<section id="rack${i}" aria-label="${title}" hidden>${i?keys.map(field).join(''):rack}</section>`).join('')}</div>
+        <div class="parts">${pages.map(([title],i)=>`<section id="rack${i}" aria-label="${title}" hidden>${contents[i]}</section>`).join('')}</div>
       </div>
       <div class="actions"><button type="button" id="restore">还原</button><button type="submit" class="primary">${player.look?'保存形象':'进入小镇'}</button>
       ${player.look?'':'<button type="button" data-action="import">导入存档</button>'}</div></form>`)
@@ -81,7 +95,52 @@
     const views=form.querySelectorAll('[data-avatar-view]')
     const choices=form.querySelectorAll('[data-outfit]')
     const tabs=form.querySelectorAll('[data-page]')
-    let page=0
+    const rails=form.querySelectorAll('[data-rail]')
+    const hang=form.querySelector('#hang'),rackList=form.querySelector('#suitRack')
+    const rows=F.closet(player.closet||[])
+    drafts.set(form,{rows,before:JSON.stringify(rows)})
+    let page=0,garment=0
+    function displayRack(avatar){
+      const active=JSON.stringify(F.suit(avatar))
+      const index=rows.findIndex(row=>JSON.stringify(row)===active)
+      form.querySelector('#suitCount').textContent=rows.length+' / '+F.maxSuits
+      hang.disabled=index>=0||rows.length>=F.maxSuits
+      hang.textContent=index>=0?'已经收藏':rows.length===F.maxSuits?'衣架已满':'收藏当前穿搭'
+      form.querySelector('#suitHint').textContent=rows.length?'点一套试穿，保留现在的发型和五官。':'把喜欢的搭配挂在这里，以后换装就能直接穿上。'
+      rackList.innerHTML=rows.map((row,i)=>`<div class="suitCard">
+        <button type="button" data-wear="${i}" aria-pressed="${i===index}">
+          ${F.draw(F.tryOn(avatar,row))}<span>${F.options.coat[row.coat]} · ${F.options.bottom[row.bottom]}</span>
+        </button>
+        <button type="button" data-take="${i}" aria-label="取消收藏第 ${i+1} 套">移出</button></div>`).join('')
+    }
+    hang.onclick=()=>{
+      if(hang.disabled)return
+      const avatar=read(form)
+      rows.push(F.suit(avatar))
+      displayRack(avatar)
+      rackList.lastElementChild.scrollIntoView({block:'nearest'})
+    }
+    rackList.onclick=e=>{
+      const button=e.target.closest('button')
+      if(!button)return
+      if(button.dataset.wear!==undefined)apply(F.tryOn(read(form),rows[button.dataset.wear]))
+      else if(button.dataset.take!==undefined){
+        rows.splice(Number(button.dataset.take),1)
+        displayRack(read(form))
+      }
+    }
+    function rail(i){
+      garment=i
+      for(const tab of form.querySelectorAll('[data-garment]'))
+        tab.setAttribute('aria-pressed',String(Number(tab.dataset.garment)===i))
+      rails.forEach((r,n)=>r.hidden=n!==i)
+    }
+    for(const tab of form.querySelectorAll('[data-garment]'))tab.onclick=()=>{
+      rail(Number(tab.dataset.garment))
+      form.querySelector('.parts').scrollTop=0
+      preview(frame.dataset.mode==='walk'?'walk':'full')
+    }
+    rail(0)
     function preview(mode=frame.dataset.mode||'full',refresh=true){
       const avatar=read(form)
       frame.dataset.mode=mode
@@ -94,12 +153,24 @@
       }
       frame.innerHTML=mode==='walk'?BayMotion.draw({...avatar,id:'preview'},{mode:'walk'}):F.draw(avatar,mode==='face')
       if(mode==='face')frame.querySelector('svg').setAttribute('viewBox','0 0 100 84')
+      if(page===5)displayRack(avatar)
       if(!refresh)return
       // 衣架只生成当前分类。所有小图用正在试穿的脸和颜色，换发型时不重置五官。
-      const key=page===1?'hair':page===3?'coat':null
+      const key=page===1?'hair':page===3?['coat','bottom','shoes'][garment]:null
       if(key)form.querySelectorAll('.sampleGrid.'+key+' i').forEach((node,i)=>{
-        const sample=key==='hair'?{...avatar,look:{...avatar.look,hair:i}}:{...avatar,coat:i}
-        node.innerHTML=key==='hair'?F.draw(sample,true,art=>art.head):F.draw(sample)
+        if(key==='hair'){
+          node.innerHTML=F.draw({...avatar,look:{...avatar.look,hair:i}},true,art=>art.head)
+          return
+        }
+        // 缩略图避开背包和手臂，主预览始终显示真实穿着。
+        const sample={coat:key==='coat'?i:avatar.coat,look:{...avatar.look,bag:0}}
+        if(key!=='coat')sample.look[key]=i
+        node.innerHTML=F.draw(sample,true,art=>{
+          const pair=part=>part+'<g transform="translate(100 0) scale(-1 1)">'+part+'</g>'
+          if(key==='coat')return art.upper+pair(art.sleeve)
+          return key==='bottom'?art.lower:pair(art.footwear)
+        })
+        node.firstElementChild.setAttribute('viewBox',['12 59 76 46','17 77 66 38','23 102 54 20'][garment])
       })
     }
     function show(i){
@@ -121,20 +192,23 @@
     form.oninput=e=>{
       const key=e.target.name
       if(key==='name')return
-      const mode=['coat','shoes','dye','bag'].includes(key)?'full':'face'
-      preview(frame.dataset.mode==='walk'?'walk':mode,['dye','color','shoes'].includes(key))
+      const mode=['coat','bottom','hem','sole','shoes','dye','bag'].includes(key)?'full':'face'
+      preview(frame.dataset.mode==='walk'?'walk':mode,['dye','color','hem','sole'].includes(key))
     }
     document.getElementById('restore').onclick=()=>apply(original)
     document.getElementById('shuffle').onclick=()=>{
       const pick=n=>Math.floor(Math.random()*n)
-      apply({coat:pick(F.options.coat.length),look:Object.fromEntries(Object.entries(F.ranges).map(([k,n])=>[k,pick(n)]))})
+      apply({coat:pick(F.options.coat.length),look:Object.fromEntries(Object.entries(F.ranges).map(([k,n])=>[k,pick(k==='bag'&&!unlocked?n-1:n)]))})
     }
-    show(0)
+    if(start==='tote'&&unlocked)form.elements.namedItem('bag').value='4'
+    show(start==='suits'?5:start==='shop'?3:start==='tote'?4:0)
   }
   function read(form){
     const data=new FormData(form),look={}
     for(const k of Object.keys(F.wardrobe))look[k]=Number(data.get(k))
-    return {look,name:data.get('name').trim(),coat:Number(data.get('coat'))}
+    const draft=drafts.get(form)
+    const changed=draft&&JSON.stringify(draft.rows)!==draft.before
+    return {look,...(changed?{closet:draft.rows}:{}),name:data.get('name').trim(),coat:Number(data.get('coat'))}
   }
   root.BayCreator={open,read}
 })(globalThis)

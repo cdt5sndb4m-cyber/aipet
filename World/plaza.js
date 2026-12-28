@@ -127,12 +127,15 @@
           const {name,look,coat}=player()
           const full=BayFaces.dress(look,coat)
           let r
-          try{r=await post(c,{action:'join',name,look:full,coat})}
-          catch(err){
-            // 只有确定被旧版外观校验拒绝才重试，避免超时后重复入场。
-            if(c!==connection||err.status!==400||err.message!=='角色外观无效')throw err
-            c.original=full
-            r=await post(c,{action:'join',name,look:BayFaces.classic(full),coat})
+          // 只有旧服明确拒绝外观才逐级退回。超时、重名、邀请码错误不重试。
+          for(const style of [full,BayFaces.previous(full),BayFaces.classic(full)]){
+            try{
+              r=await post(c,{action:'join',name,look:style,coat})
+              if(style!==full)c.original=full
+              break
+            }catch(err){
+              if(c!==connection||style.iris===undefined||err.status!==400||err.message!=='角色外观无效')throw err
+            }
           }
           if(typeof r.session!=='string'||!r.session||r.session.length>256)throw Error('无效会话')
           c.token=r.session;c.joined=true

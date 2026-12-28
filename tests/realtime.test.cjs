@@ -672,7 +672,7 @@ test('分层衣橱随存档跨端迁移，旧档换装前保持 v14，换装后�
   const old=JSON.parse(e.save(s))
   assert.equal(old.version,14)
   const upgraded=e.load(JSON.stringify(old)).state
-  const look={...F.wardrobe,hair:8,color:7,extra:2,iris:5,brow:3,cheek:1,clip:4,dye:7,bag:3,shoes:2,nose:2}
+  const look={...F.layers,hair:8,color:7,extra:2,iris:5,brow:3,cheek:1,clip:4,dye:7,bag:3,shoes:2,nose:2}
   e.command(upgraded,{...character,look})
   for(const personal of [false,true]){
     const raw=JSON.parse(e.save(upgraded,personal))
@@ -684,5 +684,49 @@ test('分层衣橱随存档跨端迁移，旧档换装前保持 v14，换装后�
     assert.throws(()=>e.load(JSON.stringify({...raw,version:14})),/不符/)
     raw.commands.at(-1).look.clip=90
     assert.throws(()=>e.load(JSON.stringify(raw)),/外观/)
+  }
+})
+
+test('织岸试背不等于拥有，按真实班次付款扣库存，旧档购物记录和常穿架一起迁移',()=>{
+  const {api:e,wait}=worldAt('2026-12-28T02:00:00Z'),s=e.real.fresh(77),site='zhonglou9'
+  const look={...F.wardrobe,bag:4,bottom:3,hem:2,sole:4,clip:1,extra:2}
+  const style={...character,look},row=F.suit(style)
+  e.command(s,character)
+  const start=e.save(s)
+  assert.throws(()=>e.command(s,style),/帆布包/)
+  assert.throws(()=>e.command(s,{...style,look:F.wardrobe,closet:[row]}),/帆布包/)
+  assert.equal(e.save(s),start)
+  assert.throws(()=>e.command(s,{type:'purchase',site}),/先走到/)
+  e.command(s,{type:'depart',site})
+  wait(55);e.real.sync(s)
+  const offer=e.counter(s,site),money=s.player.cash
+  assert.equal(offer.item,'帆布包')
+  e.command(s,{type:'purchase',site,expected:offer.item+'/'+offer.price})
+  assert.equal(e.counter(s,site).stock,offer.stock-1)
+  assert.equal(s.player.cash,money-offer.price)
+  const old=JSON.parse(e.save(s))
+  assert.equal(old.version,14)
+  const live=e.load(JSON.stringify(old)).state
+  assert.ok(F.ownsTote(live.player))
+  const list=[row]
+  e.command(live,{...style,closet:list})
+  row.bag=2
+  assert.equal(live.player.closet[0].bag,4)
+  assert.equal(live.commands.at(-1).closet[0].bag,4)
+  e.command(live,{...style,look:F.wardrobe})
+  for(const personal of [true,false]){
+    const data=JSON.parse(e.save(live,personal))
+    assert.equal(data.version,16)
+    assert.throws(()=>e.load(JSON.stringify({...data,version:15})),/不符/)
+    const copy=e.load(JSON.stringify(data)).state
+    assert.equal(copy.player.closet[0].bag,4)
+    assert.equal(copy.player.look.bag,0)
+    e.command(copy,{...style,closet:[]})
+    assert.equal(copy.player.closet.length,0)
+    assert.equal(copy.player.cash,money-offer.price)
+    assert.equal(copy.player.items.length,1)
+    assert.equal(e.load(e.save(copy)).state.player.closet.length,0)
+    data.commands.find(c=>c.closet).closet[0].hem=8
+    assert.throws(()=>e.load(JSON.stringify(data)),/外观/)
   }
 })

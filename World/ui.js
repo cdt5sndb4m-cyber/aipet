@@ -222,7 +222,7 @@
     modal('本地存档','<small>东八区 · '+E.real.label(state)+'。离线时小镇照常运转，行程和活动按实际时间结束。旧版存档首次打开时会向前对齐到当前时刻。</small>'+
       (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':'')+
       '<label class="check"><input type="checkbox" id="history"> 同时导出私聊和私人记忆</label>'+
-      '<small>可读 v1 至 v15。保存新版捏脸后，存档升级为 v15。换设备前请把接收端升级到 0.19.0 或更新版本。</small>'+
+      '<small>可读 v1 至 v16。保存分件穿搭和常穿搭配后，存档升级为 v16。换设备前请把接收端升级到 0.20.0 或更新版本。</small>'+
       '<small>导出文件为明文，包含自定义立绘与设定、约定及游戏经历。模型密钥不会导出。</small>'+
       '<div class="actions">'+button('export','导出存档',true)+button('import','导入存档')+'</div><hr>'+
       '<div class="actions">'+(selected?button('model','智能体设置'):'')+button('new','另开新档')+'</div>'+
@@ -300,6 +300,9 @@
     sketchbook:()=>modal('我的街景手账',BayExplore.book(state)),
     publish:()=>{const line=act('publish');dialog.close();render();notify(line)},
     rename:()=>BayCreator.open(state.player,modal),
+    outfits:()=>BayCreator.open(state.player,modal,'suits'),
+    fitting:()=>BayCreator.open(state.player,modal,'shop'),
+    wearTote:()=>BayCreator.open(state.player,modal,'tote'),
     attend:()=>together('attend'),share:()=>together('share'),
     coach:()=>{
       const reason=E.lessonConflict(state,selected), p=state.roster[selected]

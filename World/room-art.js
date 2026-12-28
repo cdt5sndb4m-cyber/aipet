@@ -7,6 +7,17 @@
   const path=(d,c)=>`<path d="${d}" fill="${c}"/>`
   const group=(x,y,art)=>`<g transform="translate(${x} ${y})">${art}</g>`
   const ink='#34243a',wood='#7f4540',oak='#ba7047',trim='#eca967',ivory='#ffedbe'
+  // 织岸后墙的衣杆，前面的帆布包货架由库存驱动。
+  function garmentRail(){
+    return box(297,21,163,123,wood,6)+box(302,25,153,111,'#583645',4)+
+      box(305,29,147,5,trim)+repeat(6,i=>{
+        const c=['#de7454','#508890','#eab760','#b56782','#788bc7','#64b3a1'][i]
+        return group(320+i*23,34,`<path d="M-3 0q0 -6 5 -3q4 3 -2 7v4l-11 6h22L0 8" stroke="${ivory}" stroke-width="1.6" fill="none"/>
+          <path d="M-6 11L-17 17L-20 39L-12 41L-10 29L-11 58L10 58L9 29L14 39L19 36L15 17L5 11L0 16Z" fill="${c}" stroke="${ink}" stroke-width="1.3"/>
+          <path d="M-6 11L0 16L6 11L7 19L4 18L0 25L-6 17L-8 19Z" fill="${ivory}"/>
+          <path d="M0 24V56M-11 54L9 54M3 36H8M-14 18L-16 28" stroke="${ivory}" opacity=".7" stroke-width="1.3" fill="none"/>`)
+      })+box(301,93,155,5,oak)
+  }
   function plant(x,y,k){
     return `<g transform="translate(${x} ${y}) scale(${k})">${
       oval(1,-2,16,4,'#24193477')+
@@ -135,7 +146,7 @@
       ${repeat(20,i=>box(i*25,0,2,162,'#67283c2e')+box(i*25+2,0,1,162,'#fff4d52b'))}
       ${box(0,0,480,12,wood)+box(0,10,480,3,trim)+box(0,132,480,32,wood)+box(0,132,480,5,trim)}
       ${windowView(dark,rain)+clock+floor+oval(223,207,154,35,'#5a293e')+oval(223,207,151,31,'#c56145')+oval(223,207,137,26,'#f1b464')+oval(223,207,130,23,'#b7554e')}
-      ${shelf(store&&b.id!=='chaoxi11',stock)}
+      ${b.id==='zhonglou9'?garmentRail():shelf(store&&b.id!=='chaoxi11',stock)}
       ${plant(439,193,1.8)+plant(179,118,.6)+(home?sofa:counter)+plant(24,190,1.18)}
       ${bulb(285,38)+bulb(93,30)}
       ${dark?box(0,0,480,256,'#3615421e'):''}

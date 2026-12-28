@@ -269,8 +269,12 @@ function createRoom({players,agents,now=Date.now,file}){
     }
     const b=blocks.get(member.site)
     // 旧客户端不能识别分层字段。给它的快照与合影投影到旧格式，不修改在场者或历史记录。
-    const visible=p=>member.look.iris===undefined&&p.look.iris!==undefined?
-      {...profile(p),look:faces.classic(p.look)}:profile(p)
+    const visible=p=>{
+      const data=profile(p)
+      if(member.look.iris===undefined&&p.look.iris!==undefined)data.look=faces.classic(p.look)
+      else if(member.look.bottom===undefined&&p.look.bottom!==undefined)data.look=faces.previous(p.look)
+      return data
+    }
     const events=(b?.events||[]).map(e=>e.kind==='photo'?{...e,sitters:e.sitters.map(visible)}:e)
     return {protocol,now:time,self:member.id,...(data.action==='join'?{session:key}:{}),
       district:1,...(preview?{preview}:{}),town:T.snapshot(town,member,[...members.values()],time),

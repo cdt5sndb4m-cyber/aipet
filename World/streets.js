@@ -199,12 +199,20 @@
             return `<button data-dine="${seat}" data-expected="${offer.item}/${offer.price}" data-ref="${ref}" ${!served||!offer.stock||s.player.cash<offer.price?'disabled':''}
               ${dirty?'data-dirty':''}>${seat<2?'一':'二'}桌 · ${seat%2?'右':'左'}<small>${hint}</small></button>`
           }).join('')}</div>`:''
+      const owned=ref==='zhonglou9'&&BayFaces.ownsTote(s.player)
+      const buy=label=>`<button data-buy="${ref}" data-expected="${offer.item}/${offer.price}" class="primary">${label}</button>`
       const checkout=offer?`<div class="prom"><div class="detail"><strong>${offer.item} · ${offer.price} 金币</strong><span>余 ${offer.stock} 份</span></div>
         ${BayMarket.tag(offer.supply)}
         ${jobEnd?`<small>${E.clock(jobEnd)} 预计上架 · 在途货物暂不出售</small>`:''}
         ${offer.staff?`<button data-npc="${offer.staff.id}">${offer.staff.name} 当班 · 查看班次</button>`:'<small>已打烊，下个班次再来吧。</small>'}
         <small>累计营业额 ${offer.sales} · 你的零钱 ${s.player.cash}</small>
-        ${!minutes&&offer.staff&&offer.stock?`<button data-buy="${ref}" data-expected="${offer.item}/${offer.price}" class="primary">${seats.length?'外带一份':'买一份'}</button>`:''}${meal}</div>`:''
+        ${!minutes&&offer.staff&&offer.stock&&(ref!=='zhonglou9'||owned)?buy(seats.length?'外带一份':owned?'再买一个':'买一份'):''}${meal}</div>`:''
+      const fitting=ref==='zhonglou9'&&!minutes&&s.player.look?`<section class="tailor">
+        <button type="button" data-zoom-art aria-label="放大试背帆布包的效果">${BayFaces.draw({...s.player,look:{...BayFaces.dress(s.player.look,s.player.coat),bag:4}})}</button>
+        <div><strong>织岸试衣镜 · 鲸鱼帆布包</strong>
+          <small>${owned?'已购入，换着背无需再付钱。':!offer.staff?'试背效果 · 等店员上班后再来购买。':!offer.stock?'这一批卖完了，补货后再来吧。':'试背效果 · 余 '+offer.stock+' 个 · 你的零钱 '+s.player.cash+' 金币'}</small>
+          ${owned?'<button type="button" class="primary" data-action="wearTote">背上帆布包</button>':offer.staff&&offer.stock?buy('买下 · '+offer.price+' 金币'):''}
+          <button type="button" data-action="fitting">搭配衣服</button></div></section>`:''
       const job=s.player.errand
       const canAccept=offer?.staff && b.place && offer.stock<=2 && !job && s.player.lastDelivery!==E.day(s.now)
       const action=canAccept?['acceptJob','接下补货委托 · 5 金币']:
@@ -239,7 +247,7 @@
       const mail=ref===C.venues.plaza?E.daily.shifts.mail(s).filter(c=>c.posted!=null&&c.claimed==null):[]
       const mailbox=mail.length&&!minutes?`<button class="primary" data-collect-mail>从钟楼取信格取出 ${mail.length} 张明信片</button>`:''
       modal(b.title,`<small>${C.roads[b.road].block} · ${b.address}</small>
-        <select id="door" ${fair?'hidden':''} aria-label="楼层和房号">${list}</select>${mailbox}${inside(b,room.key)}
+        <select id="door" ${fair?'hidden':''} aria-label="楼层和房号">${list}</select>${mailbox}${inside(b,room.key)}${fitting}
         <p ${fair||h?'hidden':''}>${person&&!P.known(s,person)?'这里住着一位邻居。08:00 到 22:00 可以来敲门。':person && room.kind==='vacant'?esc(s.roster[person].bio)||'新搬来的邻居。':ref==='boli66'?'全天营业，三班店员轮流照看货架。':room.detail}</p>
         ${receipt?'<strong>'+receipt+'</strong>':''}${family}${BayBusView.option(s,ref)}${fair}${fair&&b.bazaar&&!busy?nextDoor(s,z):''}${fair&&b.bazaar&&!busy&&minutes?'<small>'+route+' · 约 '+path.meters+' 米</small>':travel}${kitchen}${draw}${submit}${request}${depot}${checkout}${personInfo}${!request?task(s.player):""}
         <div class="actions"><button data-action="directory">其他街道</button><button data-action="bag">我的口袋</button></div>`)
@@ -336,6 +344,7 @@
     function bag(){
       const p=state().player
       modal('我的口袋',`<h2>${p.cash} 金币</h2><button data-room="${P.home}">我的厨房 · 时蔬 ${p.greens||0} 篮</button>${task(p)}<small>当前位置 · ${P.describe(state())}。从地图点进商店，步行到店后可以向当班店员买东西。</small>
+        ${BayFaces.ownsTote(p)?'<button data-action="wearTote">织岸鲸鱼帆布包 · 试背</button>':'<button data-site="zhonglou9">去织岸服装店看看</button>'}
         <div class="street-index">${p.items.slice().reverse().map(x=>`<button data-site="${x.site}" class="entry-row"><span>${x.item} · ${x.price} 金币<small>${E.stamp(x.time)} · ${x.clerk} · ${C.sites[x.site].title}</small></span></button>`).join('')||'还没有购物记录。'}</div><button data-action="directory">去逛街</button>`)
     }
     function newcomer(key){
