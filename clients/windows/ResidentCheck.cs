@@ -96,7 +96,7 @@ internal static class ResidentCheck
               if(site==='zhonglou1'&&Number($('#dialog [data-clock]')?.dataset.clock)!==s.now%1440)throw Error('clock hands')
               const actor=worker?.querySelector('[data-rig="'+id+'"]')
               if(!actor?.querySelector('.figure-head image[href="'+id+'_idle.png"]')||
-                 actor.querySelectorAll('.bay-ankle image[href="wear-steps.png"]').length!==2)
+                 actor.querySelectorAll('.bay-ankle image:is([href="'+id+'_idle.png"],[href="wear-stride.png"])').length!==2)
                 throw Error('incomplete cast artwork '+id)
               if(!worker?.querySelector('[data-task="'+task+'"]')||worker.dataset.spot!==loc.spot)
                 throw Error('station '+id+' '+task+' '+worker?.outerHTML?.slice(0,200))

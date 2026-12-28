@@ -10,7 +10,7 @@ function worldAt(utc){
   const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path')
   const machine=vm.createContext({Date:class extends Date{static now(){return millis}},
     performance:{now:()=>monotonic},URL,atob})
-  for(const file of ['catalog','addresses','geography','city','fixtures','routes','transit','supper','groceries','supply','shifts','daily','week','presence','archive','agents','sketches','time','identity','tailor','atelier','posture','faces','social','wardrobe','engine','session']){
+  for(const file of ['catalog','addresses','geography','city','fixtures','routes','transit','supper','groceries','supply','shifts','daily','week','presence','archive','agents','sketches','time','identity','tailor','plates','puppet','couture','atelier','posture','faces','social','wardrobe','engine','session']){
     vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../World/'+file+'.js'),'utf8'),machine)
   }
   return {api:machine.BayWorld,wait:m=>{millis+=m*60000;monotonic+=m*60000},moveSystem:m=>{millis+=m*60000}}

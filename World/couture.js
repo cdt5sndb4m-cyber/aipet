@@ -1,0 +1,121 @@
+// 玩家与街坊的服装原画。工作服和日常装同用一套衣领、肩肘、腰头和膝盖坐标。
+// 每个裁片保留原图比例及左右手的不同轮廓，坐标均为原始 PNG 像素。
+(function(root){
+  'use strict'
+  const P=typeof module==='object'?require('./puppet.js'):root.BayPuppet
+  const {clip,move,omit,image,windowAt,group}=P
+  const blueprints={
+    // 图集、颈中心、腰高、肩、肘、手腕、袖子内侧、衣摆结束、原色
+    tea:['promenade',345,8,157,292,50,270,114,214,203,'M296 29L301 97L302 113L278 173L257 202L235 216L218 219L191 262L142 262V0H286Z',187,346],
+    college:['promenade',908,7,165,846,55,833,124,793,204,'M848 32L872 119L857 147L830 173L806 201L791 222L757 263L709 265V1H846Z',197,226],
+    stars:['promenade',345,628,783,282,681,263,768,208,839,'M254 731L292 758L281 799L263 835L230 846L212 852L179 903L121 901V722Z',793,253],
+    wool:['promenade',909,628,788,846,677,821,757,768,843,'M844 673L847 742L815 815L806 847L773 868L746 904L665 904V637H820Z',820,5],
+    chef:['quay',345,10,191,255,65,242,152,214,220,'M251 45L271 60L275 153L239 226L230 300H135V12H237Z',202,145],
+    cargo:['quay',902,10,180,828,65,809,150,791,225,'M824 48L846 89L844 141L824 210L800 273L781 310H670V2H826Z',192,99],
+    cafe:['quay',346,633,788,290,683,273,759,224,833,'M290 656L297 683L301 740L285 779L274 808L260 827L242 840L224 850L198 900H135V642H284Z',794,21],
+    marina:['quay',903,633,778,845,674,827,759,777,839,'M846 653L859 728L839 790L814 833L781 897L681 911V638H845Z',845,170],
+    rain:['boutique',324,8,145,262,66,248,130,194,219,'M241 89L282 111L258 160L221 217L204 235L172 273H102V72Z',231,41],
+    blazer:['boutique',936,7,150,873,64,855,135,810,219,'M872 30L893 96L886 135L858 201L821 235L777 293H689V2H868Z',212,231],
+    sport:['boutique',326,632,786,263,683,239,759,207,842,'M266 664L278 740L266 782L254 822L230 847L200 868L184 903H113V639H262Z',792,159],
+    cape:['boutique',933,629,782,860,695,852,778,832,845,'M801 791L878 727L897 731L875 808L848 862L796 903L753 882Z',789,172]
+  }
+  const counter=['wool','cape','marina','tea','rain','blazer','chef','cargo','cafe']
+  const skirts={
+    1:['cape',783,1086,52,38,'M883 1018L907 1006L911 990L930 1000L938 1016L963 1025L986 1023L989 1110H879Z',220],
+    3:['college',178,361,45,26,'M853 320L867 325L874 318L889 323L900 334L915 336L939 334L954 335L951 386H852Z',228],
+    4:['sport',787,900,31,20,'M251 885L278 893L301 896L325 893L334 896L373 895L400 886L397 929H250Z',229],
+    5:['stars',779,1195,54,56,'M291 952L310 947L329 933L347 946L367 958L395 959L402 1058L381 1139L379 1202H296L298 1108L287 1042Z',255],
+    7:['blazer',154,431,53,38,'M892 356L916 355L928 344L931 324L951 324L967 319L974 317L973 351L982 396L981 444H883Z',342],
+    cafe:['cafe',785,1046,43,36,'M286 1035L400 1034V1062H286Z',171]
+  }
+  function panel(key){
+    const [file,x,y,waist,sx,sy,ex,ey,wx,wy,left,hem,hue]=blueprints[key]
+    const src=image('wear-'+file,1254)
+    const col=x<620?0:627,row=y<620?0:620
+    const cell=()=>clip('M'+col+' '+row+'h626v632h-626Z',src)
+    const right=left.replace(/(M|L|H)(\d+)/g,(_,c,n)=>c+(2*x-n))
+    const without=()=>omit(cell(),[left,right])
+    return {x,y,waist,sx,sy,ex,ey,wx,wy,left,right,cell,without,hem,hue}
+  }
+  const dyed=(style,part)=>style?group('style="filter:'+style+'"',part):part
+  function jacket(number,color,tint,skin){
+    const key=counter[number]
+    if(!key)return null
+    const q=panel(key),{x,y,waist,sx,sy,ex,ey,wy,hem,left,right,cell}=q
+    const factor=24/(waist-y)
+    const scale=Math.min(.165,Math.max(.131,factor))
+    const dye=tint(color,q.hue)
+    const place=part=>move('translate(50 34.3) scale('+scale+' '+factor+') translate(-'+x+' -'+y+')',part)
+    function sleeve(i){
+      const mirror=a=>i?2*x-a:a
+      const path=i?right:left
+      // 手掌和袖口一起绕肘转，皮肤和布料分开染色。
+      const painted=()=>dyed(dye,clip(windowAt(y,wy+1),cell()))+
+        dyed(skin,clip(windowAt(wy-1,wy+80),cell()))
+      return place(P.arm(painted,[mirror(sx),sy,mirror(ex),ey,path],2))
+    }
+    return {
+      get apron(){
+        if(key!=='chef')return ''
+        return place(clip('M272 181L414 181L456 426L411 442L382 449L346 433L316 446L226 422Z',cell()))
+      },
+      get chest(){
+        const body=()=>clip(windowAt(y-3,hem),q.without())
+        // 有色布料与手、领口用不同的颜色变换。
+        return place(dyed(dye,clip(windowAt(y+20,hem),body()))+dyed(skin,clip(windowAt(y-3,y+21),body())))
+      },
+      arm:sleeve
+    }
+  }
+  function lower(bottom,color,tint,staff){
+    const spec=skirts[staff===8&&bottom%2===1&&bottom<6?'cafe':bottom]
+    if(!spec)return ''
+    const [key,y,end,w,h,legs,hue]=spec
+    const q=panel(key)
+    const dx=w/({stars:365,blazer:322,sport:174,cafe:306,cape:430,college:312}[key])
+    const side=259
+    const area='M'+(q.x-side)+' '+y+'h'+(2*side)+'v'+(end-y)+'h-'+(2*side)+'Z'
+    const gate=key==='stars'?'M278 780H412L522 910L548 1109L451 1195H383L375 1138L313 1121L289 1195H151L140 925Z':area
+    const cloth=clip(legs,clip(gate,clip(area,q.without())),true)
+    return move('translate(50 57) scale('+dx+' '+h/(end-y)+') translate(-'+q.x+' -'+y+')',dyed(tint(color,hue),cloth))
+  }
+  // 每行五双独立鞋袜。分界线顺着两腿之间的透明区域，保留前脚的鞋尖和后脚的鞋跟。
+  const footwear=[
+    [65,166,174,189,392,380,120,120,129,154,154],
+    [303,407,177,181,407,365,355,351,371,380,397],
+    [547,648,178,183,388,368,595,589,611,632,632],
+    [797,906,183,187,369,350,851,840,861,883,890],
+    [1046,1149,181,189,455,433,1099,1090,1116,1145,1135],
+    [64,172,815,819,1053,1007,120,115,145,149,158],
+    [307,410,811,816,1034,1003,362,356,385,389,404],
+    [550,654,812,819,1050,1004,603,600,626,636,639],
+    [797,906,812,819,1060,1007,850,844,858,885,893],
+    [1045,1151,810,812,974,953,1101,1098,1118,1135,1141]
+  ]
+  const border=[1,255,497,744,995,1253]
+  function stride(foot,side,leather,pants){
+    const [lx,rx,ly,ry,la,ra,...gap]=footwear[foot]
+    const col=foot%5,y=foot>4?629:3
+    const edge=border[col+side],x=side?rx:lx,knee=side?ry:ly,ankle=side?ra:la
+    const path='M'+edge+' '+y+'H'+gap[0]+'L'+gap[1]+' '+knee+'L'+gap[2]+' '+(knee+130)+
+      'L'+gap[3]+' '+(knee+269)+'L'+gap[4]+' '+(y+604)+'H'+edge+'Z'
+    const src=image('wear-stride',1254)
+    const sx=.09,sy=52/590
+    const mid=side?56:44
+    const dy=67
+    const joint=dy+(knee-y)*sy
+    const bend=dy+(ankle-y)*sy
+    const section=(a,b,dyOffset=0)=>move('translate('+mid+' '+(dy+dyOffset)+') scale('+sx+' '+sy+') translate(-'+x+' -'+y+')',
+      clip(path,clip(windowAt(a,b),src)))
+    return {
+      joint,bend,
+      get thigh(){return section(y,knee+28)},
+      get calf(){return section(knee-26,ankle+19)},
+      get foot(){return dyed(leather,section(pants?Math.max(ankle,y+426):ankle-8,y+601,pants&&side?2:0))},
+      get sample(){return dyed(leather,section(ankle-9,y+601))}
+    }
+  }
+  const api={jacket,lower,stride}
+  if(typeof module==='object')module.exports=api
+  else root.BayCouture=api
+})(globalThis)

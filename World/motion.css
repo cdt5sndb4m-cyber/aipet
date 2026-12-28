@@ -2,16 +2,16 @@
 [data-motion]{pointer-events:none}
 [data-motion] .bay-head{transform-origin:50px 37px;animation:bay-look 3.6s ease-in-out infinite}
 [data-motion] .bay-eyes{animation:bay-blink 3.6s linear infinite}
-.bay-leg-a{transform-origin:43px 67px}
-.bay-leg-b{transform-origin:57px 67px}
+.bay-leg-a{transform-origin:44px 67px}
+.bay-leg-b{transform-origin:56px 67px}
 .bay-arm-a{transform-origin:39px 45px}
 .bay-arm-b{transform-origin:61px 45px}
 [data-motion=walk] .bay-body{transform-origin:50px 67px;animation:bay-step .45s ease-in-out infinite}
-[data-motion=walk] .bay-head{transform:translateX(1.6px) rotate(3deg);animation:bay-walk-glance .9s ease-in-out infinite}
+[data-motion=walk] .bay-head{transform:rotate(2deg);animation:bay-walk-glance .9s ease-in-out infinite}
 [data-motion=walk] .bay-hem{animation:bay-swirl .9s ease-in-out infinite}
 [data-motion=walk] [data-gesture=swing] .bay-elbow{animation:bay-bend .9s ease-in-out infinite}
 [data-motion=walk] .bay-arm-b .bay-elbow{animation-delay:calc(var(--beat) - 450ms)!important}
-@keyframes bay-walk-glance{0%,100%{transform:translate(1px,.6px) rotate(-1deg)}54%{transform:translate(2px,.5px) rotate(4deg)}}
+@keyframes bay-walk-glance{0%,100%{transform:translateY(.35px) rotate(-1deg)}54%{transform:rotate(2deg)}}
 @keyframes bay-swirl{0%,100%{transform:rotate(3deg)}32%{transform:rotate(6deg)}81%{transform:rotate(-5deg)}}
 @keyframes bay-bend{0%,100%{transform:rotate(7deg)}38%{transform:rotate(-12deg)}72%{transform:rotate(-2deg)}}
 /* 以脚底为基准。重心先走，肩颈、袖口和裙褶各自晚半拍。全身镜与城内待机共用动作。 */
@@ -31,6 +31,10 @@
   [data-stance] .bay-breath{animation:bay-inhale var(--breath) ease-in-out infinite}
   [data-stance] .bay-glance{animation:bay-glance calc(var(--breath) * 2) ease-in-out infinite}
   [data-stance] .bay-eyes{animation:bay-blink 4.2s linear infinite}
+  [data-stance] [data-bone=elbow]{animation:bay-cuff var(--breath) ease-in-out infinite}
+  [data-stance] .bay-reach-b [data-bone=elbow]{animation-direction:reverse;--arm-side:-1}
+  [data-motion=walk] :is(.bay-arm-a,.bay-arm-b) [data-bone=elbow]{animation:bay-cuff .9s ease-in-out infinite}
+  [data-motion=walk] .bay-arm-b [data-bone=elbow]{--arm-side:-1}
   [data-stance] .bay-hem{animation:bay-silk var(--breath) ease-in-out infinite}
   [data-stance] .bay-mantle{animation:bay-trail var(--breath) ease-in-out infinite}
   [data-stance=grace] .bay-reach-b,[data-stance=spark] .bay-reach-a{animation:bay-invite var(--breath) ease-in-out infinite}
@@ -42,6 +46,7 @@
   [data-stance=spark] .bay-leg-b .bay-shin{animation:bay-skip var(--breath) ease-in-out infinite}
   [data-stance=spark] .bay-leg-b .bay-ankle{animation:bay-point var(--breath) ease-in-out infinite}
 }
+@keyframes bay-cuff{0%,100%{transform:none}36%{transform:rotate(calc(3deg * var(--arm-side,1)))}78%{transform:rotate(calc(-1deg * var(--arm-side,1)))}}
 @keyframes bay-poise{0%,100%{transform:translateX(.25px)}45%{transform:translateX(-1.15px) rotate(1.5deg)}}
 @keyframes bay-inhale{0%,100%{transform:translateY(.3px)}39%{transform:translateY(-1px) rotate(-1deg)}70%{transform:translateY(-.15px)}}
 @keyframes bay-glance{
@@ -62,11 +67,11 @@
   39%,59%{transform:rotate(-12deg)}
 }
 @keyframes bay-flutter{0%,19%,76%,100%{transform:rotate(-10deg)}33%,53%{transform:rotate(17deg)}43%,63%{transform:rotate(-22deg)}}
-@keyframes bay-skip{0%,18%,79%,100%{transform:rotate(-28deg)}34%{transform:rotate(5deg)}56%{transform:rotate(-4deg)}}
+@keyframes bay-skip{0%,18%,79%,100%{transform:rotate(-9deg)}34%{transform:rotate(4deg)}56%{transform:rotate(-4deg)}}
 @keyframes bay-point{0%,20%,78%,100%{transform:rotate(15deg)}40%,60%{transform:rotate(-8deg)}}
 /* 小腿在膝处折回，鞋跟离地时脚尖下垂。右侧裁片已经水平翻转。 */
-.bay-shin{transform-origin:43px 91px}
-.bay-ankle{transform-origin:43px 112px}
+.bay-shin{transform-origin:var(--knee,43px 91px)}
+.bay-ankle{transform-origin:var(--shoe,43px 112px)}
 [data-motion=walk] :is(.bay-leg-a,.bay-leg-b){animation:bay-stride .9s linear infinite}
 [data-motion=walk] .bay-shin{animation:bay-knee .9s ease-in-out infinite}
 [data-motion=walk] .bay-ankle{animation:bay-toe .9s ease-in-out infinite}
@@ -119,7 +124,7 @@
 @keyframes bay-steam{0%{transform:translate(0,0);opacity:0}25%{opacity:.86}100%{transform:translate(6px,-17px);opacity:0}}
 @keyframes bay-wave{0%,52%,100%{transform:rotate(18deg)}14%,38%{transform:rotate(-11deg)}24%{transform:rotate(4deg)}}
 @keyframes bay-offer{0%,49%,100%{transform:rotate(-45deg)}16%,36%{transform:rotate(28deg)}28%{transform:rotate(4deg)}}
-@keyframes bay-nod{0%,46%,100%{transform:translate(4px,0) rotate(4deg)}12%,30%{transform:translate(6px,-2px) rotate(-5deg)}64%,86%{transform:translate(5px,4px) rotate(8deg)}74%{transform:translate(4px,-1px)}}
+@keyframes bay-nod{0%,46%,100%{transform:rotate(1deg)}12%,30%{transform:translateY(.4px) rotate(-3deg)}64%,86%{transform:translateY(.6px) rotate(3deg)}74%{transform:rotate(-1deg)}}
 @keyframes bay-say{0%,49%,100%{transform:scale(0)}7%,36%{transform:scale(1)}21%{transform:translateY(2px) scale(.94)}}
 @keyframes bay-speak{0%,14%,26%,38%,48%,100%{transform:scaleY(0)}8%,19%,33%,43%{transform:scaleY(1)}}
 @keyframes bay-lift{0%,100%{transform:translate(-2px,3px) rotate(-4deg)}22%,44%{transform:translateY(-4px)}60%,78%{transform:translate(2px,3px) rotate(3deg)}92%{transform:translateY(-2px)}}
@@ -150,3 +155,36 @@
   .bay-flow{opacity:0}
   .bay-spoon{transform:rotate(20deg)}
 }
+
+/* 原画的支点是各人在原稿上的真实关节。左右膝用相反相位，不在腰部做整体缩放。 */
+[data-painting] [data-bone]{animation:none}
+@media(prefers-reduced-motion:no-preference){
+  [data-painting] [data-bone=neck]{animation:ink-turn 5.4s ease-in-out infinite}
+  [data-painting] [data-bone=spine]{animation:ink-rest 4.8s ease-in-out infinite}
+  [data-painting] [data-bone=skirt]{animation:ink-trail 4.8s ease-in-out infinite}
+  [data-painting] [data-bone=elbow]{animation:ink-hand 4.8s ease-in-out infinite}
+  [data-motion=talk] [data-painting] [data-bone=neck]{animation:ink-chat 3.6s ease-in-out infinite}
+  [data-motion=talk] [data-painting] [data-bone=shoulder]{animation:ink-reply 3.6s ease-in-out infinite}
+  [data-motion=walk] [data-painting] [data-bone=spine]{animation:ink-rest .51s ease-in-out infinite}
+  [data-motion=walk] [data-painting] [data-bone=neck]{animation:ink-chat 2.04s ease-in-out infinite}
+  [data-motion=walk] [data-painting] [data-bone=skirt]{animation:ink-pleat 1.02s ease-in-out infinite}
+  [data-motion=walk] [data-painting] [data-bone=hip]{animation:ink-step 1.02s ease-in-out infinite}
+  [data-motion=walk] [data-painting] [data-bone=knee]{animation:ink-shin 1.02s ease-in-out infinite}
+  [data-motion=walk] [data-painting] [data-bone=ankle]{animation:ink-foot 1.02s ease-in-out infinite}
+  [data-motion=walk] [data-painting] [data-bone=shoulder]{animation:ink-reply 1.02s ease-in-out infinite}
+  [data-motion=walk] [data-painting] .bay-leg-b,
+  [data-motion=walk] [data-painting] .bay-leg-b [data-bone]{animation-delay:calc(var(--beat) - 510ms)!important;--step-side:-1}
+}
+@media(prefers-reduced-motion:reduce){
+  [data-motion=walk] [data-painting] [data-bone=hip]{transform:none}
+}
+@keyframes ink-turn{0%,15%,100%{transform:none}40%{transform:rotate(-2.1deg)}77%{transform:rotate(1.6deg)}}
+@keyframes ink-chat{0%,45%,100%{transform:none}16%,58%{transform:rotate(-3deg)}29%,81%{transform:rotate(2deg)}}
+@keyframes ink-rest{0%,100%{transform:none}48%{transform:translateY(-1px) rotate(-.6deg)}}
+@keyframes ink-trail{0%,100%{transform:none}63%{transform:rotate(.65deg)}}
+@keyframes ink-hand{0%,100%{transform:none}51%{transform:rotate(-1.1deg)}}
+@keyframes ink-reply{0%,100%{transform:rotate(-1deg)}50%{transform:rotate(1.5deg)}}
+@keyframes ink-pleat{0%,100%{transform:rotate(-1.15deg)}50%{transform:rotate(1.15deg)}}
+@keyframes ink-step{0%,65%,100%{transform:none}20%{transform:translateY(-5px) rotate(calc(-2deg * var(--step-side,1)))}42%{transform:translateY(-8px) rotate(calc(-3deg * var(--step-side,1)))}}
+@keyframes ink-shin{0%,61%,100%{transform:none}26%{transform:rotate(calc(9deg * var(--step-side,1)))}45%{transform:rotate(calc(2deg * var(--step-side,1)))}}
+@keyframes ink-foot{0%,70%,100%{transform:none}20%{transform:rotate(calc(6deg * var(--step-side,1)))}42%{transform:rotate(calc(-9deg * var(--step-side,1)))}}
