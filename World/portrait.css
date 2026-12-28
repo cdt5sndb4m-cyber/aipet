@@ -288,7 +288,10 @@ dialog.lookStudio{box-sizing:border-box;width:min(608px,96vw);max-width:none;max
 .lookChoices label{display:block;font-size:12px;letter-spacing:.09em;color:#44716b;font-weight:600}
 .lookChoices select{display:block;box-sizing:border-box;max-width:100%;width:100%;margin-top:4px;border:1px solid #d9e1d5;background:#fffef9;color:#204551;font-family:inherit;line-height:1.6;font-size:14px;padding:8px;border-radius:10px}
 .lookActions{display:grid;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr))}
-.lookActions [aria-pressed=true]{background:#256960;color:#fffce8}
+.lookCompass{display:grid;grid-template-columns:auto repeat(8,minmax(0,1fr));gap:clamp(2px,1vw,6px);margin:0 0 10px}
+.lookCompass button[data-heading]{padding:4px 0;font:600 17px/1.25 sans-serif;min-width:0}
+.lookCompass button[data-spin]{color:#285354;background:#f8e2af;font-weight:600}
+.lookActions [aria-pressed=true],.lookCompass [aria-pressed=true]{background:#256960;color:#fffce8}
 .studioNote{margin-top:14px;padding-top:12px;border-top:1px solid #dee5dc}
 .studioNote small{color:#4f6a6c;font-size:13px}
 .studioNote button{white-space:nowrap;background:transparent;text-decoration:underline;text-underline-offset:4px}

@@ -1,5 +1,16 @@
 /* SVG 关节坐标属于人偶自身，缩放镜头不会改变旋转中心。 */
 [data-motion]{pointer-events:none}
+/* 100 × 125 的单格落在 100 × 122 的人偶画框里。转向和迈步各用一层。 */
+@media(prefers-reduced-motion:no-preference){
+  .shen-strip{animation:shen-stride .5s steps(12,end) infinite}
+  .shen-half{animation:shen-weight 1s steps(1,end) infinite}
+  .room .crossing [data-stride=shen]{animation:var(--turns,none) 60s steps(1,end) both;animation-delay:var(--age)!important}
+}
+@keyframes shen-stride{to{transform:translateX(-1200px)}}
+@keyframes shen-weight{
+  0%,100%{transform:translateY(var(--near-foot))}
+  50%{transform:translateY(calc(-125px - var(--near-foot)))}
+}
 [data-motion] .bay-head{transform-origin:50px 37px;animation:bay-look 3.6s ease-in-out infinite}
 .bay-leg-a{transform-origin:44px 67px}
 .bay-leg-b{transform-origin:56px 67px}
