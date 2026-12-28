@@ -40,6 +40,10 @@
     dialog.className='lookStudio'
     dialog.setAttribute('aria-label','动态试衣镜')
     const action={wait:'站姿',approach:'走路',chat:'交谈',dine:'用餐'}
+    const {angles}=root.BayMotion
+    const compass=id==='shen'?'<div class="lookCompass" role="group" aria-label="原装行走方向">'+
+      '<button type="button" data-spin>原装走路</button>'+angles.map(([n,arrow,name])=>
+        `<button type="button" data-heading="${n}" title="${name}" aria-label="原装走路 · ${name}">${arrow}</button>`).join('')+'</div>':''
     const field=(label,key,options)=>'<label>'+label+'<select name="'+key+'">'+
       options.map(([value,name])=>'<option value="'+value+'">'+name+'</option>').join('')+'</select></label>'
     const original=E.dressing.current(s,id).suit
@@ -54,13 +58,37 @@
       '<div class="lookRoom"><div class="lookStage"></div><div class="lookChoices">'+clothes+
       field('后发','rearHair',hair.map((v,i)=>[i-1,v]))+
       field('发饰','ornament',['无','缎带','星星','花朵'].map((v,i)=>[i,v]))+
-      '</div></div><div class="lookActions">'+Object.entries(action).map(([k,v])=>
+      '</div></div>'+compass+'<div class="lookActions">'+Object.entries(action).map(([k,v])=>
         '<button type="button" data-pose="'+k+'">'+v+'</button>').join('')+'</div>'+
       '<div class="studioNote"><small>仅预览，不扣金币，保留今日穿搭。</small><button type="button" data-reset>恢复原样</button></div>'
     dialog.querySelector('strong').textContent=(staff||s.roster[id]).name+' · 动态试衣镜'
     const stage=dialog.querySelector('.lookStage')
     const picks=Object.fromEntries(Array.from(dialog.querySelectorAll('select'),el=>[el.name,el]))
-    let task
+    const spin=dialog.querySelector('[data-spin]')
+    let task,heading=2,timer
+    function stop(){
+      if(!timer)return
+      clearInterval(timer)
+      timer=null
+      spin.textContent='原装走路'
+    }
+    function walk(n){
+      heading=n
+      const stride=stage.querySelector('[data-stride]')
+      if(stride){
+        root.BayMotion.orient(stride,n)
+        mark(true)
+        return
+      }
+      T.slots.forEach((key,i)=>picks[key].value=row[i])
+      picks.rearHair.value=-1
+      picks.ornament.value=0
+      task='approach'
+      update()
+    }
+    function mark(active){
+      for(const el of dialog.querySelectorAll('[data-heading]'))el.setAttribute('aria-pressed',active&&Number(el.dataset.heading)===heading)
+    }
     function update(){
       const suit={...original}
       for(const key of T.slots){
@@ -71,26 +99,42 @@
       const p=T.fit(actor,suit,F,actor.uniform&&suit.coat===original.coat)
       p.rearHair=Number(picks.rearHair.value)
       p.ornament=Number(picks.ornament.value)
-      stage.innerHTML=root.BayMotion.draw(p,{task})
+      stage.innerHTML=root.BayMotion.draw(p,{task,heading})
+      if(spin)mark(!!stage.querySelector('[data-stride]'))
       for(const el of dialog.querySelectorAll('[data-pose]'))el.setAttribute('aria-pressed',el.dataset.pose===task)
     }
     function reset(){
       for(const key of T.slots)picks[key].value=original[key]
       picks.rearHair.value=-1
       picks.ornament.value=0
+      heading=2
       task='wait'
       update()
     }
-    dialog.addEventListener('change',update)
+    dialog.addEventListener('change',()=>{stop();update()})
     dialog.addEventListener('click',e=>{
       e.stopPropagation()
       const d=e.target.closest('button')?.dataset
       if(!d)return
+      const turning=!!timer
+      stop()
       if(d.exit!==undefined)dialog.close()
       else if(d.reset!==undefined)reset()
+      else if(d.heading!==undefined)walk(Number(d.heading))
+      else if(d.spin!==undefined&&!turning){
+        walk(0)
+        if(root.matchMedia('(prefers-reduced-motion: reduce)').matches)return
+        spin.textContent='停止转向'
+        let index=0
+        timer=setInterval(()=>{
+          index=(index+1)%angles.length
+          walk(angles[index][0])
+          if(index===0)stop()
+        },1250)
+      }
       else if(d.pose){task=d.pose;update()}
     })
-    dialog.addEventListener('close',()=>dialog.remove(),{once:true})
+    dialog.addEventListener('close',()=>{stop();dialog.remove()},{once:true})
     reset()
     document.body.append(dialog)
     dialog.showModal()

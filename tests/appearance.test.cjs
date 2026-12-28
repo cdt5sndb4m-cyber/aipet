@@ -91,8 +91,12 @@ test('主角和街坊在地图上有自己的动作头像，自带立绘和捏�
   const W=require('../World/identity'),B=require('../World/catalog')
   for(const p of Object.values(B.profiles)){
     const html=M.draw(W.local(p),{mode:'walk'})
-    assert.ok(html.includes('data-face="'+p.id+'"')&&html.includes(p.id+'_idle.png'))
-    assert.match(html,/bay-leg-a/)
+    assert.ok(html.includes('data-face="'+p.id+'"'))
+    if(p.id==='shen')assert.match(html,/class="shen-strip"><image href="shen_stride.png"/)
+    else{
+      assert.ok(html.includes(p.id+'_idle.png'))
+      assert.match(html,/bay-leg-a/)
+    }
     checkPaint(html)
   }
   assert.equal(W.local({...B.roster.shen,picture:'image'}),null)
@@ -108,6 +112,50 @@ function portraitRenderer(){
   vm.runInNewContext(fs.readFileSync(require.resolve('../World/portrait'),'utf8'),context)
   return context.BayPortrait
 }
+
+test('小鲸按路段朝向取五组步态，换装、道具和借用形象保留原动作',()=>{
+  const W=require('../World/identity'),T=require('../World/tailor')
+  const p=W.local({id:'shen'})
+  const png=fs.readFileSync(path.join(__dirname,'../World/art/shen_stride.png'))
+  assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[12*280,10*350])
+  const directions=[[0,1],[1,1],[1,0],[1,-1],[0,-1],[-1,-1],[-1,0],[-1,1]]
+  const expected=[0,1,2,3,4,-3,-2,-1]
+  assert.deepEqual(directions.map(([x,y])=>M.heading(x,y)),expected)
+  assert.equal(M.heading(-.001,-1),4)
+  for(const heading of expected){
+    const html=M.draw(p,{mode:'walk',heading})
+    assert.ok(html.includes(`translate(${heading<0?100:0}px,${-250*Math.abs(heading)}px) scaleX(${heading<0?-1:1})`))
+    assert.ok(html.includes('--near-foot:'+(heading<0?'-125px':'0px')))
+    checkPaint(html)
+  }
+  assert.match(M.draw(p,{mode:'walk',left:true}),/translate\(100px,\s*-500px\)/)
+  for(const state of [{mode:'walk',basket:true},...['carry','serveDish','clear','chat','dine','wait'].map(task=>({task}))])
+    assert.doesNotMatch(M.draw(p,state),/shen_stride/)
+  const suit={coat:3,bottom:1,shoes:1}
+  for(const changed of [{coat:1},{bottom:2},{shoes:2}])
+    assert.doesNotMatch(M.draw(T.fit(p,{...suit,...changed},F),{task:'approach'}),/shen_stride/)
+  for(const actor of [{...p,ornament:2},{...p,rearHair:0},W.local({id:'guest',custom:true,model:'shen'})])
+    assert.doesNotMatch(M.draw(actor,{mode:'walk'}),/shen_stride/)
+})
+
+test('室内绕过柜台和餐椅的同一条路线同时驱动位置和朝向',()=>{
+  const V=require('../World/venue'),p=require('../World/identity').local({id:'shen'})
+  const context={BayFixtures:require('../World/fixtures'),BayRoomArt:()=>''}
+  vm.runInNewContext(fs.readFileSync(require.resolve('../World/venue'),'utf8'),context)
+  for(const [spot,rows] of [['stove',[4,4,2]],['seat2',[3,2,0]]]){
+    const cast=[{name:'小鲸',state:{task:'approach',spot,from:'entry'},art:state=>M.draw(p,state)}]
+    const html=context.BayVenue.render(C.sites.chaoxi3,540,false,6,cast,13400)
+    const path=V.path('entry',spot,V.floor(true,true,true))
+    assert.equal(path.length,rows.length+1)
+    const position=[...html.matchAll(/([\d.]+)%\{left:/g)].map(m=>Number(m[1]))
+    assert.equal(position.at(-1),100)
+    const turns=[...html.matchAll(/([\d.]+)%(?:,100%)?\{transform:translate\(\d+px,\s*(-?\d+)px\)/g)]
+    assert.deepEqual(turns.map(m=>Math.abs(Number(m[2]))/250),rows)
+    turns.forEach((m,i)=>assert.ok(Math.abs(Number(m[1])-position[i])<1e-8))
+    assert.match(html,/--age:-13400ms/)
+    checkPaint(html)
+  }
+})
 test('九款头发和四套衣服在名片、地图、室内和乘车头像使用同一份搭配',()=>{
   const data=fs.readFileSync(path.join(__dirname,'../World/portraits/look-hair.png'))
   assert.equal(data.readUInt32BE(16),1254)
@@ -286,6 +334,11 @@ test('十四位居民的整张立绘、衣片、后发与发饰共用角色身�
     const wearing=M.draw({...actor,rearHair:3,ornament:2},{task:'approach'})
     for(const html of [stood,walk,wearing]){
       assert.ok(html.includes('data-rig="'+id+'"'))
+      if(id==='shen'&&html===walk){
+        assert.match(html,/data-stride="shen"/)
+        assert.match(html,/href="shen_stride.png"/)
+        continue
+      }
       assert.ok(html.includes('data-painting="'+id+'"'))
       assert.equal(html.split('data-bone="ankle"').length-1,2)
       assert.equal(html.split('data-bone="knee"').length-1,2)

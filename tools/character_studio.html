@@ -34,6 +34,8 @@ button:disabled{opacity:.5;cursor:default}
 #pose,.options,.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #pose{grid-template-columns:repeat(4,minmax(0,1fr))}
 #pose button{padding-inline:1px}
+#angles{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+#angles button{padding:5px 0;font-size:18px}
 .options select{font-size:15px}
 .options label{min-width:0}
 #caption{font-size:13px;letter-spacing:.16em;color:#ae5b32}
@@ -70,6 +72,7 @@ button:disabled{opacity:.5;cursor:default}
     <nav><button id="prev" aria-label="上一位">‹</button><select id="who" aria-label="选择角色"></select><button id="next" aria-label="下一位">›</button></nav>
     <label id="district" hidden>外区居民编号　0 至 1700<input id="index" type="number" min="0" max="1700" step="1" value="20"></label>
     <div id="pose" role="group" aria-label="动作"></div>
+    <div id="angles" role="group" aria-label="行走方向" hidden></div>
     <div class="options">
       <label>上衣<select id="coat"></select></label>
       <label>下装<select id="bottom"></select></label>
@@ -107,8 +110,26 @@ if(window.BayMotion&&window.BayCity){
   group('玩家和街坊',[['player','玩家 · 自定义外形'],['outer','外区街坊']])
   group('店员',BayCity.staff.map(n=>[n.id,n.name+' · '+BayCity.sites[n.site].title]))
   group('供货员',Array.from({length:4},(_,i)=>['supply'+i,'供货员 '+(i+1)]))
-  who.value='gpt'
-  let task='wait',original=false,paused=false
+  who.value='shen'
+  let task='approach',original=false,paused=false,heading=1
+  function point(n){
+    const sprite=stage.querySelector('[data-stride]')
+    by('angles').hidden=!sprite
+    if(!sprite)return
+    heading=n
+    BayMotion.orient(sprite,n)
+    for(const el of by('angles').children)el.setAttribute('aria-pressed',el.value===String(n))
+    by('label').textContent=profiles.shen.name+'　·　走路　/　'+BayMotion.angles.find(([v])=>v===n)[2]
+  }
+  for(const [n,arrow,name] of BayMotion.angles){
+    const b=document.createElement('button')
+    b.textContent=arrow
+    b.value=n
+    b.title=name
+    b.setAttribute('aria-label',name)
+    b.onclick=()=>point(n)
+    by('angles').append(b)
+  }
   const buttons=Object.entries(tasks).map(([key,title])=>{
     const b=document.createElement('button')
     b.textContent=title
@@ -144,6 +165,12 @@ if(window.BayMotion&&window.BayCity){
   function inspect(){
     cancelAnimationFrame(frame)
     by('bones')?.remove()
+    if(stage.querySelector('[data-stride]')){
+      by('joints').disabled=by('pause').disabled
+      by('joints').removeAttribute('aria-pressed')
+      by('joints').textContent='下一帧'
+      return
+    }
     by('joints').disabled=original
     by('joints').setAttribute('aria-pressed',showJoints&&!original)
     by('joints').textContent=showJoints&&!original?'隐藏关节':'显示关节'
@@ -190,7 +217,16 @@ if(window.BayMotion&&window.BayCity){
     }
     frame=requestAnimationFrame(update)
   }
-  by('joints').onclick=()=>{showJoints=!showJoints;inspect()}
+  by('joints').onclick=()=>{
+    if(stage.querySelector('[data-stride]')){
+      paused=true
+      freeze()
+      for(const a of stage.getAnimations({subtree:true}))a.currentTime+=1000/24
+      return
+    }
+    showJoints=!showJoints
+    inspect()
+  }
   function freeze(){
     const el=by('pause')
     el.textContent=paused?'继续动作':'暂停动作'
@@ -220,6 +256,7 @@ if(window.BayMotion&&window.BayCity){
     stage.innerHTML=original?BayFolk.illustration(id):BayMotion.draw(actor,{task})
     by('label').textContent=(who.value==='outer'?BayCity.zones.slice(1).flatMap(z=>z.locals).find(p=>p.id===id).name:who.selectedOptions[0].text.split(' · ')[0])+'　·　'+(original?'全身立绘':tasks[task])
     by('pause').disabled=original||matchMedia('(prefers-reduced-motion: reduce)').matches
+    point(heading)
     freeze()
   }
   who.onchange=setup

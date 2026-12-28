@@ -4,6 +4,16 @@
 
 你搬进了玻璃塔路 88 号的 2102 室。先给自己捏张脸，换件外套，出门看看。现实里是早上七点，栖澜市也刚到七点。有人去码头上班，有人在家睡懒觉。你能遇见谁，得看什么时候、走到哪条街。
 
+## 0.21.6 · 跟小鲸拐个弯
+
+![小鲸向八个方向行走，试衣镜保留同一双鞋和裙摆](docs/screenshots/bay-shen-stride.gif)
+
+小鲸穿着鲸尾领结衫、海浪围裙和蓝鲸扣鞋，空手穿过街口时会顺着路转身。到店里，留意她走向餐椅和绕过柜台时的[背影](docs/screenshots/bay-shen-room.png)。
+
+认识她后，打开「近况 → 随身衣柜 → 试造型」，点「原装走路」看一圈，也可以[点箭头选方向](docs/screenshots/bay-shen-phone.png)。想直接看动作，打开 Windows 试玩包里的 `character_studio.html`，点「下一帧」检查鞋底着地。
+
+[海滨八向画稿预览](docs/screenshots/bay-shen-tour.png) · [分层、步态与导出源码](tools/shen/README.md) · [试玩说明](docs/海湾生活试用.md)
+
 ## 0.21.5 · 试着笑一下
 
 ![三套玩家造型分别交谈、行走和用餐](docs/screenshots/bay-expression.gif)

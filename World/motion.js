@@ -3,6 +3,7 @@
   'use strict'
   const node=typeof module==='object'
   const faces=node?require('./faces.js'):root.BayFaces
+  const puppet=node?require('./puppet.js'):root.BayPuppet
   const kitchen=['tushu20','chaoxi3','zhonglou17','beike26','xingang55']
   const shiftTools=node?require('./shift-art.js'):root.bayShiftArt
   const actions={brush:'brush',stamp:'stamp',knead:'knead',scope:'scope',oven:'oven',light:'light',plate:'plate',serve:'idle',wait:'idle',write:'write',approach:'walk',cook:'pan',pour:'pour',fetch:'lift',carry:'walk',place:'lift',
@@ -16,7 +17,7 @@
       mode==='cook'?'pan':mode==='sketch'?'write':
       mode==='work'?(site==='boli92'||site==='dengshou5'||site==='yunshang9'?'pour':
         kitchen.includes(site)?'pan':site==='chaoxi11'||site==='tushu1'?'write':'lift'):'idle'
-    return {action,id,left:action==='walk'?!!point?.left:!!partner&&id>partner}
+    return {action,id,left:action==='walk'?(typeof left==='boolean'?left:!!point?.left):!!partner&&id>partner}
   }
   function local(s,a){
     const busy=s.player.busy
@@ -185,12 +186,52 @@
     })+hand(70,83))
     return ''
   }
+  // 以屏幕下方为正面，右转为正。每个视角占两行各 12 帧，左侧三个方向复用镜像。
+  const angles=[[0,'↓','正面'],[1,'↘','右前'],[2,'→','右侧'],[3,'↗','右后'],[4,'↑','背面'],[-3,'↖','左后'],[-2,'←','左侧'],[-1,'↙','左前']]
+  function heading(dx,dy){
+    const sector=Math.round(Math.atan2(dx,dy)*4/Math.PI)
+    return sector===-4?4:sector||0
+  }
+  function turn(n){
+    return `translate(${n<0?100:0}px,${-Math.abs(n)*250}px) scaleX(${n<0?-1:1})`
+  }
+  // 镜像会交换近侧腿与远侧腿。同时交换上下半周期，仍由原来的脚承重。
+  const weight=n=>n<0?'-125px':'0px'
+  function orient(el,n){
+    if(!angles.some(([k])=>k===n))return
+    el.style.transform=turn(n)
+    el.style.setProperty('--near-foot',weight(n))
+  }
+  let courseId=0
+  function stride(p){
+    let angle=p.heading,css='',route=''
+    if(p.course){
+      const {line,length}=p.course
+      const key='shen-turn-'+(++courseId)
+      // 与室内移动共用拐点和累计路长。只改变图集行，脚步动画连续播放。
+      const frames=[]
+      for(let i=1;i<line.length;i++){
+        if(length[i]<=length[i-1])continue
+        const direction=heading(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1])
+        if(!frames.length)angle=direction
+        const end=i===line.length-1?',100%':''
+        frames.push(`${length[i-1]/length.at(-1)*100}%${end}{transform:${turn(direction)};--near-foot:${weight(direction)}}`)
+      }
+      route=';--turns:'+key
+      css='<style>@keyframes '+key+'{'+frames.join('')+'}</style>'
+    }
+    const body=`<g data-stride="shen" style="transform:${turn(angle)};--near-foot:${weight(angle)}${route}">`+
+      '<g class="shen-half"><g class="shen-strip"><image href="shen_stride.png" width="1200" height="1250"/></g></g></g>'
+    return `<g data-motion="walk" data-task="${p.task||''}" style="${phase(p)}">`+
+      css+puppet.clip('M0 0H100V122H0Z',body)+'</g>'
+  }
   function rig(p,art){
     const {action}=p
     const prop=p.basket?'basket':p.task==='carry'?'lift':p.task==='serveDish'?'tray':p.task==='clear'?'clear':action
     const facing=body=>`<g data-motion="${action}" data-task="${p.task||''}" style="${phase(p)}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
     const seated=action==='eat'&&!p.spot||['idle','talk','eat'].includes(action)&&/^seat\d+$/.test(p.spot)
     if(prop==='idle'&&!seated)return facing(art.rest())
+    if(prop==='walk'&&art.original&&p.stride)return stride(p)
     if(art.original&&!seated&&(prop==='walk'||prop==='talk'))
       return facing(art.original()+(prop==='talk'?art.atChest(tools(prop,art)):''))
     const {hairBack}=art
@@ -208,6 +249,11 @@
   }
   function draw(person,state,detail=false){
     const p=pose(state,person.id)
+    if(p.id==='shen'&&!person.companion&&!person.custom&&!person.picture&&!person.ornament){
+      p.stride=true
+      p.heading=Number.isInteger(state.heading)&&state.heading>=-3&&state.heading<=4?state.heading:(p.left?-2:2)
+      p.course=state.course
+    }
     p.basket=!!state.basket
     p.shared=!!state.shared
     return faces.draw(person,false,art=>rig(p,art),detail)
@@ -254,17 +300,28 @@
         return {x:m.e,y:m.f}
       }):
       Array.from(layer.querySelectorAll('.pin:not([data-route])'),el=>({x:parseFloat(el.style.left),y:parseFloat(el.style.top)}))
-    paths.set(layer,{standing,walkers:tracks.map((move,i)=>({move,el:pins[i]}))})
+    paths.set(layer,{standing,walkers:tracks.map((move,i)=>({move,el:pins[i],stride:pins[i].querySelector('[data-stride]')}))})
     const update=()=>{
       for(const [el,{standing,walkers:list}] of paths){
         if(!el.isConnected||el.closest('dialog:not([open])')){paths.delete(el);continue}
         if(root.document.hidden)continue
-        const positions=spread(list.map(t=>t.move()),el.tagName==='g'?72:54,standing)
-        for(const [i,{el:pin}] of list.entries()){
+        const raw=list.map(t=>t.move())
+        const positions=spread(raw,el.tagName==='g'?72:54,standing)
+        for(const [i,walker] of list.entries()){
+          const {el:pin,stride,previous}=walker
           const {x,y,left}=positions[i]
           if(pin.tagName==='g')pin.setAttribute('transform',`translate(${x} ${y})`)
           else {pin.style.left=x+'px';pin.style.top=y+'px'}
-          pin.querySelector('.bay-facing')?.setAttribute('transform',left?'translate(100 0) scale(-1 1)':'')
+          if(stride){
+            // 让行产生的横移不算拐弯，停下时保持最后的朝向。
+            const at=raw[i]
+            if(previous&&(at.x!==previous.x||at.y!==previous.y)){
+              const n=heading(at.x-previous.x,at.y-previous.y)
+              if(n!==walker.heading)orient(stride,n)
+              walker.heading=n
+            }
+            walker.previous=at
+          }else pin.querySelector('.bay-facing')?.setAttribute('transform',left?'translate(100 0) scale(-1 1)':'')
           const sprite=pin.querySelector('.body-sprite')
           if(sprite)sprite.style.transform=left?'scaleX(-1)':''
         }
@@ -274,7 +331,7 @@
     update()
     if(!timer&&paths.size)timer=setInterval(update,125)
   }
-  const api={pose,draw,local,overlay,follow,groups,slots,spread}
+  const api={pose,draw,local,overlay,follow,groups,slots,spread,angles,heading,orient}
   if(node)module.exports=api
   else root.BayMotion=api
 })(globalThis)

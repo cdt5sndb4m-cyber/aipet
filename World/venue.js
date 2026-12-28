@@ -174,19 +174,21 @@
       const chair=spot.startsWith('seat')||spot.startsWith('stall')
       const left=walking?u>x:spot.startsWith('stall')&&state.partner?state.left:chair?spot==='seat1'||spot==='seat3':spot==='stove'||spot==='brew'
       let style=`--x:${x/4.8}%;--y:${y/2.56}%;--age:-${age}ms`
+      let course
       if(walking){
         const line=path(from,spot,blocks)
         const length=[0]
         for(let i=1;i<line.length;i++)length.push(length[i-1]+distance(line[i-1],line[i]))
         if(length.at(-1)>0){
+          course={line,length}
           const key=`bay-route-${shop?1:0}-${seated?F.tables(b.id):0}-${from}-${spot}`
           style+=';--route:'+key
           css+='@keyframes '+key+'{'+line.map(([x,y],i)=>
-            `${100*length[i]/length.at(-1)}%{left:${x/4.8}%;top:${y/2.56}%;z-index:${y<=151?1:3}}`).join('')+'}'
+            `${length[i]/length.at(-1)*100}%{left:${x/4.8}%;top:${y/2.56}%;z-index:${y<=151?1:3}}`).join('')+'}'
         }
       }
       const serving=spot.startsWith('tray')||walking&&from.startsWith('tray')
-      actors+=draw(`class="tenant ${chair?'diner':'staffer'} ${walking?'crossing':''} ${serving?'server':''}" data-spot="${spot}" style="${style}"`,{...state,left:!walking&&serving?spot==='tray0'||spot==='tray2':left,indoors:true})
+      actors+=draw(`class="tenant ${chair?'diner':'staffer'} ${walking?'crossing':''} ${serving?'server':''}" data-spot="${spot}" style="${style}"`,{...state,left:!walking&&serving?spot==='tray0'||spot==='tray2':left,indoors:true,course})
     }
     const counter=shop||seated?svg('worktop',worktop(kitchen,shop)):''
     return (css?'<style>'+css+'</style>':'')+BayRoomArt(b,t,rain,stock,local,ms,rack)+svg('behind',back)+actors+counter+svg('infront',front)+
