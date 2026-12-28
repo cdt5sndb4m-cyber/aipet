@@ -7,16 +7,18 @@ function drawStride(r,g,map){
   const swing=.89*cos(phase-.74)+.42*sin(phase*2-.63)+.65*g.turn
   const torso=rad*(1.36+swing)
   const head=rad*(.35+g.head)-torso
+  // Keep the resting forward lean, rotate about the neck during a step.
+  const rest=rot(0,407-777,1.36*rad)
   function body(x,y){
-    const [u,w]=rot(x-610,y-777,torso)
-    return map(u,w+777+settle)
+    const [u,w]=rot(x-610,y-407,torso)
+    return map(u+rest[0],w+rest[1]+777+settle)
   }
   function cloth(x,y){
     let X=x,Y=y
     if(y<573){
       const h=1-smooth(393,462,y)
       const [dx,dy]=rot(x-631,y-407,head*h)
-      X=631+dx+h*(g.lead*4-swing*3);Y=407+dy-h*g.neckLift
+      X=631+dx+h*(g.lead*2+1.9*swing);Y=407+dy-h*g.neckLift
       const tuft=smooth(138,32,y)
       X+=tuft*(10*breath+14*g.drag+6*g.breeze)
       Y+=tuft*(7*breeze+10*sin(phase*2-2.1))
