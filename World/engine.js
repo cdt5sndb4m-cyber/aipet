@@ -387,6 +387,7 @@
       if (tick<=s.now) throw Error('日程未向前推进')
       s.now=tick
       if(s.floor)api.daily.settle(s)
+      const arriving=s.player.trip?.until===tick
       api.presence.settle(s)
       if (tick===s.delivery) {
         if (tick%DAY===300) {
@@ -401,7 +402,11 @@
         }
       }
       // encounter 只匹配尚未到期的人，避免把相邻的两次访问当作见面。
-      for (const id of s.ids) if(s.actors[id].next===tick) finish(s,s.actors[id])
+      for (const id of s.ids) if(s.actors[id].next===tick){
+        finish(s,s.actors[id])
+        if(!arriving&&s.player.room&&s.player.contacts[id])api.encounters?.remember(s,id)
+      }
+      if(arriving)api.encounters?.notice(s)
     }
     if(s.groceries)groceries.advance(s.groceries,until,t=>weather(s,t)==='雨',t=>weather(s,t))
     s.now=until

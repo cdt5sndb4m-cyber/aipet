@@ -127,8 +127,10 @@
       }
       if(s.player.room===room.key)desc.unshift('你在这里')
       const greet=!there?'':live.filter(id=>!P.known(s,id)).map(id=>`<button data-meet="${id}" class="primary">向${B.star(s.roster[id])?.motif||(s.actors[id].mode==='work'?'值班的居民':'身旁的居民')}打招呼</button>`).join('')
+      const photos=live.filter(id=>!E.encounters.reason(s,id)).map(id=>
+        `<button data-shutter="${id}">和${s.roster[id].name}拍照</button>`).join('')
       return `<div class="room ${b.kind}">${scene}</div>
-        <small>${desc.join('　')||'这里看起来很安静。'}</small>${greet}`
+        <small>${desc.join('　')||'这里看起来很安静。'}</small>${greet}${photos}`
     }
     function task(p){
       if(!p.errand)return ''

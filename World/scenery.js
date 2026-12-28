@@ -674,14 +674,15 @@
   // 照片截取门牌前的场景，不复用人物或本地地图的天气。
   const prints=new Map()
   let photoBase
-  function print(b,t,thumbnail=false,local=false){
+  function print(b,t,thumbnail=false,local=false,rain=false){
     const source=document.getElementById('paintedTown')
-    const stamp=(thumbnail||local?source.dataset.light:key(t,false))+b.id+(b.id==='zhonglou1'?t:'')+(thumbnail?'mini':'photo')
+    const light=thumbnail||local?source.dataset.light:key(t,rain)
+    const stamp=light+b.id+(b.id==='zhonglou1'?t:'')+(thumbnail?'mini':'photo')
     if(prints.has(stamp))return prints.get(stamp)
     let base=source
-    if(Number(source.dataset.zone)!==b.zone||!thumbnail&&!local&&source.dataset.light!==key(t,false)){
+    if(Number(source.dataset.zone)!==b.zone||source.dataset.light!==light){
       photoBase??=document.createElement('canvas')
-      paint(photoBase,t,(thumbnail||local)&&source.dataset.light.includes('/true/'),b.zone)
+      paint(photoBase,t,thumbnail||local?source.dataset.light.includes('/true/'):rain,b.zone)
       base=photoBase
     }
     b=BayCity.project(b,b.zone)

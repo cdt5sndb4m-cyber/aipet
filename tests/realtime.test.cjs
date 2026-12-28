@@ -10,7 +10,7 @@ function worldAt(utc){
   const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path')
   const machine=vm.createContext({Date:class extends Date{static now(){return millis}},
     performance:{now:()=>monotonic},URL,atob})
-  for(const file of ['catalog','addresses','geography','city','fixtures','routes','transit','supper','groceries','supply','shifts','daily','week','presence','archive','agents','sketches','time','identity','tailor','plates','puppet','couture','atelier','posture','faces','social','wardrobe','engine','session']){
+  for(const file of ['catalog','addresses','geography','city','fixtures','routes','transit','supper','groceries','supply','shifts','daily','week','presence','archive','agents','sketches','time','identity','tailor','plates','puppet','couture','atelier','posture','faces','social','wardrobe','engine','encounters','session']){
     vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../World/'+file+'.js'),'utf8'),machine)
   }
   return {api:machine.BayWorld,wait:m=>{millis+=m*60000;monotonic+=m*60000},moveSystem:m=>{millis+=m*60000}}
@@ -971,4 +971,199 @@ test('不猜测老存档的性别，拒绝无效身份和外形且不污染命�
   const saved=JSON.parse(e.save(s,true))
   saved.commands[1].identity.gender=2
   assert.throws(()=>e.load(JSON.stringify(saved)))
+})
+
+function meetAtPier(){
+  const {api:e,wait}=worldAt('2026-12-26T16:00:00Z'),s=e.real.fresh(1)
+  const avatar={type:'avatar',...F.starter(),name:'林舟',identity:{gender:'male',mode:'custom',nickname:'阿舟'}}
+  const next=m=>{wait(m);e.real.sync(s)}
+  const walk=site=>{e.command(s,{type:'depart',site});next(s.player.trip.until-s.now)}
+  const ask=text=>e.reply(s,s.actors.shen,text)
+  e.command(s,avatar)
+  next(550);walk('chaoxi21')
+  assert.throws(()=>e.command(s,{type:'photo',id:'shen'}),/还不认识/)
+  e.command(s,{type:'introduce',id:'shen'})
+  return {e,s,avatar,next,walk,ask}
+}
+
+test('亲眼见过的衣服才说得出，分开换装、再次碰面与初见分开记忆',()=>{
+  const {e,s,avatar,walk,ask}=meetAtPier()
+  assert.match(ask('你看我今天穿什么？'),/阿舟.*羊羔外套.*工装裤/)
+  assert.match(ask('我的发型呢？'),/侧分短发/)
+  assert.ok(ask('你今天穿什么？').includes(e.context(s,'shen').clothing.wearing[0]))
+  assert.match(ask('还记得我们的合照吗'),/还没/)
+  e.command(s,{...avatar,coat:2,look:{...avatar.look,hair:5,clip:1,bottom:3}})
+  assert.match(ask('你觉得我的穿搭怎么样'),/领航制服.*格纹裙/)
+  assert.match(ask('我的配饰'),/星星发夹/)
+  assert.match(ask('你看我哪里变了'),/侧分短发.*长卷发.*羊羔外套.*领航制服/)
+  assert.match(ask('上次我穿什么'),/羊羔外套/)
+  assert.match(ask('第一次见面我穿什么'),/羊羔外套/)
+  walk(e.city.doors[e.presence.home].site)
+  e.command(s,{...avatar,coat:3,look:{...avatar.look,hair:7,bottom:5}})
+  assert.match(ask('我今天穿了什么？'),/上次.*渡轮码头.*领航制服.*不知道/)
+  assert.doesNotMatch(ask('我的发型'),/双麻花/)
+  assert.match(ask('看出我有什么变化了吗'),/看不见/)
+  e.command(s,{type:'chat',id:'shen',text:'你看我今天穿什么？',online:true})
+  const packet=e.agents.observe(s,'shen')
+  assert.equal(packet.facts.playerOutfit.here,false)
+  assert.deepEqual([...packet.facts.playerOutfit.wearing],['领航制服','格纹裙','短靴'])
+  assert.doesNotMatch(JSON.stringify(packet),/星河长裙|双麻花|茶会披肩|"frame"|"look"|data:image/)
+  assert.match(packet.persona,/playerOutfit/)
+  assert.equal(JSON.parse(e.save(s)).version,18)
+  walk('chaoxi21')
+  assert.match(ask('我的发型'),/双麻花/)
+  assert.equal(e.context(s,'shen').playerOutfit.here,true)
+  assert.match(ask('我换了什么？'),/长卷发.*双麻花.*茶会披肩/)
+  e.command(s,{...avatar,coat:3,look:{...avatar.look,hair:7,bottom:5,dye:2,shoes:2}})
+  assert.match(ask('我哪里变了'),/茶会披肩从松绿换成了靛蓝.*短靴换成了帆布鞋/)
+  walk('zhonglou1')
+  assert.match(ask('我穿的什么'),/上次.*茶会披肩/)
+  assert.equal(e.context(e.load(e.save(s)).state,'shen').playerOutfit.wearing[0],'茶会披肩')
+})
+
+test('合照只接受居民代号，人物、衣柜、地点和时刻由引擎定格。两类存档都能重放',()=>{
+  const {e,s,avatar,ask,next,walk}=meetAtPier()
+  const take=()=>e.command(s,{type:'photo',id:'shen',time:23,site:'假地址',picture:'伪造图片',look:{}})
+  const outfit=e.dressing.current(s,'shen')
+  take()
+  const photo=s.player.photos[0],original=JSON.stringify(photo)
+  assert.equal(photo.player.name,'林舟')
+  assert.equal(photo.site,'chaoxi21')
+  assert.equal(photo.date,e.real.label(s))
+  assert.equal(photo.sky,e.weather(s))
+  assert.deepEqual(photo.suit,outfit.suit)
+  assert.equal(photo.uniform,true)
+  assert.deepEqual({...s.commands.at(-1)},{time:s.now,type:'photo',id:'shen'})
+  const count=s.commands.length
+  assert.throws(take,/已经拍过/)
+  assert.equal(s.commands.length,count)
+  e.command(s,{...avatar,name:'星野',coat:1,look:{...avatar.look,frame:0,hair:5,bottom:1}})
+  assert.match(ask('我现在穿什么'),/灯塔斗篷/)
+  assert.match(ask('照片里我穿了什么？'),/渡轮码头.*羊羔外套/)
+  assert.equal(e.context(s,'shen').lastPhoto.wearing[0],'羊羔外套')
+  assert.equal(e.context(s,'gpt').lastPhoto,undefined)
+  e.command(s,{type:'chat',id:'shen',text:'只有我看见的私信'})
+  next(1);take()
+  assert.match(ask('上次的合照'),/灯塔斗篷/)
+  next(3);assert.throws(take,/值班/)
+  walk('zhonglou1')
+  assert.throws(take,/同一个公共场所/)
+  next(1440)
+  assert.equal(JSON.stringify(s.player.photos[0]),original)
+  for(const personal of [true,false]){
+    const raw=e.save(s,personal),data=JSON.parse(raw)
+    assert.equal(data.version,19)
+    assert.equal(raw.includes('只有我看见的私信'),personal)
+    assert.doesNotMatch(raw,/伪造图片|假地址|"photos"/)
+    assert.equal(JSON.stringify(e.load(raw).state.player.photos),JSON.stringify(s.player.photos))
+    data.version=18
+    assert.throws(()=>e.load(JSON.stringify(data)),/声明/)
+  }
+})
+
+test('隔门、赶路、睡觉、用餐和忙碌不能隔空合影，赴约同处才可以',()=>{
+  const {e,s,avatar}=meetAtPier(),a=s.actors.shen,p=s.player
+  const take=()=>e.command(s,{type:'photo',id:'shen'})
+  const home=e.city.roomFor(s,a.id,'home')
+  Object.assign(a,{place:'home',mode:'rest'})
+  Object.assign(p,{site:home.site,room:null})
+  e.command(s,{...avatar,coat:2})
+  assert.equal(e.context(s,'shen').playerOutfit.here,false)
+  assert.equal(e.context(s,'shen').playerOutfit.wearing[0],'羊羔外套')
+  assert.throws(take)
+  p.room=home.key
+  assert.throws(take)
+  a.place='pier';a.mode='rest'
+  p.site='chaoxi21';p.room=e.city.roomFor(s,a.id,a.place).key
+  a.travel={};assert.throws(take);a.travel=null
+  p.trip={};assert.throws(take);p.trip=null
+  for(const mode of ['sleep','walk','shop','eat','queue','cook']){
+    a.mode=mode;assert.throws(take)
+  }
+  a.mode='together'
+  p.busy={kind:'share',id:a.id};assert.throws(take)
+  p.busy={kind:'attend',id:'gpt'};assert.throws(take)
+  assert.equal(p.photos,undefined)
+  p.busy={kind:'attend',id:a.id}
+  take()
+  assert.equal(p.photos.length,1)
+})
+
+test('自定义居民有自己的日程与双人相册，共用原型也不共享见面记忆',()=>{
+  const {api:e,wait}=worldAt('2026-12-26T16:00:00Z'),s=e.real.fresh(1)
+  const until=t=>{assert.ok(t>=s.now);wait(t-s.now);e.real.sync(s)}
+  const depart=site=>{e.command(s,{type:'depart',site});until(s.player.trip.until)}
+  const avatar={type:'avatar',...F.starter(),name:'林月'}
+  const id='guest1',home=e.city.vacancies.find(h=>!e.city.occupied(s,h))
+  e.command(s,avatar)
+  e.command(s,{type:'moveIn',name:'曦湾铃',home,model:'shen',tint:45,template:'gpt',job:'gpt',bio:'我叫曦湾铃'})
+  until(490);depart('zhonglou1')
+  e.command(s,{type:'introduce',id})
+  e.command(s,{type:'photo',id})
+  const first=JSON.stringify(s.player.photos[0])
+  until(850)
+  e.command(s,{...avatar,look:{...avatar.look,hair:7}})
+  until(885);depart(e.city.doors[home].site);until(960)
+  assert.equal(s.player.room,null)
+  assert.equal(s.actors[id].place,'home')
+  assert.equal(e.encounters.visible(s,id),false)
+  assert.throws(()=>e.command(s,{type:'photo',id}),/同一间/)
+  assert.match(e.context(s,id).playerOutfit.hair,/侧分短发/)
+  e.command(s,{type:'invite',id,place:'cafe',minute:1110})
+  if(s.actors[id].date?.needsConfirmation)e.command(s,{type:'confirm',id})
+  until(1000);depart(e.city.venues.cafe);until(1110)
+  e.command(s,{type:'attend',id})
+  assert.equal(e.encounters.visible(s,id),true)
+  e.command(s,{type:'photo',id})
+  assert.equal(s.player.photos[1].uniform,false)
+  assert.equal(JSON.stringify(s.player.photos[0]),first)
+  const c=e.context(s,id)
+  assert.equal(c.lastPhoto.where,e.city.sites[e.city.venues.cafe].title)
+  assert.equal(c.lastPhoto.hair,'棕色双麻花')
+  assert.equal(e.context(s,'shen').lastPhoto,undefined)
+  assert.equal(e.context(s,'gpt').playerOutfit,undefined)
+  assert.equal(e.load(e.save(s)).state.player.photos[0].id,id)
+  const saved=JSON.parse(e.save(s))
+  saved.commands[1].picture='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2P4//8/AwAI/AL+ncH1kwAAAABJRU5ErkJggg=='
+  const own=e.load(JSON.stringify(saved)).state
+  const after=e.context(own,id)
+  assert.equal(after.lastPhoto.residentWearing,null)
+  assert.doesNotMatch(JSON.stringify(after),/data:image|base64/)
+  assert.equal(own.roster[id].picture,saved.commands[1].picture)
+})
+
+test('翻到另一位居民的照片还原当时的钟面、潮水和穿搭，过滤相册不改存档',()=>{
+  const {api:e,wait}=worldAt('2026-12-26T16:00:00Z'),s=e.real.fresh(1)
+  const until=t=>{wait(t-s.now);e.real.sync(s)}
+  const visit=(site,id)=>{
+    e.command(s,{type:'depart',site})
+    until(s.player.trip.until)
+    e.command(s,{type:'introduce',id})
+    e.command(s,{type:'photo',id})
+  }
+  const avatar={type:'avatar',...F.starter(),name:'林舟'}
+  e.command(s,avatar)
+  until(490);visit('zhonglou1','gpt')
+  const at=s.now
+  until(550)
+  e.command(s,{...avatar,name:'林月',coat:3,look:{...avatar.look,bottom:5}})
+  visit('chaoxi21','shen')
+  const vm=require('node:vm'),fs=require('node:fs')
+  const ui=vm.createContext({BayWorld:e,BayCity:e.city,BayFaces:F,BayTailor:require('../World/tailor'),
+    BayIdentity:require('../World/identity'),createBayShifts:require('../World/shifts')})
+  for(const file of ['scenery','coast','room-art','fitting','album']){
+    vm.runInContext(fs.readFileSync(require.resolve('../World/'+file),'utf8'),ui)
+  }
+  const before=e.save(s,true,0)
+  const tower=ui.BayAlbum.view(s,'',1),pier=ui.BayAlbum.view(s,'',0)
+  assert.match(tower,/scene-square\.png/)
+  assert.ok(tower.includes('data-clock="'+at+'"'))
+  assert.match(tower,/林舟.*工装裤/)
+  assert.match(tower,/data-ask-photo="gpt"/)
+  assert.doesNotMatch(tower,/星河长裙|林月/)
+  assert.match(pier,/coast wharf/)
+  assert.match(pier,/林月.*星河长裙/)
+  assert.match(pier,/data-ask-look="shen"/)
+  assert.match(ui.BayAlbum.view(s,'gpt'),/1 \/ 1/)
+  assert.equal(e.save(s,true,0),before)
 })

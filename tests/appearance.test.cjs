@@ -381,3 +381,41 @@ test('三种玩家轮廓和八种动作保留发型及四肢，常穿只更换�
     assert.deepEqual([src.readUInt32BE(16),src.readUInt32BE(20),src[25]],[1254,1254,6])
   }
 })
+
+test('定制脸部的比例跟随同一颈部支点，近景、出门和吃饭说话都带上眼镜和发夹',()=>{
+  for(const frame of [0,1,2]){
+    const player={...F.starter(),id:'player'}
+    Object.assign(player.look,{frame,extra:2,clip:3,hair:7,height:6,gap:0})
+    const views=[F.draw(player),F.draw(player,true),...['approach','chat','dine','write'].map(task=>M.draw(player,{task}))]
+    const transform=html=>html.match(/class="figure-profile" transform="([^"]+)"/)?.[1]
+    const neck=transform(views[0])
+    assert.ok(neck)
+    for(const html of views){
+      assert.equal(transform(html),neck)
+      assert.match(html,/data-hair="7"/)
+      assert.match(html,/data-eye-art="2"/)
+      checkPaint(html)
+    }
+  }
+})
+
+test('14 种原型可借用原画后发和背饰，衣服、徽记及名字按新居民各自保留',()=>{
+  const T=require('../World/tailor'),W=require('../World/identity')
+  const {designs}=require('../World/atelier')
+  for(const p of Object.values(require('../World/catalog').profiles)){
+    const id='guest1',model=p.id
+    const guest={...p,id,model,name:'新邻居',tint:45,custom:true}
+    const {suit}=T.wear(T.wardrobe(1,id),'晴','out',null,id)
+    const actor=T.fit(W.local(guest),suit,F)
+    assert.equal(actor.id,id)
+    for(const html of [F.draw(actor),M.draw(actor,{task:'approach'}),M.draw(actor,{task:'dine'})]){
+      assert.ok(html.includes('data-face="'+model+'"'))
+      assert.match(html,/data-pin="/)
+      assert.doesNotMatch(html,/data-painting="/)
+      const hair=designs[model][4]
+      if(hair!==null)assert.ok(html.includes('data-hair-back="'+hair+'"'))
+      if(['shen','gpt','wenxin','glm','yuanbao','tangli'].includes(model))assert.match(html,/wear-wings\.png/)
+      checkPaint(html)
+    }
+  }
+})

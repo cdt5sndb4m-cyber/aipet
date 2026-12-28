@@ -2,11 +2,11 @@
 (function(root){
   'use strict'
   const F=BayFaces,T=BayTailor,E=BayWorld,C=BayCity
-  function person(s,id){
+  function person(s,id,snapshot){
     if(!s?.dressers?.[id])return null
     const p=s.roster[id],base=p?BayIdentity.local(p):{id,...F.staffLook(C.staff.findIndex(n=>n.id===id))}
     if(!base)return null
-    const current=E.dressing.current(s,id)
+    const current=snapshot||E.dressing.current(s,id)
     return T.fit(base,current.suit,F,current.uniform)
   }
   const names=(suit,id)=>T.names(suit,F,id).join(' · ')

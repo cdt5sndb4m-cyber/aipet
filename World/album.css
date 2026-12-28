@@ -1,0 +1,72 @@
+/* 一次只渲染当前底片。双人构图依据人物的脚底线对齐。 */
+.photoLinks,.photoLinks button,.photoNav,.photoNav>div,.photoPrint figcaption{display:flex;align-items:center;gap:8px}
+.photoLinks,.photoNav,.photoPrint figcaption{justify-content:space-between}
+.photoLinks button,.photoNav button{font-size:13px;padding:8px 11px;flex-shrink:0}
+.photoLinks small{text-align:right}
+button.photoBook{background:linear-gradient(105deg,#fff0d6,#f5e5ce);color:#654834}
+.photoBook svg{height:26px;width:26px;flex:none}
+#dialog:has(.photoSheet){width:min(746px,95vw);max-width:none;max-height:96vh;max-height:96dvh}
+#dialogInner:has(.photoSheet){padding:16px 19px 18px;gap:10px;background:linear-gradient(145deg,#edf3ea,#f4efe2);min-width:0}
+#dialogInner:has(.photoSheet) .warn:empty{display:none}
+#dialogInner:has(.photoSheet)>.detail{align-items:center}
+#dialogInner:has(.photoSheet)>.detail h2{letter-spacing:.04em;font-size:20px}
+#dialogInner:has(.photoSheet)>.detail button,.photoNav button{background:#fffef9;color:#295655}
+.photoSheet{display:grid;gap:14px;min-width:0}
+.photoPrint{margin:0;background:#fffcf2;padding:11px 11px 0;box-shadow:0 8px 18px -8px #54431d38,0 1px 3px #66532a30;border-radius:4px}
+button.photoWindow{position:relative;width:100%;aspect-ratio:1.59;display:block;padding:0;border-radius:2px;overflow:hidden;isolation:isolate;cursor:zoom-in;background:#32616a}
+button.photoWindow:active{transform:none}
+.photoScene,.photoPair,.photoScene .backdrop,.photoWindow:after{position:absolute;display:block;inset:0;pointer-events:none}
+.photoScene{left:50%;right:auto;height:100%;aspect-ratio:480/256;transform:translateX(-50%);filter:saturate(.87) brightness(1.06)}
+.photoScene .backdrop{width:100%;height:100%;object-fit:cover}
+.photoScene:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,#fff6de4a 7%,#ffe5ab12 66%,#502c4519)}
+.photoPair{transform-origin:50% 3%;filter:drop-shadow(0 3px 2px #24223b3b)}
+.photoPair>span{position:absolute;height:96%;aspect-ratio:100/122;bottom:2%;transform:translateX(-50%)}
+.photoPair>span:first-child{left:35%}
+.photoPair>span+span{left:65%}
+/* 朝同伴稍微侧身。袖子、肘部沿服装原画各自的关节弯曲，鞋底仍落在原位。 */
+.photoPair>span:first-child .bay-breath{transform-origin:50px 59px;transform:rotate(4deg)}
+.photoPair>span:first-child .bay-reach-a [data-bone=shoulder]{transform:rotate(-6deg)}
+.photoPair>span:first-child .bay-reach-b [data-bone=shoulder]{transform:rotate(5deg)}
+.photoPair>span:first-child .bay-reach-a [data-bone=elbow]{transform:rotate(-11deg)}
+.photoPair>span:first-child .bay-reach-b [data-bone=elbow]{transform:rotate(17deg)}
+.photoPair>span>svg,.photoPair>span>img{display:block;height:100%;width:100%;object-fit:contain}
+.photoWindow:after{content:"";box-shadow:inset 0 0 32px #38202f29}
+.photoCrop{position:absolute;z-index:2;bottom:10px;right:11px;color:white;background:#163d42d9;border-radius:30px;padding:6px 12px;line-height:1.4;font-size:13px}
+.photoSheet[data-close=true] .photoWindow{cursor:zoom-out}
+.photoSheet[data-close=true] .photoPair{transform:scale(1.64)}
+.photoSheet[data-close=true] .photoScene{filter:blur(2px) saturate(.95)}
+.photoPrint figcaption{padding:9px 9px 10px;line-height:1.55}
+.photoPrint figcaption h3{font-size:20px;letter-spacing:.06em;margin:0;color:#285050}
+.photoPrint figcaption small{color:#746552;letter-spacing:.025em;font-size:13px}
+.photoPrint figcaption svg{flex:none;transform:rotate(-12deg);color:#b45e40}
+.photoClothes{display:grid;grid-template-columns:1fr 1fr;text-align:center;font-size:15px}
+.photoClothes div{padding:0 5px;overflow-wrap:anywhere}
+.photoClothes div+div{border-left:1px solid #c5cec2}
+.photoClothes small{color:#556962;display:block;font-size:13px;line-height:1.65}
+.photoNav,.photoNav>div{flex-wrap:wrap}
+.photoNav{border:0;background:transparent;padding:0}
+.photoNav button{border:0;border-radius:10px}
+.photoNav button:hover:not(:disabled){filter:brightness(.96)}
+.photoNav button[data-ask-photo]:hover,.photoNav button[data-ask-look]:hover{color:white}
+.photoNav button:disabled{opacity:.5}
+.photoNav button[data-ask-look],.photoNav button[data-ask-photo]{background:#1d5357;color:white}
+.emptyRoll{display:grid;gap:12px;padding:18px;text-align:center;background:#f5eee0;border-radius:12px}
+.emptyRoll svg{width:40px;height:40px;margin:auto;color:#926245}
+@media(max-width:550px){
+  #dialogInner:has(.photoSheet){padding:10px;gap:10px}
+  .photoPrint{padding:6px 6px 0}
+  .photoPrint figcaption{padding:8px 4px;gap:3px}
+  .photoPrint figcaption h3{font-size:17px}
+  .photoPrint figcaption svg{width:40px;height:40px}
+  .photoPrint figcaption small,.photoClothes small{font-size:12px;text-wrap:balance}
+  button.photoWindow{aspect-ratio:1.1}
+  .photoPair>span:first-child{left:29%}
+  .photoPair>span+span{left:71%}
+  .photoSheet[data-close=true] .photoPair{transform:scale(1.32)}
+  .photoCrop{bottom:auto;top:7px;padding:5px 9px;font-size:11px;right:6px}
+  .photoSheet{gap:12px}
+  .photoNav{display:grid;justify-content:stretch}
+  .photoNav>div{justify-content:space-between}
+  .photoNav>div button{flex:1;overflow-wrap:anywhere}
+}
+@media(min-width:551px) and (max-height:690px){#dialog:has(.photoSheet){width:min(595px,95vw)}.photoSheet{gap:9px}}
