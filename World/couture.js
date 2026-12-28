@@ -6,6 +6,10 @@
   const {clip,move,omit,image,windowAt,group}=P
   const blueprints={
     // 图集、颈中心、腰高、肩、肘、手腕、袖子内侧、衣摆结束、原色
+    flyer:['harbor',324,8,213,246,64,225,148,202,223,'M231 52L250 57L263 122L247 182L215 235L221 301H139V15H215Z',230,12],
+    ranger:['harbor',903,7,221,825,68,806,142,785,227,'M799 101L835 104L840 153L820 187L798 235L807 301H703V80Z',260,119],
+    captain:['harbor',327,634,837,250,689,228,769,206,851,'M233 683L251 676L267 726L274 752L250 806L221 858L219 931H154V649H221Z',865,223],
+    formal:['harbor',902,631,829,828,685,808,775,785,856,'M813 673L836 668L852 739L842 782L816 841L807 928H709V667Z',864,328],
     tea:['promenade',345,8,157,292,50,270,114,214,203,'M296 29L301 97L302 113L278 173L257 202L235 216L218 219L191 262L142 262V0H286Z',187,346],
     college:['promenade',908,7,165,846,55,833,124,793,204,'M848 32L872 119L857 147L830 173L806 201L791 222L757 263L709 265V1H846Z',197,226],
     stars:['promenade',345,628,783,282,681,263,768,208,839,'M254 731L292 758L281 799L263 835L230 846L212 852L179 903L121 901V722Z',793,253],
@@ -19,6 +23,7 @@
     sport:['boutique',326,632,786,263,683,239,759,207,842,'M266 664L278 740L266 782L254 822L230 847L200 868L184 903H113V639H262Z',792,159],
     cape:['boutique',933,629,782,860,695,852,778,832,845,'M801 791L878 727L897 731L875 808L848 862L796 903L753 882Z',789,172]
   }
+  const tailored=['flyer','ranger','captain','formal']
   const counter=['wool','cape','marina','tea','rain','blazer','chef','cargo','cafe']
   const skirts={
     1:['cape',783,1086,52,38,'M883 1018L907 1006L911 990L930 1000L938 1016L963 1025L986 1023L989 1110H879Z',220],
@@ -38,12 +43,13 @@
     return {x,y,waist,sx,sy,ex,ey,wx,wy,left,right,cell,without,hem,hue}
   }
   const dyed=(style,part)=>style?group('style="filter:'+style+'"',part):part
-  function jacket(number,color,tint,skin){
-    const key=counter[number]
+  function jacket(number,color,tint,skin,frame){
+    const key=frame&&tailored[number]||counter[number]
     if(!key)return null
     const q=panel(key),{x,y,waist,sx,sy,ex,ey,wy,hem,left,right,cell}=q
-    const factor=24/(waist-y)
-    const scale=Math.min(.165,Math.max(.131,factor))
+    const straight=key===tailored[number]
+    const factor=(straight?25.5:24)/(waist-y)
+    const scale=straight?(frame===1?.191:.165):Math.min(.165,Math.max(.131,factor))
     const dye=tint(color,q.hue)
     const place=part=>move('translate(50 34.3) scale('+scale+' '+factor+') translate(-'+x+' -'+y+')',part)
     function sleeve(i){
@@ -60,7 +66,15 @@
         return place(clip('M272 181L414 181L456 426L411 442L382 449L346 433L316 446L226 422Z',cell()))
       },
       get chest(){
-        const body=()=>clip(windowAt(y-3,hem),q.without())
+        const body=()=>{
+          const cut=({
+            flyer:'M245 5H402V225L349 229L342 218H306L298 229L241 225Z',
+            ranger:'M791 0H1013V130L992 258L932 261L923 222H883L875 261L805 258V135Z',
+            captain:'M215 628H441V857L369 864L319 866L301 866L297 842L288 863L215 856Z',
+            formal:'M812 623H993V836L927 861L901 836L878 862L812 832Z'
+          })[key]
+          return cut?clip(cut,q.without()):clip(windowAt(y-3,hem),q.without())
+        }
         // 有色布料与手、领口用不同的颜色变换。
         return place(dyed(dye,clip(windowAt(y+20,hem),body()))+dyed(skin,clip(windowAt(y-3,y+21),body())))
       },
@@ -115,7 +129,20 @@
       get sample(){return dyed(leather,section(ankle-9,y+601))}
     }
   }
-  const api={jacket,lower,stride}
+  // 新版工装裤与牛仔裤来自同一张正面原画。保留左右裤袋、裤脚和鞋尖的差异。
+  function trousers(bottom,frame){
+    if(!frame||![2,6].includes(bottom))return null
+    const jeans=bottom===6,mid=jeans?324:903,start=jeans?230:260,end=505
+    const width=frame===1?30:26
+    const sy=51/(end-start),sx=width/(jeans?138:156)
+    return (top,low,side)=>{
+      const left=side===1?mid:mid-83,right=side===0?mid:mid+83
+      const shape='M'+left+' '+(start+(top-59)/sy)+'H'+right+'V'+(start+(low-59)/sy)+'H'+left+'Z'
+      return move('translate(50 59) scale('+sx+' '+sy+') translate(-'+mid+' -'+start+')',
+        clip(shape,image('wear-harbor',1254)))
+    }
+  }
+  const api={jacket,lower,stride,trousers}
   if(typeof module==='object')module.exports=api
   else root.BayCouture=api
 })(globalThis)

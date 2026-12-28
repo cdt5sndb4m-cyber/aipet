@@ -69,12 +69,15 @@
     const natural=!!top||staff!=null
     const dye=natural?'':tint(tailored?f.dye:color,dyes[number])
     const trim=hem?(id==='tangli'?'hue-rotate(23deg)':id==='yuanbao'?'hue-rotate(37deg)':''):
-      tint(tailored?f.hem:color,[23,345,69,231,137,239,215,346][Math.max(0,bottom)])
+      tint(tailored?f.hem:color,f.frame&&bottom===2?24:[23,345,69,231,137,239,215,346][Math.max(0,bottom)])
     const leather=sole?'':tint(tailored?f.sole:color,[20,244,216,43,353][foot])
     const skinFilter=['','sepia(.23) saturate(1.55) brightness(.93)','sepia(.48) saturate(1.8) brightness(.82)','sepia(.68) saturate(2.25) brightness(.62)','sepia(.69) saturate(2.1) brightness(.45)'][skin]||''
-    const custom=top?null:couture.jacket(number,natural?null:tailored?f.dye:color,tint,skinFilter)
+    const custom=top?null:couture.jacket(number,natural?null:tailored?f.dye:color,tint,skinFilter,f.frame)
+    const groupTone=part=>'<g style="filter:'+trim+'">'+part+'</g>'
+    const leg=couture.trousers(bottom,f.frame)
     const step=i=>couture.stride(foot,i,leather,trousers)
     function pant(y,end,side=0){
+      if(leg)return groupTone(leg(y,end,side))
       const half=side===1?.5:0
       return tile('lower',bottom,side?50:35.4,y,14.6,end-y,trim,(y-59)/51,(end-59)/51,half,half+.5)
     }
@@ -99,6 +102,7 @@
         return tile(kind,number,50-w/2,38,w,h,dye)
       },
       get hem(){
+        if(leg)return groupTone(leg(59,71.75))
         if(trousers)return tile('lower',bottom,35.4,59,29.2,12.75,trim,0,.25)
         if(!hem&&bottom>0)return couture.lower(bottom,tailored?f.hem:color,tint,staff)
         const i=bottomId>=0?bottomId:-1-bottomId

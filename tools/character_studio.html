@@ -76,6 +76,7 @@ button:disabled{opacity:.5;cursor:default}
       <label>鞋履<select id="shoes"></select></label>
       <label id="hairLabel"><span>后发</span><select id="hair"></select></label>
     </div>
+    <label id="frameLabel" hidden>玩家外形<select id="frame"></select></label>
     <div class="actions inspect"><button id="compare" aria-pressed="false">查看整张原画</button><button id="joints" aria-pressed="false">显示关节</button></div>
     <div class="actions"><button id="pause" aria-pressed="false">暂停动作</button><button id="reset">恢复造型</button></div>
     <small id="note">预览使用游戏内的角色和动作。切换单品只影响此页，不读取存档，也不会让你提前结识居民。</small>
@@ -103,7 +104,7 @@ if(window.BayMotion&&window.BayCity){
     who.append(g)
   }
   group('海湾居民',Object.values(profiles).map(p=>[p.id,p.name+' · '+(BayCatalog.stars[p.id]?.label||p.goal)]))
-  group('玩家和街坊',[['player','小沫 · 玩家'],['outer','外区街坊']])
+  group('玩家和街坊',[['player','玩家 · 自定义外形'],['outer','外区街坊']])
   group('店员',BayCity.staff.map(n=>[n.id,n.name+' · '+BayCity.sites[n.site].title]))
   group('供货员',Array.from({length:4},(_,i)=>['supply'+i,'供货员 '+(i+1)]))
   who.value='gpt'
@@ -116,12 +117,16 @@ if(window.BayMotion&&window.BayCity){
     return [key,b]
   })
   const resident=()=>who.value==='outer'?'city'+Math.max(0,Math.min(1700,Math.trunc(Number(by('index').value)))):who.value
+  const starter=F.starter()
+  list(by('frame'),[1,2,0].map(i=>[i,F.frames[i]]))
   function setup(){
     const id=resident(),row=T.signature(id),player=id==='player'
     const staff=BayCity.staff.find(n=>n.id===id)
     by('district').hidden=who.value!=='outer'
     mode.hidden=!row
-    const preset=row||(player?[3,7,4]:staff||id.startsWith('supply')?[2,2,0]:[3,5,4])
+    by('frameLabel').hidden=!player
+    by('frame').value=starter.look.frame
+    const preset=row||(player?[starter.coat,starter.look.bottom,starter.look.shoes]:staff||id.startsWith('supply')?[2,2,0]:[3,5,4])
     T.slots.forEach((key,i)=>{
       const labels=F.options[key].map((v,k)=>[k,row&&k===row[i]?row[i+3]:v])
       if(!row&&!player)labels.unshift([-1,'日常款'])
@@ -131,7 +136,7 @@ if(window.BayMotion&&window.BayCity){
     by('hairLabel').querySelector('span').textContent=player?'发型':'后发'
     const cuts=['原有发型','银白长卷','海蓝波浪','星云双尾','蜜金双尾','鸢尾侧辫','橘红长卷','墨色双辫','紫色高马尾','海青单辫']
     list(hair,player?F.options.hair.map((v,i)=>[i,v]):cuts.map((v,i)=>[i-1,v]))
-    hair.value=player?7:-1
+    hair.value=player?starter.look.hair:-1
     draw()
   }
   // 直接读取游戏使用的旋转中心。先把各局部坐标系变换到外层 SVG，再连线。
@@ -195,8 +200,8 @@ if(window.BayMotion&&window.BayCity){
   }
   function draw(show=false){
     const id=resident(),player=id==='player',profile=profiles[id]
-    const base=profile?BayIdentity.local(profile):{id,coat:3,look:{...F.wardrobe,hair:7,color:4,eye:2,extra:1,brow:1,clip:2,bag:player?3:0}}
-    const suit={dye:player?3:2,hem:player?3:4,sole:0}
+    const base=profile?BayIdentity.local(profile):player?{id,...starter}:{id,coat:3,look:{...F.wardrobe,hair:7,color:4,eye:2,extra:1,brow:1,clip:2}}
+    const suit=player?{dye:starter.look.dye,hem:starter.look.hem,sole:starter.look.sole}:{dye:2,hem:4,sole:0}
     for(const [i,k] of T.slots.entries()){
       const part=Number(by(k).value)
       suit[k]=part<0?BayFolk.design(base).coat:part
@@ -205,7 +210,7 @@ if(window.BayMotion&&window.BayCity){
       else if(k==='bottom'&&part===2)suit.hem=6
     }
     const actor=T.fit(base,suit,F,by('coat').value==='-1')
-    if(player)actor.look.hair=Number(hair.value)
+    if(player)Object.assign(actor.look,{hair:Number(hair.value),frame:Number(by('frame').value)})
     else actor.rearHair=Number(hair.value)
     original=show&&!!profile
     mode.textContent=original?'返回动作预览':'查看整张原画'
@@ -218,7 +223,7 @@ if(window.BayMotion&&window.BayCity){
     freeze()
   }
   who.onchange=setup
-  for(const k of [...T.slots,'hair'])by(k).onchange=()=>draw()
+  for(const k of [...T.slots,'hair','frame'])by(k).onchange=()=>draw()
   by('index').onchange=()=>{by('index').value=resident().slice(4);draw()}
   by('prev').onclick=()=>{who.selectedIndex=(who.selectedIndex+who.length-1)%who.length;setup()}
   by('next').onclick=()=>{who.selectedIndex=(who.selectedIndex+1)%who.length;setup()}

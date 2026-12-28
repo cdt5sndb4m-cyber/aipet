@@ -894,3 +894,81 @@ test('自带服装分三件替换，露天工作遇雨也能换雨具，试穿�
   s.actors.shen.place='books'
   assert.equal(e.dressing.current(s,'shen').suit.coat,5)
 })
+
+test('性别和外形独立，私信称呼随本人设置，重放及试穿都保留身份',async()=>{
+  const {api:e,wait}=worldAt('2026-12-26T16:00:00Z'),s=e.real.fresh(1)
+  const {coat,look}=F.starter()
+  assert.equal(look.frame,2)
+  const avatar={type:'avatar',name:'远舟',coat,look}
+  const identity={gender:'male',mode:'custom',nickname:'舟哥'}
+  e.command(s,{...avatar,identity})
+  identity.nickname='别名'
+  assert.equal(e.presence.callName(s.player),'舟哥')
+  wait(550);e.real.sync(s)
+  e.command(s,{type:'depart',site:'chaoxi21'})
+  wait(s.player.trip.until-s.now);e.real.sync(s)
+  e.command(s,{type:'introduce',id:'shen'})
+  assert.match(s.actors.shen.messages.at(-1).text,/^舟哥，/)
+  assert.match(e.reply(s,s.actors.shen,'你怎么称呼我？'),/舟哥/)
+  assert.match(e.reply(s,s.actors.shen,'我的名字'),/远舟.*舟哥/)
+  e.command(s,{...avatar,look:{...look,frame:0,hair:7,bottom:3}})
+  assert.equal(e.presence.callName(s.player),'舟哥')
+  e.command(s,{type:'chat',id:'shen',text:'你好',online:true})
+  const packet=e.agents.observe(s,'shen')
+  assert.equal(packet.facts.player,'远舟')
+  assert.equal(packet.facts.playerAddress,'舟哥')
+  assert.equal(packet.facts.playerPronoun,'他')
+  assert.doesNotMatch(JSON.stringify(packet),/"gender"|"frame"|"nickname"/)
+  const sent=[]
+  const mock=async(url,opts)=>{
+    sent.push(JSON.parse(opts.body))
+    return {ok:true,json:async()=>sent.at(-1).protocol?
+      {protocol:packet.protocol,actorId:'shen',requestId:packet.requestId,text:'舟哥'}:
+      {choices:[{message:{content:'舟哥'}}]}}
+  }
+  for(const mode of ['agent','chat'])await e.agents.request(packet,{mode,name:'check',url:'https://example.invalid'},undefined,mock)
+  assert.equal(sent[0].facts.playerAddress,'舟哥')
+  assert.match(sent[1].messages[0].content,/playerAddress.*舟哥/)
+  for(const personal of [true,false]){
+    const raw=e.save(s,personal),copy=e.load(raw).state
+    assert.equal(JSON.parse(raw).version,18)
+    assert.equal(copy.player.identity.nickname,'舟哥')
+    assert.equal(copy.player.look.frame,0)
+    assert.equal(e.save(copy,personal),raw)
+    assert.throws(()=>e.load(JSON.stringify({...JSON.parse(raw),version:17})),/声明/)
+  }
+  e.command(s,{...avatar,identity:{gender:'female',mode:'auto'}})
+  assert.equal(e.presence.callName(s.player),'远舟女士')
+  assert.equal(e.context(s,'shen').playerPronoun,'她')
+  assert.match(e.reply(s,s.actors.shen,'早安'),/远舟女士/)
+  assert.match(s.actors.shen.messages[0].text,/舟哥/)
+})
+
+test('不猜测老存档的性别，拒绝无效身份和外形且不污染命令历史',()=>{
+  const {api:e}=worldAt('2026-12-26T16:00:00Z'),s=e.real.fresh(77)
+  e.command(s,character)
+  const raw=e.save(s)
+  assert.equal(JSON.parse(raw).version,17)
+  assert.equal(e.context(s,'gpt').playerAddress,character.name)
+  assert.equal(e.context(s,'gpt').playerPronoun,null)
+  const avatar={...character,...F.starter()}
+  for(const identity of [null,{},[],{gender:'unknown',mode:'auto'},{gender:'male',mode:'other'},
+    {gender:'male',mode:'name',nickname:'多余'},{gender:'female',mode:'custom',nickname:'<输入>'},
+    {gender:'nonbinary',mode:'custom',nickname:''},{gender:'__proto__',mode:'name'}]){
+    assert.throws(()=>e.command(s,{...avatar,identity}))
+  }
+  for(const frame of [-1,3,0.1,'1',null])assert.throws(()=>e.command(s,{...avatar,look:{...avatar.look,frame}}))
+  assert.throws(()=>F.validate({...F.layers,frame:1}))
+  assert.equal(e.save(s),raw)
+  for(const [gender,suffix,pronoun] of [['unspecified','',null],['male','先生','他'],['female','女士','她'],['nonbinary','','TA']]){
+    for(const frame of [0,1,2])for(const mode of ['auto','name']){
+      e.command(s,{...avatar,look:{...avatar.look,frame},identity:{gender,mode}})
+      assert.equal(e.presence.callName(s.player),avatar.name+(mode==='auto'?suffix:''))
+      assert.equal(e.presence.pronoun(s.player),pronoun)
+      assert.equal(s.player.look.frame,frame)
+    }
+  }
+  const saved=JSON.parse(e.save(s,true))
+  saved.commands[1].identity.gender=2
+  assert.throws(()=>e.load(JSON.stringify(saved)))
+})

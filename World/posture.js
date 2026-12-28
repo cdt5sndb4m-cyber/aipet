@@ -12,9 +12,11 @@
     'grace','thought','steady','spark','ease','bold','shy','thought'
   ]
   // 居民换衣保留习惯。玩家、外来访客按造型选姿势，不以性别限制穿搭。
-  function choose(index,hair,coat,bottom){
+  function choose(index,hair,coat,bottom,frame){
     if(typeof index==='string'&&Object.hasOwn(actors,index))return actors[index]
     if(Number.isInteger(index))return folk[index]
+    if(frame===1)return coat===2?'steady':coat===1?'ease':'bold'
+    if(frame===2)return bottom===4?'spark':coat===2?'steady':'ease'
     if(hair===6||bottom===4)return 'spark'
     if(coat===3||bottom===5||bottom===7)return 'grace'
     if(hair===2||hair===7)return 'shy'

@@ -115,6 +115,7 @@
     }).join('')
     const next=s.floor.jobs[T.site]?.find(j=>j.garments)
     return `<section class="tailorShop" data-selection="${id}">
+      ${here&&offer.staff&&!receipt?'<small data-greeting>'+offer.staff.name+'说「'+E.presence.callName(p)+'，试试'+item+'怎么样？」</small>':''}
       <div class="railTitle"><button type="button" data-show-rail>试穿全部 7 款 ↓</button><span>零钱 ${p.cash} 枚</span></div>
       <section class="tailor">
         <button type="button" data-zoom-art aria-label="放大试穿效果">${F.draw(preview(p,id))}</button>

@@ -45,6 +45,9 @@
   const limits={shape:3,hair:4,skin:5,color:6,eye:3,brow:3,mouth:3,extra:4,gap:7,height:7}
   const layers={...defaults,iris:1,nose:0,clip:0,cheek:0,dye:0,shoes:0,bag:0}
   const wardrobe={...layers,bottom:0,hem:6,sole:0}
+  // 旧版没有 frame。新建时选中中性轮廓，身份和称呼不参与绘制。
+  const frames=['柔和','硬朗','中性']
+  const starter=()=>({coat:0,look:{...wardrobe,frame:2,hair:4,color:1,eye:2,iris:2,brow:0,dye:1,bottom:2,hem:6,sole:6}})
   const options={shape:['圆脸','鹅蛋脸','小尖脸'],hair:['碎短发','齐肩发','双丸子','羊毛卷','侧分短发','长卷发','高马尾','双麻花','飞翘短发'],
     eye:['杏眼','笑眼','圆眼','丹凤眼'],brow:['平眉','弯眉','挑眉','浓眉'],mouth:['微笑','抿嘴','开怀','猫猫嘴'],
     nose:['小巧','翘鼻','圆鼻'],cheek:['自然','雀斑','泪痣','爱心'],extra:['无','金丝圆镜','方框眼镜'],
@@ -55,6 +58,7 @@
   const palettes={skin:skinTones.map(c=>c.base),color:['#382d45','#914f36','#ca4f37','#efb853','#2c6775','#8261ab','#cbccd9','#f699ad'],
     iris:irisTones.map(c=>c[1]),dye:palette,hem:palette,sole:palette,coat:palette.slice(0,4)}
   const ranges=Object.fromEntries(Object.keys(wardrobe).map(k=>[k,(options[k]||palettes[k])?.length||7]))
+  const modelBounds={...ranges,frame:frames.length}
   const layerBounds=Object.fromEntries(Object.keys(layers).map(k=>[k,k==='bag'?4:k==='shoes'?3:ranges[k]]))
   const validName=name=>typeof name==='string'&&/^[\p{L}\p{N}·]{1,10}$/u.test(name)
   function fields(value,bounds){
@@ -69,7 +73,7 @@
     return look
   }
   function validate(value){
-    return fields(value,value?.bottom!==undefined?ranges:value?.iris!==undefined?layerBounds:limits)
+    return fields(value,value?.frame!==undefined?modelBounds:value?.bottom!==undefined?ranges:value?.iris!==undefined?layerBounds:limits)
   }
   // 只在穿戴或打开衣橱时换算。旧档联动的裙装、鞋色和配饰保留原搭配。
   function dress(look,coat){
@@ -81,6 +85,7 @@
   }
   function basic({coat,look}){
     const f={...look}
+    delete f.frame
     if(f.shoes>=3)f.shoes=f.shoes===3?0:1
     if(f.bottom>=6)f.bottom=f.bottom===6?2:3
     return {coat:coat===4?1:coat===5?2:coat,look:f}
@@ -185,7 +190,11 @@
   const eyeSpan=f=>13.5+(f.gap-3)*.82
   function complexion(b,f,s){
     const {p,l,o,sun,pair,at}=b
-    const chin=[
+    const chin=f.frame===1?[
+      'Q80 56 68 62L57 66Q50 68 43 66L32 62Q20 56 21 40',
+      'L76 54L65 63L55 67Q50 68 45 67L35 63L24 54L21 40',
+      'L77 53Q73 59 55 66Q50 68.5 45 66Q27 59 23 53L21 40'
+    ][f.shape]:[
       'Q80 54 71 60C59 68.5 41 68.5 29 60Q20 54 21 40',
       'Q78 55 67 62Q50 74 33 62Q22 55 21 40',
       'C78 54 70 59 55 66Q50 68.5 45 66C30 59 22 54 21 40'
@@ -198,8 +207,8 @@
     p('M21 40Q22 15 50 16Q78 15 79 40'+chin+'Z',sun(49,50,30,s.light,s.base,s.shade,s.shadow),s.ink,.9)
     // 靠近发际线的暖投影和颧骨的透光。
     pair(()=>{
-      o(30.8,54,7,5.7,sun(31,54,6.6,s.rose+'73',s.rose+'35',s.rose+'00'))
-      l('M28.6 54.3l-.7 1.5m2.7-1.3l-.7 1.44m2.6-1.28l-.69 1.3m2.5-1.42l-.6 1.14',s.shadow+'9c',.48)
+      o(30.8,54,7,5.7,sun(31,54,6.6,s.rose+(f.frame?'32':'73'),s.rose+(f.frame?'18':'35'),s.rose+'00'))
+      if(!f.frame)l('M28.6 54.3l-.7 1.5m2.7-1.3l-.7 1.44m2.6-1.28l-.69 1.3m2.5-1.42l-.6 1.14',s.shadow+'9c',.48)
       l('M28 52.6l1.3 .13',s.light,.73)
       if(f.cheek===1){
         for(const [x,y,r] of [[29,53,.62],[32,54,.68],[34,52,.62],[36,54.7,.52],[39,53.6,.48],[43,54.2,.39]])
@@ -240,7 +249,8 @@
 
   // 刘海前留出一层淡眉，调高眼睛时也能看清眉形。
   function brows({p,pair,at},f,h){
-    pair(()=>at(50-eyeSpan(f),eyeLine(f)-(f.extra?2.4:.7),1,1,()=>{
+    const weight=f.frame===1?1.15:1
+    pair(()=>at(50-eyeSpan(f),eyeLine(f)-(f.extra?2.4:.7)+(weight-1)*11,weight,weight,()=>{
       p(['M-6 -8.9Q-.9 -10.5 5 -9.2L5.13 -8Q-1 -9.6 -6 -8.9',
          'M-6.1 -8Q-2.45 -12.49 4.8 -9.54L4.6 -8.55Q-1.9 -11 -6.1 -8',
          'M-6.34 -11.8Q-2 -11.7 5.2 -8L4.68 -6.72Q-1 -10.4 -6.34 -11.8',
@@ -253,13 +263,16 @@
   const eyeArt=[
     [185,462,365,299,194],[784,1099,380,278,126],[185,449,921,285,223],[796,1078,928,303,166]
   ]
+  const gaze=[
+    [184,458,364,296,124],[784,1082,366,280,84],[178,447,910,277,168],[788,1076,917,297,122]
+  ]
   function expression(f){
-    const [lx,rx,y,w,h]=eyeArt[f.eye],center=eyeLine(f),dx=eyeSpan(f)
+    const [lx,rx,y,w,h]=(f.frame?gaze:eyeArt)[f.eye],center=eyeLine(f),dx=eyeSpan(f)
     const color=['hue-rotate(226deg)','none','hue-rotate(148deg)','hue-rotate(197deg)','hue-rotate(297deg)','hue-rotate(183deg)'][f.iris]
-    const factor=[.066,.062,.068,.069][f.eye]
+    const factor=f.frame?(f.frame===1?.069:.075):[.066,.062,.068,.069][f.eye]
     const eye=(x,target,i)=>{
       const left=[5,632,14,631][f.eye]+(i?f.eye===1?310:307:0)
-      const body=puppet.clip('M'+left+' '+(y-h/2)+'h'+(w+5)+'v'+h+'h-'+(w+5)+'Z',puppet.image('wear-eyes',1254))
+      const body=puppet.clip('M'+left+' '+(y-h/2)+'h'+(w+5)+'v'+h+'h-'+(w+5)+'Z',puppet.image(f.frame?'wear-gaze':'wear-eyes',1254))
       return puppet.move('translate('+target+' '+center+') scale('+factor+') translate(-'+x+' -'+y+')',body)
     }
     return puppet.group('data-eye-art="'+f.eye+'" style="filter:'+color+'"',eye(lx,50-dx,0)+eye(rx,50+dx,1))
@@ -550,7 +563,7 @@
     const base=fabrics[coat]||fabrics[coat===4?0:2]
     const c=cloth?dye(base,cloth):base
     const bottom=tailored?f.bottom:set?set[1]:coat%2?1:-1
-    const stance=posture.choose(resident?.index,f.hair,coat,bottom)
+    const stance=posture.choose(resident?.index,f.hair,coat,bottom,f.frame)
     const trousers=bottom===2||bottom===6
     const uniform=(!player.dressed||player.uniform)&&typeof resident?.index==='number'?player.id:''
     const outfit=atelier.wardrobe({id,set,coat,bottom,shoes,f,uniform,tailored,skin,
@@ -575,10 +588,10 @@
       },
       get head(){
         if(resident)return resident.head+outfit.clip+(!localActor&&motif?outfits.pin(player.companion,79,25,11):'')
-        const face=piece('face',[f.skin,f.shape,f.mouth,f.nose,f.cheek],b=>complexion(b,f,s))
+        const face=piece('face',[f.skin,f.shape,f.mouth,f.nose,f.cheek,f.frame],b=>complexion(b,f,s))
         const eyes=expression(f)
         const top=layered?locks.draw(f.hair,f.color):piece('front',hair,b=>frontHair(b,f,h))
-        const brow=piece('brow',[f.color,f.brow,f.gap,f.height,+!!f.extra],b=>brows(b,f,h))
+        const brow=piece('brow',[f.color,f.brow,f.gap,f.height,+!!f.extra,f.frame],b=>brows(b,f,h))
         const extra=f.extra||f.clip?piece('extra',[f.extra,f.clip,f.gap,f.height,coat],b=>ornaments(b,f,c)):''
         return face+'<g class="bay-eyes" style="transform-origin:50px '+eyeLine(f)+'px">'+eyes+'</g>'+top+brow+extra+(motif?.top||'')
       },
@@ -623,8 +636,9 @@
     if(portrait&&!rig)body=place('portrait','translate(50 0) scale(1.82) translate(-50 0)',body)
     const identity=resident?' data-face="'+resident.index+'"'+(typeof resident.index==='number'?' data-folk="'+player.id+'"':''):''
     const binding=set&&!portrait?' data-rig="'+id+'" data-garments="'+[coat,bottom,shoes].join(',')+'"':''
+    const frame=f.frame===undefined?'':' data-frame="'+f.frame+'"'
     const token=player.dressed?' data-wearing="1"'+identity:tailored?' data-look="'+[coat,...Object.keys(wardrobe).map(k=>f[k])].join(',')+'"':identity
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+(portrait?'0 0 100 92':'0 0 100 122')+'"'+token+binding+' aria-hidden="true">'+
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+(portrait?'0 0 100 92':'0 0 100 122')+'"'+token+frame+binding+' aria-hidden="true">'+
       (portrait?'':dot(50,117.7,21,'#1e203540',3.15))+body+'</svg>'
   }
 
@@ -648,7 +662,7 @@
     const pants=[2,6].includes(person.look.bottom)
     return art.replace('0 0 100 92',({coat:'19 33 62 45',bottom:pants?'30 57 40 58':'20 55 60 59',shoes:'30 94 40 28'})[key])
   }
-  const api={draw,basic,sample,staffLook,validName,validate,dress,classic,palettes,options,defaults,limits,wardrobe,ranges,layers,previous,suit,closet,maxSuits,tryOn,ownsTote}
+  const api={draw,frames,starter,basic,sample,staffLook,validName,validate,dress,classic,palettes,options,defaults,limits,wardrobe,ranges,layers,previous,suit,closet,maxSuits,tryOn,ownsTote}
   if(typeof module==='object')module.exports=api
   else root.BayFaces=api
 })(globalThis)

@@ -357,3 +357,27 @@ test('定制角色保留四种眼型和独立的肩肘，店员穿工作服也�
     checkPaint(html)
   }
 })
+
+test('三种玩家轮廓和八种动作保留发型及四肢，常穿只更换服装',()=>{
+  const p=F.starter()
+  for(const frame of [0,1,2]){
+    const who={id:'player',...p,look:{...p.look,frame,hair:7}}
+    const outfit=F.suit({...p,coat:3,look:{...p.look,frame:0,bottom:5}})
+    assert.ok(!('frame' in outfit))
+    assert.equal(F.tryOn(who,outfit).look.frame,frame)
+    assert.ok(!('frame' in F.previous(who.look)))
+    for(const task of ['wait','approach','chat','dine','cook','carry','pour','write']){
+      const html=M.draw(who,{task})
+      assert.ok(html.includes('data-frame="'+frame+'"'))
+      assert.equal(html.split('class="figure-foot"').length-1,2)
+      assert.equal(html.includes('wear-gaze.png'),!!frame)
+      assert.equal(html.includes('wear-harbor.png'),!!frame)
+      assert.match(html,/data-hair="7"/)
+      checkPaint(html)
+    }
+  }
+  for(const key of ['gaze','harbor']){
+    const src=fs.readFileSync(path.resolve(__dirname,'../World/portraits/wear-'+key+'.png'))
+    assert.deepEqual([src.readUInt32BE(16),src.readUInt32BE(20),src[25]],[1254,1254,6])
+  }
+})
