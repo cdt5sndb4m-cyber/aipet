@@ -16,9 +16,7 @@
 #facePreview[data-mode=face] svg{overflow:hidden;bottom:0;max-height:91%;height:auto;width:100%}
 #facePreview[data-mode=face]:before,.sitting:has([data-mode=face]) .harborPrint{display:none}
 .sitting:has([data-mode=face]):before{top:auto;bottom:0;width:115%;left:-8%}
-#facePreview:disabled{opacity:1;cursor:default}
-#facePreview[data-mode=walk] svg{bottom:8%;width:87%;height:80%;overflow:visible}
-#facePreview:disabled+.zoomMark{display:none}
+#facePreview:is([data-mode=walk],[data-mode=talk],[data-mode=eat]) svg{bottom:4%;width:100%;height:91%;overflow:visible}
 .zoomMark{position:absolute;right:14px;top:14px;width:31px;height:31px;border-radius:50%;background:#fffdf0d9;pointer-events:none;color:#2a5758;box-shadow:0 1px 4px #25504f2b}
 .zoomMark:before,.zoomMark:after{content:"";position:absolute;display:block}
 .zoomMark:before{width:10px;height:10px;left:7px;top:7px;border:2px solid currentColor;border-radius:50%;background:linear-gradient(currentColor,currentColor) center/2px 7px no-repeat,linear-gradient(currentColor,currentColor) center/7px 2px no-repeat}
@@ -128,7 +126,8 @@
   .sitting:has([data-mode=face]):before{top:5%;height:115%;left:40%;width:auto}
   #facePreview[data-mode=walk] svg{width:52%;height:65%}
   .previewModes{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:grid;gap:5px;background:#fffdfa5c;padding:4px;border-radius:12px}
-  .previewModes button{padding:7px 11px;font-size:13px}
+  .previewModes{height:min(218px,96%);grid-template-rows:repeat(5,minmax(0,1fr));gap:3px}
+  .previewModes button{padding:0 10px;font-size:13px}
   .zoomMark{right:auto;left:12px;top:12px}
   .identityLine label{font-size:13px}
   .identityLine #nick{padding:6px 8px}
@@ -156,7 +155,7 @@
   #dialogInner:has(.creator) .detail button{padding:4px 8px}
   .creator{height:max(230px,calc(96vh - 52px));grid-template-columns:36% minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:6px 10px}
   .portrait{grid-row:1/-1;display:grid}
-  .previewModes{position:static;display:flex;transform:none;padding:5px 8px 9px}
+  .previewModes{position:static;display:flex;transform:none;padding:5px 8px 9px;height:auto}
   .previewModes button{padding:5px 0}
   #facePreview{inset:4px 0 0;height:calc(100% - 4px)}
   .identityLine #nick,.creator .actions button{padding:6px 8px}
@@ -174,7 +173,7 @@
   .creator .actions{flex-wrap:nowrap;gap:5px}
   .creator .actions button{white-space:nowrap;padding:9px 7px}
   #facePreview[data-mode=face] svg{height:96%;width:86%;left:4%;bottom:3%}
-  #facePreview[data-mode=walk] svg{width:80%;bottom:7%}
+  #facePreview:is([data-mode=walk],[data-mode=talk],[data-mode=eat]) svg{width:80%;bottom:7%}
 }
 @media(min-width:671px){
   #facePreview svg,#facePreview[data-mode=face] svg{height:90%;top:5%;bottom:auto}
@@ -186,7 +185,14 @@
 .portraitViewer[open]{display:grid;place-items:center}
 .portraitViewer::backdrop{background:#091927ef}
 .portraitViewer>svg,.portraitViewer>img{width:100%;height:100%;position:absolute;inset:0;padding:3vh 2vw;object-fit:contain;filter:drop-shadow(0 9px 14px #060f1c55)}
-.portraitViewer button{position:absolute;top:max(15px,env(safe-area-inset-top));right:max(15px,env(safe-area-inset-right));padding:8px 14px;color:#22494f;background:#fff8e7}
+.portraitViewer:has(.actionViewer button:first-child[aria-pressed=true]) .bay-say{display:none}
+.portraitViewer .actionViewer{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:8px;padding:5px;background:#102e3999;border-radius:16px}
+.portraitViewer .actionViewer button{color:#214a50;background:#fff8e7}
+.portraitViewer .actionViewer button[aria-pressed=true]{background:#9be3d9}
+.portraitViewer.paused svg *{animation-play-state:paused!important}
+.portraitViewer:has(.actionViewer)>svg{padding:5vh 2vw max(84px,12vh)}
+@media(prefers-reduced-motion:reduce){.portraitViewer .actionViewer button+button{display:none}}
+.portraitViewer>button{position:absolute;top:max(15px,env(safe-area-inset-top));right:max(15px,env(safe-area-inset-right));padding:8px 14px;color:#22494f;background:#fff8e7}
 
 #panel .welcome button.portrait-mini,.hero .heroArt,.citizenName [data-zoom-art],.clerkPortrait button,.bayRecipe .hostArt{cursor:zoom-in;border:0;transition:none;padding:0;margin:0}
 #panel .welcome button.portrait-mini{display:grid;place-items:center;z-index:0;height:96%;width:37%;right:2%;bottom:2%;background:radial-gradient(closest-side,#ffda8952,transparent)}

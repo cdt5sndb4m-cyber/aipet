@@ -79,10 +79,14 @@ test('不同工种、吃饭、说话、步态有独立的身体部位和道具�
   for(const [mode,site,part] of [
     ['work','boli92','bay-pot'],['work','tushu20','bay-toss'],['work','heishi2','bay-crate'],
     ['work','chaoxi11','bay-pencil'],['meal',null,'bay-spoon'],['share',null,'bay-spoon'],
-    ['talk',null,'bay-wave'],['walk',null,'bay-leg-b']
+    ['talk',null,'bay-offer'],['walk',null,'bay-leg-b']
   ]){
     const html=M.draw(p,{mode,site})
-    assert.ok(html.includes(part))
+    assert.ok(html.includes(part),mode+' '+part)
+    if(mode==='talk'){
+      assert.match(html,/class="bay-offer".*data-bone="shoulder".*data-bone="elbow"/)
+      assert.doesNotMatch(html,/wear-sleeves\.png/)
+    }
     assert.ok(html.includes('bay-head')&&html.includes('bay-leg-a')&&html.includes('data-folk="npc4"')&&html.includes('folk-harbor.png'))
   }
   assert.doesNotMatch(F.draw(p),/data-motion/)

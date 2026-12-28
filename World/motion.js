@@ -67,37 +67,18 @@
   const group=(cls,art)=>`<g class="${cls}">${art}</g>`
   const box=(x,y,w,h,c,r=1)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`
 
-  const mirror=art=>'<g transform="translate(100 0) scale(-1 1)">'+art+'</g>'
-  function meal({p,o,l,lin,star},full){
-    const edge='#362842',rim='#fff7e1'
-    p('M28 80Q28 101 50 101Q72 101 72 80Z',lin(29,82,71,82,'#285775','#598eaa',rim,'#c2e9de','#266581'),edge,1.45)
-    p('M30 87Q50 95 70 87L66 94Q50 102 34 94Z','#207682')
-    p('M40 98Q49 100 60 98V102H40Z','#353a59',edge,.74)
-    l('M32 90Q50 99 68 90M40 99Q50 101 60 99','#ffce78',1.16)
-    o(50,81,22,6.25,rim,edge,1.33)
-    o(50,81,19.5,4.5,full?'#d97d39':'#ba9f99')
-    if(!full){l('M38 82Q53 85 63 81','#e5c7ae',1.1);return}
-    p('M32 81Q39 74 50 78L60 75Q67 76 68 80L62 82H35Z','#ffbc54')
-    o(44,79,9.9,4.6,'#fff5c9')
-    o(44,78,4.5,3.55,'#ff992d','#e46734',.83)
-    p('M51 82Q51 72 58 77Q59 70 63 75Q67 79 57 82Z','#4f8746')
-    l('M56 80L61 76','#bae368',1.38)
-    o(64,80,3.24,2.12,'#db5139')
-    star(42,77,1.82)
-    star(36,88,2.31)
-    l('M41 96L45 97',rim,1)
-  }
-
+  // 桌面、手腕与餐具用同一套局部坐标。上菜和撤盘各取同一只碗的满、空两帧。
+  const dish=(art,full)=>art.cutout('wear-tableware',full?[62,108,573,550]:[668,711,1185,1161],50,87,34,25)
   // 原有像素居民的立绘自带手臂和进餐姿势。让道具沿用同一套定位，避免多画肢体。
   function tools(action,art,atStove=false,shared=false,sprite=false){
     const {ink,paper,dot,line,path,prop}=art
     const arm=(x,y)=>sprite?'':art.reach(x,y)
-    const hand=(x,y)=>sprite?'':'<g transform="translate('+x+' '+y+') scale('+(x>50?-1:1)+' 1) translate(-22 -93)">'+art.hand()+'</g>'
-    const steam=group('bay-steam',line('M44 76q-5-4 0-9t0-8M54 76q-4-5 1-9','#fffce6b3',2.36))
+    const hand=(x,y,twist=0)=>sprite?'':'<g transform="translate('+x+' '+y+') rotate('+twist+') scale('+(x>50?-1:1)+' 1) translate(-22 -93)">'+art.hand()+'</g>'
+    const steam=group('bay-steam',line('M44 76q-5-4 0-9t0-8M54 76q-4-5 1-9','#fffce6b3',1.1))
     if(['brush','stamp','scope','light','knead','oven','plate'].includes(action))return shiftTools(action,art,arm,hand)
     if(action==='tray'||action==='clear'){
       const full=action==='tray'
-      const bowl=()=>prop(full?'meal':'empty',b=>meal(b,full))+(full?steam:'')
+      const bowl=()=>dish(art,full)+(full?steam:'')
       const plates=shared?'<g data-portions="2"><g transform="translate(-7 24) scale(.72)">'+bowl()+
         '</g><g transform="translate(35 24) scale(.72)">'+bowl()+'</g>':'<g transform="translate(0 -5)">'+bowl()+'</g>'
       return arm(21,97)+arm(79,97)+plates+prop('tray',({p,l,lin})=>{
@@ -112,19 +93,15 @@
       })+hand(81,87)))
     if(action==='eat'){
       if(sprite)return steam
-      return arm(31,91)+arm(77,77)+prop('meal',b=>meal(b,true))+steam+hand(31,91)+
-        group('bay-spoon',prop('spoon',({p,o,l})=>{
-          l('M79 76L51 82',ink,3.9)
-          l('M79 76L51 82','#f8bc6d',2.1)
-          p('M43 81H55Q54 88 45 85Z',paper,ink,1)
-          o(49,80,5.4,2.88,'#e36527')
-          o(48,79,2.38,1.37,'#ffde77')
-        })+hand(77,77))
+      const sleeve=art.reachSleeve||arm
+      const spoon=art.cutout('wear-tableware',[649,242,1218,367],60,76,40,6.6)
+      return sleeve(36,91)+sleeve(74,74)+dish(art,true)+steam+hand(36,91,-48)+
+        group('bay-spoon',spoon+hand(74,74,77))
     }
     if(action==='talk'){
       const bubble=path('M66 8Q66 2 73 2H92Q99 2 99 10V16Q99 22 92 22H82L73 29L75 22Q66 22 66 15Z',ink)+
         box(68,4,29,16,paper,6)+path('M76 19L76 24L83 19',paper)+[75,82,89].map(x=>dot(x,12,2.3,'#196262')).join('')
-      return sprite?group('bay-say',bubble):'<g transform="translate(10 19)">'+group('bay-say',bubble)+'</g>'
+      return sprite?group('bay-say',bubble):'<g transform="translate(23 22) scale(.74)">'+group('bay-say',bubble)+'</g>'
     }
     if(action==='basket'||action==='lift'){
       const basket=action==='basket'
@@ -216,13 +193,9 @@
     if(prop==='idle'&&!seated)return facing(art.rest())
     if(art.original&&!seated&&(prop==='walk'||prop==='talk'))
       return facing(art.original()+(prop==='talk'?art.atChest(tools(prop,art)):''))
-    const {hairBack,head,dot,path}=art
-    const seat=seated&&!p.spot?box(27,58,46,37,'#734134',6)+box(29,60,42,30,'#b27551',4)+
-      box(24,90,6,28,'#79463b')+box(70,90,6,28,'#79463b')+box(21,88,58,9,'#99543b',4)+
-      box(21,87,58,7,'#327274',3)+box(24,88,52,2,'#6aada0'):''
-    const y=art.mouthY??58.75
-    const mouth=['eat','talk'].includes(action)?group('bay-mouth',dot(50,y,3.6,'#74273b',2.9)+dot(50,y+1.25,2.53,'#ff8881',1.35)):''
-    const eyes=group('bay-head',art.atHead(head+mouth))
+    const {hairBack}=art
+    const seat=seated&&!p.spot?art.cutout('wear-tableware',[140,668,490,1220],50,83,49,76):''
+    const eyes=group('bay-head',art.atHead(art.headFor(action)))
     const torso=art.originalLower?art.jacket:seated&&art.flared?'<g transform="translate(50 57) scale(1.04 .72) translate(-50 -57)">'+art.hem+'</g>'+art.jacket:
       action==='walk'&&art.flared?group('bay-hem',art.hem)+art.jacket:art.torso
     const hands=prop==='walk'||prop==='talk'||prop==='idle'?art.arms(prop):''
@@ -233,11 +206,11 @@
     const lower=layer=>'<g class="bay-seated" transform="translate(0 16)">'+layer+'</g>'
     return seated?facing(seat+lower(art.back+hair)+feet+lower(body)):facing(art.back+hair+feet+body)
   }
-  function draw(person,state){
+  function draw(person,state,detail=false){
     const p=pose(state,person.id)
     p.basket=!!state.basket
     p.shared=!!state.shared
-    return faces.draw(person,false,art=>rig(p,art))
+    return faces.draw(person,false,art=>rig(p,art),detail)
   }
   // 像素居民保留原画与六帧步态。把活动道具绘在相同动作坐标上。
   function overlay(p){

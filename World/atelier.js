@@ -38,6 +38,7 @@
     const svg='<g data-piece="'+sheet+'-'+i+'" transform="translate('+n(x)+' '+n(y)+') scale('+(w/dx)+' '+(h/dy)+') translate('+(-u)+' '+(-v)+')">'+
       '<defs><clipPath id="'+clip+'"><rect x="'+u+'" y="'+v+'" width="'+dx+'" height="'+dy+'"/></clipPath></defs>'+
       '<image clip-path="url(#'+clip+')" href="wear-'+sheet+'.png" width="1254" height="1254"/></g>'
+    if(typeof filter==='function')return filter(svg)
     return filter?'<g style="filter:'+filter+'">'+svg+'</g>':svg
   }
   function back(id){
@@ -57,7 +58,7 @@
   const uniforms={npc3:8,npc4:8,npc5:6,npc6:6,npc7:6,npc9:7,npc11:7,npc13:6,npc15:6,npc16:7,npc19:6,supply0:7}
   const dyes=[4,155,226,344,44,228,0,218,18,210,355,290]
   // 裙装在腰头缝合，裤腿沿中缝拆开，再按膝盖高度分成上下两节。
-  function wardrobe({id,model=id,set,coat,bottom,shoes,f,uniform,tailored,color,skin,rearHair,ornament}){
+  function wardrobe({id,model=id,set,coat,bottom,shoes,f,uniform,tailored,color,skinFilter,rearHair,ornament}){
     const row=designs[id],top=row&&coat===set[0],hem=row&&bottom===set[1],sole=row&&shoes===set[2]
     const staff=uniforms[uniform]
     const jacket=top?row[0]:-1-(staff??coat)
@@ -71,7 +72,6 @@
     const trim=hem?(id==='tangli'?'hue-rotate(23deg)':id==='yuanbao'?'hue-rotate(37deg)':''):
       tint(tailored?f.hem:color,f.frame&&bottom===2?24:[23,345,69,231,137,239,215,346][Math.max(0,bottom)])
     const leather=sole?'':tint(tailored?f.sole:color,[20,244,216,43,353][foot])
-    const skinFilter=['','sepia(.23) saturate(1.55) brightness(.93)','sepia(.48) saturate(1.8) brightness(.82)','sepia(.68) saturate(2.25) brightness(.62)','sepia(.69) saturate(2.1) brightness(.45)'][skin]||''
     const custom=top?null:couture.jacket(number,natural?null:tailored?f.dye:color,tint,skinFilter,f.frame)
     const groupTone=part=>'<g style="filter:'+trim+'">'+part+'</g>'
     const leg=couture.trousers(bottom,f.frame)

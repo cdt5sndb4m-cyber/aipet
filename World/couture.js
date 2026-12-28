@@ -6,9 +6,9 @@
   const {clip,move,omit,image,windowAt,group}=P
   const blueprints={
     // 图集、颈中心、腰高、肩、肘、手腕、袖子内侧、衣摆结束、原色
-    flyer:['harbor',324,8,213,246,64,225,148,202,223,'M231 52L250 57L263 122L247 182L215 235L221 301H139V15H215Z',230,12],
-    ranger:['harbor',903,7,221,825,68,806,142,785,227,'M799 101L835 104L840 153L820 187L798 235L807 301H703V80Z',260,119],
-    captain:['harbor',327,634,837,250,689,228,769,206,851,'M233 683L251 676L267 726L274 752L250 806L221 858L219 931H154V649H221Z',865,223],
+    flyer:['harbor',324,8,213,246,64,225,148,202,223,'M231 52L250 57L257 122L250 182L235 235L221 301H139V15H215Z',230,12],
+    ranger:['harbor',903,7,221,825,68,806,142,785,227,'M799 101L835 104L837 153L827 187L818 235L807 301H703V80Z',260,119],
+    captain:['harbor',327,634,837,250,689,228,769,206,851,'M233 683L251 676L267 726L271 752L259 786L253 806L233 858L219 931H154V649H221Z',865,223],
     formal:['harbor',902,631,829,828,685,808,775,785,856,'M813 673L836 668L852 739L842 782L816 841L807 928H709V667Z',864,328],
     tea:['promenade',345,8,157,292,50,270,114,214,203,'M296 29L301 97L302 113L278 173L257 202L235 216L218 219L191 262L142 262V0H286Z',187,346],
     college:['promenade',908,7,165,846,55,833,124,793,204,'M848 32L872 119L857 147L830 173L806 201L791 222L757 263L709 265V1H846Z',197,226],
@@ -42,7 +42,7 @@
     const without=()=>omit(cell(),[left,right])
     return {x,y,waist,sx,sy,ex,ey,wx,wy,left,right,cell,without,hem,hue}
   }
-  const dyed=(style,part)=>style?group('style="filter:'+style+'"',part):part
+  const dyed=(style,part)=>typeof style==='function'?style(part):style?group('style="filter:'+style+'"',part):part
   function jacket(number,color,tint,skin,frame){
     const key=frame&&tailored[number]||counter[number]
     if(!key)return null
@@ -52,13 +52,40 @@
     const scale=straight?(frame===1?.191:.165):Math.min(.165,Math.max(.131,factor))
     const dye=tint(color,q.hue)
     const place=part=>move('translate(50 34.3) scale('+scale+' '+factor+') translate(-'+x+' -'+y+')',part)
-    function sleeve(i){
+    function sleeve(i,bend){
       const mirror=a=>i?2*x-a:a
       const path=i?right:left
       // 手掌和袖口一起绕肘转，皮肤和布料分开染色。
       const painted=()=>dyed(dye,clip(windowAt(y,wy+1),cell()))+
         dyed(skin,clip(windowAt(wy-1,wy+80),cell()))
-      return place(P.arm(painted,[mirror(sx),sy,mirror(ex),ey,path],2))
+      return place(P.arm(painted,[mirror(sx),sy,mirror(ex),ey,path],2,bend))
+    }
+    // 握餐具时不再借另一件外套的袖子。用原稿的肘与袖口确定前臂方向，
+    // 在袖子局部纵轴上缩短透视长度，掌心与勺柄仍由道具层控制。
+    function reach(px,py){
+      const rightSide=px>50,mirror=a=>rightSide?2*x-a:a
+      const tx=x+(px-50)*.64/scale,ty=y+(39+(py-64)*.82-34.3)/factor
+      const u=mirror(ex),ax=mirror(q.wx)-u,ay=wy-ey
+      // 抬勺的一侧向外展肘，前臂仍朝向手心，袖子不会在肘点折成薄片。
+      const lift=rightSide?-12:6,r=lift*Math.PI/180
+      const ax0=u-mirror(sx),ay0=ey-sy
+      const a=mirror(sx)+ax0*Math.cos(r)-ay0*Math.sin(r),b=sy+ax0*Math.sin(r)+ay0*Math.cos(r)
+      const dx=tx-a,dy=ty-b
+      const angle=(a,b)=>Math.atan2(b,a)*180/Math.PI
+      const length=Math.max(.43,(Math.hypot(dx,dy)-5)/Math.hypot(ax,ay))
+      const part=(a,b)=>clip(rightSide?right:left,clip(windowAt(a,b),cell()))
+      // 两段的接头分别收圆，弯肘时不会露出原图的横切边。
+      const round=(part,dir)=>{
+        const w=key==='cape'?42:32
+        const path='M'+(u-w)+' '+(ey-14*dir)+'q0 '+(33*dir)+' '+w+' '+(33*dir)+
+          't'+w+' '+(-33*dir)+'l150 '+(-190*dir)+'h-370Z'
+        return clip(path,part)
+      }
+      const elbow=move('translate('+a+' '+b+') rotate('+angle(dx,dy)+') scale('+length+' '+(rightSide?.8:1)+') rotate('+
+        -angle(ax,ay)+') translate('+-u+' '+-ey+')',round(part(ey-20,wy),-1))
+      const upper=move('rotate('+lift+' '+mirror(sx)+' '+sy+')',round(part(y,ey+20),1))
+      const sleeve=dyed(dye,upper+elbow)
+      return move('translate(50 64) scale(1.5625 1.219512) translate(-50 -39)',place(sleeve))
     }
     return {
       get apron(){
@@ -76,9 +103,12 @@
           return cut?clip(cut,q.without()):clip(windowAt(y-3,hem),q.without())
         }
         // 有色布料与手、领口用不同的颜色变换。
-        return place(dyed(dye,clip(windowAt(y+20,hem),body()))+dyed(skin,clip(windowAt(y-3,y+21),body())))
+        // 肩缝内多留一片同色布料，抬臂时填上衣身与转动裁片间的空隙。
+        const seam=clip('M'+(sx-15)+' '+(y+20)+'H'+(2*x-sx+15)+'V'+sy+
+          'L'+(2*x-sx-14)+' '+(sy+37)+'H'+(sx+14)+'L'+(sx-15)+' '+sy+'Z',cell())
+        return place(dyed(dye,seam+clip(windowAt(y+20,hem),body()))+dyed(skin,clip(windowAt(y-3,y+21),body())))
       },
-      arm:sleeve
+      arm:sleeve,reach
     }
   }
   function lower(bottom,color,tint,staff){

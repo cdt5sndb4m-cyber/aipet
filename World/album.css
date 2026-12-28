@@ -19,16 +19,13 @@ button.photoWindow:active{transform:none}
 .photoScene{left:50%;right:auto;height:100%;aspect-ratio:480/256;transform:translateX(-50%);filter:saturate(.87) brightness(1.06)}
 .photoScene .backdrop{width:100%;height:100%;object-fit:cover}
 .photoScene:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,#fff6de4a 7%,#ffe5ab12 66%,#502c4519)}
+.photoPair *{animation:none!important}
 .photoPair{transform-origin:50% 3%;filter:drop-shadow(0 3px 2px #24223b3b)}
 .photoPair>span{position:absolute;height:96%;aspect-ratio:100/122;bottom:2%;transform:translateX(-50%)}
 .photoPair>span:first-child{left:35%}
 .photoPair>span+span{left:65%}
 /* 朝同伴稍微侧身。袖子、肘部沿服装原画各自的关节弯曲，鞋底仍落在原位。 */
 .photoPair>span:first-child .bay-breath{transform-origin:50px 59px;transform:rotate(4deg)}
-.photoPair>span:first-child .bay-reach-a [data-bone=shoulder]{transform:rotate(-6deg)}
-.photoPair>span:first-child .bay-reach-b [data-bone=shoulder]{transform:rotate(5deg)}
-.photoPair>span:first-child .bay-reach-a [data-bone=elbow]{transform:rotate(-11deg)}
-.photoPair>span:first-child .bay-reach-b [data-bone=elbow]{transform:rotate(17deg)}
 .photoPair>span>svg,.photoPair>span>img{display:block;height:100%;width:100%;object-fit:contain}
 .photoWindow:after{content:"";box-shadow:inset 0 0 32px #38202f29}
 .photoCrop{position:absolute;z-index:2;bottom:10px;right:11px;color:white;background:#163d42d9;border-radius:30px;padding:6px 12px;line-height:1.4;font-size:13px}

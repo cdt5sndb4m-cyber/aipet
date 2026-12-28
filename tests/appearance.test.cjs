@@ -14,7 +14,7 @@ function checkPaint(html){
 }
 
 test('外观沿用旧存档色号，每个捏脸选项都影响原稿',()=>{
-  const draw=look=>F.draw({look,coat:0},true).replace(/bay-(paint|lock)-\d+/g,'$1')
+  const draw=look=>F.draw({look,coat:0},true).replace(/bay-(paint|lock|skin)-\d+/g,'$1')
   const base=draw(F.defaults)
   assert.match(base,/viewBox="0 0 100 92"/)
   for(const [key,count] of Object.entries(F.limits)){
@@ -127,7 +127,7 @@ test('九款头发和四套衣服在名片、地图、室内和乘车头像使�
   }
 })
 test('分层捏脸的每个选项都改变画面，额外字段、缺件和越界值无效',()=>{
-  const clean=s=>s.replace(/data-[a-z]+="[^"]*"/g,'').replace(/bay-(paint|lock)-\d+/g,'$1')
+  const clean=s=>s.replace(/data-[a-z]+="[^"]*"/g,'').replace(/bay-(paint|lock|skin)-\d+/g,'$1')
   for(const [key,count] of Object.entries(F.ranges)){
     const variants=new Set()
     for(let i=0;i<count;i++){
@@ -169,7 +169,7 @@ test('原有居民合影沿用她的专属原画和徽记',()=>{
 })
 
 test('试穿四种上装和六种下装时保留脸和发型，名片与行走的搭配完全一致',()=>{
-  const strip=svg=>svg.replace(/bay-(paint|lock)-\d+/g,'$1')
+  const strip=svg=>svg.replace(/bay-(paint|lock|skin)-\d+/g,'$1')
   const person={coat:0,look:{...F.wardrobe,color:6,hair:8,cheek:1,eye:2,iris:3,nose:1,skin:3,brow:2,mouth:2}}
   const lower=new Set(),upper=new Set()
   for(let coat=0;coat<4;coat++)for(let bottom=0;bottom<6;bottom++){
@@ -272,7 +272,7 @@ test('十四位居民的整张立绘、衣片、后发与发饰共用角色身�
     const image=fs.readFileSync(src)
     assert.deepEqual([image.readUInt32BE(16),image.readUInt32BE(20),image[25]],[1254,1254,6],file)
   }
-  for(const key of ['coats','jackets','hands','locks','sleeves','wings','stride','skirts','lower','promenade','quay','boutique','eyes'])checkImage('wear-'+key+'.png')
+  for(const key of ['coats','jackets','hands','locks','sleeves','wings','stride','skirts','lower','promenade','quay','boutique','eyes','complexion','tresses','tableware','expression'])checkImage('wear-'+key+'.png')
   for(const p of profiles){
     const {id}=p,art=folk.illustration(id)
     checkImage(id+'_idle.png')
@@ -397,6 +397,47 @@ test('定制脸部的比例跟随同一颈部支点，近景、出门和吃饭�
       checkPaint(html)
     }
   }
+})
+
+test('捏脸、街景与近景共享后发和肤色，短发没有额外发束，双辫分开固定',()=>{
+  for(const [hair,count] of [[0,0],[1,1],[4,0],[5,1],[6,1],[7,2],[8,0]]){
+    const p={id:'player',coat:2,look:{...F.starter().look,hair,color:4,skin:3}}
+    for(const view of [F.draw(p,true),F.draw(p),M.draw(p,{task:'approach'}),M.draw(p,{task:'chat'},true)]){
+      assert.equal(view.split('data-tress="'+hair+'"').length-1,count)
+      assert.equal(view.split('data-tone="4"').length-1,count+1)
+      assert.equal(view.split('href="wear-tresses.png"').length-1,count)
+      assert.match(view,/wear-complexion\.png/)
+      assert.match(view,/feFuncR type="linear"/)
+      if(count)assert.ok(view.indexOf('data-tress=')<view.indexOf('wear-complexion.png'))
+      checkPaint(view)
+    }
+  }
+})
+
+test('捏脸保留四种表情，交谈和用餐分离静止、开口和收口，笑眼不再叠画眼睑',()=>{
+  for(const [mouth,lip] of [0,1,3,2].entries()){
+    const p={id:'player',coat:3,look:{...F.wardrobe,frame:0,hair:5,mouth,eye:mouth,skin:mouth}}
+    const standing=F.draw(p)
+    assert.ok(standing.includes('data-mouth="rest" data-lip="'+lip+'"'))
+    assert.equal(standing.includes('data-lid="shut"'),mouth!==1)
+    assert.doesNotMatch(standing,/data-mouth="(say|round)"/)
+    for(const task of ['dine','chat']){
+      const html=M.draw(p,{task})
+      assert.deepEqual([...html.matchAll(/data-mouth="(\w+)"/g)].map(m=>m[1]),['rest','say','round'])
+      assert.match(html,/data-mouth="rest" data-lip="[012]"/)
+      assert.match(html,/data-mouth="say" data-lip="[34]" opacity="0"/)
+      assert.match(html,/data-mouth="round" data-lip="5" opacity="0"/)
+      assert.doesNotMatch(html,/bay-mouth|wear-sleeves\.png/)
+      assert.match(html,/wear-promenade\.png/)
+      assert.equal(html.includes('wear-tableware.png'),task==='dine')
+      checkPaint(html+standing)
+    }
+  }
+  const diner={id:'npc3',coat:1,look:F.wardrobe}
+  const art=M.draw(diner,{task:'dine',spot:'seat2'})
+  assert.doesNotMatch(art,/data-mouth|bay-mouth|wear-complexion/)
+  assert.equal(art.split('wear-tableware.png').length-1,2)
+  checkPaint(art+M.draw(diner,{task:'serveDish',shared:true})+M.draw(diner,{task:'clear'}))
 })
 
 test('14 种原型可借用原画后发和背饰，衣服、徽记及名字按新居民各自保留',()=>{

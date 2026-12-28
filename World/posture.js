@@ -69,7 +69,12 @@
   }
   // 行走时每条手臂单独逆着腿摆，交谈时改用向同伴摊开的手。
   function arms(art,action,stance){
-    if(action==='walk'&&art.tailoredArm)return wrap('arm-a',art.tailoredArm(0))+wrap('arm-b',art.tailoredArm(1))
+    if(art.tailoredArm){
+      const arm=art.tailoredArm
+      if(action==='walk')return wrap('arm-a',arm(0,[-5,-8]))+wrap('arm-b',arm(1,[5,8]))
+      if(action==='talk')return arm(0,[-4,-17])+wrap('offer',arm(1,[-6,24]))
+      if(action==='idle')return arm(0,[-7,-16])+arm(1,[7,16])
+    }
     if(action==='walk')return wrap('arm-a',sleeve(art,'swing'))+wrap('arm-b',mirror(sleeve(art,'swing')))
     if(action==='idle')return sleeve(art,'fold')+mirror(sleeve(art,'fold'))
     const hand=poses[stance].hands[0]
@@ -83,6 +88,11 @@
     }
     return wrap('leg-a',bend(a,0))+wrap('leg-b',bend(b,1))
   }
+  // 原画外套的肩和肘沿衣服本身的支点弯曲，双手自然收回身侧。
+  const bends={
+    grace:[[-6,-19],[-3,4]],thought:[[-4,-22],[6,7]],spark:[[3,-10],[-4,17]],
+    bold:[[-4,-24],[7,8]],shy:[[-6,-18],[6,18]],ease:[[-6,-7],[3,21]],steady:[[-6,-11],[5,13]]
+  }
   function draw(art,pose){
     const {hip,hem,lean,tilt,hands,breath}=poses[pose]
     const head=image=>image?wrap('glance',turn(tilt*.55,50,37,image)):''
@@ -90,7 +100,7 @@
     const costume=art.originalLower?'':art.hem
     const waist=art.trousers?'':turn(hem,50,59,art.flared?wrap('hem',costume):costume)
     const hair=shoulders(head(art.hairBack))
-    const arm=i=>art.tailoredArm?art.tailoredArm(i):i?mirror(sleeve(art,hands[1])):sleeve(art,hands[0])
+    const arm=i=>art.tailoredArm?art.tailoredArm(i,bends[pose][i]):i?mirror(sleeve(art,hands[1])):sleeve(art,hands[0])
     const body=waist+shoulders(art.jacket+head(art.atHead(art.head))+
       wrap('reach-a',arm(0))+wrap('reach-b',arm(1)))
     return '<g data-stance="'+pose+'" style="--breath:'+breath+'s">'+
