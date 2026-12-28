@@ -67,3 +67,9 @@
 .room .present [data-zoom-art] b{color:#562b1d;background:#ffd67b}
 .room .present [data-zoom-art] .clerk{width:clamp(64px,24cqw,132px)}
 .room [data-zoom-art] b:after{content:' ⤢';font-size:.94em}
+
+.tailor{display:grid;grid-template-columns:clamp(80px,26%,128px) 1fr;align-items:center;gap:11px;background:linear-gradient(135deg,#ffe7bf,#faf3dd 50%,#d7eee6);padding:7px 12px;border-radius:15px}
+.tailor [data-zoom-art]{cursor:zoom-in;padding:0;background:transparent}
+.tailor svg{display:block;width:100%}
+.tailor small{display:block;margin:4px 0 8px;line-height:1.5}
+.tailor div button{font-size:13px;padding:8px 9px;margin:0 4px 3px 0}

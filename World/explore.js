@@ -30,7 +30,7 @@
       spot('boli66','新港便利店',store.stock<=2&&p.lastDelivery!==E.day(s.now)?'缺货，去问问店员':store.item+'还剩 '+store.stock+' 份')
     const home=C.doors[P.home],mail=E.daily.shifts.mail(s).filter(c=>c.posted!=null&&c.claimed==null).length
     return `<section class="welcome"><div><small>栖澜市　/　${C.roads[C.sites[p.site||p.trip.from].road].block}</small>
-      <h2>${p.name}</h2><button data-action="rename">${p.look?'调整形象':'创建角色'}</button></div>${p.look?'<button type="button" class="portrait-mini" data-zoom-art aria-label="查看我的全身立绘">'+BayFaces.draw(p)+'</button>':skyline}</section>
+      <h2>${p.name}</h2><button data-action="rename">${p.look?'调整形象':'创建角色'}</button>${p.closet?.length?' <button data-action="outfits">常穿 · '+p.closet.length+'</button>':''}</div>${p.look?'<button type="button" class="portrait-mini" data-zoom-art aria-label="查看我的全身立绘">'+BayFaces.draw(p)+'</button>':skyline}</section>
       <div class="where"><strong>${P.describe(s)}</strong><small>${p.cash} 金币　·　认识了 ${known.length} 位居民</small>
       ${going?'<small>还需 '+(going.until-s.now)+' 分钟 · 离线期间继续</small>':''}</div>
       ${s.arrivals?`<button class="letterLink" data-letters>

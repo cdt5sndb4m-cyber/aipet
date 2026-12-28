@@ -167,3 +167,43 @@ test('原有居民合影沿用她的专属原画和徽记',()=>{
   assert.match(art,/data-pin="star"/)
   assert.doesNotMatch(art,/look-courier/)
 })
+
+test('试穿四种上装和六种下装时保留脸和发型，名片与行走的搭配完全一致',()=>{
+  const strip=svg=>svg.replace(/bay-(paint|lock)-\d+/g,'$1')
+  const person={coat:0,look:{...F.wardrobe,color:6,hair:8,cheek:1,eye:2,iris:3,nose:1,skin:3,brow:2,mouth:2}}
+  const lower=new Set(),upper=new Set()
+  for(let coat=0;coat<4;coat++)for(let bottom=0;bottom<6;bottom++){
+    const sample={coat,look:{...F.wardrobe,extra:1,bag:4,clip:2,bottom,hem:1,dye:3,shoes:1,sole:5}}
+    const clothes=F.suit(sample)
+    assert.deepEqual(Object.keys(clothes).sort(),['coat','bottom','hem','sole','dye','shoes','clip','extra','bag'].sort())
+    const p=F.tryOn(person,clothes)
+    assert.deepEqual(F.suit(p),clothes)
+    for(const k of ['hair','color','skin','shape','eye','cheek','iris','brow','mouth','nose','height','gap'])
+      assert.equal(p.look[k],person.look[k])
+    const active=M.draw({...p,id:'player'},{mode:'walk'})
+    const card=F.draw(p)
+    assert.equal(active.match(/data-look="([^"]+)"/)[1],card.match(/data-look="([^"]+)"/)[1])
+    F.draw(p,false,art=>{
+      lower.add(strip(art.lower));upper.add(strip(art.upper))
+      return ''
+    })
+    checkPaint(card+active)
+  }
+  assert.equal(lower.size,6)
+  assert.equal(upper.size,4)
+})
+test('常穿架的数量与字段受约束，拒绝重复、未知部件或把私聊夹在衣服里',()=>{
+  const sets=Array.from({length:6},(_,bottom)=>F.suit({coat:1,look:{...F.wardrobe,bottom}}))
+  assert.deepEqual(F.closet(sets),sets)
+  for(const list of [null,{},new Array(1),[...sets,sets[0]],[sets[0],sets[0]],[{...sets[0],key:'x'}],
+    [{...sets[0],hair:1}],[{...sets[0],coat:4}],[{...sets[0],sole:8}],[{...sets[0],hem:'1'}]])
+    assert.throws(()=>F.closet(list))
+  const old={...F.layers,dye:5}
+  for(let i=0;i<4;i++){
+    const f=F.dress(old,i)
+    assert.equal(f.bottom,i%2)
+    assert.equal(f.sole,old.dye)
+    assert.deepEqual(F.previous(f),old)
+    assert.deepEqual(F.previous({...f,bag:4}),{...old,bag:1})
+  }
+})

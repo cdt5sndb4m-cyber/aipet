@@ -79,11 +79,16 @@
     }
     return `<g data-fixture="${kind}">${art}</g>`
   }
-  function shelf(stock){
+  function shelf(stock,bags){
     const count=Math.max(0,Math.min(15,stock))
     let goods=''
     for(let i=0;i<count;i++){
       const x=366+i%5*15,y=142-14*Math.floor(i/5)
+      if(bags){
+        goods+=oval(x+7,y-10,4,4,cream)+oval(x+7,y-10,2.6,2.6,ink)+box(x,y-10,14,11,'#ffedc9',1)+box(x,y-1,14,2,'#2f9494')+
+          oval(x+6,y-5,3.5,2.3,'#395f90')+box(x+9,y-7,2,2,'#395f90')+oval(x+5,y-5,.65,.65,cream)
+        continue
+      }
       goods+=box(x,y-12,14,13,wood)+box(x+1,y-11,12,11,['#ed9256','#f1bd66','#65a79e'][i%3])+box(x+5,y-11,4,5,cream)
     }
     return `<g data-fixture="shelf" data-units="${count}">${box(360,97,86,55,wood,3)+box(363,100,80,46,ink)+
@@ -131,7 +136,7 @@
     }
     if(shop||seated){
       if(!b.bazaar&&!b.orchard)back=equipment(kitchen,cast.some(p=>p.state.task==='cook'))
-      if(shop&&!b.bazaar&&!b.orchard)back+=shelf(stock||0)
+      if(shop&&!b.bazaar&&!b.orchard)back+=shelf(stock||0,b.id==='zhonglou9')
     }
     if(seated){
       for(let i=0;i<F.tables(b.id)*2;i++)back+=chair(marks['seat'+i][0],i)

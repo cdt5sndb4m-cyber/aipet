@@ -118,3 +118,22 @@ test('新旧玩家同服，名单和合影按各自版本显示，旧端的查�
   assert.deepEqual(full.events.at(-1).sitters[0].look,style)
   assert.deepEqual(full.events.at(-1).sitters[1].look,look)
 })
+
+test('三代来宾同服只发送穿在身上的衣物，合影按各自支持的层次展示',async t=>{
+  const f=await serve(t),F=require('../World/faces')
+  const style={...F.wardrobe,hair:8,clip:4,eye:3,extra:2,dye:5,bag:4,bottom:5,hem:2,sole:3}
+  await f.post(f.players,{...join('多余'),look:style,closet:[F.suit({look:style,coat:1})]},400)
+  await f.post(f.players,{...join('越界'),look:{...style,hem:9}},400)
+  const a=await f.post(f.players,{...join('江雨'),look:style})
+  const b=await f.post(f.players,{...join('晓风'),look:F.layers})
+  const c=await f.post(f.players,join('古月'))
+  assert.deepEqual(b.members[0].look,F.previous(style))
+  assert.deepEqual(c.members[0].look,F.classic(style))
+  const ask=await f.post(a.session,{action:'pose',ticket:null})
+  const result=await f.post(b.session,{action:'pose',ticket:ask.pose.ticket})
+  assert.deepEqual(result.events.at(-1).sitters[0].look,F.previous(style))
+  assert.deepEqual((await f.post(c.session,poll)).events.at(-1).sitters[0].look,F.classic(style))
+  const full=await f.post(a.session,poll)
+  assert.deepEqual(full.events.at(-1).sitters[0].look,style)
+  assert.doesNotMatch(JSON.stringify(full),/closet|commands/)
+})

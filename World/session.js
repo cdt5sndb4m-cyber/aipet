@@ -311,7 +311,16 @@
       if(typeof c.name!=='string'||!/^[\p{L}\p{N}·]{1,10}$/u.test(c.name))throw Error('请用 1 到 10 个汉字、字母或数字取名')
       if(s.ids.some(id=>s.roster[id].name===c.name)||C.staff.some(n=>n.name===c.name)||s.floor?.supply&&X.roles.some(([name])=>name===c.name))throw Error('镇上已经有人用这个名字了')
       if(![0,1,2,3].includes(c.coat))throw Error('请选择外套')
-      if(c.type==='avatar')s.player.look={...c.look}
+      if(c.type==='avatar'){
+        if(c.closet!==undefined){
+          if(c.look.bottom===undefined)throw Error('请使用新版衣橱')
+          c.closet=faces.closet(c.closet)
+        }
+        if((c.look.bag===4||c.closet?.some(row=>row.bag===4))&&!faces.ownsTote(s.player))
+          throw Error('先去钟楼大道 9 号的织岸服装店买一个帆布包吧')
+        if(c.closet)s.player.closet=c.closet.map(row=>({...row}))
+        s.player.look={...c.look}
+      }
       s.player.coat=c.coat
       s.player.name=c.name
       return '大家会叫你'+c.name
@@ -415,7 +424,10 @@
       if(input.picture!==undefined)c.picture=input.picture
     }else if(c.type==='name'||c.type==='avatar'){
       c.name=input.name;c.coat=input.coat??s.player.coat
-      if(c.type==='avatar')c.look=input.look
+      if(c.type==='avatar'){
+        c.look=input.look
+        if(input.closet!==undefined)c.closet=input.closet
+      }
     }
     else if(town&&c.type!=='publish')c.site=input.site
     if (privateTypes.includes(c.type)) {

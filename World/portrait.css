@@ -192,3 +192,28 @@ dialog:has(#crewList){width:min(955px,96vw)}
   #crewList small{margin-top:2px;font-size:11px}
   #crewList em{font-size:12px;margin:5px 0 0}
 }
+
+/* 分件试衣和常穿架，与发型、五官在同一个表单里确认。 */
+.garmentTabs,.suitTitle{display:flex;align-items:center;gap:7px;margin:5px 0 7px}
+.garmentTabs button{padding:7px 13px;flex:1;font-size:14px;font-weight:600;background:#eaf0ea;color:#355c55}
+.garmentTabs button[aria-pressed=true]{background:#ffdfa4;color:#633923;box-shadow:inset 0 0 0 1px #ce8e4f}
+.part.sampleGrid:is(.bottom,.shoes)>div{grid-template-columns:repeat(2,minmax(0,1fr))}
+.part.sampleGrid:not(.hair) :is(i,svg){height:clamp(55px,9.4vh,84px);overflow:hidden}
+.part.sampleGrid:not(.hair) i{padding:2px 9%}
+.part.sampleGrid:not(.hair) i svg{height:100%}
+.suitTitle{justify-content:space-between}
+.suitTitle b{font-size:15px}
+.suitTitle span{font-size:12px;font-weight:500;color:#627e71}
+.suitTitle button{background:#1e625b;color:white;padding:9px 12px;font-size:14px}
+.suitRack{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.suitCard{display:grid;background:#fbf4e7;border:1px solid #e2d9c6;border-radius:13px;overflow:hidden}
+.suitCard button{background:transparent;color:#264b46;padding:2px 0 6px;font-size:12px}
+.suitCard button[aria-pressed=true]{background:#dbeee3;box-shadow:inset 0 0 0 2px #24605a}
+.suitCard [data-take]{padding:6px 0;color:#8a4137;background:#fff9f1}
+.suitCard svg{display:block;width:100%;height:clamp(98px,16vh,141px);margin-bottom:3px}
+.parts section>.toteTip{padding:8px 10px;border-radius:10px;background:#f6efdd;color:#635238;line-height:1.65}
+@media(max-width:670px){
+  .part.sampleGrid:not(.hair) :is(i,svg){height:clamp(46px,7vh,67px)}
+  .garmentTabs button{padding:5px 10px;font-size:13px}
+  .suitTitle button{font-size:13px;padding:8px}
+}
