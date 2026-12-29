@@ -189,6 +189,38 @@ internal static class ResidentCheck
             """);
         await Task.Delay(180);
         await Check(core,"""
+            window.tableScene=key=>{
+              const s=BayWorld.load(castFixture.lunch[key]).state
+              const modal=(title,body)=>{
+                $('#dialogInner').innerHTML='<div class="detail"><h2>'+title+'</h2><span>'+BayWorld.clock(s.now)+'　东八区</span><button data-action="close">关闭</button></div>'+body
+                if(!$('#dialog').open)$('#dialog').showModal()
+              }
+              BayView.render(s,null)
+              BayStreets({state:()=>s,esc:x=>String(x),modal}).click({site:s.player.site})
+              const view=$('#dialog [data-booth="tushu20-0"]')
+              if(!view||view.hasAttribute('data-my-table')!==(key!=='left'))throw Error('table '+key)
+              if(key==='left')view.open=true
+              const count=q=>view.querySelectorAll(q).length
+              if(!view.open||!count('[data-campus-clock="'+s.now%1440+'"]')||
+                count('[data-dish-art="0"]')!==(key==='wait'?1:2))throw Error('dishes '+key)
+              if(key==='wait'&&!count('.side1 [data-task=wait]'))throw Error('wait')
+              if(key==='both'&&count('[data-utensil=sticks]')!==2)throw Error('sticks')
+              if(key==='talk'&&count('[data-regard=partner][data-motion=talk]')!==2)throw Error('talk')
+              if(key==='left'&&!count('.leftPlate [data-portions-left="2"]'))throw Error('leftovers')
+              view.scrollIntoView({block:'center'})
+            }
+            tableScene('wait')
+            """);
+        await Save(core,"lunch-wait");
+        await Check(core,"tableScene('both')");
+        await Save(core,"lunch-both");
+        await Check(core,"tableScene('talk')");
+        await Save(core,"lunch-talk");
+        await Check(core,"tableScene('left')");
+        await Save(core,"lunch-left");
+        await Check(core,"delete window.tableScene;$('#dialog').close()");
+        await Task.Delay(180);
+        await Check(core,"""
             window.origFetch=window.fetch
             window.portraitRequests=0
             const {portrait,snapshot}=castFixture

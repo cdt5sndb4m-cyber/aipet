@@ -343,7 +343,7 @@
     <div class="detail"><strong id="hereCount"></strong><small>点头像定位、看名片</small></div>
     <div class="visitors" id="visitors"></div>
     <div id="visitorDetail" hidden></div>
-    <details id="atDoor" open><summary>近看</summary><div id="doorStage" class="room"></div></details>
+    <details id="atDoor" open><summary>近看</summary><div id="doorStage" class="room"></div><div id="doorTables"></div></details>
     <div id="chooseRoad"><input id="stopSearch" type="search" placeholder="搜索全市公共门牌" aria-label="搜索全市公共门牌"><label>目的地<select id="destination"></select></label>
     <div class="actions"><button type="button" id="walkAlone">步行出发</button><button class="primary" type="button" id="inviteWalk">邀请步行同行</button></div>
     <div id="busProposal"></div></div>

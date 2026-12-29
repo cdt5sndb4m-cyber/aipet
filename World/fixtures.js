@@ -21,6 +21,16 @@
   const active=(orders,now)=>orders.filter(o=>now<o.clean+3)
   const blocked=(orders,now)=>orders.filter(o=>now<o.clean+2).map(o=>({site:o.site,seat:o.seat,id:'reserved'}))
   const dirty=(orders,site,now)=>orders.filter(o=>o.site===site&&now>=o.until&&now<o.clean+2).map(o=>o.seat)
+  // When a diner leaves early, the plate remains untouched until the
+  // return trip. A cancelled delivery has no dish on the table.
+  function leftovers(orders,site,now){
+    const result={}
+    for(const o of orders){
+      if(o.site!==site||!o.dish||now<o.until||now>=o.clean+2)continue
+      result[o.seat]=o.left===null?null:{dish:o.dish,portions:o.left??0}
+    }
+    return result
+  }
   function windows(orders,site,jobs=[]){
     const spans=jobs.map(j=>[j.at,j.end+1])
     for(const o of orders)if(o.site===site){
@@ -45,17 +55,19 @@
     }
     return null
   }
-  function order(orders,jobs,site,seat,sat,until,hot){
+  const packedLunch='自带便当'
+  function order(orders,jobs,site,seat,sat,until,hot,dish){
     if(!food.includes(site)||!Number.isInteger(seat)||seat<0||seat>=4||
        orders.some(o=>o.site===site&&o.seat===seat&&o.clean+2>sat))return null
     const spans=windows(orders,site,jobs)
     const send=hot?slot(site,sat+1,2,Math.min(sat+10,until-8),spans):null
     const clean=slot(site,until,3,until+2880,spans)
     if(clean===null)return null
-    return {site,seat,sat,until,send,clean}
+    return {site,seat,sat,until,send,clean,...(dish?{dish}:{})}
   }
   function vacate(orders,jobs,o,now){
     if(now>=o.until)return
+    if(o.dish)o.left=remaining(o,now)
     if(o.send!=null&&o.send>=now)o.send=null
     const spans=windows(orders.filter(q=>q!==o),o.site,jobs)
     const earliest=Math.max(now,o.send==null?now:o.send+2)
@@ -67,11 +79,16 @@
     for(const o of orders){
       if(o.site!==site)continue
       const spot='tray'+o.seat, table=(o.seat<2?'一':'二')+'桌'
-      if(now===o.send)return {spot,from:'till',task:'serveDish',label:'给'+table+'送餐'}
+      const meal=o.dish?{dish:o.dish}:{}
+      if(now===o.send)return {spot,from:'till',task:'serveDish',label:'给'+table+'送餐',...meal}
       if(now===o.clean)return {spot,from:'till',task:'approach',label:'去收拾'+table}
       if(now===o.clean+1)return {spot,task:'wipe',label:'擦拭'+table}
       if(o.send!=null&&now===o.send+1)return {spot:'till',from:spot,task:'approach',label:'送餐后回柜台'}
-      if(now===o.clean+2)return {spot:'till',from:spot,task:'clear',label:'把空碗送回柜台'}
+      if(now===o.clean+2){
+        if(o.left===null)return {spot:'till',from:spot,task:'approach',label:'收拾后回柜台'}
+        return {spot:'till',from:spot,task:'clear',label:o.left?'把剩餐端回柜台':'把空餐具送回柜台',
+          ...(o.dish?{...meal,portions:o.left??0}:{})}
+      }
     }
   }
   // 一个店员一次处理一批。原料到灶台/茶台加工，成品货箱直接从收货区搬运。
@@ -93,13 +110,32 @@
     if(now<ready+1)return {spot:'shelf',from:origin,task:'carry',label:'搬到货架',units}
     return {spot:'shelf',task:'place',label:'正在上架',units}
   }
-  function dining(p,now,other){
+  // Read the ticket written at checkout. A later shelf refill or reference
+  // price cannot change the dish. Old servers have no ticket metadata.
+  function remaining(o,now){
+    const start=(o.send??o.sat)+1
+    if(now<start)return null
+    if(now>=o.until-1)return 0
+    const progress=(now-start)/Math.max(1,o.until-start)
+    return progress<1/3?3:progress<2/3?2:1
+  }
+  function plate(p,now,orders){
+    const o=orders?.find(q=>q.site===p.site&&q.seat===p.seat&&q.sat===p.sat)
+    if(!o?.dish||now>=o.until)return {}
+    return {dish:o.dish,portions:remaining(o,now)}
+  }
+  function dining(p,now,other,orders){
     const spot='seat'+p.seat
-    if(now<p.sat+1)return {spot,from:'entry',task:'approach',label:'找座位'}
-    if(p.served>now)return {spot,task:'wait',label:'坐下等餐'}
+    const meal=plate(p,now,orders)
+    if(now<p.sat+1){
+      if(meal.dish&&meal.dish!==packedLunch&&p.served==null)
+        return {spot,from:'till',task:'approach',label:'取餐入座',carryMeal:true,...meal}
+      return {spot,from:'entry',task:'approach',label:'找座位',...meal}
+    }
+    if(p.served>now)return {spot,task:'wait',label:'坐下等餐',...meal}
     if(other&&sameTable(p,other)&&now>=Math.max(p.sat,other.sat)+16)
-      return {spot,task:'chat',mode:'talk',partner:other.id,label:'饭后聊天'}
-    return {spot,task:'dine',label:'坐下吃饭'}
+      return {spot,task:'chat',mode:'talk',partner:other.id,label:'饭后聊天',...meal}
+    return {spot,task:'dine',label:meal.portions===0?'已经吃完':'坐下吃饭',...meal}
   }
   function kitchen(start,now){
     if(now<start+1)return {spot:'stove',from:'entry',task:'approach'}
@@ -108,7 +144,7 @@
     return {spot:'seat0',task:'dine'}
   }
   const returning={spot:'till',from:'shelf',task:'approach',label:'回到柜台'}
-  const api={active,vacate,blocked,dirty,windows,slot,order,service,food,takes,seat,tables,opposite,sameTable,batch,shift,work,dining,kitchen,returning}
+  const api={active,vacate,blocked,dirty,leftovers,windows,slot,order,service,food,takes,seat,tables,opposite,sameTable,batch,shift,work,dining,kitchen,returning,packedLunch}
   if(typeof module==='object')module.exports=api
   else root.BayFixtures=api
 })(globalThis)

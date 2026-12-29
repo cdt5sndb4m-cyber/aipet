@@ -25,6 +25,8 @@ function fixtures(s){
   const reserved=new Set()
   for(const o of s.orders){
     if(!o||!F.food.includes(o.site)||!natural(o.seat)||o.seat>=4||
+       (o.dish!==undefined&&!T.onMenu(o.site,o.dish))||
+       (o.left!==undefined&&(!o.dish||o.until>s.minute||![null,0,1,2,3].includes(o.left)))||
        ![o.sat,o.until,o.clean].every(Number.isSafeInteger)||o.sat>s.minute||o.until<o.sat||o.until>o.sat+32||
        o.clean<o.until||o.clean>o.until+2880||o.clean+3<=s.minute||
        o.send!==null&&(!Number.isSafeInteger(o.send)||o.send<=o.sat||o.send>o.sat+10||o.send+2>o.clean))return false
@@ -172,7 +174,10 @@ function openWorld(file,now){
   function tick(time,force=false){
     if(failed)throw Object.assign(Error('世界暂停，等待房主恢复存储'),{status:503})
     if(T.minute(time)<state.minute)throw Object.assign(Error('请房主核对服务器时钟'),{status:503})
-    if(T.advance(state,time)||force)save()
+    // A guest's serving can change on a quiet minute with no resident
+    // scheduled. Restart cleanup uses the last persisted minute.
+    const dining=T.minute(time)>state.minute&&state.orders.some(o=>o.guest&&o.until>state.minute)
+    if(T.advance(state,time)||force||dining)save()
   }
   tick(now,!saved||upgrade||cargo>0||!!returned||diners.length>0||interrupted.length>0)
   return {state,tick,save}

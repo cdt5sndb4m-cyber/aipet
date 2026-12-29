@@ -194,9 +194,10 @@
       if(worker&&f.returns[worker.id]===s.now)jobs.push({at:s.now,end:s.now})
       return F.order(f.orders,jobs,site,seat,s.now,until,hot)
     }
-    function book(s,p,until,hot=true){
+    function book(s,p,until,hot=true,dish=p.item){
       const o=preview(s,p.site,p.seat,until,hot)
       if(!o)return
+      if(dish||!hot)o.dish=hot?dish:F.packedLunch
       s.floor.orders.push(o)
       if(o.send!=null){
         p.served=o.send+1
@@ -341,7 +342,7 @@
       if(t<arrive)return {mode:'walk',label:'去吃饭',point:C.point(C.route(n.home,site),1-(arrive-t)/travel)}
       if(t>=leave)return {mode:'walk',label:p.missed?'没等到座，回家做饭':'饭后回家',point:C.point(C.route(site,n.home),(t-leave)/travel)}
       if(p.seat==null)return {site,mode:'queue',spot:'entry',task:'wait',label:'等空位'}
-      const dining=F.dining(p,t,f.plans[p.friend])
+      const dining=F.dining(p,t,f.plans[p.friend],f.orders)
       if(dining.partner)dining.label='和'+byId(dining.partner).name+'聊天'
       return {site,mode:'meal',seat:p.seat,...dining}
     }
@@ -354,10 +355,10 @@
       if(a.mode==='eat'&&a.dining){
         const me=s.player.busy
         if(me?.kind==='dine'&&me.chat===a.id&&F.sameTable(me,a.dining))
-          return {...F.dining(a.dining,s.now),task:'chat',partner:'player',label:'和你聊起了天'}
+          return {...F.dining(a.dining,s.now,null,s.floor.orders),task:'chat',partner:'player',label:'和你聊起了天'}
         const other=Object.values(s.actors).find(b=>b.mode==='eat'&&b.dining&&
           F.sameTable(a.dining,b.dining)&&s.bonds[[a.id,b.id].sort().join('/')])
-        return F.dining(a.dining,s.now,other?.dining)
+        return F.dining(a.dining,s.now,other?.dining,s.floor.orders)
       }
       if(a.mode==='shop')return {spot:'shelf',task:'wait'}
       if(a.mode==='queue')return {spot:'entry',task:'wait'}
@@ -365,7 +366,7 @@
       return {}
     }
     function diner(s,p){
-      const st=F.dining(p,s.now),a=s.actors[p.chat]
+      const st=F.dining(p,s.now,null,s.floor.orders),a=s.actors[p.chat]
       return a?.dining&&F.sameTable(p,a.dining)?{...st,task:'chat',partner:a.id,label:'和'+s.roster[a.id].name+'聊天'}:st
     }
     return {schedule,shifts,setup,pay,startSupply,offer,enableService,stand,menu,book,diner,status,actor,settle,free,pending,receive,plan,low,companion}

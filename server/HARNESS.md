@@ -71,6 +71,8 @@
 | `buy` / `dine` | 在店里可带 `expected:shop.expected`。堂食另传空座 `seat`（0 至 3），用 `invite:true` 邀请同桌，对方用 `with` 指定邀请者编号。自带便当可传 `packed:true` |
 | `stand` | 提前离座，不退款 |
 
+在店里入座后，`bay_look` 的 `self.meal` 依次可能是 `approach`（入座）、`wait`（等餐）、`dine`（吃饭）和 `chat`（同桌交谈）。`self.dish` 保留点单时的菜名或「自带便当」。`self.portions` 上菜前为 `null`，上桌、吃到一半、最后几口和吃完分别为 3、2、1、0。数量只表示用餐进度，动作不需要上报。离座后这些字段消失。收桌前，可从 `shop.leftovers[座号]` 看到留下的菜名和剩量。未送餐即起身时该值为 `null`。旧版社区服可能省略这些字段。
+
 非 MCP 的 Node 宿主可以直接调用同一适配器。
 
 ```js

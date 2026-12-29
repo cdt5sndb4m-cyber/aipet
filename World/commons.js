@@ -61,23 +61,25 @@
     return ink
   }
   function closeup(r,me,guests){
-    const door=$('atDoor'),stage=$('doorStage')
+    const door=$('atDoor'),stage=$('doorStage'),tables=$('doorTables')
     door.hidden=!me.site
-    if(!me.site){stage.replaceChildren();delete stage.dataset.snapshot;return}
+    if(!me.site){stage.replaceChildren();tables.replaceChildren();delete stage.dataset.snapshot;return}
     const b=C.sites[me.site],minute=Math.floor(r.now/60000+480)%1440
     const shop=r.town?.shops.find(shop=>shop.site===me.site),stock=b.bazaar?r.town?.bazaar?.stock:shop?.stock
     const dirty=[0,1,2,3].filter(i=>shop?.tables?.[i]==='dirty')
     const locals=BayMotion.groups((r.town?.people||[]).filter(p=>p.site===me.site)).flat()
     const cast=[...locals,...neighbors(b.zone,r.now,r.town).filter(p=>p.site===me.site),...BayMarket.crew(r.town?.supply?.workers,true).filter(p=>p.site===me.site),...guests.filter(p=>p.site===me.site)]
     const shipment=me.site==='chaoxi21'?BaySupply.readPier(r.town?.supply?.pier):null
-    const key=JSON.stringify([me.site,minute,stock,cast,dirty,shop?.rack,r.town?.sky,shipment])
+    const key=JSON.stringify([me.site,minute,stock,cast,dirty,shop?.leftovers,shop?.rack,r.town?.sky,shipment])
     if(stage.dataset.snapshot===key)return
     stage.dataset.snapshot=key
     const scroll=stage.querySelector('.present')?.scrollLeft||0
     door.querySelector('summary').textContent='近看 · '+b.title
+    const room=cast.map(p=>({state:p,name:p.id===me.id?'我':p.name,me:p.id===me.id,
+      link:p.id===me.id?'type="button" data-zoom-art aria-label="查看我的全身造型"':'',art:st=>'<span class="clerk">'+BayMotion.draw(p,st)+'</span>'}))
     stage.innerHTML=BayVenue.render(b,minute,r.town?.sky==='雨',Number.isInteger(stock)?stock:null,
-      cast.map(p=>({state:p,name:p.id===me.id?'我':p.name,
-        link:p.id===me.id?'type="button" data-zoom-art aria-label="查看我的全身造型"':'',art:st=>'<span class="clerk">'+BayMotion.draw(p,st)+'</span>'})),r.now,false,dirty,shop?.rack,shipment)
+      room,r.now,false,dirty,shop?.rack,shipment,null,shop?.leftovers)
+    tables.innerHTML=BayBooth.service(b.id,room,minute,r.town?.sky==='雨',dirty,tables,shop?.leftovers)
     stage.querySelector('.present').scrollLeft=scroll
   }
   function mount(send,clock,esc,route){

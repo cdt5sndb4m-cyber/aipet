@@ -343,7 +343,7 @@
       if(choice.taken)throw Error(choice.dirty?'这里还没收拾好':'这个座位已经有人')
       if(!choice.served)throw Error('店员暂时忙不过来，可以稍后再点或选外带')
       p.busy={kind:'dine',site:c.site,seat:c.seat,sat:s.now,until:s.now+18}
-      api.daily.book(s,p.busy,p.busy.until)
+      api.daily.book(s,p.busy,p.busy.until,true,item)
     }
     if(site.goods){
       if(s.floor)s.floor.retail[c.site].stock--

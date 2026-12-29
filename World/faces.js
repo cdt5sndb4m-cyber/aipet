@@ -712,7 +712,7 @@
     const pants=[2,6].includes(person.look.bottom)
     return art.replace('0 0 100 92',({coat:'19 33 62 45',bottom:pants?'30 57 40 58':'20 55 60 59',shoes:'30 94 40 28'})[key])
   }
-  const api={draw,frames,starter,basic,sample,staffLook,validName,validate,dress,classic,palettes,options,defaults,limits,wardrobe,ranges,layers,previous,suit,closet,maxSuits,tryOn,ownsTote}
+  const api={draw,atChest,frames,starter,basic,sample,staffLook,validName,validate,dress,classic,palettes,options,defaults,limits,wardrobe,ranges,layers,previous,suit,closet,maxSuits,tryOn,ownsTote}
   if(typeof module==='object')module.exports=api
   else root.BayFaces=api
 })(globalThis)
