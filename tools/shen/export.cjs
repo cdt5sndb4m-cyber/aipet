@@ -10,7 +10,7 @@ async function render(page){
   page.on('pageerror',err=>console.error(err.message))
   await page.goto(pathToFileURL(file).href)
   await page.waitForFunction(()=>window.drawWalkCell,null,{timeout:15000})
-  const {b64,turn,eyelids}=await page.evaluate(()=>{
+  const {b64,turn,eyelids,wave}=await page.evaluate(()=>{
     function ctx(w,h){
       const c=document.createElement('canvas')
       c.width=w
@@ -29,7 +29,7 @@ async function render(page){
       const full=ctx(280,350)
       for(const [row,view] of views.entries()){
         for(let j=0;j<24;j++){
-          const src=window.drawWalkCell(j/24,view)
+          const src=typeof view==='function'?view(j):window.drawWalkCell(j/24,view)
           small.clearRect(0,0,768,960)
           small.drawImage(src,384,32,768,960,0,0,768,960)
           full.clearRect(0,0,280,350)
@@ -49,6 +49,11 @@ async function render(page){
     }
     const b64=sheet([0,45,90,135,180])
     const turn=sheet([15,30,60,75,105,120,150,165])
+    // A common 2.4 second hold between two 0.6 second half-steps.
+    // Columns 6 and 7 are the opposite foot, without mirroring the wave.
+    const wave=sheet([j=>window.drawHelloCell(j/20),
+      j=>window.drawHelloCell((24+j)/20),j=>window.drawHelloCell((48+j)/20),
+      j=>window.drawHelloCell((j<12?j:j+48)/20,true)])
     // The same face patch follows the skull through 24 frames, including
     // when a look or a blink begins in the middle of the stride.
     const expressions=[
@@ -74,9 +79,9 @@ async function render(page){
         if(pixels<10)throw Error('Empty face '+[index,view,j])
       }
     }
-    return {b64,turn,eyelids:eyes.canvas.toDataURL().split(',')[1]}
+    return {b64,turn,wave,eyelids:eyes.canvas.toDataURL().split(',')[1]}
   })
-  for(const [name,data] of [['stride',b64],['turn',turn],['lids',eyelids]]){
+  for(const [name,data] of [['stride',b64],['turn',turn],['lids',eyelids],['hello',wave]]){
     const target=path.join(path.dirname(file),'shen_'+name+'.png')
     const frames=Buffer.from(data,'base64')
     const info=await sharp(frames).png({palette:true,colours:256,quality:100,dither:.14,effort:7}).toFile(target)

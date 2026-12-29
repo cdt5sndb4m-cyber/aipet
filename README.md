@@ -4,7 +4,18 @@
 
 你搬进了玻璃塔路 88 号的 2102 室。先给自己捏张脸，换件外套，出门看看。现实里是早上七点，栖澜市也刚到七点。有人去码头上班，有人在家睡懒觉。你能遇见谁，得看什么时候、走到哪条街。
 
-## 0.21.13 · 小鲸转过身来
+## 0.21.14 · 小鲸停下来，朝你挥了挥手
+
+![小鲸走近，收步、点头、挥手，再接着走](docs/screenshots/bay-shen-hello.gif)
+
+第一次当面认识小鲸，看看她在「近况」里怎么回应。下次在同一间公共场所遇见她，趁她空闲、穿着原装，点「向小鲸挥手」。她会在你面前挥两下手，忙着工作或吃饭时则继续手头的事。
+
+想仔细看她怎样站稳，打开「近况 → 随身衣柜 → 试造型」，点「原装走路」，等她走到侧面再点「打招呼」。Windows 试玩包里的 `Windows/character_studio.html` 还能暂停，逐帧看她落脚、抬手和眨眼。
+
+[广场相遇](docs/screenshots/bay-shen-hello-plaza.png) · [游戏里的试衣镜](docs/screenshots/bay-shen-hello-mirror.png) · [海滨动作预览](tools/shen/README.md) · [两张补画图层](tools/shen/ART.md) · [试玩说明](docs/海湾生活试用.md)
+
+<details>
+<summary>0.21.13 · 小鲸转过身来</summary>
 
 ![同一条海滨路线，左边为原来的十六个方向，右边为二十四个方向](docs/screenshots/bay-shen-compass.gif)
 
@@ -13,6 +24,8 @@
 在「近况 → 随身衣柜 → 试造型」点「原装走路」，等小鲸走到侧面再点「打招呼」。也可以用 Windows 试玩包里的 `Windows/character_studio.html`，暂停后每次转 15°，或按「下一帧」看脚跟落地。小鲸换装或拿东西时继续用分件动作。
 
 [五张新姿势](tools/shen/ART.md) · [试衣镜](docs/screenshots/bay-shen-compass-room.png) · [试玩说明](docs/海湾生活试用.md)
+
+</details>
 
 <details>
 <summary>0.21.12 · 小鲸的走姿</summary>

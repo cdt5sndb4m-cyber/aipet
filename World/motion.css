@@ -17,10 +17,9 @@
     animation:shen-attention 11.35s steps(1,end) infinite;
     transform:translateY(calc((1 - var(--intent,var(--mood,0)))*100px - var(--face-row)*12.5px))
   }
-  [data-motion] .shen-gaze[data-greet]{
-    animation:shen-attention 11.35s steps(1,end) infinite,shen-greeting 1.72s steps(1,end) 1;
-    animation-delay:var(--beat),0s!important
-  }
+  /* 隐藏行走图层时保留动画时钟，切回后仍由原来的脚承重。 */
+  [data-waving]>:not([data-greet],ellipse){visibility:hidden}
+  [data-greet]>g{will-change:contents}
   .shen-cheek{animation:shen-side calc(2 * var(--shen-step)) steps(1,end) infinite}
   .shen-patches{animation:shen-expression var(--shen-step) steps(12,end) infinite}
   .room .crossing [data-stride=shen]{animation:var(--turns,none) 60s steps(1,end) both;animation-delay:var(--age)!important}
@@ -45,11 +44,8 @@
   34%{--mood:3}
   60%{--mood:6}
 }
-@keyframes shen-greeting{
-  0%,94%,100%{--mood:0}
-  9%,73%{--mood:6}
-  22%,53%{--mood:7}
-  38%{--mood:8}
+@media(prefers-reduced-motion:reduce){
+  [data-greet] image{visibility:hidden}
 }
 [data-motion] .bay-head{transform-origin:50px 37px;animation:bay-look 3.6s ease-in-out infinite}
 .bay-leg-a{transform-origin:44px 67px}

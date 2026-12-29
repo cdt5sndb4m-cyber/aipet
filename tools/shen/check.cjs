@@ -80,6 +80,51 @@ async function studio(page){
   assert.ok(turns.mid<0&&turns.mid> -135)
   assert.equal(turns.to,45)
   assert.equal(turns.greet,false)
+  const sequence=await stage.evaluate(async host=>{
+    const actor=host.querySelector('[data-stride]')
+    const all=actor.getAnimations({subtree:true})
+    for(const a of all)a.pause()
+    await Promise.all(all.map(a=>a.ready))
+    const strip=actor.querySelector('.shen-strip'),a=strip.getAnimations()[0]
+    const {delay,duration}=a.effect.getTiming()
+    const tick=()=>new Promise(requestAnimationFrame)
+    const seek=t=>{for(const item of all)item.currentTime=t}
+    const visible=()=>getComputedStyle(strip).visibility==='visible'
+    const active=()=>actor.querySelector('[data-greet] image')
+    const cell=img=>12*(5-Number(img.getAttribute('x')))/80+(2.5-Number(img.getAttribute('y')))/120
+    const views=[]
+    for(const side of [0,1]){
+      const start=delay+(2*Math.ceil(-delay/(2*duration))+4+side)*duration+1
+      seek(start)
+      BayMotion.orient(actor,0,false,true)
+      for(let n=0;n<240&&!actor.hasAttribute('data-waving');n++)await tick()
+      const img=active()
+      if(!img||visible())throw Error('wave failed to cover walk')
+      const held=cell(img)
+      BayMotion.orient(actor,0,true,true)
+      await tick()
+      if(img!==active()||cell(img)!==held)throw Error('duplicate or unpaused wave')
+      const sequence=[]
+      for(const k of [0,1,9,11,12,20,26,39,58,59,60,65,71]){
+        seek(start+k*50)
+        await tick()
+        sequence.push(cell(img))
+      }
+      seek(start+3600)
+      await tick()
+      if(!visible()||active()||actor.hasAttribute('data-waving'))throw Error('did not resume walking')
+      views.push(sequence)
+    }
+    BayMotion.orient(actor,0,false,true)
+    BayMotion.orient(actor,-1)
+    await tick()
+    if(active()||!visible())throw Error('late image replaced heading')
+    return views
+  })
+  assert.deepEqual(sequence,[
+    [0,1,9,11,12,20,26,39,58,59,60,65,71],
+    [72,73,81,83,12,20,26,39,58,59,84,89,95]
+  ])
   await page.selectOption('#who','gpt')
   assert.ok(await page.locator('#angles').isHidden())
 }
@@ -106,6 +151,78 @@ async function game(page){
     return poses
   })
   assert.deepEqual(turns,[4,12,11,3,10,9,2])
+  await page.setViewportSize({width:320,height:740})
+  const visit=await page.evaluate(async()=>{
+    // A throwaway session at the all-day square. Exercise the same visit,
+    // introduction and room controls without touching the player's save.
+    const E=BayWorld,s=E.real.fresh(77)
+    E.command(s,{type:'avatar',name:'远舟',look:{...BayFaces.defaults},coat:3})
+    const a=s.actors.shen
+    Object.assign(a,{mode:'rest',place:'plaza',travel:null,memory:[]})
+    const at=E.presence.locate(s,'shen')
+    Object.assign(s.player,{room:at.room,site:at.site,trip:null,busy:null})
+    for(const d of document.querySelectorAll('dialog[open]'))d.close()
+    BayView.render(s,null)
+    const dlg=document.getElementById('dialog'),panel=document.getElementById('panel')
+    const st=BayStreets({state:()=>s,act:(type,args,id)=>E.command(s,{type,id,...args}),notice(){},esc:x=>x,
+      choose:id=>{dlg.close();panel.innerHTML='<button class="heroArt" data-zoom-art>'+BayFolk.illustration(id)+'</button>'},
+      modal:(_,html)=>{
+        document.getElementById('dialogInner').innerHTML=html
+        if(!dlg.open)dlg.showModal()
+      }})
+    function open(){
+      st.click({room:at.room})
+      return !!dlg.querySelector('[data-wave]')
+    }
+    const wait=async parent=>{
+      for(let i=0;i<180&&!parent.querySelector('[data-waving]');i++)await new Promise(requestAnimationFrame)
+      return !!parent.querySelector('[data-waving]')
+    }
+    const stranger=open()
+    st.click({meet:'shen'})
+    const first=await wait(panel)
+    panel.querySelector('[data-zoom-art]').click()
+    const still=document.querySelector('.portraitViewer')
+    if(!still||still.querySelector('[data-greet],[data-waving]'))throw Error('wave leaked into portrait')
+    still.close()
+    const known=open(),before=JSON.stringify(s)
+    // Keep two visitors between counters even when the test runs outside
+    // working hours. Neither should be cropped when the wave scrolls into view.
+    const room=dlg.querySelector('.room'),row=room.querySelector('.present')
+    const post=document.createElement('i')
+    post.hidden=true
+    post.setAttribute('data-spot','mail')
+    room.append(post)
+    for(const visitor of Array.from(row.children)){
+      if(!visitor.matches('[data-zoom-art],[data-person="shen"]'))visitor.remove()
+    }
+    st.click({wave:at.room})
+    const live=await wait(dlg)
+    const bounds=row.getBoundingClientRect()
+    const pair=Array.from(row.querySelectorAll('.clerk'),el=>el.getBoundingClientRect())
+    if(pair.length!==2||pair.some(b=>b.left<bounds.left-.5||b.right>bounds.right+.5)||
+      Math.abs(pair[0].width-pair[1].width)>1||Math.abs(pair[0].bottom-pair[1].bottom)>1)
+      throw Error('narrow room clipped one participant')
+    const unchanged=JSON.stringify(s)===before
+    s.player.room=null
+    const away=open()
+    st.click({wave:at.room})
+    if(dlg.querySelector('[data-greet]'))throw Error('greeted from another room')
+    s.player.room=at.room
+    a.mode='eat'
+    if(open())throw Error('interrupted meal')
+    a.mode='rest'
+    a.memory.push({kind:'talk',time:s.now,place:'plaza',who:['shen','gpt']})
+    Object.assign(s.actors.gpt,{place:'plaza',travel:null})
+    if(open())throw Error('interrupted conversation')
+    a.memory=[]
+    a.mode='work'
+    const busy=open()
+    a.mode='rest'
+    dlg.close()
+    return {stranger,first,known,live,unchanged,away,busy}
+  })
+  assert.deepEqual(visit,{stranger:false,first:true,known:true,live:true,unchanged:true,away:false,busy:false})
   await page.setViewportSize({width:375,height:756})
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.evaluate(()=>{
@@ -134,7 +251,7 @@ async function main(){
     await studio(page)
     await game(page)
     assert.deepEqual(errors,[])
-    console.log('小鲸的 576 组动作、视线、镜像、改向、室内拐角和减少动态效果均通过。')
+    console.log('小鲸的 576 组动作、视线、镜像、改向、双脚收步、挥手、当面重逢、室内拐角和减少动态效果均通过。')
   }finally{await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

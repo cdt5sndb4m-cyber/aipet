@@ -65,7 +65,21 @@
 #dialog:has(.room [data-zoom-art]):not(:has(.onlineLayout)){width:min(716px,95vw)}
 .room [data-zoom-art]{cursor:zoom-in}
 .room .present [data-zoom-art] b{color:#562b1d;background:#ffd67b}
-.room .present [data-zoom-art] .clerk{width:clamp(64px,24cqw,132px)}
+/* 身处同一排的玩家和街坊共用落脚线和身高。狭窄过道保留较小的站位。 */
+.room .present:not(.aisle) .clerk{width:clamp(64px,21cqw,126px)}
+/* 两个柜台之间给玩家和一位街坊各留一个完整站位。更多访客可横滑。 */
+.room:has([data-spot=mail],[data-spot=accounts],[data-spot=pierGoods]) .present:not(.aisle):has(>:nth-child(2)){
+  left:27%;right:27%;padding-inline:0;scroll-snap-type:x proximity
+}
+.room:has([data-spot=mail],[data-spot=accounts],[data-spot=pierGoods]) .present:not(.aisle) > *{
+  width:22cqw;min-width:0;padding-inline:0;scroll-snap-align:start
+}
+.room:has([data-spot=mail],[data-spot=accounts],[data-spot=pierGoods]) .present:not(.aisle) .clerk{
+  width:min(21cqw,126px)
+}
+.room:has([data-spot=mail],[data-spot=accounts],[data-spot=pierGoods]) .present:not(.aisle) b{
+  font-size:clamp(10px,3cqw,13px);max-width:21cqw;text-overflow:ellipsis;overflow:hidden
+}
 .room [data-zoom-art] b:after{content:' ⤢';font-size:.94em}
 
 .tailorShop{display:grid;gap:9px;min-width:0}

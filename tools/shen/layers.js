@@ -2,7 +2,8 @@
 const shape=(c,d,color)=>{c.fillStyle=color;c.fill(new Path2D(d))}
 const line=(c,d,color,width)=>{c.strokeStyle=color;c.lineWidth=width;c.stroke(new Path2D(d))}
 function prepare(r,images){
-  prepareFront(r,images.forward)
+  prepareFront(r,images)
+  r.texture('salute',images.salute)
   prepareFin(r,images)
   const shade=layer(700,132)
   shade.translate(350,66);shade.scale(1,.18)

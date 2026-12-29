@@ -96,6 +96,18 @@
       }
       draw()
     }
+    // A familiar face in the same public room can wave back. Never interrupt
+    // a shift, a meal, a conversation or a trip to show a different outfit.
+    function canWave(s,room){
+      const a=s.actors.shen,p=s.player
+      if(!a||!room||a.travel||a.place==='home'||!P.known(s,'shen')||p.busy||p.trip||p.room!==room||
+        root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return false
+      const at=P.locate(s,'shen')
+      if(at.site!==p.site||at.room!==room||at.task||!['rest','practice','wait','peerWait'].includes(BayMotion.local(s,a).mode))return false
+      const suit=E.dressing.current(s,'shen')?.suit
+      const row=BayTailor.signature('shen')
+      return !suit||BayTailor.slots.every((key,i)=>suit[key]===row[i])
+    }
     function inside(b,key){
       const s=state(), room=C.doors[key]||b.rooms[0]
       const visitors=s.ids.filter(id=>P.locate(s,id).room===room.key&&(b.kind!=='home'||P.known(s,id)))
@@ -127,10 +139,11 @@
       }
       if(s.player.room===room.key)desc.unshift('你在这里')
       const greet=!there?'':live.filter(id=>!P.known(s,id)).map(id=>`<button data-meet="${id}" class="primary">向${B.star(s.roster[id])?.motif||(s.actors[id].mode==='work'?'值班的居民':'身旁的居民')}打招呼</button>`).join('')
+      const wave=canWave(s,room.key)?'<button data-wave="'+room.key+'">向小鲸挥手</button>':''
       const photos=live.filter(id=>!E.encounters.reason(s,id)).map(id=>
         `<button data-shutter="${id}">和${s.roster[id].name}拍照</button>`).join('')
       return `<div class="room ${b.kind}">${scene}</div>
-        <small>${desc.join('　')||'这里看起来很安静。'}</small>${greet}${photos}`
+        <small>${desc.join('　')||'这里看起来很安静。'}</small>${greet}${wave}${photos}`
     }
     function task(p){
       if(!p.errand)return ''
@@ -406,6 +419,14 @@
       else if(d.meet){
         const line=act('introduce',{},d.meet)
         choose(d.meet);notice(line)
+        if(d.meet==='shen')BayMotion.wave($('panel').querySelector('.heroArt [data-original="shen"]'))
+      }
+      else if(d.wave){
+        if(canWave(state(),d.wave)){
+          const actor=$('dialog').querySelector('.room [data-person="shen"] svg[data-rig="shen"]')
+          actor?.closest('button').scrollIntoView({block:'nearest',inline:'nearest'})
+          BayMotion.wave(actor)
+        }
       }
       else if(d.sketch){
         const line=act('sketch',{site:d.sketch})
