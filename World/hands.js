@@ -12,10 +12,20 @@
     guard:[1033,159,1507,407,1354,323,1122,275,11.5,7.5],
     hold:[8,625,450,923,318,772,94,780,10.1,8.3],
     hook:[513,624,921,904,851,706,594,779,10.7,8],
-    support:[977,654,1519,885,1318,781,1067,798,13.7,7.2]
+    support:[977,654,1519,885,1318,781,1067,798,13.7,7.2],
+    // The throw is driven from the wrist, so the open hand, V and fist
+    // can replace one another at the same point on a moving sleeve.
+    fist:[15,135,422,417,88,285,88,285,13.2,8.3,1],
+    scissors:[516,140,994,389,581,292,581,292,16.3,7.8,1],
+    paper:[1026,83,1529,436,1096,289,1096,289,17.9,11.6,1],
+    index:[18,668,494,900,477,705,82,795,16.2,7.9,1],
+    page:[516,635,960,900,926,747,581,799,12.3,8.4,1],
+    hello:[1027,575,1512,905,1355,736,1102,805,15.6,10.7,1]
   }
   // tilt is in the local frame of the prop, relative to its working hand.
   const poses={
+    rock:['fist',0,true],paper:['paper',0,true],scissors:['scissors',0,true],
+    indicate:['index',0,true],page:['page',0],offer:['page',0,true],wave:['hello',-50,true],
     rest:['flat',110],sort:['flat',47],pick:['pinch',5],guide:['guard',17],
     knife:['hold',91],pan:['hold',28,true],pot:['hold',-41],ladle:['hold',-19],
     lid:['guard',-17],spout:['hold',5],tongs:['hold',2],set:['pinch',40],
@@ -25,12 +35,12 @@
   }
   function gripArt(art,left,pose){
     const [shape,tilt,reverse]=poses[pose],sign=left!==Boolean(reverse)?1:-1
-    const [l,t,r,b,cx,cy,x,y,w,h]=gestures[shape],sx=sign*w/(r-l),sy=h/(b-t)
+    const [l,t,r,b,cx,cy,x,y,w,h,extra]=gestures[shape],sx=sign*w/(r-l),sy=h/(b-t)
     // Round the overlap where bare skin goes inside the painted cuff.
     // A rectangular wrist otherwise protrudes when the forearm faces us.
     const heel='M'+(x+24)+' '+t+'H'+r+'V'+b+'H'+(x+24)+'V'+(y+76)+
       'Q'+(x-86)+' '+y+' '+(x+24)+' '+(y-76)+'Z'
-    const image=clip(heel,'<image href="scene-hands.png" width="1536" height="1024"/>')
+    const image=clip(heel,'<image href="scene-'+(extra?'acquaint':'hands')+'.png" width="1536" height="1024"/>')
     const angle=sign*tilt
     const palm=group('data-hand-pose="'+pose+'" data-wrist="'+x+' '+y+'" data-hold="'+cx+' '+cy+
       '" transform="rotate('+angle+') scale('+sx+' '+sy+') translate('+-cx+' '+-cy+')"',art.skin(image))

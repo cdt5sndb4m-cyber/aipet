@@ -79,7 +79,7 @@
     try{
       if(!E.real.sync(state))return street.finishSip()
       persist();render(document.activeElement?.id==='draft')
-      street.refresh()
+      if(!friends.refresh())street.refresh()
     }catch(err){
       if($('sync').textContent!=='请检查设备时间')notify(err.message)
       $('sync').textContent='请检查设备时间'
@@ -93,6 +93,7 @@
     persist()
     return result
   }
+  const friends=BayTogether.mount({state:()=>state,modal,act,render,gather})
   const street=BayStreets({state:()=>state,modal,act,choose,notice:notify,esc,
     afterTravel:render,chatInfo:id=>({online:models.has(id),draft:mealDrafts.get(id)||'',waiting:pending.has(id)})})
   function fold(hide){
@@ -177,7 +178,7 @@
     const w=E.week.summary(state,a)
     const bar=(label,v)=>'<div class="meter"><span>'+label+'</span><meter min="0" max="100" value="'+v+'"></meter><span>'+v+'</span></div>'
     const friends=state.ids.filter(k=>P.known(state,k)&&k!==selected && state.bonds[E.pair(k,selected)]).sort((x,y)=>state.bonds[E.pair(y,selected)]-state.bonds[E.pair(x,selected)]).slice(0,3)
-    return cover(a,p)+BayFilm.link(state,a.id)+BayKitchen.doorstep(state,a.id)+
+    return cover(a,p)+BayTogether.hint(state,state.player.room,a.id)+BayFilm.link(state,a.id)+BayKitchen.doorstep(state,a.id)+
       BayAlbum.link(state,a.id)+BayFitting.summary(state,a.id)+
       '<button data-room="'+E.city.roomFor(state,a.id,'home').key+'" class="home-line">'+E.city.address(E.city.roomFor(state,a.id,'home'))+'　›</button>'+
       (p.bio?'<small>'+esc(p.bio)+'</small>':'')+
@@ -211,8 +212,7 @@
     const visit=w.visit?'<p class="prom">'+w.visit.when+' 和'+w.visit.with+'在'+w.visit.where+'互看草稿</p>':
       w.reviewer && !w.done?'<p>'+w.reviewer+'帮她看过草稿了。</p>':''
     const entries=a.journal.filter(e=>E.day(e.time)===d && e.kind!=='skill').reverse()
-    const album=a.album.slice().reverse().map(piece=>'<article><small>'+E.stamp(piece.time)+
-      (piece.review?' · '+state.roster[piece.review].name+'看过草稿':'')+'</small><h3>《'+piece.title+'》</h3><p>“'+piece.reveal+'”</p></article>').join('')
+    const album=BayFolioReader.shelf(state,a)
     return '<div class="detail"><h2>'+p.name+'的周记</h2><small>'+ (w.nextOff===today+1?'今天轮休':'第'+w.nextOff+'天轮休')+
       '</small></div><section class="project"><small>'+(w.done?'已完成':'进行中')+' · 第'+(pr.start+1)+'天开始</small>'+story+
       '<ol>'+traces+'</ol>'+visit+'</section><div><h3>最近七天</h3><div class="days">'+badges+'</div>'+events(entries)+'</div>'+
@@ -280,7 +280,7 @@
       el.hidden=!a&&['week','chat'].includes(el.dataset.tab)
       if(el.dataset.tab==='life')el.textContent=a?'近况':'我的一天'
     }
-    $('panel').innerHTML=!state.player.look&&tab==='life'?'<div class="welcome"><h2>欢迎来到栖澜市</h2><p>先创建角色，再出门认识街坊。</p></div>'+button('rename','创建角色',true):tab==='life'?(a?details(a,p):BayExplore(state,outingLimit)):tab==='week'?journal(a,p):tab==='chat'?chat(a,p):tab==='market'?market():
+    $('panel').innerHTML=!state.player.look&&tab==='life'?'<div class="welcome"><h2>欢迎来到栖澜市</h2><p>先创建角色，再出门认识街坊。</p></div>'+button('rename','创建角色',true):tab==='life'?(a?details(a,p):BayTogether.hint(state,state.player.room)+BayExplore(state,outingLimit)):tab==='week'?journal(a,p):tab==='chat'?chat(a,p):tab==='market'?market():
       '<div class="subhead"><h2>镇上见闻</h2><small>最近的相遇、工作与生活记录</small></div>'+
       events(state.events.filter(e=>['intro','photo','sketch','publish','meet','review','workpiece','pay','skill','empty','cook','offer','share','kept','supper','potluck'].includes(e.kind)&&e.who.every(id=>P.known(state,id))).slice(-45).reverse())
     if ($('messages')) $('messages').scrollTop=$('messages').scrollHeight
@@ -300,8 +300,8 @@
       (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':
         $('saveAlert').hidden?'':'<p class="warn">最新进度未写入，请先导出存档。</p>')+
       '<label class="check"><input type="checkbox" id="history"> 同时导出私聊和私人记忆</label>'+
-      '<small>可读 v1 至 v20。身份和新版外形用 v18，合照用 v19。从公寓取菜、选汤、改火候或带菜赴约后使用 v20，换机前请确认接收端支持 v20。</small>'+
-      '<small>导出文件为明文，包含自定义立绘与设定、身份、约定、合照、厨房手记、速写与借画经历。模型密钥不会导出。</small>'+
+      '<small>可读 v1 至 v20。身份和新版外形用 v18，合照用 v19。下厨、翻箱签、借画或介绍朋友等新操作使用 v20，换机前请确认接收端支持 v20。</small>'+
+      '<small>导出文件为明文，包含自定义立绘与设定、身份、约定、合照、厨房手记、速写、借画和介绍朋友的经历。模型密钥不会导出。</small>'+
       '<div class="actions">'+button('export','导出存档',true)+button('import','导入存档')+'</div><hr>'+
       '<div class="actions">'+(selected?button('model','智能体设置'):'')+button('new','另开新档')+'</div>'+
       (localStorage.getItem(key+'.previous')?button('restore','查看上次替换前的备份'):''))
@@ -413,15 +413,16 @@
   }
   const plaza=BayPlaza({modal,notify,player:()=>state.player,esc})
   function gather(){
-    const rows=state.events.filter(e=>['talk','play'].includes(e.kind)).slice(-18).reverse()
+    const rows=state.events.filter(e=>['talk','play'].includes(e.kind)||e.kind==='review'&&e.drafts&&e.who.every(k=>P.known(state,k))).slice(-18).reverse()
     const html=rows.map(e=>{
       const person=i=>P.known(state,e.who[i])?state.roster[e.who[i]].name:'居民'+(i?'乙':'甲')
-      const lines=e.lines.map((line,i)=>'<p>'+person(i%2)+'　'+esc(line)+'</p>').join('')
+      const lines=e.kind==='review'?'<p>'+esc(e.text)+'</p>':e.lines.map((line,i)=>'<p>'+person(i%2)+'　'+esc(line)+'</p>').join('')
       const game=e.hands?'<strong>'+e.hands.map((h,i)=>person(i)+'出'+E.social.hands[h]).join('，')+' · '+
         (e.winner?person(e.who.indexOf(e.winner))+'赢了':'平手')+'</strong>':''
-      return '<article class="exchange"><time>'+E.stamp(e.time)+' · '+places[e.place].name+'</time>'+lines+game+'</article>'
+      const replay=e.who.every(k=>P.known(state,k))?'<button data-recall="'+e.id+'">'+(e.hands?'回看这一局':e.kind==='review'?'看看两本草稿':'听听那一次')+'</button>':''
+      return '<article class="exchange"><time>'+E.stamp(e.time)+' · '+places[e.place].name+'</time>'+lines+game+replay+'</article>'
     }).join('')
-    modal('街坊闲聊','<small>本地居民在公共场所相遇时的交谈和对局。认识后会显示名字。</small><div class="street-index">'+(html||'暂时没人碰面，等街坊出门再来看看。')+'</div>')
+    modal('街坊闲聊','<small>本地居民在公共场所相遇时的交谈和对局。认识后会显示名字。</small>'+BayTogether.papers(state)+'<div class="street-index">'+(html||'暂时没人碰面，等街坊出门再来看看。')+'</div>')
   }
   function album(id='',index=0){
     modal(id?'和'+state.roster[id].name+'的合照':'双人相册',BayAlbum.view(state,id,index))
@@ -454,7 +455,7 @@
       modal('邀请'+state.roster[selected].name,'<form id="invite"><label>见面地点<select id="where">'+E.safePlace.map(k=>'<option value="'+k+'">'+places[k].name+'</option>').join('')+'</select></label><label>时间<select id="when">'+E.slots.slice().sort((a,b)=>E.upcoming(state,a)-E.upcoming(state,b)).map(m=>'<option value="'+m+'">'+E.stamp(E.upcoming(state,m))+'</option>').join('')+'</select></label><small>至少提前半小时。她会先看自己的工作和作息，再决定能不能来。</small><button class="primary">发出邀请</button></form>')
     },
     note:()=>modal('只让'+state.roster[selected].name+'记住','<form id="note"><textarea id="memo" rows="4" maxlength="200" placeholder="例如，我明早九点有面试，今晚不想再练了。">'+esc(state.actors[selected].note)+'</textarea><small>留空保存可清除。模型开启后，这条记忆会随你给她发的私聊发送至所选服务。</small><button class="primary">保存</button></form>'),
-    model:()=>modal('仅为'+state.roster[selected].name+'配置','<form id="model"><small>只有发私信时才会发送这位居民的设定、近期对话、个人备忘、经历、玩家名字、称呼、代词、她见过的穿搭、最近一张双人照的文字摘要、一起下厨的菜品和菜钱、她亲眼看过的速写或片尾、她参与的借画答复及可约时段。请仅使用可信 HTTPS 服务。配置只留在本次会话，换档会清空。</small><label>协议<select id="protocol"><option value="agent">居民智能体 · bay-agent/1</option><option value="chat">兼容 Chat Completions</option></select></label><label>完整接口地址<input id="endpoint" type="url" required placeholder="https://…/reply"></label><label>模型名（Chat Completions 必填）<input id="modelName" autocomplete="off"></label><label>API Key（可选）<input type="password" id="secret" autocomplete="off"></label><button class="primary">本次启用</button>'+button('offline','切回本地回复')+'</form>'),
+    model:()=>modal('仅为'+state.roster[selected].name+'配置','<form id="model"><small>只有发私信时才会发送这位居民的设定、近期对话、个人备忘、经历、玩家名字、称呼、代词、她见过的穿搭、最近一张双人照的文字摘要、一起下厨的菜品和菜钱、她亲眼看过的速写或片尾、她参与的借画答复、你为她介绍的朋友与公共场合的后续往来、她最近的完稿和当时的评语、可约时段。请仅使用可信 HTTPS 服务。配置只留在本次会话，换档会清空。</small><label>协议<select id="protocol"><option value="agent">居民智能体 · bay-agent/1</option><option value="chat">兼容 Chat Completions</option></select></label><label>完整接口地址<input id="endpoint" type="url" required placeholder="https://…/reply"></label><label>模型名（Chat Completions 必填）<input id="modelName" autocomplete="off"></label><label>API Key（可选）<input type="password" id="secret" autocomplete="off"></label><button class="primary">本次启用</button>'+button('offline','切回本地回复')+'</form>'),
     offline:()=>{stopReply(selected);models.delete(selected);dialog.close();render()},
     saveHelp:settings,export:exportData, import:()=>{if(android)android.importFile();else $('importFile').click()},
     restore:()=>importData(localStorage.getItem(key+'.previous')),
@@ -497,6 +498,7 @@
       if(!state.player.look&&el.closest('main')&&el.id!=='settings'&&!d.map&&d.action!=='gather'){
         actions.rename();return
       }
+      if(friends.click(el))return
       if(d.outingLimit!==undefined){
         const next=Number(d.outingLimit)
         if(![0,5,15].includes(next))return

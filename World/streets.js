@@ -138,7 +138,7 @@
       const moment=BayKitchen.moment(s,room)
       if(moment)return '<div class="liveKitchen">'+tables+'<div class="mealSide">'+moment+
         BayKitchen.conversation(s,chatInfo(s.player.busy.id),esc)+floor+'</div></div>'
-      return `${floor}${tables}
+      return `${floor}${BayTogether.hint(s,room.key)}${tables}
         <small>${desc.join('　')||'这里看起来很安静。'}</small>${greet}${wave}${photos}`
     }
     function task(p){

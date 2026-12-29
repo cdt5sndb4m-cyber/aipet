@@ -40,6 +40,7 @@
         while(a.journal.length>160 || day(a.journal[0].time)<day(s.now)-6) a.journal.shift()
       }
     }
+    if(kind==='meet'||kind==='play'||kind==='talk'||kind==='review')api.friendship.remember(s,event)
     return event
   }
   function message(a,t,text,role='assistant') {
@@ -166,12 +167,20 @@
     if (!b) return
     const key=pair(a.id,b.id), bond=s.bonds[key]||0
     if (!bond && roll(s,'talk'+a.day+key+a.place,4)===0) return
+    connect(s,a,b)
+  }
+  // Admission (chance encounter or player introduction) happens before
+  // this point. Both routes share one interaction and one planner decision.
+  function connect(s,a,b,invitation){
+    const key=pair(a.id,b.id),bond=s.bonds[key]||0
     const names=s.roster[a.id].name+'和'+s.roster[b.id].name
-    const record=log(s,'meet',[a.id,b.id],names+'在'+places[a.place].name+'聊了一会儿',{place:a.place})
+    const line=invitation?'你在'+places[a.place].name+'介绍'+names+'认识':names+'在'+places[a.place].name+'聊了一会儿'
+    const record=log(s,'meet',[a.id,b.id],line,{place:a.place,...invitation})
     s.bonds[key]=Math.min(100,bond+1)
     a.met.push(b.id); b.met.push(a.id)
-    if(s.timeline)api.social.exchange(s,a,b,record)
-    week.planVisit(s,a,b,record,bond)
+    const chat=s.timeline&&api.social.exchange(s,a,b,record)
+    const plan=week.planVisit(s,a,b,record,bond)
+    if(chat&&plan)api.social.arrange(chat,plan)
     if (bond>=2 && b.missedFood && !a.favor) {
       a.favor={id:b.id,after:a.day+1,source:record.id}
     }
@@ -479,6 +488,7 @@
   api.film=(node?require('./short-film.js'):root.createShortFilm)(api)
   const week=(node?require('./week.js'):root.createBayWeek)({...api,roll},catalog)
   api.week=week
+  api.friendship=(node?require('./friendship.js'):root.createBayFriendship)(api,catalog,connect)
   // reply 在下一个模块注册，醒来时只处理确实留在该角色收件箱的消息。
   function reply(s,a,q) { return api.reply(s,a,q) }
   if (typeof module==='object') module.exports=api

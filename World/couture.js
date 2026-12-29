@@ -152,7 +152,7 @@
     }
     // 握餐具时不再借另一件外套的袖子。用原稿的肘与袖口确定前臂方向，
     // 在袖子局部纵轴上缩短透视长度，掌心与勺柄仍由道具层控制。
-    function reach(px,py,wrist,animate,mobile=false){
+    function reach(px,py,wrist,animate,mobile=false,between=''){
       const rightSide=px>50,mirror=a=>rightSide?2*x-a:a
       const tx=x+(px-50)*.64/scale,ty=y+(39+(py-64)*.82-34.3)/factor
       // The walking hinge is on the seam. For a deep bend, rotate
@@ -195,12 +195,17 @@
       let prior
       const shoulderTrack=[],cuffTrack=[]
       const anchor=mirror(sx),radius=Math.hypot(ax0,ay0)
-      for(const [t,X,Y] of wrist){
+      for(const [t,X,Y,bendX,bendY] of wrist){
         const wx=x+(X-50)*.64/scale,wy=y+(39+(Y-64)*.82-34.3)/factor
         let ex=a,ey2=b
         if(mobile){
-          ex+=.32*(wx-a)+(rightSide?1:-1)*radius*.1
-          ey2+=Math.max(-.2*radius,Math.min(.38*radius,(wy-b)*.34))
+          if(bendX!=null){
+            ex=mirror(x+(bendX-50)/scale)
+            ey2=y+(bendY-34.3)/factor
+          }else{
+            ex+=.32*(wx-a)+(rightSide?1:-1)*radius*.1
+            ey2+=Math.max(-.2*radius,Math.min(.38*radius,(wy-b)*.34))
+          }
           const dx=ex-anchor,dy=ey2-sy,stretch=Math.hypot(dx,dy)/radius
           shoulderTrack.push([t,'translate('+anchor+'px,'+sy+'px) rotate('+angle(dx,dy)+'deg) scale('+
             stretch+',1) rotate('+-upperAxis+'deg) translate('+-anchor+'px,'+-sy+'px)'])
@@ -213,8 +218,9 @@
           -angle(ax,ay)+'deg) translate('+-u+'px,'+-ey+'px)'])
       }
       if(mobile)upper=animate('shoulder',shoulder,shoulderTrack)
-      const sleeve=dyed(dye,upper+animate('cuff',cuff,cuffTrack,[u+ax,ey+ay]))
-      return chestSpace(sleeve)
+      const lower=animate('cuff',cuff,cuffTrack,[u+ax,ey+ay])
+      if(between)return chestSpace(dyed(dye,upper))+between+chestSpace(dyed(dye,lower))
+      return chestSpace(dyed(dye,upper+lower))
     }
     return {
       get lining(){

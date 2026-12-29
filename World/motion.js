@@ -12,6 +12,7 @@
   const arcade=node?require('./arcade.js'):root.BayArcade
   const ferry=node?require('./ferry.js'):root.BayFerry
   const cookware=node?require('./cookware.js'):root.BayCookware
+  const peers=node?require('./peer-motion.js'):root.BayPeerMotion
   const actions={brush:'brush',stamp:'stamp',knead:'knead',scope:'scope',oven:'oven',light:'light',plate:'plate',serve:'idle',wait:'idle',write:'write',approach:'walk',cook:'pan',pour:'pour',fetch:'lift',carry:'walk',place:'lift',
     dine:'eat',chat:'talk',serveDish:'walk',clear:'walk',wipe:'wipe'}
   function pose({mode,site,point,partner,trip,task,left,spot,indoors},id=''){
@@ -28,6 +29,8 @@
   function local(s,a){
     const busy=s.player.busy
     if(a.travel)return {mode:'walk'}
+    const shared=peers.current(s,a.id)
+    if(shared)return shared
     if(busy?.id===a.id)return {mode:busy.kind}
     const e=a.memory.slice().reverse().find(e=>['play','talk'].includes(e.kind)&&e.time<=s.now&&s.now-e.time<3)
     if(e&&e.place===a.place){
@@ -412,15 +415,18 @@
     const binding=p.blueBox&&p.task==='place'
     const contact=binding?';--wrap-time:-'+p.subminute+'ms':work?';--desk-time:-'+Math.floor(p.post.subminute+(painting?p.post.minute*60000:0))+'ms':''
     const carrying=prop==='tray'||prop==='teaTray'||prop==='basket'||prop==='clear'||p.task==='carry'
-    const regard=p.sip!=null?'sip':p.prep?cookware.look(p.prep):p.reading?'folio':p.desk?'barista':binding?'binding':carrying?'tray':p.partner?'partner':painting?'paint':
+    const regard=p.encounter?.kind==='review'?'folio':p.sip!=null?'sip':p.prep?cookware.look(p.prep):p.reading?'folio':p.desk?'barista':binding?'binding':carrying?'tray':p.partner?'partner':painting?'paint':
       work==='check'?'check':p.task==='serve'&&p.spot==='till'?'counter':''
     const sip=p.sip!=null?' data-raising="'+p.offset+'"':''
-    const facing=body=>`<g data-motion="${action}"${sip} data-task="${p.task||''}" data-regard="${regard}" style="${phase(p)+contact}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
+    const line=p.encounter?.voice
+    const reaction=p.encounter?.kind==='play'?' data-round="'+(p.encounter.tie?'tie':p.encounter.won?'win':'loss')+'"':''
+    const acting=p.encounter?' data-scene="'+p.encounter.kind+'" data-position="'+p.encounter.side+'"'+reaction+(line?' data-speaking-turns="yes"':''):''
+    const facing=body=>(line?.sheet||'')+`<g data-motion="${action}"${sip}${acting} data-task="${p.task||''}" data-regard="${regard}" style="${phase(p)+contact+(p.encounter?';--meeting-time:-'+p.encounter.age+'ms'+(line?.style||''):'')}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
     const seated=action==='eat'&&!p.spot||['idle','talk','eat'].includes(action)&&/^seat\d+$/.test(p.spot)
     if(art.signatureTop&&p.stride&&p.shipment&&!p.basket)return onPier(p,art)
     if(prop==='idle'&&!seated&&!p.behind)return facing(art.rest())
     if(prop==='walk'&&art.original&&p.stride)return stride(p)
-    if(art.original&&!seated&&(prop==='walk'||prop==='talk'))
+    if(art.original&&!p.encounter&&!seated&&(prop==='walk'||prop==='talk'))
       return facing(art.original()+(prop==='talk'?art.atChest(tools(prop,art)):''))
     const {hairBack}=art
     const chair=()=>art.cutout('wear-tableware',[140,668,490,1220],50,83,49,76)
@@ -450,13 +456,26 @@
       art.dot(50,64.4,14,'#682d1d51',2.7)):''
     const waiting=seated&&p.task==='wait'
     const pause=seated&&(waiting||p.meal&&action!=='eat')
-    const hands=!p.behind&&!pause&&(prop==='walk'||prop==='talk'||prop==='idle')?art.arms(prop):''
-    const held=p.behind&&prop==='idle'?shiftTools.rest(art,''):p.sip!=null?cookware.sip(art,p.sip,dish(art,true,p.meal)):
+    const hands=!p.encounter&&!p.behind&&!pause&&(prop==='walk'||prop==='talk'||prop==='idle')?art.arms(prop):''
+    let held=p.encounter?peers.draw(art,p):p.behind&&prop==='idle'?shiftTools.rest(art,''):p.sip!=null?cookware.sip(art,p.sip,dish(art,true,p.meal)):
       p.prep?cookware.draw(art,p):p.shipment?exchange(p,art):pause?shiftTools.rest(art,waiting?'':dish(art,true,p.meal)):
       p.blueBox?crate.held(art,cookware.rig,p.task,p.subminute,p.crateCount):
       p.desk?arcade.draw(art,cookware.rig,p.desk):
       p.reading?ferry.reading(art,cookware.rig,p.reading):
       tools(prop,art,p.indoors,p.shared,false,p.fish,p.post,p.teaTray?p.setting:p.meal)
+    // A tail or wing of the second resident can stick past the centre.
+    // Send just the articulated arms to the shared foreground in close-ups.
+    // Both layers retain the same viewBox, facing and chest coordinates.
+    if(p.foreground){
+      const turn=p.left?'translate(100 0) scale(-1 1)':''
+      p.foreground('<svg aria-hidden="true" class="peerArms" viewBox="0 0 100 122"><g transform="'+turn+'">'+
+        art.atChest(held)+'</g></svg>')
+      held=''
+    }
+    if(p.encounter?.kind==='review'&&p.encounter.close){
+      const front=puppet.clip('M-64 -60H164V54.5H-64Z',art.back+(hairBack?group('bay-head',hairBack):'')+torso+eyes)
+      return facing(front+art.atChest(held))
+    }
     const atTable=seated&&p.indoors&&p.spot
     const below=carrying&&p.indoors&&p.task&&action==='walk'
     const body=group('bay-body',torso+eyes+tabletop+hands+(p.prep||p.behind||atTable||below?'':art.atChest(held)))
@@ -484,9 +503,16 @@
     }
     return seated?facing(seat+lower(mantle+hair)+feet+lower(body)):facing(mantle+hair+feet+body)
   }
-  function draw(person,state,detail=false){
+  function draw(person,state,detail=false,foreground=null){
     const p=pose(state,person.id)
     p.partner=typeof state.partner==='string'?state.partner:''
+    if(p.action==='talk'&&p.partner&&state.encounter){
+      const peer=peers.read(person.id,state)
+      if(peer&&peer.friend===p.partner){
+        p.encounter=peer
+        if(peer.close&&typeof foreground==='function')p.foreground=foreground
+      }
+    }
     p.windowSeat=!!state.windowSeat
     p.table=typeof state.site==='string'&&/^seat[0-3]$/.test(p.spot)?state.site:''
     p.meal=meals.ticket(state.dish,state.portions)

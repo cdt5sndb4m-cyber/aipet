@@ -57,10 +57,13 @@
     const a=s.actors[id],hero=base.star(s.roster[id])
     const shift=(s.arrivals||id==='shen'&&s.floor?.supply)&&!s.roster[id].custom?api.daily.shifts.activity(s,a):null
     const q=shift?.shipment,meal=potluck.memory(s,id),film=api.film.memory(s,id)
+    const introductions=api.friendship.memory(s,id),work=api.friendship.lastWork(s,id)
     return {speaker:s.roster[id].name, player:s.player.name, playerAddress:P.callName(s.player), playerPronoun:P.pronoun(s.player),
       acquaintance:s.player.contacts[id]?.since??null, time:stamp(s.now), weather:weather(s), where:location(s,id),
       ...(meal?{homeMeal:meal}:{}),
       ...(film?{shortFilm:film}:{}),
+      ...(introductions.length?{introductions}:{}),
+      ...(work?{lastWork:work}:{}),
       ...(hero?{character:hero.label+' · '+hero.motif,occupation:s.roster[id].job}:{}),
       ...(a.postcard?{postcard:postStatus(s,a)}:{}),
       personalGoal:s.roster[id].goal, practice:a.skill, kept:a.kept,
@@ -113,6 +116,8 @@
       if(a.id==='gpt')return '收到，'+f.playerAddress+'。要聊多久？我先把翅膀收好。'
       return f.playerAddress+'，'+(a.id==='glm'?'我在。说吧。':a.id==='yuanbao'?'叮铃！我在，你说。':'你好呀。'+(a.reason?'我刚才在'+a.reason+'。':''))
     }
+    const social=api.friendship.comment(s,a,text)||api.friendship.reply(s,a,text)
+    if(social)return social
     const film=api.film.reply(s,a.id,text)
     if(film)return film
     const dinner=potluck.comment(s,a,text,f.homeMeal)
@@ -430,6 +435,7 @@
     if(c.type==='introduce')return P.introduce(s,c.id)
     if(!legacy&&!P.known(s,c.id))throw Error('还不认识，先在镇上当面打个招呼吧。')
     switch(c.type) {
+      case 'acquaint':return api.friendship.introduce(s,c)
       case 'potluck':return potluck.invite(s,c.id,c.recipe,c.repeat)
       case 'mealTalk':return potluck.talk(s,c.id,c.topic)
       case 'raiseCup':return potluck.raise(s,c.id,c.ms)
@@ -546,6 +552,10 @@
       if(['keep','allow','decline','withdraw'].includes(c.step))c.edition=input.edition
     }
     else if(c.type==='heat')c.heat=input.heat
+    else if(c.type==='acquaint'){
+      c.other=input.other;c.opening=input.opening;c.room=input.room
+      if(input.ms!==undefined)c.ms=input.ms
+    }
     else if(c.type==='mealTalk')c.topic=input.topic
     else if(c.type==='raiseCup')c.ms=input.ms
     else if(town&&c.type!=='publish')c.site=input.site
@@ -595,7 +605,7 @@
   }
   const command=(s,input)=>{
     if(s.timeline)api.real.sync(s)
-    return record(s,input?.type==='raiseCup'?{...input,ms:Date.now()%60000}:input)
+    return record(s,['raiseCup','acquaint'].includes(input?.type)?{...input,ms:Date.now()%60000}:input)
   }
   Object.assign(api,{context,reply,command,counter,upcoming,availability,slots,safePlace,lessonConflict,lessonMinutes})
   api.agents=(node?require('./agents.js'):root.createBayAgents)(api,base)

@@ -38,7 +38,7 @@
   let next=0
   // Make two independent arm tracks, one per hand. A left hand uses the
   // same elbow solver mirrored about the sternum, including both cuffs.
-  function rig(art,duration=12,repeat=true){
+  function rig(art,duration=12,repeat=true,guide){
     const token='cook-'+(++next)+'-'
     let limb=0
     const layer=(role,pixels,track,end,side)=>{
@@ -50,14 +50,24 @@
         '<g data-kitchen-joint="'+role+'"'+cuff+' style="--k-name:'+name+';--k-total:'+duration+
         's;'+(side?'animation-timing-function:linear;':'')+'--k-loops:'+(repeat===true?'infinite':repeat||1)+';transform:'+track[0][1]+'">'+pixels+'</g>'
     }
-    function hand(left,track,tool,pose){
+    function hand(left,track,tool,pose,gesture,between=''){
       const {palm,wrist}=gripArt(art,left,pose)
       const joints=forearm(track,wrist),side=left?'left':'right'
+      if(guide)for(const joint of joints){
+        const [,x,y]=joint
+        joint.push(...guide(pose,50+(left?x-50:50-x)*.64,39+(y-64)*.82))
+      }
       const limb=(role,pixels,poses,end=[38,71])=>layer(role,pixels,poses,end,side)
-      const arm=art.reachSleeve?art.reachSleeve(left?25:75,80,joints,limb,true):
-        move('translate(50 64) scale('+(left?1:-1)*1.5625+' 1.219512) translate(-50 -39)',
-          art.rightArm(joints.map(([t,x,y])=>[t,left?100-x:x,y]),true,true).map(([r,a,t])=>limb(r,a,t)).join(''))
-      const grip=layer(side,tool+palm,track.map(([t,x,y,a=0])=>[t,
+      // A raised page sits between the upper sleeve and forearm. Keep
+      // it in chest space, independent of either bone's transformation.
+      let arm
+      if(art.reachSleeve)arm=art.reachSleeve(left?25:75,80,joints,limb,true,between)
+      else{
+        const wrap=pixels=>move('translate(50 64) scale('+(left?1:-1)*1.5625+' 1.219512) translate(-50 -39)',pixels)
+        const bones=art.rightArm(joints.map(([t,x,y,u,v])=>[t,left?100-x:x,y,u,v]),true,true).map(([r,a,t])=>limb(r,a,t))
+        arm=between?bones.map(wrap).join(between):wrap(bones.join(''))
+      }
+      const grip=layer(side,tool+(gesture?gesture(palm):palm),track.map(([t,x,y,a=0])=>[t,
         'translate('+round(x)+'px,'+round(y)+'px) rotate('+round(a)+'deg)']))
       return {arm,grip}
     }
