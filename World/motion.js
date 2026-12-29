@@ -87,19 +87,23 @@
   // 原有像素居民的立绘自带手臂和进餐姿势。让道具沿用同一套定位，避免多画肢体。
   function tools(action,art,atStove=false,shared=false,sprite=false,fish=false,post=null,meal=null){
     const {ink,paper,dot,line,path,prop}=art
-    const arm=(x,y)=>sprite?'':art.reach(x,y)
+    const arm=(x,y)=>sprite?'':art.reachSleeve?art.reachSleeve(x,y):art.reach(x,y)
     const hand=(x,y,twist=0)=>sprite?'':'<g transform="translate('+x+' '+y+') rotate('+twist+') scale('+(x>50?-1:1)+' 1) translate(-22 -93)">'+art.hand()+'</g>'
     const steam=group('bay-steam',line('M44 76q-5-4 0-9t0-8M54 76q-4-5 1-9','#fffce6b3',1.1))
     if(['write','brush','stamp','scope','light','knead','oven','plate'].includes(action))return shiftTools(action,art,arm,hand,post)
     if(action==='tray'||action==='clear'){
       const full=action==='tray'
-      const bowl=()=>dish(art,full||!!meal,meal)+(full?steam:'')
-      const plates=shared?'<g data-portions="2"><g transform="translate(-7 24) scale(.72)">'+bowl()+
-        '</g><g transform="translate(35 24) scale(.72)">'+bowl()+'</g>':'<g transform="translate(0 -5)">'+bowl()+'</g>'
-      return arm(21,97)+arm(79,97)+plates+prop('tray',({p,l,lin})=>{
-        p('M11 94H89L85 101H15Z',lin(20,94,20,101,'#fda855','#aa5034','#643044'),ink,1.3)
-        l('M12 95H88','#ffdc8c',1.6)
-      })+hand(21,97)+hand(79,97)
+      const hot=full&&(!meal||!['bread','fork'].includes(meal.tool)&&meal.index!==17)
+      const bowl=()=>dish(art,full||!!meal,meal)+(hot?
+        '<g transform="translate(0 21) scale(1 .72)">'+steam+'</g>':'')
+      const plates=shared?'<g data-portions="2"><g transform="translate(-4 24) scale(.72)">'+bowl()+
+        '</g><g transform="translate(32 24) scale(.72)">'+bowl()+'</g>':'<g transform="translate(0 -5)">'+bowl()+'</g>'
+      const tray=art.cutout('wear-service',[16,970,1239,1195],50,93,74,18.7)
+      const touch=side=>'<g data-grasp="tray" transform="translate('+(side?85:15)+' 94) scale('+(side?-1:1)+
+        ' 1) rotate(-42) translate(-22 -90.5)">'+art.hand()+'</g>'
+      const food=tray+art.dot(50,93,shared?29:15,'#480f184f',3.6)+plates
+      if(sprite)return food
+      return art.tableArm(15,94)+art.tableArm(85,94)+food+touch(0)+touch(1)
     }
     if(action==='wipe')return arm(24,92)+hand(24,92)+arm(84,86)+
       group('bay-scrub',group('bay-cloth',prop('cloth',({p,l,lin})=>{
@@ -108,9 +112,9 @@
       })+hand(81,87)))
     if(action==='eat'){
       if(sprite)return steam
-      const steady='<g transform="translate(35.5 89) rotate(-61) translate(-22.4 -90.4)">'+art.hand()+'</g>'
+      const steady='<g transform="translate(31.8 89) rotate(-50) translate(-22.4 -90.4)">'+art.hand()+'</g>'
       const warm=!meal||!['bread','fork'].includes(meal.tool)&&meal.index!==17
-      return art.tableArm(35.5,89)+dish(art,true,meal)+(warm?steam:'')+steady+shiftTools.scoop(art,meal)
+      return art.tableArm(31.8,89)+dish(art,true,meal)+(warm?steam:'')+steady+shiftTools.scoop(art,meal)
     }
     if(action==='talk'){
       const bubble=path('M66 8Q66 2 73 2H92Q99 2 99 10V16Q99 22 92 22H82L73 29L75 22Q66 22 66 15Z',ink)+
@@ -451,7 +455,9 @@
     // mirrors the two eyes as well, including when facing a table partner.
     const work=p.post?.stage,painting=work==='paint'
     const contact=work?';--desk-time:-'+Math.floor(p.post.subminute+(painting?p.post.minute*60000:0))+'ms':''
-    const regard=p.partner?'partner':painting?'paint':work==='check'?'check':''
+    const carrying=prop==='tray'||prop==='basket'||prop==='clear'||p.task==='carry'
+    const regard=carrying?'tray':p.partner?'partner':painting?'paint':
+      work==='check'?'check':p.task==='serve'&&p.spot==='till'?'counter':''
     const facing=body=>`<g data-motion="${action}" data-task="${p.task||''}" data-regard="${regard}" style="${phase(p)+contact}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
     const seated=action==='eat'&&!p.spot||['idle','talk','eat'].includes(action)&&/^seat\d+$/.test(p.spot)
     if(art.signatureTop&&p.stride&&p.shipment&&!p.basket)return onPier(p,art)
@@ -460,7 +466,8 @@
     if(art.original&&!seated&&(prop==='walk'||prop==='talk'))
       return facing(art.original()+(prop==='talk'?art.atChest(tools(prop,art)):''))
     const {hairBack}=art
-    const seat=seated&&!p.spot?art.cutout('wear-tableware',[140,668,490,1220],50,83,49,76):''
+    const chair=()=>art.cutout('wear-tableware',[140,668,490,1220],50,83,49,76)
+    const furniture=part=>group('bay-furniture',part)
     const eyes=group('bay-head',art.atHead(art.headFor(action)))
     const torso=art.originalLower?art.jacket:seated&&art.flared?'<g transform="translate(50 57) scale(1.04 .72) translate(-50 -57)">'+art.hem+'</g>'+art.jacket:
       action==='walk'&&art.flared?group('bay-hem',art.hem)+art.jacket:art.torso
@@ -474,11 +481,19 @@
         shiftTools.rest(art,wait?'':dish(art,true,p.meal))
       return facing(under+(wait?'':shadow)+art.atChest(arms))
     }
-    const pause=seated&&p.meal&&p.task!=='wait'&&action!=='eat'
+    const seat=seated?p.spot?furniture(chair()):chair():''
+    // In a room the venue owns the table. In a detached portrait there
+    // is no venue, so restore the tabletop between the body and the arms.
+    const tabletop=seated&&p.spot?furniture(
+      art.cutout('wear-service',[7,338,1247,854],50,87.7,79,31.4)+
+      art.cutout('wear-service',[7,90,1247,348],50,60.4,79,24.8)+
+      art.dot(50,64.4,14,'#682d1d51',2.7)):''
+    const waiting=seated&&p.task==='wait'
+    const pause=seated&&(waiting||p.meal&&action!=='eat')
     const hands=!pause&&(prop==='walk'||prop==='talk'||prop==='idle')?art.arms(prop):''
-    const held=p.shipment?exchange(p,art):pause?shiftTools.rest(art,dish(art,true,p.meal)):
+    const held=p.shipment?exchange(p,art):pause?shiftTools.rest(art,waiting?'':dish(art,true,p.meal)):
       tools(prop,art,p.indoors,p.shared,false,p.fish,p.post,p.meal)
-    const body=group('bay-body',torso+eyes+hands+art.atChest(held))
+    const body=group('bay-body',torso+eyes+tabletop+hands+art.atChest(held))
     const leg=i=>seated?art.sideLeg(i,i?3:-3,i?-5:5,true):art.sideLeg(i)
     const feet=art.originalLower?art.originalLower(seated):action==='talk'&&!seated?art.stanceLegs():group('bay-leg-a',leg(0))+group('bay-leg-b',leg(1))
     const hair=hairBack?group('bay-body',group('bay-head',hairBack)):''

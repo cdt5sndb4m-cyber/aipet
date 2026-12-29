@@ -140,7 +140,9 @@
       let occasion='out'
       if(mode==='shop')occasion='shop'
       else if(mode==='work'||task==='work'||st.label==='上班途中')occasion='work'
-      else if(['appointment','peer'].includes(task)||['wait','together','review','peerWait','meal','eat'].includes(mode)||st.label==='去吃饭')occasion='social'
+      // 同桌聊天会把店员的 mode 从 meal 改为 talk，约饭本身还没有结束。
+      else if(['appointment','peer','meal'].includes(task)||['wait','together','review','peerWait','meal','eat','queue'].includes(mode)||
+        st.label==='去吃饭'||mode==='talk'&&/^seat[0-3]$/.test(st.spot))occasion='social'
       else if(mode==='home'||!task&&a?.place==='home')occasion='home'
       const trial=occasion==='shop'?T.find(a?w.fitting:w.trip?.id):null
       const sky=weather(s)

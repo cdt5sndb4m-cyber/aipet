@@ -11,7 +11,44 @@
       '<image href="'+model+'_idle.png" width="1254" height="1254"/>'+root.BayIdentity.pin(companion,x+w*.8,y+h*.22,w*.096)+'</svg>'
   }
 
-  // 放大时重绘一份独立的全身像，避免原图所在的面板刷新后影响灯箱或更改表单。
+  // The room may refresh while its close-up stays open. Give local paint
+  // servers and clips their own names even before the source is removed.
+  let number=0
+  function independent(figure){
+    const copy=figure.cloneNode(true)
+    const ids=new Map(),prefix='portrait-'+(++number)+'-'
+    for(const el of copy.querySelectorAll('[id]')){
+      const key=el.id
+      el.id=prefix+key
+      ids.set(key,el.id)
+    }
+    if(ids.size)for(const el of copy.querySelectorAll('[clip-path],[filter],[mask],[fill],[stroke],[style],[href]')){
+      for(const attr of el.attributes){
+        const s=attr.value
+        if(!s.includes('#'))continue
+        if(attr.localName==='href'&&ids.has(s.slice(1)))attr.value='#'+ids.get(s.slice(1))
+        else if(s.includes('url(#'))attr.value=s.replace(/url\(#([^)]+)\)/g,(a,k)=>ids.has(k)?'url(#'+ids.get(k)+')':a)
+      }
+    }
+    return copy
+  }
+  // Keep the beat of the actual hands, eyes and costume. Animation names
+  // can repeat for sleeves. Match the corresponding instance in tree order.
+  function align(source,copy){
+    if(!source.getAnimations)return
+    const clock=new Map()
+    for(const a of source.getAnimations({subtree:true})){
+      const key=a.animationName
+      if(!key)continue
+      if(!clock.has(key))clock.set(key,[])
+      clock.get(key).push(a.currentTime)
+    }
+    for(const a of copy.getAnimations({subtree:true})){
+      const t=clock.get(a.animationName)?.shift()
+      if(Number.isFinite(t))a.currentTime=t
+    }
+  }
+  // 放大一份独立的动作快照。切换视角或停帧不会暂停房间时间。
   function expand(trigger){
     const figure=trigger.querySelector('svg[data-original],svg[data-look],svg[data-folk],svg[data-wearing]'),img=trigger.querySelector('img')
     if(!figure&&!img)return
@@ -21,11 +58,12 @@
     const close=document.createElement('button')
     close.type='button'
     close.textContent='收起'
-    const mode=trigger.id==='facePreview'?trigger.dataset.mode:
-      figure?.dataset.look?figure.querySelector('[data-motion]')?.dataset.motion:null
-    const preview=['walk','talk','eat'].includes(mode)
-    if(figure?.dataset.original||figure?.dataset.wearing){
-      const copy=figure.cloneNode(true)
+    const pose=figure?.querySelector('[data-motion]')
+    const live=!!pose&&trigger.id!=='facePreview'&&(!!figure.dataset.folk||!!trigger.closest('.room'))
+    const mode=trigger.id==='facePreview'?trigger.dataset.mode:pose?.dataset.motion
+    const preview=live||figure?.dataset.look&&['walk','talk','eat'].includes(mode)
+    if(live||figure?.dataset.original||figure?.dataset.wearing){
+      const copy=independent(figure)
       // A transient greeting belongs to the live view, not the still painting.
       copy.querySelector('[data-greet]')?.remove()
       copy.removeAttribute('data-waving')
@@ -49,7 +87,8 @@
       pause.setAttribute('aria-pressed','false')
       focus.onclick=()=>{
         const zoom=focus.getAttribute('aria-pressed')!=='true'
-        body.setAttribute('viewBox',zoom?(mode==='eat'?'19 14 62 56':'19 0 62 56'):'0 0 100 122')
+        const seated=mode==='eat'||!!body.querySelector('.bay-seated')
+        body.setAttribute('viewBox',zoom?(seated?'19 14 62 56':'19 0 62 56'):'0 0 100 122')
         focus.setAttribute('aria-pressed',String(zoom))
         focus.textContent=zoom?'看全身':'看表情'
       }
@@ -66,6 +105,7 @@
     dialog.addEventListener('close',()=>dialog.remove(),{once:true})
     dialog.onclick=()=>dialog.close()
     dialog.showModal()
+    if(live)align(figure,dialog.querySelector('svg'))
   }
   root.document?.addEventListener('click',e=>{
     const button=e.target.closest('button[data-zoom-art]')

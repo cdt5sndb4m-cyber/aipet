@@ -69,19 +69,22 @@
       // through the painted sleeve centre instead of its outside edge.
       const [elbowOffset,cuffOffset]=({flyer:[6,5],ranger:[13,6],captain:[14,6],formal:[9,0],
         tea:[7,9],wool:[10,7],chef:[-4,6],cargo:[5,2],cafe:[0,8],marina:[4,14],
-        rain:[9,13],blazer:[14,8]})[key]||[0,0]
+        rain:[9,13],blazer:[14,8],cape:[13,4]})[key]||[0,0]
       const u=mirror(ex+elbowOffset),ax=mirror(q.wx+cuffOffset)-u,ay=wy-ey
       // 抬勺的一侧向外展肘，前臂仍朝向手心，袖子不会在肘点折成薄片。
-      const lift=key==='rain'?0:rightSide?-12:6,r=lift*Math.PI/180
+      const lift=key==='rain'||key==='cape'?0:rightSide?-12:6,r=lift*Math.PI/180
       const ax0=u-mirror(sx),ay0=ey-sy
       const a=mirror(sx)+ax0*Math.cos(r)-ay0*Math.sin(r),b=sy+ax0*Math.sin(r)+ay0*Math.cos(r)
       const dx=tx-a,dy=ty-b
       const angle=(a,b)=>Math.atan2(b,a)*180/Math.PI
-      const length=Math.max(.43,(Math.hypot(dx,dy)-5)/Math.hypot(ax,ay))
+      const length=Math.max(.43,(Math.hypot(dx,dy)+.8)/Math.hypot(ax,ay))
       // The cape hangs behind the arm. Only the white sleeve bends.
-      const seam=key==='cape'?'M853 742L874 731L899 731L878 805L846 852L806 842L822 827L832 802L826 802L835 779Z':left
-      const pattern=rightSide?seam.replace(/(M|L|H)(\d+)/g,(_,c,n)=>c+(2*x-n)):seam
-      const part=(a,b)=>clip(pattern,clip(windowAt(a,b),cell()))
+      const seam=key==='cape'?'M887 729L891 724L897 751L885 802L878 820L872 825L858 830L849 854L814 840L830 829L835 819L831 814L830 799L844 785L859 755L873 747Z':left
+      // Keep the shoulder fastener and the top fold on the body side of
+      // the elbow. The short overlap bridges the tabletop in a close-up.
+      const upperSeam=key==='cape'?'M854 698L894 698L896 751L885 802L835 805L830 799L840 773L840 750L846 726Z':left
+      const pattern=shape=>rightSide?shape.replace(/(M|L|H)(\d+)/g,(_,c,n)=>c+(2*x-n)):shape
+      const part=(a,b)=>clip(pattern(a===y?upperSeam:seam),clip(windowAt(a,b),cell()))
       // Cut across the painted forearm, perpendicular to its own grain.
       // A horizontal cut stretches into a spike behind a folded elbow.
       // Leave only a short, rounded overlap on the shoulder piece.

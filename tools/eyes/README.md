@@ -6,15 +6,23 @@
 
 窗边座位的[空景](../../World/portraits/scene-windowseat.png)由 OpenAI 图像生成工具创作。画面宽高比 3 比 2，原图 1536 × 1024，桌沿在第 696 行附近。角色、餐具、袖口和对话动作由游戏绘制。改空景时需一起核对 [portrait.css](../../World/portrait.css) 和 [motion.js](../../World/motion.js) 中的桌沿。
 
+## 常住街坊
+
+[街坊的 32 组坐标](../../World/attention.js)按 `folk-harbor.png` 和 `folk-hills.png` 的行序排列。每行记录两眼之间的中心和嘴部落点，使用原始像素。眼睛每格 208 × 84，共 10 列。嘴形每格 84 × 60，共 4 列。修改头像时同步调整[眼睑、镜框、嘴角和胡须](residents.cjs)。[绘制脚本](residents.js)从原画保留虹膜和高光，闭眼的三位另画睁眼姿势。
+
+[餐盘和桌沿](../../World/portraits/wear-service.png)来自 OpenAI 图像生成工具绘制的透明图集。椅背取自原有的 `wear-tableware.png`。试衣和独立特写会补画身边的家具，店内则由场景提供桌椅。
+
 ## 从仓库根目录验证
 
 开发工具需要 Node.js、Python 3 和可用的 Playwright Chromium。已安装 Chrome 时可设置 `CHROME_PATH` 指向可执行文件。运行游戏无需安装这些开发工具。
 
 ```sh
 node tools/eyes/export.cjs
+node tools/eyes/export-residents.cjs
 python tools/pack_world.py
 node --test tests/attention.test.cjs tests/appearance.test.cjs tests/motion.test.cjs
 node tools/eyes/check.cjs
+node tools/meal_check.cjs
 ```
 
-第一条会重建 `World/art/cast_eyes.png` 和 `World/art/cast_lips.png`，只验证时可略过。浏览器检查在临时页面中逐帧定位。以宽 500 像素的 SVG 为准，舀起和咽下时检查勺中有无米饭，入口时勺尖到嘴部中心应小于 0.18 像素。这个值只检验关节与绘制坐标，仍要目视检查袖口、下巴和眼睫边缘。
+前两条分别重建 `World/art/` 下的 `cast_eyes.png` 和 `cast_lips.png`，以及 `World/portraits/` 下的 `folk-eyes.png` 和 `folk-lips.png`。只做验证时可略过。浏览器检查在临时页面中逐帧定位。以宽 500 像素的 SVG 为准，舀起和咽下时检查勺中有无米饭，入口时勺尖到嘴部中心应小于 0.18 像素。这个值只检验关节与绘制坐标，仍要目视检查袖口、下巴和眼睫边缘。

@@ -586,7 +586,11 @@ test('捏脸保留四种表情，交谈和用餐分离静止、开口和收口�
   const diner={id:'npc3',coat:1,look:F.wardrobe}
   const art=M.draw(diner,{task:'dine',spot:'seat2'})
   assert.doesNotMatch(art,/data-mouth|bay-mouth|wear-complexion/)
-  assert.equal(art.split('wear-tableware.png').length-1,2)
+  // The seated portrait reuses the chair cell, bowl and spoon in that order.
+  assert.equal(art.split('wear-tableware.png').length-1,3)
+  assert.equal(art.split('class="bay-furniture"').length-1,2)
+  assert.match(art,/wear-service\.png/)
+  assert.equal(art.split('data-utensil="spoon"').length-1,1)
   checkPaint(art+M.draw(diner,{task:'serveDish',shared:true})+M.draw(diner,{task:'clear'}))
 })
 

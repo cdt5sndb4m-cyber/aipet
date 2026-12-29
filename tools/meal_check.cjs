@@ -36,6 +36,9 @@ async function personal(page){
   assert.equal(await side(1).locator('[data-dish-art]').count(),0)
   await open(826)
   assert.ok(await row.evaluate(q=>q.open&&q.hasAttribute('data-my-table')))
+  const furniture=await dialog.locator('.room .bay-furniture').evaluateAll(list=>
+    list.length>0&&list.every(q=>getComputedStyle(q).display==='none'))
+  assert.ok(furniture,'the venue has its own tables')
   assert.equal(await stage.locator('[data-campus-clock]').getAttribute('data-campus-clock'),'826')
   const phases=await dialog.evaluate(root=>[0,1].map(i=>{
     const beat=q=>['--beat','--meal'].map(key=>parseFloat(q.style.getPropertyValue(key)))
@@ -90,6 +93,49 @@ async function personal(page){
   assert.equal(await stage.evaluate(q=>q.getAnimations({subtree:true}).length),0)
   await page.emulateMedia({reducedMotion:'no-preference'})
 }
+async function focus(page){
+  const dialog=page.locator('#dialog'),view=page.locator('.portraitViewer[open]')
+  for(const [t,id,check] of [[823,'npc5','[data-grasp=tray]'],[1037,'npc3','[data-grip=noodles]'],[1192,'npc17','.bay-answer']]){
+    const file=at(t,t<900)
+    await page.clock.setFixedTime(new Date(JSON.parse(file).wallTime+22500))
+    await page.evaluate(f=>localStorage.setItem('aipet.bay.v1',f),file)
+    await page.reload()
+    await page.locator('button[data-action=neighbors]').first().click()
+    await dialog.locator('#crewList [data-npc='+id+']').click()
+    const owner=dialog.locator('.clerkPortrait [data-zoom-art]')
+    const shot=await owner.evaluate(button=>{
+      const local=button.querySelector('svg')
+      const src=local.getAnimations({subtree:true})
+      button.click()
+      const copy=document.querySelector('.portraitViewer svg')
+      const viewer=copy.getAnimations({subtree:true})
+      const ids=new Set([...copy.querySelectorAll('[id]')].map(q=>q.id))
+      const refs=[...copy.outerHTML.matchAll(/url\(#([^)]+)\)/g)].map(m=>m[1])
+      return {equal:copy.dataset.folk===local.dataset.folk&&
+        copy.querySelector('[data-motion]').style.cssText===local.querySelector('[data-motion]').style.cssText&&
+        src.length>1&&viewer.length===src.length&&src.every((a,i)=>a.animationName===viewer[i].animationName&&
+          Math.abs((a.currentTime||0)-(viewer[i].currentTime||0))<1),
+        clips:ids.size>0&&refs.length>0&&refs.every(id=>ids.has(id))&&
+          [...ids].every(id=>document.querySelectorAll('[id="'+id+'"]').length===1)}
+    })
+    assert.deepEqual(shot,{equal:true,clips:true},id+' original phase and local clip paths')
+    assert.ok(await view.locator(check).count())
+    assert.equal(await view.locator('svg').first().evaluate(el=>getComputedStyle(el).willChange),'contents')
+    if(t!==823)assert.ok(await view.locator('.bay-furniture').evaluateAll(list=>
+      list.length===2&&list.every(q=>getComputedStyle(q).display!=='none')))
+    await view.locator('.actionViewer button').first().click()
+    await view.locator('.actionViewer button').last().click()
+    const zoom=await view.locator('svg').first().getAttribute('viewBox')
+    assert.equal(zoom,t===823?'19 0 62 56':'19 14 62 56')
+    await page.waitForTimeout(100)
+    assert.ok(await view.evaluate(el=>el.getAnimations({subtree:true}).every(a=>a.playState==='paused')))
+    assert.ok(await owner.evaluate(el=>el.getAnimations({subtree:true}).some(a=>a.playState==='running')))
+    await view.locator('.actionViewer button').last().click()
+    await view.locator(':scope>button').click()
+    await page.waitForFunction(()=>!document.querySelector('.portraitViewer'))
+    assert.equal(await owner.count(),1)
+  }
+}
 async function touch(page){
   const result=await page.evaluate(async()=>{
     const stage=document.createElement('div'),A=BayMeals
@@ -107,7 +153,7 @@ async function touch(page){
     actors.push({id:'player',coat:3,look:{...BayFaces.wardrobe,frame:1}},{id:'npc3',...BayFaces.staffLook(3)})
     const point=(q,x,y)=>new DOMPoint(x,y).matrixTransform(q.getScreenCTM())
     const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
-    let count=0,max=0
+    let count=0,max=0,noodles=0
     for(const [i,dish] of meals.entries()){
       for(const left of [false,true])for(const portions of [3,2,1]){
         const p=actors[(i+portions+Number(left))%actors.length]
@@ -128,6 +174,24 @@ async function touch(page){
           const pick=point(el('.figure-chest:has(.bay-bite)'),...A.pickup(m))
           const start=dist(point(tool,0,0),pick)
           if(start>.18)throw Error(dish+' pickup '+start)
+          if(m.tool==='sticks'){
+            const hinge=el('.bay-pinch')
+            const spread=()=>new DOMMatrix(getComputedStyle(hinge).transform).b
+            seek(phase+.03)
+            if(spread()<.03)throw Error(dish+' closed too soon')
+            seek(phase+.55)
+            if(Math.abs(spread())>.001)throw Error(dish+' not gripping')
+          }
+          if([0,4,11].includes(m.index)){
+            const strands=el('.bay-strands')
+            const length=()=>dist(point(strands,0,9),point(strands,0,0))
+            seek(phase+1.06)
+            const full=length()
+            if(full<15||Math.abs(point(strands,0,9).x-point(strands,0,0).x)>.08)throw Error(dish+' skewed noodles')
+            seek(phase+1.57)
+            if(length()>.12*full)throw Error(dish+' unswallowed noodles')
+            noodles++
+          }
           seek(phase+1.48)
           const mouth=point(el('.bay-head:has(.figure-head)'),...target)
           const end=dist(point(tool,0,0),mouth)
@@ -142,9 +206,10 @@ async function touch(page){
       }
     }
     stage.remove()
-    return {dishes:meals.length,bites:count,worstPixelError:+max.toFixed(4)}
+    return {dishes:meals.length,bites:count,noodles,worstPixelError:+max.toFixed(4)}
   })
   assert.equal(result.bites,216)
+  assert.equal(result.noodles,36)
   return result
 }
 async function community(page){
@@ -160,6 +225,25 @@ async function community(page){
     },r)
   }
   await show(sample.both)
+  // A resident close-up is local. It must leave the greeting button alone.
+  await page.evaluate(r=>{
+    const me=r.members.find(p=>p.id===r.self)
+    const forbidden=()=>{throw Error('preview sent a request')}
+    const d=document.querySelector('dialog[open]')
+    if(!document.getElementById('townTabs'))d.insertAdjacentHTML('beforeend',BayCommons.html)
+    if(!document.getElementById('streetPanel')){
+      d.insertAdjacentHTML('beforeend','<div id="streetPanel"><div id="streetNPC"></div></div>')
+      document.getElementById('streetPanel').prepend(document.getElementById('atDoor'))
+    }
+    const panel=BayCommons.mount(forbidden,BayWorld.clock,String,forbidden)
+    panel(r.town,me,r.members,r.now)
+    document.querySelector('#townTabs [data-section=people]').click()
+    document.querySelector('.citizenName [data-zoom-art]').click()
+  },sample.both)
+  const viewer=page.locator('.portraitViewer[open]')
+  assert.equal(await viewer.locator('[data-attention]').count(),1)
+  await viewer.locator(':scope>button').click()
+  await page.evaluate(()=>document.querySelector('#townTabs [data-section=street]').click())
   assert.equal(await row.locator('[data-dish-art="17"][data-portions-left="3"]').count(),2)
   assert.equal(await row.locator('[data-side]').count(),2)
   await row.locator('summary').click()
@@ -189,10 +273,11 @@ async function main(){
     await page.addInitScript(()=>{window.setInterval=()=>0})
     page.setDefaultTimeout(13000)
     await personal(page)
+    await focus(page)
     const result=await touch(page)
     await community(page)
     assert.deepEqual(errors,[])
-    console.log(result,'7 widths, order, delivery, wait, talk, stand, carry, reduced motion, online and legacy')
+    console.log(result,'7 widths, order, delivery, wait, talk, stand, carry, resident close-ups, reduced motion, online and legacy')
   }finally{await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

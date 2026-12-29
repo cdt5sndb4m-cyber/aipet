@@ -101,9 +101,15 @@ internal static class DinnerCheck
               open('[data-dinners]')
               if(dialog.scrollWidth>dialog.clientWidth+1)return 'list overflow'
               open('[data-room="z2r5b6_301"]')
-              if(dialog.querySelectorAll('[data-task="dine"]').length!==2)return 'could not find dinner'
+              const seats=()=>Array.from(dialog.querySelectorAll('.room .tenant [data-task="dine"]'),
+                q=>q.closest('.tenant').dataset.spot).sort().join('/')
+              const portrait=()=>dialog.querySelector('.hostArt [data-task="dine"]')?.closest('[data-folk]')?.dataset.folk
+              if(seats()!=='seat0/seat1'||!portrait())return 'could not find both diners and host portrait'
+              const host=portrait()
               open('.visitFriends [data-room="z2r3b4_401"]')
-              if(dialog.querySelector('[data-task="dine"]'))return 'duplicate guest'
+              if(seats()||dialog.querySelector('.room [data-task="dine"]'))return 'duplicate guest'
+              const address=dialog.querySelector('.visitLocation[data-room="z2r5b6_301"]')
+              if(!portrait()||host===portrait()||!address)return 'missing visiting guest'
               open('.visitCard')
               if(dialog.scrollWidth>dialog.clientWidth+1||!dialog.textContent.includes('同桌 1 次'))return 'details overflow'
               if(dialog.querySelector('.visitCard b').getBoundingClientRect().height>24)return 'names wrapping'

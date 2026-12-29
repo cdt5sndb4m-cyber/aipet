@@ -67,15 +67,20 @@
     const food=bread?'M-1 -2L2 -5Q8 -7 12 -3L14 2Q11 6 4 4L1 5L-1 2Z':
       'M-3.5 -1Q-3 -3.7 -.5 -3.4Q3 -4 4 -.4Q5 3 0 2Q-4 3 -3.5 -1Z'
     const sample=P.move(bread?'translate(0 1) scale(.78 .65)':'translate(0 .48) scale(.72 .62)',P.clip(food,P.move('translate('+(bread?6:0)+' 0) scale('+((bread?8:4.3)/r)+') translate('+-x+' '+-y+')',source('dishes'))))
-    const strands=noodles?'<g fill="none" stroke="#f3bd68" stroke-width=".64" stroke-linecap="round">'+
-      '<path d="M-2 0Q-4 1 -2 4T-2 8M1 0Q3 2 1 3T1 6"/><path d="M-1 0Q0 1 -1 3T0 9" stroke="#ffdd92"/></g>':''
+    const hanging='M-2 0Q-3.6 1 -2 4T-2 8M1 0Q2.5 2 1 3T1 6M-.5 0Q1 1 -.6 3T0 9'
+    const strands=noodles?'<g class="bay-strands" fill="none" stroke-linecap="round">'+
+      '<path d="'+hanging+'" stroke="#b56b2b" stroke-width=".8"/>'+
+      '<path d="'+hanging+'" stroke="#ffdb86" stroke-width=".53"/></g>':''
     const utensil=sticks?
-      '<g stroke="#573438" stroke-width=".36" stroke-linejoin="round">'+
-      '<path d="M-1 -1L32 -4L32 -2.3L-1 -.32Z" fill="#975146"/>'+
-      '<path d="M-1 .58L32 .3L32 2L-1 1.31Z" fill="#d79055"/>'+
-      '<path d="M27 -2.5V-3.5M29 -2.7V-3.8M27 .48V1.9M29 .48V1.9" stroke="#fde693" stroke-width=".86"/></g>':
+      '<g stroke="#542c32" stroke-width=".24" stroke-linejoin="round">'+
+      '<path d="M-.65 .23L31 .61L31 1.73L-.65 .81Z" fill="#bc6b41"/>'+
+      '<path d="M0 .35L30.85 .79M0 .72L30.85 1.56" stroke="#f2ac63" stroke-width=".15"/>'+
+      '<path d="M26.4 .65V1.65M28 .7V1.69" stroke="#ffe282" stroke-width=".65"/>'+
+      '<g class="bay-pinch"><path d="M-.65 -.72L31 -3.55L31 -2.31L-.65 -.18Z" fill="#8e4033"/>'+
+      '<path d="M0 -.59L30.9 -3.33" stroke="#dc9459" stroke-width=".18"/>'+
+      '<path d="M26.4 -2.06V-3.22M28 -2.19V-3.3" stroke="#ffde81" stroke-width=".65"/></g></g>':
       tool==='fork'?'<path d="M-4 -1.75H2Q4 -1.7 5 -.7L28 -1.1Q33 0 28 1.1L5 .7Q4 1.7 2 1.75H-4V1L1 .66L-4 .37V-.37L1 -.66L-4 -1Z" fill="#e8efeb" stroke="#70575c" stroke-width=".36"/>':''
-    return {grip,utensil,sample:sample+strands}
+    return {grip,utensil,sample,strands}
   }
   const api={ticket,plate,bite,pickup}
   if(typeof module==='object')module.exports=api

@@ -26,32 +26,58 @@
     chengxi:[641,330],tangli:[658,386],wandeng:[641,329],
     qwen:[641,244],claude:[635,227],glm:[638,312]
   }
+  // Face index follows the two 4 × 4 portrait sheets. All four entries
+  // are in source pixels: eye-window centre, then the actual mouth.
+  const neighborMarks=[
+    [163,216,164,262],[467,215,467,258],[774,212,777,258],[1086,217,1087,261],
+    [170,527,171,572],[466,514,466,577],[761,530,762,574],[1075,514,1076,568],
+    [164,829,166,874],[473,826,474,873],[771,827,771,871],[1084,812,1084,868],
+    [171,1144,172,1191],[472,1139,471,1189],[773,1141,774,1189],[1082,1141,1083,1185],
+    [173,208,174,254],[483,210,484,254],[782,188,785,251],[1084,193,1091,247],
+    [169,523,169,568],[478,524,480,569],[776,523,776,569],[1095,521,1098,568],
+    [172,812,171,859],[480,815,481,863],[790,816,790,864],[1100,813,1104,865],
+    [168,1121,168,1167],[478,1128,479,1172],[782,1122,786,1168],[1097,1121,1097,1169]
+  ]
+  const neighbors={width:208,height:84,columns:10,mouth:{width:84,height:60,columns:4},marks:neighborMarks}
   const mouth={width:96,height:80,columns:4}
   const roster=Object.keys(roots)
   let serial=0
+  // Work in the coordinate system of the actual image. Only the original
+  // cast is rescaled from 1254 to 300. Folk heads use raw atlas pixels.
+  function film(id,kind,file,row,rows,layout,x,y,seed,scale=''){
+    const clip='bay-'+kind+'-'+(++serial)
+    const {width:w,height:h,columns:cols}=layout
+    const eye=kind==='eyes'
+    const style=eye?'--window:'+w+'px;--pulse:'+(12.7+(seed*13%37)/10).toFixed(1)+'s;--stagger:-'+(seed*2297%9781)+'ms':
+      '--strip:'+w+'px'
+    return '<g data-'+(eye?'attention':'speech')+'="'+id+'" transform="'+scale+'translate('+x+' '+y+')">'+
+      '<defs><clipPath id="'+clip+'"><rect width="'+w+'" height="'+h+'"/></clipPath></defs>'+
+      '<g clip-path="url(#'+clip+')">'+
+      '<image class="'+(eye?'eye':'lip')+'-film" href="'+file+'.png" y="'+(-row*h)+'" width="'+w*cols+'" height="'+h*rows+
+      '" style="'+style+'"/></g></g>'
+  }
+  const scale='scale('+300/1254+') '
   function eyes(id){
     if(!Object.hasOwn(roots,id))return ''
     const [x,y]=roots[id],row=roster.indexOf(id)
-    const clip='bay-eyes-'+(++serial)
-    // Rows are in the same order as the export tool. Leaving column zero
-    // outside the clip reveals the unmodified smile from the painting.
-    return '<g data-attention="'+id+'" transform="scale('+300/1254+') translate('+(x+inset)+' '+(y+inset)+')">'+
-      '<defs><clipPath id="'+clip+'"><rect width="'+width+'" height="'+height+'"/></clipPath></defs>'+
-      '<g clip-path="url(#'+clip+')">'+
-      '<image class="eye-film" href="cast_eyes.png" y="'+(-row*height)+'" width="'+width*columns+'" height="'+height*roster.length+
-      '" style="--window:'+width+'px;--pulse:'+(12.7+(row*13%37)/10).toFixed(1)+'s;--stagger:-'+(row*2297%9781)+'ms"/></g></g>'
+    return film(id,'eyes','cast_eyes',row,roster.length,{width,height,columns},x+inset,y+inset,row,scale)
   }
   function speech(id){
     if(!Object.hasOwn(lips,id))return ''
     const [x,y]=lips[id],row=roster.indexOf(id)
-    const clip='bay-speech-'+(++serial),{width:w,height:h,columns:cols}=mouth
-    return '<g data-speech="'+id+'" transform="scale('+300/1254+') translate('+(x-w/2)+' '+(y-h/2)+')">'+
-      '<defs><clipPath id="'+clip+'"><rect width="'+w+'" height="'+h+'"/></clipPath></defs>'+
-      '<g clip-path="url(#'+clip+')">'+
-      '<image class="lip-film" href="cast_lips.png" y="'+(-row*h)+'" width="'+w*cols+'" height="'+h*roster.length+
-      '" style="--strip:'+w+'px"/></g></g>'
+    return film(id,'speech','cast_lips',row,roster.length,mouth,x-mouth.width/2,y-mouth.height/2,row,scale)
   }
-  const api={eyes,roots,roster,width,height,columns,inset,lips,mouth,speech}
+  function resident(row,seed=row){
+    if(!Number.isSafeInteger(row)||row<0||row>=neighborMarks.length)return ''
+    const [x,y,mx,my]=neighborMarks[row],id='folk'+row
+    const {width:w,height:h,mouth:m}=neighbors
+    // A familiar face can show up on two blocks. Time the blink by
+    // identity, while the look and the bite follow the activity clock.
+    const phase=Number.isSafeInteger(seed)&&seed>=0?seed%9781:row
+    return film(id,'eyes','folk-eyes',row,neighborMarks.length,neighbors,x-w/2,y-h/2,phase)+
+      film(id,'speech','folk-lips',row,neighborMarks.length,m,mx-m.width/2,my-m.height/2,phase)
+  }
+  const api={eyes,roots,roster,width,height,columns,inset,lips,mouth,speech,neighbors,resident}
   if(typeof module==='object')module.exports=api
   else root.BayAttention=api
 })(globalThis)
