@@ -9,6 +9,7 @@
   const shiftTools=node?require('./shift-art.js'):root.bayShiftArt
   const meals=node?require('./meals.js'):root.BayMeals
   const crate=node?require('./crate.js'):root.BayCrate
+  const arcade=node?require('./arcade.js'):root.BayArcade
   const ferry=node?require('./ferry.js'):root.BayFerry
   const cookware=node?require('./cookware.js'):root.BayCookware
   const actions={brush:'brush',stamp:'stamp',knead:'knead',scope:'scope',oven:'oven',light:'light',plate:'plate',serve:'idle',wait:'idle',write:'write',approach:'walk',cook:'pan',pour:'pour',fetch:'lift',carry:'walk',place:'lift',
@@ -411,13 +412,13 @@
     const binding=p.blueBox&&p.task==='place'
     const contact=binding?';--wrap-time:-'+p.subminute+'ms':work?';--desk-time:-'+Math.floor(p.post.subminute+(painting?p.post.minute*60000:0))+'ms':''
     const carrying=prop==='tray'||prop==='teaTray'||prop==='basket'||prop==='clear'||p.task==='carry'
-    const regard=p.sip!=null?'sip':p.prep?cookware.look(p.prep):p.reading?'folio':binding?'binding':carrying?'tray':p.partner?'partner':painting?'paint':
+    const regard=p.sip!=null?'sip':p.prep?cookware.look(p.prep):p.reading?'folio':p.desk?'barista':binding?'binding':carrying?'tray':p.partner?'partner':painting?'paint':
       work==='check'?'check':p.task==='serve'&&p.spot==='till'?'counter':''
     const sip=p.sip!=null?' data-raising="'+p.offset+'"':''
     const facing=body=>`<g data-motion="${action}"${sip} data-task="${p.task||''}" data-regard="${regard}" style="${phase(p)+contact}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
     const seated=action==='eat'&&!p.spot||['idle','talk','eat'].includes(action)&&/^seat\d+$/.test(p.spot)
     if(art.signatureTop&&p.stride&&p.shipment&&!p.basket)return onPier(p,art)
-    if(prop==='idle'&&!seated)return facing(art.rest())
+    if(prop==='idle'&&!seated&&!p.behind)return facing(art.rest())
     if(prop==='walk'&&art.original&&p.stride)return stride(p)
     if(art.original&&!seated&&(prop==='walk'||prop==='talk'))
       return facing(art.original()+(prop==='talk'?art.atChest(tools(prop,art)):''))
@@ -449,20 +450,26 @@
       art.dot(50,64.4,14,'#682d1d51',2.7)):''
     const waiting=seated&&p.task==='wait'
     const pause=seated&&(waiting||p.meal&&action!=='eat')
-    const hands=!pause&&(prop==='walk'||prop==='talk'||prop==='idle')?art.arms(prop):''
-    const held=p.sip!=null?cookware.sip(art,p.sip,dish(art,true,p.meal)):
+    const hands=!p.behind&&!pause&&(prop==='walk'||prop==='talk'||prop==='idle')?art.arms(prop):''
+    const held=p.behind&&prop==='idle'?shiftTools.rest(art,''):p.sip!=null?cookware.sip(art,p.sip,dish(art,true,p.meal)):
       p.prep?cookware.draw(art,p):p.shipment?exchange(p,art):pause?shiftTools.rest(art,waiting?'':dish(art,true,p.meal)):
       p.blueBox?crate.held(art,cookware.rig,p.task,p.subminute,p.crateCount):
+      p.desk?arcade.draw(art,cookware.rig,p.desk):
       p.reading?ferry.reading(art,cookware.rig,p.reading):
       tools(prop,art,p.indoors,p.shared,false,p.fish,p.post,p.teaTray?p.setting:p.meal)
     const atTable=seated&&p.indoors&&p.spot
     const below=carrying&&p.indoors&&p.task&&action==='walk'
-    const body=group('bay-body',torso+eyes+tabletop+hands+(p.prep||atTable||below?'':art.atChest(held)))
+    const body=group('bay-body',torso+eyes+tabletop+hands+(p.prep||p.behind||atTable||below?'':art.atChest(held)))
     const leg=i=>seated?art.sideLeg(i,i?3:-3,i?-5:5,true):art.sideLeg(i)
     const feet=art.originalLower?art.originalLower(seated):action==='talk'&&!seated?art.stanceLegs():group('bay-leg-a',leg(0))+group('bay-leg-b',leg(1))
     const hair=hairBack?group('bay-body',group('bay-head',hairBack)):''
     const back=art.back
     const mantle=action==='walk'&&back&&art.fixedMantle?group('bay-body',back):back
+    if(p.behind&&!p.prep){
+      const h=p.spot==='bench'?68:p.spot==='pastry'?66:p.spot==='coffee'?65:61
+      const clip=puppet.clip('M-80 -80H180V'+h+'H-80Z',mantle+hair+feet+body)
+      return facing(group('behindWorktop',clip)+art.atChest(held))
+    }
     if(p.prep){
       const station=group('stationBody',puppet.clip('M-80 -80H180V54H-80Z',mantle+hair+feet+body))
       return facing(station+furniture(art.cutout('wear-service',[7,338,1247,854],50,99,79,42.5)+
@@ -504,6 +511,9 @@
       p.post={...state.post,subminute:Number.isFinite(state.subminute)?state.subminute:Date.now()%60000}
     if(state.sample===true&&p.task==='write'&&ferry)
       p.reading=['flags','swallow','fish','binder'].includes(state.mark)?state.mark:'plain'
+    p.desk=arcade?.read(state)
+    p.behind=!!state.indoors&&!!arcade?.kind(state.site)&&!state.from&&
+      (p.desk||p.spot==='bench'||p.spot==='till'&&p.task==='serve')
     p.blueBox=state.blueBox===true&&['carry','place'].includes(p.task)
     if(p.blueBox){
       p.crateCount=state.units

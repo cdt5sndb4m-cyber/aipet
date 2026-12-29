@@ -156,8 +156,27 @@
       }[stage]+(author?' · 第 '+(done+1)+' / '+count+' 张':'')
       return {spot,task,label,post}
     }
+    // The two cafe hands work next to the clerk. Their observations must
+    // never print a second ticket or reserve a second portion of bread.
+    function cafeDesk(s,a){
+      if(a.id==='gemini'){
+        const active=s.floor.orders?.filter(o=>o.site===cafe&&o.sat<=s.now&&
+          o.send!=null&&s.now<=o.send&&s.now<o.until).sort((a,b)=>a.send-b.send)[0]
+        const n=stock(s,cafe).stock
+        if(active)return {task:'write',spot:'coffee',desk:'ticket',seat:active.seat,
+          label:'核对'+(active.seat<2?'一':'二')+'桌的'+(active.dish||'餐点')+'小票'}
+        if(!n)return {task:'write',spot:'coffee',desk:'empty',label:'写下售罄的品项，等下一批到货'}
+        return {task:'write',spot:'coffee',desk:'cup',label:'擦干净咖啡杯，收好杯碟'}
+      }
+      if(a.id==='kimi'){
+        const b=loaf(s),braid=b?.day===day(s.now)&&b.until<=s.now
+        return {task:'write',spot:'pastry',desk:braid?'braid':'crescent',
+          label:braid?'照着今天的辫子面包，给明天的点心描花样':'拿月牙模在纸上试排明天的点心'}
+      }
+    }
     function activity(s,a){
       if(a.mode!=='work'||a.travel)return
+      if(a.place==='cafe'&&s.floor&&['gemini','kimi'].includes(a.id))return cafeDesk(s,a)
       if(a.id==='shen')return port(s,a)
       if(a.id==='gpt')return {spot:'accounts',task:'write',label:'在钟楼旁核对街区的账本'}
       if(a.id==='wenxin'||a.id==='yuanbao')return correspondence(s,a)

@@ -111,31 +111,7 @@
     }
     function inside(b,key){
       const s=state(), room=C.doors[key]||b.rooms[0]
-      const visitors=s.ids.filter(id=>P.locate(s,id).room===room.key&&(b.kind!=='home'||P.known(s,id)))
-      const live=BayMotion.groups(visitors.map(id=>({id,site:b.id,...BayMotion.local(s,s.actors[id])}))).flat().map(p=>p.id)
-      const here=C.staff.map(n=>({...n,...P.locate(s,n.id)})).filter(n=>n.room===room.key)
-      const crew=BayMotion.groups(here).flat()
-      const freight=BayMarket.local(s).concat(E.groceries.local(s,b.zone,rain())).filter(p=>p.site===b.id&&(b.kind!=='home'||p.room===room.key))
-      const there=s.player.site===b.id&&!s.player.busy
-      const cast=crew.map(n=>({state:n,name:n.name,link:`data-npc="${n.id}"`,art:st=>V.citizen(n,st)}))
-      for(const p of freight)cast.push({state:p,name:p.name,
-        link:'type="button" data-zoom-art="resident" aria-label="近看街坊动作"',art:st=>V.walker(p,st)})
-      if(s.player.look&&s.player.room===room.key)cast.push({state:P.locate(s),name:'我',me:true,link:'type="button" data-zoom-art aria-label="查看我的全身造型"',art:st=>V.walker({...s.player,id:'player'},st)})
-      for(const id of live){
-        const known=P.known(s,id),a=s.actors[id],st={...BayMotion.local(s,a),...E.daily.actor(s,a)}
-        const link=known?'data-person="'+id+'"':there?'data-meet="'+id+'"':'disabled'
-        cast.push({state:st,link,name:known?s.roster[id].name:B.star(s.roster[id])?.tag||(there?'打招呼':'路人'),
-          art:p=>V.sprite(s.roster[id],p.mode,p.left??(st.partner?id>st.partner:!!s.player.busy),b.id,p)})
-      }
-      const stock=b.bazaar?s.groceries?.rows[b.zone].stock||0:b.kind==='shop'?E.counter(s,b.id).stock:null
-      const shipment=b.id==='chaoxi21'&&s.floor?.supply?BaySupply.pier(s.floor.supply,s.now):null
-      const spot=b.id===C.venues.plaza?'mail':b.id===C.venues.books?'ink':null
-      const desk=spot?E.daily.shifts.desk(s,spot):null
-      const used=BayFixtures.dirty(s.floor?.orders||[],b.id,s.now)
-      const leftovers=BayFixtures.leftovers(s.floor?.orders||[],b.id,s.now)
-      const ms=s.timeline?E.real.wall(s)+Date.now()%60000:Date.now()
-      const scene=BayVenue.render(b,s.now%1440,rain(),stock,cast,ms,
-        true,used,s.floor?.retail[b.id]?.rack,shipment,desk,leftovers,b.id===E.film.shop?BayFilm.feature(s):null)
+      const {cast,scene,live,crew,freight,there,desk,used,leftovers,ms}=BayStorefront.interior(s,b,room,rain())
       const tables=b.kind==='home'||b.kind==='neighbor'?
         BayBooth.kitchen(room.key,cast,s.now%1440,rain(),$('dialog'),ms):
         BayBooth.service(b.id,cast,s.now%1440,rain(),used,$('dialog'),leftovers,ms)

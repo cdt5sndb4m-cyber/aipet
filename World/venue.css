@@ -3,6 +3,17 @@
 .room .furniture{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .room .infront{z-index:4}
 .room .worktop{z-index:2}
+.room .pastryDesk{z-index:1}
+.room .tenant[data-spot=pastry]{z-index:1}
+@media(prefers-reduced-motion:no-preference){
+  [data-regard=barista] :is([data-attention],.player-focus){--regard:cafeLook;--span:18s}
+  @keyframes cafeLook{
+    0%,6%,84%,100%{--look:var(--front,0)}
+    11%,46%,68%,78%{--look:5}
+    19%,36%,58%{--look:4}
+    28%,72%{--look:3}
+  }
+}
 .room .tenant{position:absolute;left:var(--x);top:var(--y);width:16%;aspect-ratio:100/122;padding:0;background:none;border:none;box-shadow:none;transform:translate(-50%,-100%);overflow:visible;z-index:1;display:block}
 .room .tenant.diner{width:17.6%;z-index:3}
 .room .tenant b{position:absolute;left:50%;top:100%;transform:translateX(-50%);background:#412839ed;color:#fff3cf;font:bold 11px/1.35 "Microsoft YaHei",sans-serif;font-size:clamp(9px,2.7cqw,14px);white-space:nowrap;max-width:135%;overflow:hidden;text-overflow:ellipsis;border-radius:10px;padding:1px 6px;pointer-events:none}
@@ -31,6 +42,7 @@
 .room .tenant.staffer{width:14.5%}
 .room .tenant.staffer b{top:auto;bottom:100%;background:#193746ed}
 .room .tenant.staffer.working{width:17.5%}
+.room:has([data-wall]) .tenant.staffer:not(.crossing):is([data-spot=coffee],[data-spot=pastry],[data-spot=till],[data-spot=bench]){width:16.4%}
 .room .tenant [data-task=serveDish] .bay-spoon{animation:none}
 .room .tenant .clerk,.room .tenant .body-sprite,.room .tenant img,.room .tenant .walking{display:block;width:100%;height:100%;object-fit:contain;object-position:bottom}
 /* Keep the original texture through the nested head and clothing transforms.

@@ -145,13 +145,14 @@
   }
   // A second angle on the same actors, without a second stove or chair in
   // the simulation. A tray in transit is seen only along its actual route.
-  function kitchen(key,cast,minute,rain,host,ms){
+  function kitchen(key,cast,minute,rain,host,ms,windowOnly=false){
     if(!/^[a-zA-Z0-9_]+$/.test(key))return ''
     const stove=cast.find(({state:q})=>q.spot==='stove'&&q.task==='cook'||q.spot==='brew'&&q.task==='pour')
     const helper=cast.find(({state:q})=>q.spot==='kettle'&&q.task==='pour')
     const active=stove||helper
     const serving=cast.find(({state:q})=>q.from==='stove'&&q.task==='serveDish')
     const shift=cast.find(({state:q})=>q.from==='entry'&&['kettle','stove'].includes(q.spot)||q.from==='kettle')
+    if(windowOnly&&(serving||shift))return ''
     const diners=[0,1].map(i=>cast.find(p=>p.state.spot==='seat'+i&&seated(p)))
     const places=active?[stove,helper]:diners
     if(!places.some(Boolean)&&!serving)return ''
@@ -171,6 +172,9 @@
         subminute:ms%60000,windowSeat:!active}
       return '<div class="tablePlace side'+i+'" data-side="'+i+'" data-speaker="'+(p.me?'user':'assistant')+'">'+p.art(pos)+'</div>'
     }).join('')
+    const view='<div class="windowSeat homeScene'+(solo?' soloScene':'')+'" data-light="'+light+'"'+(rain?' data-rain':'')+'>'+
+      apartment(light==='night',rain)+people+'</div>'
+    if(windowOnly)return view
     const labels=places.map(p=>{
       const actor=p||serving||shift
       if(!actor)return '<div></div>'
@@ -181,8 +185,7 @@
     const dish=food.ticket((stove||serving||diners[0])?.state.dish)?.name
     return '<details class="liveBooth" data-hearth="'+key+'"'+(mine?' data-own-meal':'')+(open?' open':'')+'>'+
       '<summary><strong>近看'+title+'</strong><span>'+(serving?'正在上菜':dish||'泡茶')+'</span></summary>'+
-      '<div class="windowSeat homeScene'+(solo?' soloScene':'')+'" data-light="'+light+'"'+(rain?' data-rain':'')+'>'+
-      apartment(light==='night',rain)+people+'</div>'+
+      view+
       '<div class="placeNames'+(solo?' soloScene':'')+'">'+labels+'</div></details>'
   }
   const api={arrange,service,label,kitchen}

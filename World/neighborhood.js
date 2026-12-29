@@ -4,7 +4,7 @@
   const C=BayCity,E=BayWorld, $=id=>document.getElementById(id)
   const svg=(w,h,body)=>`<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">${body}</svg>`
   function walker(p,state){
-    if(state)return '<span class="clerk">'+BayMotion.draw(p,state)+'</span>'
+    if(state)return '<span class="clerk">'+BayMotion.draw(p,state,!!state.indoors)+'</span>'
     return '<span class="clerk">'+BayFaces.draw(p.look?p:{...p,look:BayFaces.defaults})+'</span>'
   }
   function citizen(n,state){
@@ -21,7 +21,7 @@
     const resident=BayFitting.person(sceneState,p.id)||BayIdentity.local(p)
     if(resident){
       const state={site,mode,...st,left:!!left}
-      return '<span class="clerk signatureActor'+(mode==='sleep'?' asleep':'')+'">'+BayMotion.draw(resident,state)+'</span>'
+      return '<span class="clerk signatureActor'+(mode==='sleep'?' asleep':'')+'">'+BayMotion.draw(resident,state,!!state.indoors)+'</span>'
     }
     const pose=mode==='sleep'?'_sleep':mode==='eat'?'_eat':''
     const img=p.picture?'<img alt="" src="'+p.picture+'">':mode==='walk'&&frameWidths[name]?`<span class="walking" style="--frame:${Math.round(frameWidths[name]*65/224)}px;background-image:url('${name}_px_walk.png')"></span>`:
@@ -31,9 +31,14 @@
   }
   let z=0,x=0,y=0,lastId=null,dragged=false,pan=null
   const view=$('viewport'),town=$('town')
+  const maxZoom=4.6
+  let glass=null,showFigures=null
   let area=-1,sceneState,sceneSelected
   function setArea(n){
     area=n
+    glass=null
+    showFigures=null
+    $('streetShops').replaceChildren()
     $('terrain').innerHTML='<canvas id="paintedTown"></canvas>'+BayScenery.water(n)+BayScenery.signs(n)
     $('directory').lastChild.textContent='城市地图 · '+C.zones[n].name
   }
@@ -82,9 +87,47 @@
       $('terrain').append(el)
     }
   }
+  let settle,focusTile
+  function highResolution(w,h,base){
+    clearTimeout(settle)
+    if(z<1.55||!sceneState||watch||!base?.dataset.light){
+      focusTile?.remove()
+      focusTile=null
+      return
+    }
+    const left=-x/z,top=-y/z,scale=z,stamp=area+'/'+base.dataset.light
+    if(focusTile){
+      const b=focusTile.coverage
+      if(b.stamp===stamp&&b.scale===scale&&left>=b.x&&left+w/z<=b.right&&top>=b.y&&top+h/z<=b.bottom)return
+      focusTile.remove()
+      focusTile=null
+    }
+    // During a gesture keep the existing surface. At rest, allow some
+    // overscan so that a small drag doesn't require another high-res tile.
+    settle=setTimeout(()=>{
+      if(!base.isConnected||!sceneState||document.hidden)return
+      const pad=96/z,zone=C.zones[area],end=C.zones[63]
+      const x0=Math.max(-zone.x,left-pad),y0=Math.max(-zone.y,top-pad)
+      const right=Math.min(end.x+C.width-zone.x,left+w/z+pad)
+      const bottom=Math.min(end.y+C.height-zone.y,top+h/z+pad)
+      const width=right-x0,height=bottom-y0
+      if(width<=0||height<=0)return
+      const dpi=Math.min(z*(root.devicePixelRatio||1),Math.sqrt(3500000/(width*height)),3600/width,3600/height)
+      const canvas=document.createElement('canvas')
+      canvas.id='streetDetail'
+      canvas.width=Math.ceil(width*dpi)
+      canvas.height=Math.ceil(height*dpi)
+      canvas.coverage={stamp,x:x0,y:y0,right,bottom,scale}
+      canvas.style.cssText='position:absolute;pointer-events:none;left:'+x0+'px;top:'+y0+'px;width:'+width+'px;height:'+height+'px'
+      BayScenery.detail(canvas,area,x0,y0,width,height,sceneState.now%1440,E.weather(sceneState)==='雨')
+      const behind=$('busPan')||base
+      behind.after(canvas)
+      focusTile=canvas
+    },110)
+  }
   function camera(){
     const {w,h,min}=layout()
-    z=overview?min:Math.min(1.88,Math.max(min,z))
+    z=overview?min:Math.min(maxZoom,Math.max(min,z))
     const mosaic=$('busPan')
     const base=$('paintedTown')
     const seam=x>-(area%8?C.left:0)*z||y>-(area>7?100:0)*z||
@@ -110,7 +153,12 @@
       y=h>=z*C.height?(h-z*C.height)/2:Math.max(h-z*C.height,Math.min(0,y))
     }
     town.style.transform=`translate(${x}px,${y}px) scale(${z})`
+    highResolution(w,h,base)
     view.classList.toggle('far',z<.43)
+    view.classList.toggle('streetOverview',z<.69)
+    view.classList.toggle('closeStreet',z>=2)
+    glass?.(-x/z,-y/z,w/z,h/z,z)
+    showFigures?.(-x/z,-y/z,w/z,h/z,z)
   }
   function focus(pt,zoom=false,redraw=true){
     const n=C.area(pt)
@@ -126,7 +174,7 @@
   }
   function zoom(by,mx=visible()/2,my=view.clientHeight/2){
     overview=by===0
-    const next=Math.min(1.88,Math.max(layout().min,z*by))
+    const next=Math.min(maxZoom,Math.max(layout().min,z*by))
     x=mx-(mx-x)*next/z;y=my-(my-y)*next/z;z=next;camera()
   }
   view.onwheel=e=>{
@@ -135,25 +183,74 @@
     unwatch()
     zoom(e.deltaY<0?1.18:1/1.18,e.clientX-b.left,e.clientY-b.top)
   }
-  view.onpointerdown=e=>{pan=[e.clientX,e.clientY,x,y];dragged=false}
-  view.onpointermove=e=>{
-    if(!pan)return
-    const dx=e.clientX-pan[0],dy=e.clientY-pan[1]
-    if(!dragged && Math.hypot(dx,dy)<5)return
-    unwatch()
-    dragged=true;view.setPointerCapture(e.pointerId)
-    x=pan[2]+dx;y=pan[3]+dy
+  const fingers=new Map()
+  let pinch=null
+  function centre(){
+    const [a,b]=fingers.values(),rect=view.getBoundingClientRect()
+    return {x:(a.x+b.x)/2-rect.left,y:(a.y+b.y)/2-rect.top,span:Math.max(4,Math.hypot(b.x-a.x,b.y-a.y))}
+  }
+  function recenter(){
     const city=C.zones[area],next=C.area({x:city.x+(visible()/2-x)/z,y:city.y+(view.clientHeight/2-y)/z})
     if(next!==area&&sceneState){
-      const deltaX=(C.zones[next].x-city.x)*z,deltaY=(C.zones[next].y-city.y)*z
-      pan[2]+=deltaX;pan[3]+=deltaY;x+=deltaX;y+=deltaY
+      const dx=C.zones[next].x-city.x,dy=C.zones[next].y-city.y
+      if(pan){pan[2]+=dx*z;pan[3]+=dy*z}
+      if(pinch){pinch.u-=dx;pinch.v-=dy}
+      x+=dx*z;y+=dy*z
       setArea(next)
       render(sceneState,sceneSelected,true)
     }else camera()
   }
-  view.onpointerup=view.onpointercancel=()=>{pan=null}
+  view.onpointerdown=e=>{
+    if(fingers.size>=2||e.button!==0)return
+    fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+    if(fingers.size===1){
+      pan=[e.clientX,e.clientY,x,y]
+      dragged=false
+      return
+    }
+    unwatch()
+    const c=centre()
+    pinch={u:(c.x-x)/z,v:(c.y-y)/z,ratio:z/c.span}
+    dragged=true;pan=null
+    for(const id of fingers.keys())if(e.isTrusted&&!view.hasPointerCapture(id))view.setPointerCapture(id)
+  }
+  view.onpointermove=e=>{
+    if(!fingers.has(e.pointerId))return
+    fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+    if(pinch){
+      const c=centre()
+      overview=false
+      z=Math.min(maxZoom,Math.max(layout().min,pinch.ratio*c.span))
+      x=c.x-pinch.u*z;y=c.y-pinch.v*z
+      recenter()
+      return
+    }
+    if(!pan)return
+    const dx=e.clientX-pan[0],dy=e.clientY-pan[1]
+    if(!dragged&&Math.hypot(dx,dy)<5)return
+    unwatch()
+    dragged=true
+    if(e.isTrusted&&!view.hasPointerCapture(e.pointerId))view.setPointerCapture(e.pointerId)
+    x=pan[2]+dx;y=pan[3]+dy
+    recenter()
+  }
+  function lift(e){
+    if(!fingers.delete(e.pointerId))return
+    const remaining=fingers.values().next().value
+    pinch=null
+    pan=remaining?[remaining.x,remaining.y,x,y]:null
+  }
+  root.addEventListener('pointerup',lift,true)
+  root.addEventListener('pointercancel',lift,true)
+  view.addEventListener('lostpointercapture',e=>{if(e.target===view)lift(e)})
+  root.addEventListener('blur',()=>{fingers.clear();pinch=null;pan=null})
   view.addEventListener('click',e=>{if(dragged){e.stopPropagation();dragged=false}},true)
-  view.onkeydown=e=>{if(e.key==='Enter' && e.target.dataset.site)e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}
+  view.onkeydown=e=>{
+    if((e.key==='Enter'||e.key===' ')&&e.target.matches('.front[data-site]')){
+      e.preventDefault()
+      e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))
+    }
+  }
   function control(cmd,s,id){
     unwatch()
     if(cmd==='focus')focus(E.presence.locate(s,id||'player').point,true)
@@ -166,6 +263,8 @@
   }
   function render(s,selected,browse=false){
     sceneState=s;sceneSelected=selected
+    glass=null
+    showFigures=null
     const a=s.actors[selected],rain=E.weather(s)==='雨'
     const me=E.presence.locate(s).point,trip=s.player.trip
     const target=a?C.position(s,a):me
@@ -185,47 +284,80 @@
     const tracks=[],minute=s.now,wall=E.real.wall(s)
     const now=()=>minute+Math.max(0,Math.min(.99999,(Date.now()-wall)/60000))
     const track=fn=>{tracks.push(fn);return 'data-route'}
+    const cut=(id,who)=>area===0&&BayStorefront.visible(s,id,who)
+    const here=cut(me.id,'player')&&!trip
+    const figures=[]
+    const body=fn=>'data-figure="'+(figures.push(fn)-1)+'"'
     const local=[]
-    if(C.area(me)===area&&s.player.look&&!trip)local.push({id:'player',site:me.id})
+    if(C.area(me)===area&&s.player.look&&!trip&&!here)local.push({id:'player',site:me.id})
     const residents=[]
     for(const id of [selected,...s.ids.filter(id=>id!==selected)].filter(Boolean)){
       const actor=s.actors[id],pt=C.position(s,actor),known=E.presence.known(s,id)
-      if(C.area(pt)!==area||!known&&actor.place==='home'&&!actor.travel)continue
+      if(C.area(pt)!==area||!actor.travel&&cut(pt.id,id)||!known&&actor.place==='home'&&!actor.travel)continue
       const st={...BayMotion.local(s,actor),...E.daily.actor(s,actor),id,site:pt.id}
       residents.push({id,actor,pt,known,st})
       local.push(st)
     }
-    const workers=C.staff.map(n=>({n,st:{...E.daily.status(s,n,minute),id:n.id}})).filter(w=>w.st.mode!=='home'&&C.area(w.st.point||C.sites[w.st.site])===area)
+    const workers=C.staff.map(n=>({n,st:{...E.daily.status(s,n,minute),id:n.id}})).filter(w=>w.st.mode!=='home'&&(!cut(w.st.site)||w.st.point)&&C.area(w.st.point||C.sites[w.st.site])===area)
     const freight=BayMarket.local(s).concat(E.groceries.local(s,area,rain).filter(p=>!p.transit&&p.site!==p.home&&!p.visiting))
-    const seats=BayMotion.slots([...local,...workers.map(w=>w.st),...freight],new Map(),55)
+    const seats=BayMotion.slots([...local,...workers.map(w=>w.st),...freight.filter(p=>p.trip||!cut(p.site))],new Map(),55)
     const pos=(pt,id)=>{
       const seat=seats.get(id)
       const at=seat?C.geography.forecourt(seat.state.site,seat.dx,seat.dy):pt
       const local=C.project(at,area)
-      return `left:${local.x}px;top:${local.y-(seat?19:0)}px`
+      return `left:${local.x}px;top:${local.y+(seat?3:0)}px`
     }
     for(const {id,actor,pt,known,st} of residents){
       const p=s.roster[id]
       const link=known?'data-person="'+id+'"':actor.travel?'data-action="outside"':'data-site="'+C.venues[actor.place]+'"'
-      out+=`<button class="pin resident" ${actor.travel?track(()=>C.position(s,actor,now())):''} ${link} style="${pos(pt,id)}" aria-pressed="${id===selected}">${sprite(p,st.mode,st.partner?id>st.partner:pt.left,pt.id,st)}<b>${known?p.name:BayCatalog.star(p)?.tag||'路人'}</b></button>`
+      const home=actor.place==='home'&&!actor.travel
+      out+=`<button class="pin resident${home?' inFlat':''}" ${actor.travel?track(()=>C.position(s,actor,now())):''} ${link} style="${pos(pt,id)}" aria-pressed="${id===selected}" ${body(()=>home?sprite(p,'idle'):sprite(p,st.mode,st.partner?id>st.partner:pt.left,pt.id,st))}><b>${known?p.name+(home?' · 在家':''):BayCatalog.star(p)?.tag||'路人'}</b></button>`
     }
     for(const {n,st} of workers){
       const pt=st.point||C.sites[st.site]
-      out+=`<button class="pin worker" ${st.point?track(()=>E.daily.status(s,n,now()).point):''} data-npc="${n.id}" style="${pos(pt,n.id)}">${citizen(n,st)}<b>${n.name}</b></button>`
+      out+=`<button class="pin worker" ${st.point?track(()=>E.daily.status(s,n,now()).point):''} data-npc="${n.id}" style="${pos(pt,n.id)}" ${body(()=>citizen(n,st))}><b>${n.name}</b></button>`
     }
     for(const p of freight){
       const t=p.trip
       const position=()=>t?C.point(C.route(t.from,t.to),(now()-t.since)/(t.until-t.since)):C.sites[p.site]
-      if(C.area(position())!==area)continue
+      if(C.area(position())!==area||!t&&cut(p.site))continue
       const label=p.name+' · '+p.role
-      out+=`<button class="pin worker" title="${label}" aria-label="${label}" ${t?track(position):''} ${p.visitRoom?`data-room="${p.visitRoom}"`:`data-site="${t?t.to:p.site}"`} style="${pos(position(),p.id)}">${walker(p,p)}<b>${p.ix===undefined?label:p.name}</b></button>`
+      out+=`<button class="pin worker" title="${label}" aria-label="${label}" ${t?track(position):''} ${p.visitRoom?`data-room="${p.visitRoom}"`:`data-site="${t?t.to:p.site}"`} style="${pos(position(),p.id)}" ${body(()=>walker(p,p))}><b>${p.ix===undefined?label:p.name}</b></button>`
     }
     const playerTrack=trip?()=>C.point(C.route(trip.from,trip.to),(now()-trip.since)/(trip.until-trip.since)):null
-    if(s.player.look&&!trip?.run&&C.area(me)===area)out+=`<button ${trip?'data-action="outside"':'data-site="'+s.player.site+'"'} ${trip?track(playerTrack):''} class="pin walker ${trip?'traveling':''}" style="${pos(me,'player')}">${walker({...s.player,id:"player"},E.presence.locate(s))}<b>我${trip?' · 步行中':s.player.busy?.kind==='sketch'?' · 写生中':''}</b></button>`
+    if(s.player.look&&!trip?.run&&C.area(me)===area&&!here)out+=`<button ${trip?'data-action="outside"':'data-site="'+s.player.site+'"'} ${trip?track(playerTrack):''} class="pin walker ${trip?'traveling':''}" style="${pos(me,'player')}">${walker({...s.player,id:"player"},E.presence.locate(s))}<b>我${trip?' · 步行中':s.player.busy?.kind==='sketch'?' · 写生中':''}</b></button>`
+    // The overview hides cutaways. Keep both destinations usable even if
+    // the player and the resident in focus are in different shops.
+    const inside=a&&!a.travel&&E.presence.known(s,selected)&&cut(target.id,selected)
+    const together=here&&inside&&target.id===me.id
+    if(here&&C.area(me)===area){
+      const button=C.sites[me.id].kind==='home'?'data-room="'+s.player.room+'"':'data-site="'+me.id+'"'
+      out+='<button class="beyondGlass" '+button+' style="'+pos(me)+'">我'+(together?' · '+s.roster[selected].name:'')+'</button>'
+    }
+    if(inside&&!together&&C.area(target)===area)
+      out+='<button class="beyondGlass" data-person="'+selected+'" style="'+pos(target)+'">'+s.roster[selected].name+'</button>'
     $('pins').innerHTML=route+out
+    glass=BayStorefront.mount(s,selected,area,rain,$('streetShops'),$('terrain'))
+    const art=Array.from($('pins').querySelectorAll('[data-figure]'),el=>({
+      el,x:parseFloat(el.style.left),y:parseFloat(el.style.top),moves:el.hasAttribute('data-route')
+    }))
+    // Only a stationary figure can be left unbuilt. Passing pedestrians
+    // have to receive turning poses even on the far side of the viewport.
+    showFigures=(x,y,w,h)=>{
+      for(const p of art){
+        const {el}=p,show=p.moves||p.x>x-102&&p.x<x+w+102&&p.y>y-55&&p.y<y+h+129
+        if(p.shown===show)continue
+        p.shown=show
+        el.classList.toggle('offStage',!show)
+        if(show&&!p.drawn){
+          p.drawn=true
+          el.insertAdjacentHTML('afterbegin',figures[+el.dataset.figure]())
+        }
+      }
+    }
+    camera()
     display.mount($('transitMap'),area,now,rain,s.groceries&&{...bus.snapshot(s.groceries),outfits:E.groceries.styles(s.groceries,E.weather(s))},s.player)
     BayMotion.follow($('pins'),tracks.map(fn=>()=>C.project(fn(),area)))
-    camera()
   }
   let lastW=0,lastH=0
   if(root.ResizeObserver)new ResizeObserver(()=>{

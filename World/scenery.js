@@ -13,11 +13,14 @@
   const height=b=>tower(b)?218:level(b)===7?245:110+(level(b)-1)*32
   const span=b=>b.lotWidth
   function paint(canvas,t,rain,n=0){
-    const C=BayCity.tile(n),ward=BayCity.zones[n].ward
     if(canvas.dataset.light===key(t,rain)&&Number(canvas.dataset.zone)===n)return
     canvas.dataset.zone=n
     canvas.width=W;canvas.height=H
-    const g=canvas.getContext('2d',{alpha:false})
+    draw(canvas.getContext('2d',{alpha:false}),t,rain,n)
+    canvas.dataset.light=key(t,rain)
+  }
+  function draw(g,t,rain,n){
+    const C=BayCity.tile(n),ward=BayCity.zones[n].ward
     const period=phase(t),night=period==='night',sun=period==='day',dim=!sun||rain
     const ink=night?'#131d36':'#3e4859',gold='#ffce78',lamp='#fff3bc',sea=night?'#142f56':'#248dab'
     const sky=night?'#344372':sun?'#9edcdd':period==='dawn'?'#fdc798':'#f19b86'
@@ -595,7 +598,23 @@
         path('#b7e9fb4d',[x,y,x-3,y+9],1)
       }
     }
-    canvas.dataset.light=key(t,rain)
+  }
+  // At walking distance resolve just the visible rectangle in device pixels.
+  // Drawing directly into clipped destination rectangles keeps lines sharp
+  // across a seam, without a giant canvas or a second simulated map.
+  function detail(canvas,n,x,y,w,h,t,rain){
+    const ctx=canvas.getContext('2d',{alpha:false})
+    const k=canvas.width/w,j=canvas.height/h
+    for(const p of panels(n,x,y,w,h)){
+      const a=Math.round(k*p.u),b=Math.round(j*p.v)
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(a,b,Math.round(k*(p.u+p.w))-a,Math.round(j*(p.v+p.h))-b)
+      ctx.clip()
+      ctx.setTransform(k,0,0,j,(p.u-p.sx)*k,(p.v-p.sy)*j)
+      draw(ctx,t,rain,p.id)
+      ctx.restore()
+    }
   }
   function clock(svg,t){
     const hands=svg.querySelectorAll('.clock-hands path')
@@ -705,5 +724,5 @@
     prints.set(stamp,url)
     return url
   }
-  root.BayScenery={clock,paint,signs,water,view,print,phase,key,panels,panorama,releasePanels}
+  root.BayScenery={clock,paint,signs,water,view,print,phase,key,panels,panorama,detail,releasePanels}
 })(globalThis)

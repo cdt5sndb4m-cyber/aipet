@@ -32,11 +32,12 @@
       return p
     })
   }
-  function markers(town,now,counts,track,area=0){
+  function markers(town,now,counts,track,area=0,windows){
     if(!town)return ''
     let ink=''
     const people=[...town.people,...BayMarket.crew(town.supply?.workers,true),...neighbors(area,now,town)].filter(p=>{
       const t=p.trip
+      if(!t&&windows?.has(p.site))return false
       return C.area(t?C.point(C.route(t.from,t.to),(now-t.since)/(t.until-t.since)):C.sites[p.site])===area
     })
     const seats=BayMotion.slots(people,counts,68)
@@ -60,27 +61,79 @@
     }
     return ink
   }
+
+  function stockroom(r,b,guests){
+    const minute=Math.floor(r.now/60000+480)%1440
+    const shop=r.town?.shops.find(shop=>shop.site===b.id),stock=b.bazaar?r.town?.bazaar?.stock:shop?.stock
+    const dirty=[0,1,2,3].filter(i=>shop?.tables?.[i]==='dirty')
+    const locals=BayMotion.groups((r.town?.people||[]).filter(p=>p.site===b.id)).flat()
+    const cast=[...locals,...neighbors(b.zone,r.now,r.town).filter(p=>p.site===b.id),...BayMarket.crew(r.town?.supply?.workers,true).filter(p=>p.site===b.id),...guests.filter(p=>p.site===b.id)]
+    const shipment=b.id==='chaoxi21'?BaySupply.readPier(r.town?.supply?.pier):null
+    const key=JSON.stringify([b.id,minute,stock,cast,dirty,shop?.leftovers,shop?.rack,r.town?.sky,shipment])
+    return {b,minute,stock,shop,dirty,cast,shipment,key}
+  }
+  function paintRoom(r,me,{b,minute,stock,shop,dirty,cast,shipment},street=false){
+    const room=cast.map(p=>({state:p,name:p.id===me.id?'我':p.name,me:p.id===me.id,
+      link:street?'':p.id===me.id?'type="button" data-zoom-art aria-label="查看我的全身造型"':
+        /^(npc|city|supply)\d+$/.test(p.id)?'type="button" data-zoom-art="resident" aria-label="近看街坊动作"':'',
+      art:st=>'<span class="clerk">'+BayMotion.draw(p,st,true)+'</span>'}))
+    const view=BayVenue.render(b,minute,r.town?.sky==='雨',Number.isInteger(stock)?stock:null,
+      room,r.now,false,dirty,shop?.rack,shipment,null,shop?.leftovers)
+    return {view,room}
+  }
+  // A shared server supplies its own clerk, seats, stock and current guests.
+  // Use only public snapshots here. A personal stove or drawing cannot leak
+  // into an online street, even in the same browser.
+  function windows(r,guests,target,x,y,layer,svg,near){
+    const lit=new Set()
+    const items=new Map(Array.from(layer.children,c=>[c.dataset.shop,c]))
+    if(near&&r.town)for(const shop of r.town.shops){
+      if(!BayArcade.kind(shop.site)||lit.has(shop.site))continue
+      if(!shop.clerk&&!r.town.people.some(p=>p.site===shop.site)&&!guests.some(p=>p.site===shop.site&&p.seat!=null))continue
+      const b=C.sites[shop.site]
+      if(b.x<x-85||b.x>x+1035||b.y<y-40||b.y>y+619)continue
+      const ink=svg.querySelector('.front[data-stop="'+b.id+'"]')
+      if(!ink)continue
+      lit.add(b.id)
+      ink.toggleAttribute('data-lit',true)
+      const pane=items.get(b.id)||BayStorefront.shell(b,x,y)
+      items.delete(b.id)
+      pane.style.left=(b.x-x)+'px'
+      pane.style.top=(b.y-y+6)+'px'
+      const visible=stockroom(r,b,guests)
+      const key=JSON.stringify([visible.key,r.self,target.id])
+      if(pane.frame!==key){
+        const {view}=paintRoom(r,{id:r.self},visible,true)
+        const labels=[]
+        if(guests.some(p=>p.site===b.id&&p.id===r.self))labels.push('我')
+        if(target.site===b.id&&target.id!==r.self)labels.push(target.name)
+        pane.innerHTML=BayStorefront.showcase(b,view)
+        if(labels.length){
+          const name=document.createElement('span')
+          name.className='justHere'
+          name.textContent=labels.join(' · ')
+          pane.append(name)
+        }
+        pane.frame=key
+        if(pane.parentNode!==layer)layer.append(pane)
+      }
+    }
+    for(const el of items.values())el.remove()
+    for(const p of svg.querySelectorAll('.front[data-lit]'))if(!lit.has(p.dataset.stop))p.removeAttribute('data-lit')
+    return lit
+  }
   function closeup(r,me,guests){
     const door=$('atDoor'),stage=$('doorStage'),tables=$('doorTables')
     door.hidden=!me.site
     if(!me.site){stage.replaceChildren();tables.replaceChildren();delete stage.dataset.snapshot;return}
-    const b=C.sites[me.site],minute=Math.floor(r.now/60000+480)%1440
-    const shop=r.town?.shops.find(shop=>shop.site===me.site),stock=b.bazaar?r.town?.bazaar?.stock:shop?.stock
-    const dirty=[0,1,2,3].filter(i=>shop?.tables?.[i]==='dirty')
-    const locals=BayMotion.groups((r.town?.people||[]).filter(p=>p.site===me.site)).flat()
-    const cast=[...locals,...neighbors(b.zone,r.now,r.town).filter(p=>p.site===me.site),...BayMarket.crew(r.town?.supply?.workers,true).filter(p=>p.site===me.site),...guests.filter(p=>p.site===me.site)]
-    const shipment=me.site==='chaoxi21'?BaySupply.readPier(r.town?.supply?.pier):null
-    const key=JSON.stringify([me.site,minute,stock,cast,dirty,shop?.leftovers,shop?.rack,r.town?.sky,shipment])
+    const b=C.sites[me.site],frame=stockroom(r,b,guests)
+    const {minute,shop,dirty,key}=frame
     if(stage.dataset.snapshot===key)return
     stage.dataset.snapshot=key
     const scroll=stage.querySelector('.present')?.scrollLeft||0
     door.querySelector('summary').textContent='近看 · '+b.title
-    const room=cast.map(p=>({state:p,name:p.id===me.id?'我':p.name,me:p.id===me.id,
-      link:p.id===me.id?'type="button" data-zoom-art aria-label="查看我的全身造型"':
-        /^(npc|city|supply)\d+$/.test(p.id)?'type="button" data-zoom-art="resident" aria-label="近看街坊动作"':'',
-      art:st=>'<span class="clerk">'+BayMotion.draw(p,st)+'</span>'}))
-    stage.innerHTML=BayVenue.render(b,minute,r.town?.sky==='雨',Number.isInteger(stock)?stock:null,
-      room,r.now,false,dirty,shop?.rack,shipment,null,shop?.leftovers)
+    const {view,room}=paintRoom(r,me,frame)
+    stage.innerHTML=view
     tables.innerHTML=BayBooth.service(b.id,room,minute,r.town?.sky==='雨',dirty,tables,shop?.leftovers,r.now)
     stage.querySelector('.present').scrollLeft=scroll
   }
@@ -293,5 +346,5 @@
     }
     return draw
   }
-  root.BayCommons={mount,html,markers,closeup}
+  root.BayCommons={mount,html,markers,windows,closeup}
 })(globalThis)
