@@ -56,10 +56,11 @@
   function context(s,id) {
     const a=s.actors[id],hero=base.star(s.roster[id])
     const shift=(s.arrivals||id==='shen'&&s.floor?.supply)&&!s.roster[id].custom?api.daily.shifts.activity(s,a):null
-    const q=shift?.shipment,meal=potluck.memory(s,id)
+    const q=shift?.shipment,meal=potluck.memory(s,id),film=api.film.memory(s,id)
     return {speaker:s.roster[id].name, player:s.player.name, playerAddress:P.callName(s.player), playerPronoun:P.pronoun(s.player),
       acquaintance:s.player.contacts[id]?.since??null, time:stamp(s.now), weather:weather(s), where:location(s,id),
       ...(meal?{homeMeal:meal}:{}),
+      ...(film?{shortFilm:film}:{}),
       ...(hero?{character:hero.label+' · '+hero.motif,occupation:s.roster[id].job}:{}),
       ...(a.postcard?{postcard:postStatus(s,a)}:{}),
       personalGoal:s.roster[id].goal, practice:a.skill, kept:a.kept,
@@ -112,6 +113,8 @@
       if(a.id==='gpt')return '收到，'+f.playerAddress+'。要聊多久？我先把翅膀收好。'
       return f.playerAddress+'，'+(a.id==='glm'?'我在。说吧。':a.id==='yuanbao'?'叮铃！我在，你说。':'你好呀。'+(a.reason?'我刚才在'+a.reason+'。':''))
     }
+    const film=api.film.reply(s,a.id,text)
+    if(film)return film
     const dinner=potluck.comment(s,a,text,f.homeMeal)
     if(dinner)return dinner
     const observation=f.clothing&&encounters.comment(s,a.id,text,f)
@@ -393,7 +396,8 @@
   }
   function apply(s,c,legacy) {
     if(H.actions.includes(c.type))return H.apply(api,s,c)
-    if(c.type==='sketch')return api.sketches.start(s,c.site)
+    if(c.type==='film')return api.film.apply(s,c)
+    if(c.type==='sketch')return api.sketches.start(s,c.site,c.mark)
     if(c.type==='publish')return api.sketches.submit(s)
     if(c.type==='heat')return potluck.setHeat(s,c.heat)
     if(c.type==='avatar'||c.type==='name'){
@@ -521,7 +525,7 @@
       if(['name','go','clock'].includes(input.type))throw Error('实时小镇不支持这项操作')
       if(!s.player.look&&input.type!=='avatar')throw Error('请先创建你的角色')
     }else if(input.type==='avatar')throw Error('此存档尚未切换到实时模式')
-    const town=H.actions.includes(input.type)||['heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
+    const town=H.actions.includes(input.type)||['film','heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
     if(!town && !s.ids.includes(input.id)) throw Error('角色或操作无效')
     const c={time:s.now,id:town?'player':input.id,type:input.type}
     if(c.type==='moveIn'){
@@ -536,6 +540,11 @@
         if(input.closet!==undefined)c.closet=input.closet
       }
     }
+    else if(c.type==='film'){
+      c.step=input.step
+      if(c.step==='mount')c.mark=input.mark
+      if(['keep','allow','decline','withdraw'].includes(c.step))c.edition=input.edition
+    }
     else if(c.type==='heat')c.heat=input.heat
     else if(c.type==='mealTalk')c.topic=input.topic
     else if(c.type==='raiseCup')c.ms=input.ms
@@ -547,6 +556,7 @@
       if(c.type==='chat') c.online=input.online===true
       if(c.type==='answer'&&!legacy&&input.proposal)c.proposal=input.proposal
     }
+    if(c.type==='sketch'&&input.mark!==undefined)c.mark=input.mark
     if(c.type==='boxThanks')c.topic=input.topic
     if(c.type==='cookNote')c.key=input.key
     if(c.type==='purchase'&&input.sku!==undefined)c.sku=input.sku
@@ -561,7 +571,10 @@
     if(s.commands.length>=20000) throw Error('试用版操作记录已满，请先导出')
     const result=apply(s,c,legacy)
     if(c.type==='avatar')encounters.notice(s)
-    if(c.type==='introduce')encounters.remember(s,c.id,true)
+    if(c.type==='introduce'){
+      encounters.remember(s,c.id,true)
+      if(c.id===api.film.director)api.film.consider(s)
+    }
     if(['share','attend','coach'].includes(c.type))encounters.remember(s,c.id)
     if (c.type==='note') {
       for(let i=s.commands.length-1;i>=0;i--) {

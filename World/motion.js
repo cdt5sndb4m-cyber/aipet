@@ -9,6 +9,7 @@
   const shiftTools=node?require('./shift-art.js'):root.bayShiftArt
   const meals=node?require('./meals.js'):root.BayMeals
   const crate=node?require('./crate.js'):root.BayCrate
+  const ferry=node?require('./ferry.js'):root.BayFerry
   const cookware=node?require('./cookware.js'):root.BayCookware
   const actions={brush:'brush',stamp:'stamp',knead:'knead',scope:'scope',oven:'oven',light:'light',plate:'plate',serve:'idle',wait:'idle',write:'write',approach:'walk',cook:'pan',pour:'pour',fetch:'lift',carry:'walk',place:'lift',
     dine:'eat',chat:'talk',serveDish:'walk',clear:'walk',wipe:'wipe'}
@@ -410,7 +411,7 @@
     const binding=p.blueBox&&p.task==='place'
     const contact=binding?';--wrap-time:-'+p.subminute+'ms':work?';--desk-time:-'+Math.floor(p.post.subminute+(painting?p.post.minute*60000:0))+'ms':''
     const carrying=prop==='tray'||prop==='teaTray'||prop==='basket'||prop==='clear'||p.task==='carry'
-    const regard=p.sip!=null?'sip':p.prep?cookware.look(p.prep):binding?'binding':carrying?'tray':p.partner?'partner':painting?'paint':
+    const regard=p.sip!=null?'sip':p.prep?cookware.look(p.prep):p.reading?'folio':binding?'binding':carrying?'tray':p.partner?'partner':painting?'paint':
       work==='check'?'check':p.task==='serve'&&p.spot==='till'?'counter':''
     const sip=p.sip!=null?' data-raising="'+p.offset+'"':''
     const facing=body=>`<g data-motion="${action}"${sip} data-task="${p.task||''}" data-regard="${regard}" style="${phase(p)+contact}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
@@ -452,6 +453,7 @@
     const held=p.sip!=null?cookware.sip(art,p.sip,dish(art,true,p.meal)):
       p.prep?cookware.draw(art,p):p.shipment?exchange(p,art):pause?shiftTools.rest(art,waiting?'':dish(art,true,p.meal)):
       p.blueBox?crate.held(art,cookware.rig,p.task,p.subminute,p.crateCount):
+      p.reading?ferry.reading(art,cookware.rig,p.reading):
       tools(prop,art,p.indoors,p.shared,false,p.fish,p.post,p.teaTray?p.setting:p.meal)
     const atTable=seated&&p.indoors&&p.spot
     const below=carrying&&p.indoors&&p.task&&action==='walk'
@@ -500,6 +502,8 @@
     p.fish=p.task==='fetch'&&(p.spot==='pierGoods'||person.id==='supply3'&&state.site==='chaoxi21')
     if(state.post&&(p.id==='wenxin'&&p.spot==='ink'||p.id==='yuanbao'&&p.spot==='mail'))
       p.post={...state.post,subminute:Number.isFinite(state.subminute)?state.subminute:Date.now()%60000}
+    if(state.sample===true&&p.task==='write'&&ferry)
+      p.reading=['flags','swallow','fish','binder'].includes(state.mark)?state.mark:'plain'
     p.blueBox=state.blueBox===true&&['carry','place'].includes(p.task)
     if(p.blueBox){
       p.crateCount=state.units

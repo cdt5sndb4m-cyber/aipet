@@ -171,6 +171,7 @@
   const address=room=>sites[room.site].address+' · '+roomLabel(room)
   // 织岸有独立的零售库存，不加入餐厅与外送委托。
   venues.boutique='zhonglou9'
+  venues.bookshop='chaoxi11'
   function roomFor(s,id,place) {
     return place==='home'?doors[s.roster[id].home || homes[id]]:sites[venues[place]].rooms[0]
   }

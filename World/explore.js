@@ -79,6 +79,7 @@
       ${mail?'<button class="mailPickup" data-letters="mail">钟楼有 '+mail+' 张明信片等你来取　›</button>':''}
       <section class="outings"><h3>出门逛逛</h3>${going?'':limit}${outlook}
       </section>
+      ${BayFilm.link(s)}
       ${BayAlbum.link(s)}
       <button class="story-link" data-action="sketchbook"><span>我的街景手账 · ${p.pages.length} / ${Object.keys(E.sketches.views).length}<small>每幅 ${E.sketches.minutes(s)} 分钟 · 攒够三张给潮汐书屋投稿</small></span><b>翻开 ›</b></button>
       <section class="outings"><h3>通讯录</h3>${known.map(id=>{
@@ -92,6 +93,7 @@
     const p=s.player,from=p.site||p.trip.to
     const distance=id=>C.route(from,id).meters
     return `<p>老城九处，其他街区各一处。按距当前位置的路程排列，最快每幅 6 分钟。到潮汐书屋交三张新作，可领 8 金币。</p>
+      ${BayFilm.book(s)}
       <button data-site="${E.sketches.shop}">潮汐书屋 · 已投稿 ${p.published} 张 / 手中 ${p.pages.length-p.published} 张</button>
       <div class="street-index">${Object.entries(E.sketches.views).sort(([a],[b])=>distance(a)-distance(b)).map(([site,[title]])=>{
         const page=p.pages.find(x=>x.site===site)

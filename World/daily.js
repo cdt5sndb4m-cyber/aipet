@@ -367,6 +367,12 @@
     }
     function actor(s,a){
       if(!s.floor||a.travel)return {}
+      if(a.mode==='folio'){
+        const r=s.player.shortFilm
+        return {task:'write',sample:true,label:a.reason,
+          mark:r?.sample&&r.sample.id===a.sampleId?r.mark:'binder'}
+      }
+      if(a.mode==='cinema')return {task:'watch',label:a.reason}
       const meal=s.player.busy
       if(meal?.kind==='potluck'&&meal.id===a.id)return F.atHome(s.now-meal.since,meal,a.id)
       const shift=shifts.activity(s,a)

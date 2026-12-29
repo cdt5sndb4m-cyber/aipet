@@ -65,7 +65,8 @@
       if(p.trip?.potluck)return '带菜去'+s.roster[p.trip.potluck.id].name+'家 · '+locate(s).point.street+'，'+clock(p.trip.until)+' 到'
       if(p.trip?.run)return api.groceries.transit.label(p.trip,s.now)+' · '+clock(p.trip.until)+' 到'+C.sites[p.trip.to].title
       if(p.trip)return locate(s).point.street+' · 前往'+C.sites[p.trip.to].title+'，'+clock(p.trip.until)+' 到'
-      const here=p.room?C.address(C.doors[p.room]):C.sites[p.site].address+' · 楼下'
+      const here=p.site===C.venues.bookshop&&!C.onDuty(p.site,s.now)?C.sites[p.site].address+' · 书屋橱窗前':
+        p.room?C.address(C.doors[p.room]):C.sites[p.site].address+' · 楼下'
       if(!p.busy)return here
       if(p.busy.kind==='supper'||p.busy.kind==='potluck')return here+' · '+locate(s).label+'，'+clock(p.busy.until)+' 吃完'
       if(p.busy.kind==='dine')return here+' · '+(p.busy.seat<2?'一':'二')+'桌 · '+api.daily.diner(s,p.busy).label+
@@ -131,9 +132,10 @@
     }
     const known=(s,id)=>Object.hasOwn(s.player.contacts,id)
     // 公开纸条永远不指向私人住址。出门、赶路、回家时只显示平常去的公共门牌。
+    const publicActivity=mode=>['rest','practice','work','eat','folio','cinema'].includes(mode)
     function hint(s,id){
       const p=s.roster[id],a=s.actors[id],usual=p.work!=='home'
-      const publicNow=!!(!a.travel&&a.place!=='home'&&['rest','practice','work','eat'].includes(a.mode)&&api.open(a.place,s.now))
+      const publicNow=!!(!a.travel&&a.place!=='home'&&publicActivity(a.mode)&&api.open(a.place,s.now))
       return {site:C.venues[publicNow?a.place:usual?p.work:p.hobby],publicNow,usual}
     }
     // Only advertise an encounter at a public venue. It is an estimate,
@@ -174,13 +176,15 @@
       if(!a)throw Error('没有这位居民')
       const atHome=a.place==='home'
       if(atHome?mode!=='rest'||s.now%1440<480||s.now%1440>=1320:
-        !['rest','practice','work','eat'].includes(mode)||!api.open(a.place,s.now))
+        !publicActivity(mode)||!api.open(a.place,s.now))
         throw Error(atHome?'没有人应门。白天有空时再来敲门吧。':'对方正忙，过会儿再打招呼吧。')
       const where=atHome?C.sites[site].address+'的门口':C.sites[site].title
       const event=log(s,'intro',[id],'你和'+resident.name+'在'+where+'交换了联系方式',{site,room})
       s.player.contacts[id]={since:s.now,site,source:event.id}
       const page=s.player.pages.find(x=>x.who.includes(id))
-      const greeting=page?'我看过你画《'+page.title+'》，还记得吗？':atHome?'原来你也住这附近。':mode==='work'?'我还在忙，收工后再聊。':'很高兴碰到你。'
+      const greeting=page?'我看过你画《'+page.title+'》，还记得吗？':atHome?'原来你也住这附近。':
+        mode==='folio'?'我想先把这本样册翻完，一会儿再聊。':mode==='cinema'?'等我把片尾看完呀。':
+        mode==='work'?'我还在忙，收工后再聊。':'很高兴碰到你。'
       const first=catalog.introduction(resident)
       const name=callName(s.player)
       message(a,s.now,first?name+'，'+first+(page?' '+greeting:''):name+'，你好，我是'+resident.name+'。'+greeting)

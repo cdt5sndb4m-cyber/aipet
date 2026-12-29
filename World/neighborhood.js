@@ -175,6 +175,7 @@
     }
     BayScenery.paint($('paintedTown'),s.now%1440,rain,area)
     BayScenery.clock($('terrain'),s.now%1440)
+    if(!area)BayBookshop.street($('terrain'),BayFilm.feature(s))
     lastId=selected
     let out='',route=''
     if(trip&&!trip.run||a?.travel){

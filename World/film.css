@@ -1,0 +1,157 @@
+/* The pier sheet and the storefront share one aspect ratio. Keep the
+   actual credits outside the picture assets and readable on a phone. */
+.filmEntry{
+  display:grid;grid-template-columns:76px minmax(0,1fr) 14px;text-align:left;align-items:center;
+  gap:13px;padding:10px 14px;background:#e8efe8;border:1px solid #cad9ce;border-radius:14px;color:#164842
+}
+.filmEntry img{width:100%;height:52px;object-fit:cover;border:3px solid #fffbf2;box-shadow:0 2px 6px #73492026;transform:rotate(-3deg)}
+.filmEntry small{display:block;margin-top:4px;line-height:1.4;color:#4a6768}
+.filmEntry i{font-style:normal;font-size:20px}
+#dialog:has(.filmRoom){width:min(744px,96vw);max-height:94vh;max-height:94dvh;background:#fff9ed}
+#dialogInner:has(.filmRoom){grid-template-columns:minmax(0,1fr);gap:13px;padding:18px}
+.filmRoom,.shortPlayer{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;min-width:0}
+.filmRoom{color:#24433e}
+.filmRoom button{min-height:44px}
+.filmRoom small{color:#48636a;line-height:1.55;font-size:14px}
+.ferryPrint{display:block;width:100%;height:auto;pointer-events:none}
+.pierPaper{position:relative;background:#f2eee2;border:6px solid #fffdf6;box-shadow:0 4px 12px #55361720,0 0 0 1px #eee4d4}
+.drawingNow .pierPaper:after{content:"";position:absolute;inset:0 0 0 var(--sheet);background:#fff9eace;border-left:1px solid #8b6c4d57}
+.ferryPrint[data-light=rain] .paperLight{filter:saturate(.68) brightness(.94)}
+.ferryPrint[data-light=dusk] .paperLight{filter:sepia(.22) saturate(1.18) hue-rotate(-12deg)}
+.ferryPrint[data-light=night] .paperLight{filter:saturate(.78) brightness(.78)}
+.ferryPrint .paperDrops{opacity:.28}
+.pierMarks,.printCuts,.cutDecision{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.pierMarks{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pierMarks button,.printCuts button,.cutDecision button{font-size:15px;padding:9px 8px;line-height:1.35}
+.pierMarks button,.printCuts button{border:1px solid #a6bbb3;color:#205045;background:#f5f4e7}
+.filmRoom [aria-pressed=true],.filmRoom button.primary{color:#fffdf3;background:#1e5954;border-color:#1e5954}
+.filmRoom :is([data-film-step=withdraw],[data-film-step=takeBack]){background:#f4e3d3;color:#86452e}
+.filmRoom .paperBack{background:#efe2cf;color:#61452e}
+.sheetTop,.glassIntro,.glassEnd{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 14px}
+.sheetTop b{font-size:19px}
+.editLetter{display:grid;gap:4px;background:#f1ead7;border:1px solid #eadfc4;border-radius:13px;padding:14px 16px;font-size:15px;line-height:1.65;color:#4b412f}
+.editLetter b{color:#704526}
+.reelAsk{display:grid;grid-template-columns:70px minmax(0,1fr);align-items:center;gap:15px;line-height:1.7}
+.reelAsk>span{background:#e6efe9;padding:10px 14px;border-radius:14px;display:grid;gap:3px;font-size:15px}
+.reelAsk>img,.reelAsk>svg{display:block;width:100%;height:auto;max-height:82px;object-fit:contain}
+.reelAsk small{font-size:13px;color:#326866}
+.shortPlayer{gap:0;border-radius:12px;overflow:hidden;background:#172d30;box-shadow:0 4px 14px #45361a1c}
+.reelFrame{position:relative;display:block;overflow:hidden;aspect-ratio:1.875;background:#272f2f;isolation:isolate;container-type:inline-size}
+.reelFrame .ferryPrint{height:100%;width:100%}
+.reelBy{
+  position:absolute;bottom:6.5%;left:50%;transform:translateX(-50%);display:flex;gap:1.4em;
+  align-items:center;justify-content:center;flex-wrap:wrap;white-space:nowrap;
+  background:#fffae5ef;color:#1d4448;border-top:1px solid #43463242;border-bottom:1px solid #825b3245;
+  width:max-content;max-width:94%;padding:.22em 1.1em;line-height:1.5;
+  font-family:"Kaiti SC","KaiTi",serif;font-size:15px;font-size:clamp(13px,4.1cqw,24px);font-weight:600;
+  box-shadow:0 2px 7px #4437243d
+}
+.reelBy>span{min-width:0;overflow-wrap:anywhere;white-space:normal}
+.reelTransport{display:flex;align-items:center;gap:8px;position:relative;flex-wrap:wrap;padding:12px 13px 10px}
+.reelTransport small{margin-right:auto;color:#f3eed4;font-size:14px}
+.reelTrack{display:block;position:absolute;inset:0 0 auto;height:3px;background:#eef9f12b;overflow:hidden}
+.reelTrack i{background:#efac60;display:block;transform-origin:left center;height:100%}
+.reelTransport button{padding:8px 15px;min-height:44px;font-size:14px;line-height:1.35;background:#365757;color:#fffdf1}
+.reelTransport [data-reel-play=sound]{background:#f6ddab;color:#4f3d24}
+.filmRoom .reelInfo{color:#fae9c0;padding:0 16px 12px;font-size:13px}
+.reelInfo:empty{display:none}
+.shopScreen{
+  display:grid;gap:0;padding:13px 17px 11px;grid-template-columns:minmax(0,1fr);border-radius:12px;position:relative;
+  background:linear-gradient(120deg,#894b2e,#ad6a42 38%,#7d4025);border:3px solid #664732;color:#fff5d7;
+  box-shadow:inset 0 0 0 1.5px #f6c581,0 3px 9px #422e2124;text-align:left
+}
+.shopScreen[data-night=true]{background:linear-gradient(125deg,#1c3637,#315656,#162733);border-color:#0c252b}
+.shopScreen .reelFrame{border:2px solid #44271e;box-shadow:0 0 14px #ffdf8e55;border-radius:3px}
+.shopScreen .reelFrame:after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(117deg,transparent 8%,#fff1 17%,transparent 18% 19%,#fff2 19% 25%,transparent 25%);
+  box-shadow:0 1px 9px 1px #20201957 inset
+}
+.shopScreen small{font-size:13px;color:#fff1c1}
+.glassIntro{margin-bottom:10px}
+.glassEnd{margin-top:9px}
+@media(max-width:540px){
+  #dialogInner:has(.filmRoom){padding:13px;gap:10px}
+  .filmRoom{gap:10px}
+  .filmRoom small{font-size:13px}
+  .pierMarks{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .reelAsk{grid-template-columns:46px minmax(0,1fr);gap:8px}
+  .reelAsk>span,.editLetter{font-size:14px;line-height:1.55;padding:10px 12px}
+  .shopScreen{padding:10px 11px}
+  .reelTransport{padding:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .reelTransport small{grid-column:1/-1}
+  .reelTransport button:only-of-type{grid-column:1/-1}
+  .reelBy{gap:0 .9em;padding:.22em .5em}
+  .filmEntry{grid-template-columns:53px minmax(0,1fr) 10px;padding:10px;gap:10px}
+  .filmEntry img{height:auto}
+}
+@media(prefers-reduced-motion:no-preference){
+  [data-regard=folio] :is([data-attention],.player-focus){--regard:folioLook;--span:19s}
+  @keyframes folioLook{
+    0%,26%,55%,77%,100%{--look:3}
+    11%,36%,72%{--look:4}
+    18%,48%,65%{--look:5}
+    88%{--look:var(--front,0)}
+  }
+}
+
+.bookInterior .ferryPrint{height:100%;width:100%}
+.chartCat,.bookInterior,.pictureWindow{pointer-events:none}
+.bookProjector .ferryPrint[data-light=rain] .paperLight{filter:none}
+.shopScreen .reelBy{gap:0 .7em;padding:.25em .55em}
+@container (max-width:285px){
+  .shopScreen .reelBy,.shortPlayer .reelBy{
+    font-size:clamp(11px,6.32cqw,13px);gap:0 .66em;line-height:1.23;
+    padding:.12em .38em;max-width:98%
+  }
+}
+@media(prefers-reduced-motion:no-preference){
+  .chartCat .shopCatEyes{transform-origin:0 -9px;animation:bookBlink 8.7s ease-in-out infinite}
+  .chartCat .shopCatBreath{transform-origin:10px 0;animation:folioBreath 3.45s ease-in-out infinite}
+  .chartCat .shopEar{transform-origin:-4px -14px;animation:catListen 12.65s ease-in-out infinite}
+  .chartCat .shopTail{transform-origin:23px -4px;animation:folioTail 6.75s ease-in-out infinite}
+  .chartCat[data-asleep=true] .shopTail{animation-duration:19.4s}
+  .chartCat[data-asleep=true] .shopCatEyes{animation:none}
+  @keyframes catListen{
+    0%,13%,19%,74%,79%,100%{transform:rotate(0)}
+    15%,77%{transform:rotate(-20deg)}
+    17%{transform:rotate(8deg)}
+  }
+  @keyframes folioBreath{50%{transform:scaleY(1.06)}}
+  @keyframes bookBlink{0%,41%,46.5%,94%,100%{transform:scaleY(1)}43.2%,44%,97%{transform:scaleY(.1)}}
+  @keyframes folioTail{0%,92%,100%{transform:rotate(0)}17%,59%{transform:rotate(24deg)}34%,77%{transform:rotate(-19deg)}}
+  :is(.pictureWindow,.bookProjector,.shopScreen) .paperWash{
+    animation:cinemaPaper 10s ease-in-out infinite
+  }
+  .shopScreen .reelBy{animation:cinemaCredit 10s ease-in-out infinite}
+  @keyframes cinemaPaper{0%,42%,100%{opacity:1}64%,75%{opacity:0}91%{opacity:1}}
+  @keyframes cinemaCredit{0%,44%,100%{opacity:1}56%,91%{opacity:0}}
+}
+@media(min-width:740px) and (max-height:880px){
+  #dialogInner:has(.filmRoom),.filmRoom{gap:9px}
+  .filmRoom .shortPlayer{width:min(100%,max(390px,73vh - 154px));justify-self:center}
+  .filmRoom .editLetter{padding:10px 13px}
+  .filmRoom .reelAsk{grid-template-columns:54px minmax(0,1fr)}
+}
+
+.bookOutside .streetScreen{
+  position:absolute;left:46%;top:19%;width:47.9%;height:51%;z-index:4;
+  background:transparent;padding:0;border:none;box-shadow:none;border-radius:3px
+}
+.bookOutside .streetScreen:hover,.bookOutside .streetScreen:focus-visible{background:#efd17711;outline:2px solid #ffdda0}
+.bookOutside .streetScreen>span{
+  display:block;position:absolute;bottom:-27px;left:50%;transform:translateX(-50%);
+  color:#fff0c7;background:#162f30f2;border:1px solid #d9b771;border-radius:12px;white-space:nowrap;
+  font-size:13px;font-weight:600;padding:3px 11px;line-height:1.3
+}
+.room.bookOutside .present{left:3%;right:54%;padding-left:0;padding-right:0}
+@media(max-width:520px){.bookOutside .streetScreen>span{font-size:12px;padding:3px 7px}}
+
+.room.bookOutside .present{bottom:7.4%;overflow:visible}
+.room.bookOutside .present>button{position:relative;isolation:isolate}
+.room.bookOutside .present>button:before{
+  content:"";position:absolute;left:21%;right:21%;height:5.6%;bottom:2.2%;z-index:-1;
+  background:#2418235c;border-radius:50%;filter:blur(1px)
+}
+.room.bookOutside .present:not(.aisle) .clerk{width:clamp(44px,19cqw,126px)}
+.room.bookOutside .present b{position:absolute;right:82%;bottom:3%;font-size:clamp(9px,3cqw,12px);padding:2px 4px}

@@ -3,6 +3,7 @@
   'use strict'
   const F=typeof module==='object'?require('./fixtures'):BayFixtures
   const cook=typeof module==='object'?require('./cookware'):root.BayCookware
+  const books=typeof module==='object'?require('./bookshop'):root.BayBookshop
   const marks={pierGoods:[370,210],accounts:[370,204],ink:[364,210],mail:[110,210],bench:[54,133],rail:[117,210],lantern:[342,210],stall0:[126,209],stall1:[241,209],stall2:[356,209],till:[212,149],dock:[111,141],brew:[94,147],stove:[94,147],kettle:[185,147],
     pierTruck:[424,212],shelf:[332,142],entry:[240,231],seat0:[62,222],seat1:[151,222],seat2:[329,222],seat3:[418,222],
     tray0:[98,214],tray1:[115,214],tray2:[365,214],tray3:[382,214]}
@@ -128,7 +129,8 @@
     const motion=typeof module==='object'?require('./motion'):root.BayMotion
     return motion.draw(person,{...state,minute,left:facing(state)},true)
   }
-  function render(b,t,rain,stock,cast,ms,local=true,dirty=[],rack=null,shipment=null,desk=null,leftovers={}){
+  function render(b,t,rain,stock,cast,ms,local=true,dirty=[],rack=null,shipment=null,desk=null,leftovers={},feature=null){
+    const bookshop=b.id==='chaoxi11'&&!!books
     const home=b.kind==='home'||b.kind==='neighbor',shop=b.kind==='shop'||b.bazaar||b.orchard
     const seated=F.food.includes(b.id)||home
     const kitchen=home?'stove':F.takes(b.id)
@@ -168,7 +170,8 @@
       const cards=typeof module==='object'?require('./postcards.js'):root.BayCards
       front+=cards.furniture(mail,x,desk,age)
     }
-    if(shop||seated){
+    if(bookshop)back=books.stand(stock)
+    else if(shop||seated){
       if(!b.bazaar&&!b.orchard)back=equipment(kitchen,cast.some(({state:p})=>p.spot===kitchen&&(p.task==='cook'||p.task==='pour')))
       if(shop&&!b.bazaar&&!b.orchard)back+=shelf(stock||0,b.id==='zhonglou9')
     }
@@ -263,8 +266,13 @@
       const serving=spot.startsWith('tray')||walking&&from.startsWith('tray')
       actors+=draw(`class="tenant ${chair?'diner':'staffer'} ${walking?'crossing':''} ${serving?'server':''}${working?' working':''}" data-spot="${spot}" style="${style}"`,{...state,site:b.id,minute:t,left,indoors:true,course,subminute:age})
     }
-    const counter=shop||seated?svg('worktop',worktop(kitchen,shop)):''
-    return (css?'<style>'+css+'</style>':'')+BayRoomArt(b,t,rain,stock,local,ms,rack)+svg('behind',back)+actors+counter+svg('infront',front)+
+    if(bookshop&&(t<600||t>=1200)){
+      return books.outside(t,rain,stock,feature)+'<div class="present">'+visitors+'</div>'
+    }
+    const counter=bookshop?svg('worktop',books.counter(t,feature?.sample,cast.some(c=>c.state.mode==='folio'))):
+      shop||seated?svg('worktop',worktop(kitchen,shop)):''
+    const room=bookshop?books.room(t,rain,stock,feature):BayRoomArt(b,t,rain,stock,local,ms,rack)
+    return (css?'<style>'+css+'</style>':'')+room+svg('behind',back)+actors+counter+svg('infront',front)+
       `<div class="present ${home?'living':seated?'aisle':''}">${visitors}</div>`
   }
   const api={render,marks,floor,path,clear,portrait}

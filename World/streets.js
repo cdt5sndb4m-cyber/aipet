@@ -20,6 +20,7 @@
   }
   function streets({state,modal,act,choose,notice,esc,afterTravel,chatInfo}){
     const rain=()=>E.weather(state())==='雨'
+    const film=BayFilm.controller({state,modal,act,notice,afterTravel})
     function dinners(){
       const s=state(),all=[]
       for(const z of C.zones.slice(1)){
@@ -134,7 +135,7 @@
       const leftovers=BayFixtures.leftovers(s.floor?.orders||[],b.id,s.now)
       const ms=s.timeline?E.real.wall(s)+Date.now()%60000:Date.now()
       const scene=BayVenue.render(b,s.now%1440,rain(),stock,cast,ms,
-        true,used,s.floor?.retail[b.id]?.rack,shipment,desk,leftovers)
+        true,used,s.floor?.retail[b.id]?.rack,shipment,desk,leftovers,b.id===E.film.shop?BayFilm.feature(s):null)
       const tables=b.kind==='home'||b.kind==='neighbor'?
         BayBooth.kitchen(room.key,cast,s.now%1440,rain(),$('dialog'),ms):
         BayBooth.service(b.id,cast,s.now%1440,rain(),used,$('dialog'),leftovers,ms)
@@ -148,14 +149,16 @@
         if(p.partner&&p.id>p.partner&&freight.some(q=>q.id===p.partner&&q.partner===p.id))continue
         desc.push(p.name+' · '+p.label)
       }
-      if(s.player.room===room.key)desc.unshift('你在这里')
+      if(s.player.room===room.key)desc.unshift(b.id===E.film.shop&&!C.onDuty(b.id,s.now)?'你在橱窗前':'你在这里')
       const pickup=there&&desk?.ready.length&&s.player.room===room.key?
         `<button class="mailDrawer" data-collect-mail aria-label="从取信格取走 ${desk.ready.length} 张明信片"><span>${desk.ready.length}</span></button>`:''
       const greet=!there?'':live.filter(id=>!P.known(s,id)).map(id=>`<button data-meet="${id}" class="primary">向${B.star(s.roster[id])?.motif||(s.actors[id].mode==='work'?'值班的居民':'身旁的居民')}打招呼</button>`).join('')
       const wave=canWave(s,room.key)?'<button data-wave="'+room.key+'">向小鲸挥手</button>':''
       const photos=live.filter(id=>!E.encounters.reason(s,id)).map(id=>
         `<button data-shutter="${id}">和${s.roster[id].name}拍照</button>`).join('')
-      const floor=`<div class="room ${b.kind}">${scene}${pickup}</div>`
+      const street=b.id===E.film.shop&&!C.onDuty(b.id,s.now)
+      const outside=street?BayFilm.window(s):''
+      const floor=`<div class="room ${b.kind}${street?' bookOutside':''}">${scene}${pickup}${outside}</div>`
       const moment=BayKitchen.moment(s,room)
       if(moment)return '<div class="liveKitchen">'+tables+'<div class="mealSide">'+moment+
         BayKitchen.conversation(s,chatInfo(s.player.busy.id),esc)+floor+'</div></div>'
@@ -277,6 +280,8 @@
         busy?.potluck?.id===person&&person?BayKitchen.journey(s):''
       const personInfo=atMeal?'':person&&!P.known(s,person)?(!minutes?`<button data-meet="${person}" class="primary">敲门 · ${room.door} 室</button>`:''):person?`<button data-person="${person}">找${s.roster[person].name} · ${E.location(s,person)}</button>`:
         room.kind==='vacant'?`<button data-vacant="${room.key}">安排一位新居民入住</button>`:''
+      const outside=ref===E.film.shop&&!offer.staff
+      const films=BayFilm.nearby(s,ref)+(ref===E.film.shop&&!outside?BayFilm.window(s):'')
       const page=E.sketches.views[ref]
       const draw=!minutes&&page&&!s.player.pages.some(x=>x.site===ref)?
         `<button data-sketch="${ref}">街边速写 · 《${page[0]}》 · ${E.sketches.minutes(s)} 分钟</button>`:''
@@ -284,7 +289,7 @@
       const mail=ref===C.venues.plaza?E.daily.shifts.mail(s).filter(c=>c.posted!=null&&c.claimed==null):[]
       const mailbox=mail.length&&!minutes?`<button class="primary" data-collect-mail>从钟楼取信格取出 ${mail.length} 张明信片</button>`:''
       modal(b.title,`<small>${C.roads[b.road].block} · ${b.address}</small>
-        <select id="door" ${fair?'hidden':''} aria-label="楼层和房号">${list}</select>${mailbox}${kitchen}${blue}${guidance}${inside(b,room.key)}${fitting}
+        <select id="door" ${fair||outside?'hidden':''} aria-label="楼层和房号">${list}</select>${mailbox}${kitchen}${blue}${films}${guidance}${inside(b,room.key)}${fitting}
         <p ${fair||h||atMeal?'hidden':''}>${person&&!P.known(s,person)?'这里住着一位邻居。08:00 到 22:00 可以来敲门。':person && room.kind==='vacant'?esc(s.roster[person].bio)||'新搬来的邻居。':ref==='boli66'?'全天营业，三班店员轮流照看货架。':room.detail}</p>
         ${!minutes&&s.player.look&&offer?.staff&&!fitting&&!receipt?'<small data-greeting>'+offer.staff.name+'说「'+P.callName(s.player)+'，'+(!offer.stock?'今天这份卖完了，等补货再来吧。':seats.length?'坐下吃，还是带走？':'要来一份'+offer.item+'吗？')+'」</small>':''}
         ${receipt&&!fitting?'<strong>'+receipt+'</strong>':''}${family}${BayBusView.option(s,ref)}${fair}${fair&&b.bazaar&&!busy&&s.player.greens>=2?BayKitchen.join:''}${fair&&b.bazaar&&!busy?nextDoor(s,z):''}${fair&&b.bazaar&&!busy&&minutes?'<small>'+route+' · 约 '+path.meters+' 米</small>':travel}${!atMeal?BayKitchen.noteLink(s,room.key):''}${social}${draw}${submit}${request}${depot}${checkout}${personInfo}${!request?task(s.player):""}
@@ -543,6 +548,7 @@
       visit(r.site,r.key);notice('新居民已入住，有空可以来拜访。')
     }
     function click(d){
+      if(film.click(d))return true
       if(d.preview!==undefined){$('dialog').close();V.preview(Number(d.preview))}
       else if(d.blue)blueCounter(d.blue,d)
       else if(d.meet){
@@ -709,6 +715,7 @@
       const stationPage=$('dialog').querySelector('[data-station]'),roster=$('dialog').querySelector('[data-roster]')
       const board=$('dialog').querySelector('.letterBoard')
       const meal=$('dialog').querySelector('[data-meal-offer]')
+      if(film.refresh())return
       if($('dialog').querySelector('.blueStory'))blueCounter('refresh')
       else if($('recipeBook'))openPage($('recipeBook').dataset.page,true)
       else if(meal||$('mealFriends'))planMeal(meal?.dataset.mealOffer)

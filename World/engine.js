@@ -63,7 +63,7 @@
     if(a && s.now>=s.cityAt) return city.duration(city.trip(s,a,from,to),weather(s)==='雨')
     return weather(s)==='雨' ? 24 : 12
   }
-  const activityMinutes={practice:55,visit:35,meal:22,cook:15}
+  const activityMinutes={practice:55,visit:35,meal:22,cook:15,folio:8,cinema:3}
   const duration=(a,task)=>task==='practice' && a.learned ? 40 : activityMinutes[task]
   function freeAt(s,a) {
     if (a.mode==='rest') return s.now
@@ -192,6 +192,7 @@
       return choose(s,a)
     }
     if (task==='shop')return api.dressing.arrive(s,a)
+    if (task==='folio'||task==='cinema')return api.film.arrive(s,a,task)
     if (task==='peer') return a.visit ? week.arrive(s,a) : choose(s,a)
     if (task==='cook') {
       set(a,'cook','home',s.now+activityMinutes.cook,'在厨房做饭')
@@ -300,6 +301,10 @@
         (a.project && !open(hobby,t+minutes(s,a.place,hobby,a))) ? 'home' : hobby
       return walk(s,a,where,'practice')
     }
+    if(s.player.shortFilm){
+      const visit=api.film.trip(s,a,room,energy,hunger)
+      if(visit)return walk(s,a,'bookshop',visit)
+    }
     if (a.place!=='home' && (room>=travel*2||distant&&a.worked&&!a.date&&!a.visit)) return walk(s,a,'home','home')
     if (room>travel*2+activityMinutes.visit && energy>32 && t<base+1290 && weather(s)!=='雨' &&
         roll(s,'walk'+a.id+Math.floor(t/60),4)===0)
@@ -319,6 +324,7 @@
       return enter(s,a,task)
     }
     if (a.mode==='shop')api.dressing.finish(s,a)
+    if(a.mode==='folio'||a.mode==='cinema')api.film.leave(s,a)
     if (a.mode==='peerWait') week.cancelVisit(s,a)
     else if (a.mode==='review') week.finishReview(s,a)
     else if (a.mode==='work') {
@@ -404,6 +410,7 @@
       // encounter 只匹配尚未到期的人，避免把相邻的两次访问当作见面。
       for (const id of s.ids) if(s.actors[id].next===tick){
         finish(s,s.actors[id])
+        if(id==='doubao'&&s.player.shortFilm)api.film.consider(s)
         if(!arriving&&s.player.room&&s.player.contacts[id])api.encounters?.remember(s,id)
       }
       if(arriving)api.encounters?.notice(s)
@@ -469,6 +476,7 @@
   api.social=(node?require('./social.js'):root.createBaySocial)({...api,roll},catalog)
   api.presence=(node?require('./presence.js'):root.createBayPresence)(api)
   api.sketches=(node?require('./sketches.js'):root.createBaySketches)(api)
+  api.film=(node?require('./short-film.js'):root.createShortFilm)(api)
   const week=(node?require('./week.js'):root.createBayWeek)({...api,roll},catalog)
   api.week=week
   // reply 在下一个模块注册，醒来时只处理确实留在该角色收件箱的消息。
