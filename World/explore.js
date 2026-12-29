@@ -12,7 +12,7 @@
     <path d="M0 114L70 100L104 104L142 94L180 105V128H0Z" fill="#225c58"/>
     <path d="M22 113l22-36 22 36z M125 104l18-41 18 41z" fill="#2d6963"/>
   </svg>`
-  function dashboard(s){
+  function dashboard(s,budget=0){
     const p=s.player,known=Object.keys(p.contacts)
     const going=p.trip||p.busy
     const thumb=site=>'<img alt="" src="'+BayScenery.print(C.sites[site],s.now%1440,true)+'">'
@@ -28,9 +28,46 @@
     }).join('')
     const errand=p.errand
     const store=E.counter(s,'boli66')
-    const job=errand?spot(errand.loaded?errand.site:'xingang70',errand.loaded?'把货送回店里':'去仓库领货','补货委托 · 5 金币'):
-      spot('boli66','新港便利店',store.stock<=2&&p.lastDelivery!==E.day(s.now)?'缺货，去问问店员':store.item+'还剩 '+store.stock+' 份')
+    const dest=errand?.site||'boli66',route=E.dayPlan.delivery(s,dest)
+    const deferred=route&&route.collect!==route.arrive
+    const pickup=deferred?'仓库开门后再取货':'去仓库领货'
+    const stock=route&&!route.why?(deferred?'缺货 · 可先接单，开仓后再领':'缺货，去问问店员'):
+      store.item+'还剩 '+store.stock+' 份'
+    const job=errand?spot(errand.loaded?errand.site:'xingang70',errand.loaded?'把货送回店里':pickup,'补货委托 · 5 金币'):
+      spot('boli66','新港便利店',stock)
     const home=C.doors[P.home],mail=E.daily.shifts.mail(s).filter(c=>c.posted!=null&&c.claimed==null).length
+    const boxRow=E.dayPlan.box(s)
+    const warehouse=E.dayPlan.freightText(s,dest,route)
+    const lateBox=boxRow?spot('boli66',boxRow.label,boxRow.wait?'23:00 夜班取出空箱':'新港便利店 · 柜台边'):''
+    const targets=budget&&!going?E.dayPlan.choices(s,budget):[]
+    const unique=new Set()
+    const cards=targets.filter(q=>{
+      if(unique.has(q.kind))return false
+      unique.add(q.kind)
+      return true
+    }).slice(0,3).map(q=>{
+      const ref=q.site
+      const action=q.room?'data-room="'+q.room+'"':'data-site="'+ref+'"'
+      const info=[q.walk?'走 '+q.walk+' 分钟':'就在这里']
+      if(q.wait)info.push('等 '+q.wait+' 分钟')
+      if(q.kind==='sketch')info.push('画 '+(q.finish-q.arrival)+' 分钟')
+      if(q.kind==='meet')info.push('预计在场至 '+E.clock(q.until))
+      if(q.kind==='handle')info.push('不用接单')
+      return '<button class="entry-row plannedStop" data-plan-kind="'+q.kind+'" '+action+'>'+thumb(ref)+
+        '<span><b>'+q.label+'</b><small>'+C.sites[ref].title+' · '+info.join(' · ')+'</small></span>'+
+        '<i>'+(q.minutes?'约 '+q.minutes+' 分钟':'现在')+' ›</i></button>'
+    }).join('')
+    const limit='<div class="outingLimit" role="group" aria-label="我有多少时间">'+
+      [5,15,0].map(n=>'<button data-outing-limit="'+n+'" aria-pressed="'+(n===budget)+'">'+(n?n+' 分钟':'随便逛')+'</button>').join('')+'</div>'
+    const outlook=budget&&!going?
+      '<small>按步行、等候和活动估算。打招呼、翻提手和取菜各留一分钟。</small>'+
+      (cards||'<small class="tripNote">眼下没找到赶得上的短行程，换个时长或自由逛逛吧。</small>'):
+      '<small>'+(nearby?'按眼下的行程推荐。点门牌看路线。':'点门牌查看步行、直达和换乘路线。')+'</small>'+
+      lateBox+(nearby||spot('zhonglou1','老城钟楼','到广场散步'))+
+      ((!lateBox||errand)?job:'')+
+      (warehouse&&!going?'<small class="tripNote">补货 · '+warehouse+'</small>':'')+
+      '<button class="entry-row" data-room="'+home.key+'">'+thumb(home.site)+'<span><b>海湾公寓 · 我家</b><small>'+
+        C.sites[home.site].address+' · '+home.door+' 室，换房号拜访邻居</small></span><i>›</i></button>'
     return `<section class="welcome"><div><small>栖澜市　/　${C.roads[C.sites[p.site||p.trip.from].road].block}</small>
       <h2>${p.name}</h2><button data-action="rename">${p.look?'调整形象':'创建角色'}</button>${p.closet?.length?' <button data-action="outfits">常穿 · '+p.closet.length+'</button>':''}</div>${p.look?'<button type="button" class="portrait-mini" data-zoom-art aria-label="查看我的全身立绘">'+BayFaces.draw(p)+'</button>':skyline}</section>
       <div class="where"><strong>${P.describe(s)}</strong><small>${p.cash} 金币　·　认识了 ${known.length} 位居民</small>
@@ -40,9 +77,7 @@
         <span><b>街角留言板 · AI 娘</b><small>去城里遇见 DS、GPT 和她们的朋友</small></span>
         <span class="letterPeek">${['shen','gpt','yuanbao'].map(id=>BayFolk.illustration(id,true)).join('')}</span>›</button>`:''}
       ${mail?'<button class="mailPickup" data-letters="mail">钟楼有 '+mail+' 张明信片等你来取　›</button>':''}
-      <section class="outings"><h3>出门逛逛</h3><small>${nearby?'按眼下的行程推荐。点门牌看路线。':'点门牌查看步行、直达和换乘路线。'}</small>
-      ${nearby||spot('zhonglou1','老城钟楼','到广场散步')}
-      ${job}<button class="entry-row" data-room="${home.key}">${thumb(home.site)}<span><b>海湾公寓 · 我家</b><small>${C.sites[home.site].address} · ${home.door} 室，换房号拜访邻居</small></span><i>›</i></button>
+      <section class="outings"><h3>出门逛逛</h3>${going?'':limit}${outlook}
       </section>
       ${BayAlbum.link(s)}
       <button class="story-link" data-action="sketchbook"><span>我的街景手账 · ${p.pages.length} / ${Object.keys(E.sketches.views).length}<small>每幅 ${E.sketches.minutes(s)} 分钟 · 攒够三张给潮汐书屋投稿</small></span><b>翻开 ›</b></button>

@@ -286,3 +286,11 @@ dialog:has(.postReader) #dialogInner{padding:clamp(10px,3vw,22px);gap:10px;overf
   .guestInfo{gap:3px;padding:9px}
 }
 @media(max-width:355px){.letterPeek svg.originalArt{width:37px;height:37px}.letterLink small{font-size:11px}}
+
+.outingLimit{display:flex;gap:4px;background:#e8eee6;border-radius:14px;padding:4px;margin:8px 0}
+.outingLimit button{flex:1;padding:9px 4px;min-height:40px;background:transparent;color:#38594f;white-space:nowrap;font-size:14px}
+.outingLimit button[aria-pressed=true]{background:#235c57;color:#fffcf0;box-shadow:0 2px 4px #243d402a}
+.outings .plannedStop b{font-size:14px;line-height:1.5;color:#1f4c49}
+.outings .plannedStop i{white-space:nowrap;font-size:12px;color:#904117}
+.tripNote{display:block;line-height:1.6;padding:10px 12px;background:#f9ecd6;color:#74421d;border-radius:10px}
+@media(max-width:350px){.outingLimit button{font-size:13px}.outings .plannedStop i{white-space:normal;max-width:4.5em}}

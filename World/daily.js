@@ -4,6 +4,7 @@
   const F=typeof module==='object'?require('./fixtures.js'):root.BayFixtures
   const G=typeof module==='object'?require('./groceries.js'):root.BayGroceries
   const X=typeof module==='object'?require('./supply.js'):root.BaySupply
+  const H=typeof module==='object'?require('./handoff.js'):root.BayHandoff
   const createShifts=typeof module==='object'?require('./shifts.js'):root.createBayShifts
   function daily({city:C,dressing,day,weather,log,roll,places,clock,off}){
     const staff=C.staff, byId=id=>staff.find(n=>n.id===id)
@@ -327,6 +328,7 @@
           f.returns[j.worker]=s.now
           if(j.garments)dressing.hang(s,j.garments)
           if(!j.units)continue
+          H.returned(s,j)
           store.stock+=j.units
           if(!f.retail[id])store.received+=j.units
           log(s,'delivery',[],byId(j.worker).name+'在'+C.sites[id].title+'上架了 '+j.units+' 份货物',
@@ -344,7 +346,12 @@
         if(serving)return {...st,...serving}
         const job=f.jobs[n.site]?.[0]
         if(f.returns[n.id]===Math.floor(t)&&(!job||job.at>t))return {...st,...F.returning}
-        return {...st,...F.work(job?.worker===n.id?job:null,t,job&&batchOffer(s,n.site).item)}
+        const work=F.work(job?.worker===n.id?job:null,t,job&&batchOffer(s,n.site).item)
+        if(n.id===H.keeper.id&&H.carrying(s,job,t)){
+          work.blueBox=true
+          work.label=work.task==='carry'?'提着蓝箱去货架':'理好货，给提手缠布'
+        }
+        return {...st,...work}
       }
       const p=f.plans[n.id]
       if(p?.missed&&t>=p.leave+p.travel&&t<p.leave+p.travel+15)

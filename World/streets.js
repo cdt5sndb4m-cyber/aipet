@@ -166,8 +166,10 @@
       if(!p.errand)return ''
       const site=C.sites[p.errand.site], loaded=p.errand.loaded
       const dest=loaded?site:C.sites.xingang70
+      const freight=E.dayPlan.freightText(state(),site.id)
       return `<div class="prom"><strong>给${site.title}补货 · 5 金币</strong>
         <small>${loaded?'已领货，营业时交给店员':'去新港路 70 号仓库领货 · 06:00–23:00'}</small>
+        ${freight?'<small>'+freight+'</small>':''}
         <button data-site="${dest.id}">查看${dest.title}</button></div>`
     }
     function friends(s,z,i,minutes){
@@ -230,7 +232,17 @@
       const action=canAccept?['acceptJob','接下补货委托 · 5 金币']:
         job && ref==='xingang70' && !job.loaded?['collect','领取店铺货物']:
         job?.loaded && ref===job.site?['deliver','交给店员 · 领取 5 金币']:null
-      const request=action&&!minutes?`<button data-job="${action[0]}" data-ref="${ref}" class="primary">${action[1]}</button>`:''
+      const routeAlert=!busy?E.dayPlan.warning(s,ref):''
+      const pathToStock=canAccept?E.dayPlan.delivery(s,ref):null
+      const shipping=E.dayPlan.freightText(s,ref,pathToStock)
+      const hold=pathToStock&&pathToStock.arrive!==pathToStock.collect
+      const closed=action?.[0]==='collect'&&!BayHandoff.open(s.now)
+      const unavailable=action?.[0]==='deliver'&&!offer?.staff
+      const request=action&&!minutes?`<button data-job="${action[0]}" data-ref="${ref}" class="${hold?'':'primary'}" ${closed||unavailable?'disabled':''}>${hold?'先接单 · 开仓后再取货':closed?'开仓后再领货':unavailable?'等店员上班':action[1]}</button>`:''
+      const blue=ref===BayHandoff.shop?BayCounter.link(s):''
+      const nextBox=ref===BayHandoff.shop&&!blue?E.dayPlan.box(s):null
+      const boxHint=nextBox?.wait?'23:00 夜班会把空箱放到柜台边，到时可以搭把手。':''
+      const guidance=[routeAlert,shipping,boxHint].filter(Boolean).map(line=>'<small class="tripNote">'+line+'</small>').join('')
       const atMeal=room.key===s.player.room&&['potluck','supper'].includes(busy?.kind)
       const travel=atMeal?'':busy?'<small>'+P.describe(s)+' · 还需 '+(busy.until-s.now)+' 分钟</small>':minutes?`<small>${route} · 约 ${path.meters} 米</small><button data-depart="${ref}" class="primary">步行出发 · ${minutes} 分钟</button>`:b.kind==='home'&&room.key!==s.player.room?'<small>你就在这栋楼，可以换房号拜访邻居。</small>':'<small>你现在就在这里。</small>'
       const depot=s.floor?.supply&&['xingang70',...BaySupply.sources.flat()].includes(ref)?
@@ -272,7 +284,7 @@
       const mail=ref===C.venues.plaza?E.daily.shifts.mail(s).filter(c=>c.posted!=null&&c.claimed==null):[]
       const mailbox=mail.length&&!minutes?`<button class="primary" data-collect-mail>从钟楼取信格取出 ${mail.length} 张明信片</button>`:''
       modal(b.title,`<small>${C.roads[b.road].block} · ${b.address}</small>
-        <select id="door" ${fair?'hidden':''} aria-label="楼层和房号">${list}</select>${mailbox}${kitchen}${inside(b,room.key)}${fitting}
+        <select id="door" ${fair?'hidden':''} aria-label="楼层和房号">${list}</select>${mailbox}${kitchen}${blue}${guidance}${inside(b,room.key)}${fitting}
         <p ${fair||h||atMeal?'hidden':''}>${person&&!P.known(s,person)?'这里住着一位邻居。08:00 到 22:00 可以来敲门。':person && room.kind==='vacant'?esc(s.roster[person].bio)||'新搬来的邻居。':ref==='boli66'?'全天营业，三班店员轮流照看货架。':room.detail}</p>
         ${!minutes&&s.player.look&&offer?.staff&&!fitting&&!receipt?'<small data-greeting>'+offer.staff.name+'说「'+P.callName(s.player)+'，'+(!offer.stock?'今天这份卖完了，等补货再来吧。':seats.length?'坐下吃，还是带走？':'要来一份'+offer.item+'吗？')+'」</small>':''}
         ${receipt&&!fitting?'<strong>'+receipt+'</strong>':''}${family}${BayBusView.option(s,ref)}${fair}${fair&&b.bazaar&&!busy&&s.player.greens>=2?BayKitchen.join:''}${fair&&b.bazaar&&!busy?nextDoor(s,z):''}${fair&&b.bazaar&&!busy&&minutes?'<small>'+route+' · 约 '+path.meters+' 米</small>':travel}${!atMeal?BayKitchen.noteLink(s,room.key):''}${social}${draw}${submit}${request}${depot}${checkout}${personInfo}${!request?task(s.player):""}
@@ -400,7 +412,8 @@
       const meals=s.floor?.ties[key]?.meals||0
       const table=plan&&s.now<plan.leave?`<button data-site="${plan.site}">${E.clock(plan.arrive)} · ${C.sites[plan.site].title}
         <small>${friend?'约了'+friend.name+' · 累计同桌 '+meals+' 次':'今天自己吃'} · ${E.clock(plan.leave)} 前离店</small></button>`:''
-      const line=st.mode==='work'&&ref===BayTailor.site&&s.tailoring?'试衣镜在这边，今天还有 '+Object.values(s.floor.retail[ref].rack).reduce((a,b)=>a+b,0)+' 件衣服和鞋子。':st.mode==='work'?(sale.stock?'今天还有 '+sale.stock+' 份'+sale.item+'，一份 '+sale.price+' 金币。':'今天已经卖完啦。'):
+      const familiar=id===BayHandoff.keeper.id&&s.player.blueBox?.met!=null&&BayHandoff.present(s)&&st.task==='serve'
+      const line=familiar?P.callName(s.player)+'，你瞧，提手上的布条还结实着呢。':st.mode==='work'&&ref===BayTailor.site&&s.tailoring?'试衣镜在这边，今天还有 '+Object.values(s.floor.retail[ref].rack).reduce((a,b)=>a+b,0)+' 件衣服和鞋子。':st.mode==='work'?(sale.stock?'今天还有 '+sale.stock+' 份'+sale.item+'，一份 '+sale.price+' 金币。':'今天已经卖完啦。'):
         st.mode==='shop'?'我挑中了这件，试试看合不合身。':
         st.mode==='queue'?'还没空桌，我再等一会儿。':
         st.mode==='meal'?'我在'+C.sites[st.site].title+(plan?.item?'，今天点了'+plan.item+'。':'，今天带了便当。'):
@@ -423,6 +436,23 @@
         <button data-site="${ref}">去店里看看</button>
         <button data-room="${n.homeRoom.key}">住处 · ${C.address(n.homeRoom)}</button>
         <button data-action="neighbors">全部街坊</button>`)
+    }
+    function blueCounter(action='open',data={}){
+      const s=state(),dialog=$('dialog'),active=document.activeElement
+      const top=action==='refresh'?dialog.scrollTop:0
+      if(action!=='open'&&action!=='refresh'){
+        act(action,{site:BayHandoff.shop,topic:data.topic})
+        afterTravel()
+      }
+      const progress=action==='turnHandle'?Number(data.start)||0:null
+      modal('新港便利店 · 蓝箱',BayCounter.render(s,progress))
+      const scene=dialog.querySelector('.crateScene')
+      if(scene)BayCrate.grip(scene,progress)
+      if(action==='refresh'&&active?.dataset.blue){
+        const next=[...dialog.querySelectorAll('[data-blue]')].find(el=>el.dataset.blue===active.dataset.blue&&el.dataset.topic===active.dataset.topic)
+        next?.focus({preventScroll:true})
+      }
+      dialog.scrollTop=top
     }
     function openPage(key,refreshing=false){
       const box=$('dialog'),top=box.scrollTop
@@ -514,6 +544,7 @@
     }
     function click(d){
       if(d.preview!==undefined){$('dialog').close();V.preview(Number(d.preview))}
+      else if(d.blue)blueCounter(d.blue,d)
       else if(d.meet){
         const line=act('introduce',{},d.meet)
         choose(d.meet);notice(line)
@@ -678,7 +709,8 @@
       const stationPage=$('dialog').querySelector('[data-station]'),roster=$('dialog').querySelector('[data-roster]')
       const board=$('dialog').querySelector('.letterBoard')
       const meal=$('dialog').querySelector('[data-meal-offer]')
-      if($('recipeBook'))openPage($('recipeBook').dataset.page,true)
+      if($('dialog').querySelector('.blueStory'))blueCounter('refresh')
+      else if($('recipeBook'))openPage($('recipeBook').dataset.page,true)
       else if(meal||$('mealFriends'))planMeal(meal?.dataset.mealOffer)
       else if(board)letters(board.dataset.page,board.scrollTop)
       else if(stationPage)station(Number(stationPage.dataset.station))

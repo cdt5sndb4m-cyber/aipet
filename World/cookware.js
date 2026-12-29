@@ -378,7 +378,7 @@
     const heat=q?.heat==='high'||q?.heat==='low'?q.heat:'normal'
     return {kind,step,minute,age,heat}
   }
-  const api={draw,look,idle,sip,sipDuration,drink,tableCup,setting,trayCups,serviceTray,spoonTrack,portionAt,pourPose,read}
+  const api={rig,draw,look,idle,sip,sipDuration,drink,tableCup,setting,trayCups,serviceTray,spoonTrack,portionAt,pourPose,read}
   if(node)module.exports=api
   else root.BayCookware=api
 })(globalThis)

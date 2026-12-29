@@ -11,7 +11,7 @@
   const key='aipet.bay.v1'
   const pending=new Map(),drafts=new Map()
   let state, selected=null, tab='life', timer
-  let locked=false, switching=null, journalDay=null
+  let locked=false, switching=null, journalDay=null, outingLimit=0
   function notify(text) {
     $('notice').textContent=text; $('notice').hidden=false
     clearTimeout(timer)
@@ -37,7 +37,7 @@
       for(const id of pending.keys())stopReply(id)
       drafts.clear()
       models.clear();mealDrafts.clear();plaza.leave()
-      state=next;locked=false;selected=null;tab='life';journalDay=null
+      state=next;locked=false;selected=null;tab='life';journalDay=null;outingLimit=0
       $('saveAlert').hidden=true
       render();dialog.close();ready()
     }
@@ -280,7 +280,7 @@
       el.hidden=!a&&['week','chat'].includes(el.dataset.tab)
       if(el.dataset.tab==='life')el.textContent=a?'近况':'我的一天'
     }
-    $('panel').innerHTML=!state.player.look&&tab==='life'?'<div class="welcome"><h2>欢迎来到栖澜市</h2><p>先创建角色，再出门认识街坊。</p></div>'+button('rename','创建角色',true):tab==='life'?(a?details(a,p):BayExplore(state)):tab==='week'?journal(a,p):tab==='chat'?chat(a,p):tab==='market'?market():
+    $('panel').innerHTML=!state.player.look&&tab==='life'?'<div class="welcome"><h2>欢迎来到栖澜市</h2><p>先创建角色，再出门认识街坊。</p></div>'+button('rename','创建角色',true):tab==='life'?(a?details(a,p):BayExplore(state,outingLimit)):tab==='week'?journal(a,p):tab==='chat'?chat(a,p):tab==='market'?market():
       '<div class="subhead"><h2>镇上见闻</h2><small>最近的相遇、工作与生活记录</small></div>'+
       events(state.events.filter(e=>['intro','photo','sketch','publish','meet','review','workpiece','pay','skill','empty','cook','offer','share','kept','supper','potluck'].includes(e.kind)&&e.who.every(id=>P.known(state,id))).slice(-45).reverse())
     if ($('messages')) $('messages').scrollTop=$('messages').scrollHeight
@@ -496,6 +496,14 @@
       if(switching)return
       if(!state.player.look&&el.closest('main')&&el.id!=='settings'&&!d.map&&d.action!=='gather'){
         actions.rename();return
+      }
+      if(d.outingLimit!==undefined){
+        const next=Number(d.outingLimit)
+        if(![0,5,15].includes(next))return
+        outingLimit=next
+        render()
+        $('panel').querySelector('[data-outing-limit="'+next+'"]')?.focus({preventScroll:true})
+        return
       }
       if(d.shutter){
         act('photo',{},d.shutter)

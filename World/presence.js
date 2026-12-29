@@ -82,6 +82,8 @@
       const path=C.route(s.player.site,to),minutes=C.duration(path,weather(s)==='雨')
       return {path,minutes,arrival:s.now+minutes}
     }
+    const late=(s,site,until,date)=>until+C.duration(C.route(site,C.venues[date.place]),weather(s,until)==='雨')>date.at
+    const keeps=(s,site,until)=>s.ids.every(id=>!s.actors[id].date||!late(s,site,until,s.actors[id].date))
     function leaveBy(s,to,at){
       const {path}=plan(s,to)
       // 凌晨五点可能换天气，按实际出发时的路况倒推。
@@ -199,7 +201,7 @@
       const a=s.ids.map(id=>s.actors[id]).find(a=>a.mode==='coach'||a.mode==='together'||(a.mode==='empty'&&a.follow))
       if(a)engage(s,a,a.mode==='coach'?'coach':a.place==='home'?'share':'attend')
     }
-    return {player,genders,identity,callName,pronoun,locate,describe,ensureFree,plan,leaveBy,depart,settle,known,hint,chance,outings,requireHere,introduce,engage,migrate,home}
+    return {player,genders,identity,callName,pronoun,locate,describe,ensureFree,plan,late,keeps,leaveBy,depart,settle,known,hint,chance,outings,requireHere,introduce,engage,migrate,home}
   }
   if(typeof module==='object')module.exports=createPresence
   else root.createBayPresence=createPresence

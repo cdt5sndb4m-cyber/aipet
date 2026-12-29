@@ -3,7 +3,8 @@
   function archive(api,record,privateTypes,advance){
     const format='aipet-bay'
     const supported=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]
-    const kitchen=c=>['potluck','cancelPotluck','heat','mealTalk','raiseCup','cookNote','pickup'].includes(c.type)||c.type==='supper'&&c.recipe!==undefined
+    const H=typeof module==='object'?require('./handoff.js'):root.BayHandoff
+    const current=c=>H.actions.includes(c.type)||['potluck','cancelPotluck','heat','mealTalk','raiseCup','cookNote','pickup'].includes(c.type)||c.type==='supper'&&c.recipe!==undefined
     function save(s,personal=false,wallTime=Date.now()){
       let migration=s.migration,commands=s.commands,timeline=s.timeline
       const rooms=s.floor?{start:s.floor.start,count:s.floor.count}:undefined
@@ -40,7 +41,7 @@
       }
       if(tailoring)version=commands.some(c=>c.type==='avatar'&&(c.identity!==undefined||c.look.frame!==undefined))?18:17
       if(commands.some(c=>c.type==='photo'))version=19
-      if(commands.some(kitchen))version=20
+      if(commands.some(current))version=20
       return JSON.stringify({format,version,tailoring,arrivals,correspondents,routesAt:s.groceries?.transit.routesAt,socialAt:s.groceries?.socialAt,chain,service,rooms,timeline,migration,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,commands})
     }
     function load(raw){
@@ -138,7 +139,7 @@
           (data.version<11&&c.type==='ride')||
           (data.version<14&&c.type==='collectMail')||
           (!s.tailoring&&c.sku!==undefined)||
-          (kitchen(c)&&(data.version<20||!s.tailoring||legacy))||
+          (current(c)&&(data.version<20||!s.tailoring||legacy))||
           (c.type==='photo'&&(data.version<19||!s.tailoring||legacy))||
           (data.version<18&&c.type==='avatar'&&(c.identity!==undefined||c.look?.frame!==undefined))||
           (data.version<16&&c.type==='avatar'&&(c.look?.bottom!==undefined||c.closet!==undefined))||

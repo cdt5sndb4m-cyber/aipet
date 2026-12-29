@@ -4,6 +4,7 @@
   const api=node?require('./engine.js'):root.BayWorld
   const base=node?require('./catalog.js'):root.BayCatalog
   const X=node?require('./supply.js'):root.BaySupply
+  const H=node?require('./handoff.js'):root.BayHandoff
   const kitchen=node?require('./fixtures.js'):root.BayFixtures
   const C=api.city, P=api.presence, G=api.groceries
   const tailor=node?require('./tailor.js'):root.BayTailor
@@ -12,6 +13,7 @@
   const {clock,day,stamp,location,needs,weather,advance,log,message,buy,set,DAY}=api
   const encounters=api.encounters=(node?require('./encounters.js'):root.createBayEncounters)(api,faces,tailor)
   const potluck=api.potluck=(node?require('./potluck.js'):root.createBayPotluck)(api)
+  api.dayPlan=(node?require('./day-plan.js'):root.createDayPlan)(api)
   const redacted='（旧备忘已移除）'
   const safePlace=['store','cafe','pier','canteen','books']
   const privateTypes=['note','chat','answer']
@@ -390,6 +392,7 @@
     return line
   }
   function apply(s,c,legacy) {
+    if(H.actions.includes(c.type))return H.apply(api,s,c)
     if(c.type==='sketch')return api.sketches.start(s,c.site)
     if(c.type==='publish')return api.sketches.submit(s)
     if(c.type==='heat')return potluck.setHeat(s,c.heat)
@@ -518,7 +521,7 @@
       if(['name','go','clock'].includes(input.type))throw Error('实时小镇不支持这项操作')
       if(!s.player.look&&input.type!=='avatar')throw Error('请先创建你的角色')
     }else if(input.type==='avatar')throw Error('此存档尚未切换到实时模式')
-    const town=['heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
+    const town=H.actions.includes(input.type)||['heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
     if(!town && !s.ids.includes(input.id)) throw Error('角色或操作无效')
     const c={time:s.now,id:town?'player':input.id,type:input.type}
     if(c.type==='moveIn'){
@@ -544,6 +547,7 @@
       if(c.type==='chat') c.online=input.online===true
       if(c.type==='answer'&&!legacy&&input.proposal)c.proposal=input.proposal
     }
+    if(c.type==='boxThanks')c.topic=input.topic
     if(c.type==='cookNote')c.key=input.key
     if(c.type==='purchase'&&input.sku!==undefined)c.sku=input.sku
     if((c.type==='supper'||c.type==='potluck')&&input.recipe!==undefined)c.recipe=input.recipe

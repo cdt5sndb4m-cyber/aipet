@@ -10,9 +10,14 @@ function worldAt(utc){
   const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path')
   const machine=vm.createContext({Date:class extends Date{static now(){return millis}},
     performance:{now:()=>monotonic},URL,atob})
-  for(const file of ['catalog','addresses','geography','city','fixtures','routes','transit','supper','groceries','supply','shifts','daily','week','presence','archive','agents','sketches','time','identity','tailor','plates','puppet','couture','atelier','posture','faces','social','wardrobe','engine','encounters','potluck','session']){
-    vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../World/'+file+'.js'),'utf8'),machine)
+  // 使用实际客户端的加载次序，避免下一次拆分引擎时漏装依赖。
+  const dir=path.resolve(__dirname,'../World')
+  const html=fs.readFileSync(path.join(dir,'index.html'),'utf8')
+  for(const [,file] of html.matchAll(/<script src="([a-z0-9-]+\.js)"><\/script>/g)){
+    vm.runInContext(fs.readFileSync(path.join(dir,file),'utf8'),machine,{filename:file})
+    if(file==='session.js')break
   }
+  assert.ok(machine.BayWorld,'index.html did not load the world engine')
   return {api:machine.BayWorld,wait:m=>{millis+=m*60000;monotonic+=m*60000},moveSystem:m=>{millis+=m*60000}}
 }
 

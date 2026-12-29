@@ -7,10 +7,7 @@
     const {presence:P,city:C,clock,DAY}=E
     // Check the whole visit, including each person's walk to their next
     // commitment. Later invitations must also respect an accepted meal.
-    function late(s,site,until,date){
-      const path=C.route(site,C.venues[date.place])
-      return until+C.duration(path,E.weather(s,until)==='雨')>date.at
-    }
+    const {late}=P
     function overlaps(s,place,at){
       const {busy,trip,site}=s.player
       if(trip?.potluck)return late(s,trip.to,trip.until+F.course(trip.potluck).end,{place,at})
@@ -28,10 +25,7 @@
         if(a.visit&&misses(a.visit.at,a.visit.place))return '我和朋友约好看草稿，得留出路上的时间。'
         if(a.date&&misses(a.date.at,a.date.place))return '会赶不上已经约好的见面。'
       }
-      for(const k of s.ids){
-        const date=s.actors[k].date
-        if(date&&late(s,site,until,date))return '会赶不上已经约好的见面。'
-      }
+      if(!P.keeps(s,site,until))return '会赶不上已经约好的见面。'
       return ''
     }
     const other=recipe=>recipe==='soup'?'wok':'soup'
