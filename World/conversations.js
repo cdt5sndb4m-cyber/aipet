@@ -74,10 +74,8 @@
       '<div class="peerLandscape" style="background-image:url('+art+')">'+face+spray+(wet?'<i class="peerRain"></i>':'')+'</div>'+
       umbrella+(e.kind==='review'?'<div class="peerDesk"></div>':'')+'</div>'
   }
-  function scene(s,e,again=false,offer=false){
-    const when=offer||again?0:s.now-e.time
-    const sub=offer||again?(e.ms||0):Math.max(0,Math.min(59999,Date.now()-E.real.wall(s)))
-    const age=Math.max(0,when*60000+sub-(e.ms||0))
+  function scene(s,e,age=0,offer=false){
+    const time=age+(e.ms||0),when=Math.floor(time/60000),sub=time%60000
     const figures=[...e.who].sort().map((id,i)=>{
       const index=e.who.indexOf(id),person=BayFitting.person(s,id,e.outfits?.[index])||BayIdentity.local(s.roster[id])
       if(!person)return '<div class="faceStand side'+i+'"><img src="'+esc(s.roster[id].picture)+'" alt=""></div>'
@@ -136,7 +134,7 @@
       const buttons=q.options.map(v=>'<button class="primary" data-open-friend="'+v.key+'">'+v.say+'</button>').join('')
       modal('介绍你们认识？','<section class="peerSheet" data-room-key="'+q.room+'" data-speaker="'+q.id+'" data-friend="'+q.other+'">'+
         '<small class="peerStamp">'+C.sites[s.player.site].title+'　·　'+E.clock(s.now)+'</small>'+
-        '<div class="peerFramed">'+scene(s,e,false,true)+caption(s,e)+'</div>'+
+        '<div class="peerFramed">'+scene(s,e,0,true)+caption(s,e)+'</div>'+
         (q.note?'<p class="peerNote">'+esc(q.note)+'</p>':'')+
         '<div class="peerOptions">'+buttons+'<button data-action="close">先不打扰</button></div></section>')
       close()
@@ -145,9 +143,12 @@
       if(!known(s,e))throw Error('她们还没和你讲起这一回。')
       const [id,other]=e.who
       const read=again||F.active(s,id)?.id!==e.id||s.player.room!==C.roomFor(s,id,e.place).key
-      const age=read?0:Math.max(0,(s.now-e.time)*60000+Date.now()%60000-(e.ms||0))
+      // Take one sample for both portraits, the captions and the result.
+      // A dialog may open just as the minute rolls over.
+      const sub=read?0:Math.max(0,Math.min(59999,Date.now()-E.real.wall(s)))
+      const age=read?0:Math.max(0,(s.now-e.time)*60000+sub-(e.ms||0))
       const special=e.hands||e.opening||e.kind==='review'
-      const stage=scene(s,e,read),current=liveLines(s,e,age)
+      const stage=scene(s,e,age),current=liveLines(s,e,age)
       const transcript=current?'<details class="peerText"><summary>完整对话 · '+e.lines.length+' 句</summary>'+script(s,e)+'</details>':script(s,e)
       modal(tag(e),'<section class="peerSheet" data-history-id="'+e.id+'" data-recall-mode="'+(read?'yes':'no')+'">'+
         '<div class="peerStamp"><strong>'+(read?'回想':'此刻')+'</strong><span>'+stamp(e)+'</span></div>'+

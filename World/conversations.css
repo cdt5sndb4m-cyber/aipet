@@ -94,6 +94,19 @@
 .peerFigure svg *{will-change:contents}
 [data-duet] g{will-change:contents}
 @media(prefers-reduced-motion:no-preference){
+  /* The arm solver samples exactly this curve. Keep the desk outside
+     the spine and give the head its own rotation relative to the chest. */
+  [data-motion][data-leaning] .peerSpine{
+    transform-origin:50px 59px;
+    animation:var(--lean-track) var(--interaction) cubic-bezier(.333333,0,.666667,1) both
+  }
+  [data-motion][data-leaning] .bay-head{
+    animation:var(--nod-track) var(--interaction) cubic-bezier(.333333,0,.666667,1) both
+  }
+  [data-motion][data-leaning] :is(.peerSpine,.bay-head){
+    animation-delay:var(--meeting-time)!important;will-change:contents
+  }
+  .peerFigure [data-motion][data-scene]:not([data-speaking-turns]) :is([data-speech],.player-speech){display:none}
   [data-motion][data-scene=review] :is([data-attention],.player-focus){--regard:peerRead;--span:15s}
   [data-motion][data-scene=play] :is([data-attention],.player-focus){--regard:peerPlay;--span:10s}
   [data-motion][data-scene=steps] :is([data-attention],.player-focus){--regard:peerPoint;--span:17s}
@@ -104,27 +117,39 @@
   .stepTide{animation:tideAgainstStep 5.4s ease-in-out infinite alternate}
   .stepSpray{animation:stepSpray 3s ease-in-out infinite alternate;transform-origin:center}
   .stepSpill{animation:stepSpill 2.2s ease-in-out infinite alternate}
+  .handShape{animation:var(--hand-key) var(--hand-time) steps(1,end) both}
   .handLantern{animation:lampSwing 17s ease-in-out both;transform-origin:0 0}
   .peerFramed:has([data-kind=play],[data-kind=review]) .peerResult{animation:showScore .22s ease-out var(--reveal) backwards}
+  .throwSequence{animation:loosenFist 10s steps(1,end) both}
+  .looseFingers{animation:lowerHand 10s steps(1,end) both}
+  .indicateWater{animation:touchStep 17s steps(1,end) both}
+  .restAfterPoint{animation:finishPoint 17s steps(1,end) both}
   .closedFist{animation:showFist 10s steps(1,end) both}
   .openThrow{animation:showThrow 10s steps(1,end) both}
   .smallTransfer{animation:closeSmallBook 15s steps(1,end) both}
-  .inTrade{animation:endTrade 15s steps(1,end) both}
-  .afterTrade{animation:beginReading 15s steps(1,end) both}
+  .inTrade{animation:endTrade var(--turn-end) steps(1,end) both}
+  .afterTrade{animation:beginReading var(--turn-end) steps(1,end) both}
   .giveCover{animation:giveNotebook 15s steps(1,end) both}
   .takeCover{animation:takeNotebook 15s steps(1,end) both}
   .openPages{animation:openNotebook 15s steps(1,end) both}
-  .turnPages{animation:openSpread 15s ease-in-out both}
+  .raiseBook{animation:liftNotebook 15s ease-in-out both}
+  .bindingShade{animation:castPageShadow 15s ease-in-out both}
+  .turnOutside{animation:liftBoard 15s linear both}
+  .turnInside{animation:uncoverIllustration 15s linear both}
 }
 @keyframes peerRead{
-  0%,17%,64%,87%{--look:3}7%,29%,54%,80%{--look:5}
-  22%,45%,92%,100%{--look:2}39%,71%{--look:4}
+  0%,22%,30%,84%,97%{--look:2}
+  4%,51%,61%,92%,100%{--look:3}
+  9%,34%,45%,67%,77%{--look:5}
+  56%,73%{--look:4}
 }
 @keyframes peerPlay{
   0%,16%,32%,67%,91%,100%{--look:2}10%,22%,54%,82%{--look:5}75%{--look:var(--front,0)}
 }
 @keyframes peerPoint{
-  0%,19%,38%,67%,96%,100%{--look:2}8%,25%,43%,78%{--look:5}36%,55%{--look:3}
+  0%,16.4%,32%,44%,70%,86%,100%{--look:2}
+  3%,10%,37%,47%,53%,61%,76%{--look:5}
+  23%,56%,80%{--look:3}
 }
 @keyframes peer-rain{to{transform:translate(-3px,10px)}}
 @keyframes tideAgainstStep{0%{translate:0 -1%;scale:1 1.03}65%{translate:0 1.6%}}
@@ -136,10 +161,14 @@
   67%{transform:rotate(9deg)}74%{transform:rotate(-4deg)}87%{transform:rotate(6deg)}
 }
 @keyframes showScore{from{opacity:0;transform:translateY(3px)}}
+@keyframes loosenFist{0%{opacity:1}94%,100%{opacity:0}}
+@keyframes lowerHand{0%{opacity:0}94%,100%{opacity:1}}
+@keyframes touchStep{0%,78%,100%{opacity:0}4%{opacity:1}}
+@keyframes finishPoint{0%,78%,100%{opacity:1}4%{opacity:0}}
 @keyframes showFist{0%,70%,100%{opacity:1}21%{opacity:0}}
 @keyframes showThrow{0%,70%,100%{opacity:0}21%{opacity:1}}
 @media(prefers-reduced-motion:reduce){
-  [data-duet] :is(.closedFist,.smallTransfer,.inTrade){display:none}
+  [data-duet] :is(.closedFist,.smallTransfer,.inTrade,.handShape:not(:first-of-type),.restAfterPoint,.looseFingers){display:none}
 }
 @keyframes closeSmallBook{0%{opacity:1}60%,100%{opacity:0}}
 @keyframes endTrade{0%{opacity:1}100%{opacity:0}}
@@ -147,7 +176,31 @@
 @keyframes giveNotebook{0%{opacity:1}33.3333%,100%{opacity:0}}
 @keyframes takeNotebook{0%,60%,100%{opacity:0}33.3333%{opacity:1}}
 @keyframes openNotebook{0%{opacity:0}60%,100%{opacity:1}}
-@keyframes openSpread{0%,60%{transform:scale(.31,.64)}64%,100%{transform:none}}
+/* The binding moves from the left edge to the middle. Horizontal
+   reach is cos(angle) and height above the desk is sin(angle).
+   Keep scale and shear independent. Tweening matrix() near the edge
+   decomposes it into a turn and a stretch that lifts the whole spine. */
+@keyframes liftNotebook{
+  0%,60%{transform:translateX(-7.85px) scale(.685,.493)}
+  68.4%,100%{transform:translateX(0) scale(1)}
+}
+@keyframes liftBoard{
+  0%,60%{transform:scaleX(1) skewY(0deg);opacity:1}
+  61%{transform:scaleX(.966) skewY(-3.319deg)}
+  62%{transform:scaleX(.8) skewY(-7.52deg)}
+  63%{transform:scaleX(.49) skewY(-10.869deg)}
+  63.99%{transform:scaleX(.012) skewY(-12.407deg);opacity:1}
+  64%,100%{transform:scaleX(.01) skewY(-12.407deg);opacity:0}
+}
+@keyframes uncoverIllustration{
+  0%,63.99%{transform:scaleX(.01) skewY(12.407deg);opacity:0}
+  64%{transform:scaleX(.012) skewY(12.407deg);opacity:1}
+  65%{transform:scaleX(.49) skewY(10.869deg)}
+  66%{transform:scaleX(.8) skewY(7.52deg)}
+  67%{transform:scaleX(.966) skewY(3.319deg)}
+  68%,100%{transform:scaleX(1) skewY(0deg);opacity:1}
+}
+@keyframes castPageShadow{0%,61%{opacity:.35}64.5%{opacity:.12}68%,100%{opacity:0}}
 @media(max-width:500px){
   #dialogInner:has(.peerSheet){padding:11px;gap:9px}
   .peerSheet{gap:9px}
@@ -189,6 +242,17 @@
   }
   [data-motion][data-scene=review][data-position="1"] :is([data-attention],.player-focus){--regard:peerStudy}
   [data-motion][data-scene=steps][data-position="1"] :is([data-attention],.player-focus){--regard:peerFollow}
+  /* Follow the active page just before the finger rises. When the
+     exchange is over, the eyes scan the spread in their own time. */
+  [data-scene=review][data-position="1"]{--read-offset:-2.8s}
+  [data-motion][data-scene=review] .eye-film{
+    animation:var(--regard) 15s steps(1,end) 1 both,findDetail 23s steps(1,end) infinite,
+      followNote var(--listen-span,0s) steps(1,end),studyNote var(--detail-span,0s) steps(1,end),
+      eyes-blink var(--pulse) steps(1,end) infinite;
+    animation-delay:var(--meeting-time),calc(var(--turn-end,15s) + var(--meeting-time) + var(--read-offset,0s)),
+      calc(var(--meeting-time) + var(--listen-at,0s)),calc(var(--meeting-time) + var(--detail-at,0s)),
+      calc(var(--beat,0ms) + var(--stagger))!important
+  }
   .peerCaption p{animation:showTurn var(--hold) steps(1,end) var(--cue) 1 forwards}
   .peerCaption p:last-child{animation-name:lastTurn}
 }
@@ -200,9 +264,22 @@
 @keyframes peerWin{
   0%{--look:8}12%{--look:9}88%{--look:6}100%{--look:2}
 }
+@keyframes followNote{0%,76%,100%{--look:2}22%{--look:5}}
+@keyframes studyNote{from,to{--look:var(--page-look,3)}}
+@keyframes findDetail{
+  0%,13.6%,41.9%,62.3%,77%,100%{--look:3}
+  7.2%,54.4%,81.3%{--look:4}
+  20%,32%,48%,88%{--look:5}
+  36.8%,68.5%,92.4%{--look:2}
+}
 @keyframes peerStudy{
-  0%,20%,86%,100%{--look:2}7%,36%,61%{--look:4}15%,25%,77%{--look:5}47%,56%,69%,94%{--look:3}
+  0%,17%,27%,62%,82%,95%{--look:2}
+  7%,33%,49%,59%,69%,91%,100%{--look:3}
+  11%,21%,37%,44%,75%{--look:5}
+  54%,66%{--look:4}
 }
 @keyframes peerFollow{
-  0%,9%,49%,83%,100%{--look:2}18%,32%,63%,92%{--look:5}27%,54%,76%{--look:3}
+  0%,8%,25%,33%,49%,68%,75%,95%,100%{--look:2}
+  11%,20%,37%,51%,59%,65%,84%{--look:5}
+  16%,44%,55%,88%{--look:3}
 }

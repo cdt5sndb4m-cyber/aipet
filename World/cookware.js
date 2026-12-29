@@ -38,7 +38,7 @@
   let next=0
   // Make two independent arm tracks, one per hand. A left hand uses the
   // same elbow solver mirrored about the sternum, including both cuffs.
-  function rig(art,duration=12,repeat=true,guide){
+  function rig(art,duration=12,repeat=true,guide,body=null){
     const token='cook-'+(++next)+'-'
     let limb=0
     const layer=(role,pixels,track,end,side)=>{
@@ -53,9 +53,11 @@
     function hand(left,track,tool,pose,gesture,between=''){
       const {palm,wrist}=gripArt(art,left,pose)
       const joints=forearm(track,wrist),side=left?'left':'right'
+      if(body)body.fill(joints)
       if(guide)for(const joint of joints){
         const [,x,y]=joint
         joint.push(...guide(pose,50+(left?x-50:50-x)*.64,39+(y-64)*.82))
+        if(body)joint.push(body.anchor(joint[0]))
       }
       const limb=(role,pixels,poses,end=[38,71])=>layer(role,pixels,poses,end,side)
       // A raised page sits between the upper sleeve and forearm. Keep
@@ -64,7 +66,19 @@
       if(art.reachSleeve)arm=art.reachSleeve(left?25:75,80,joints,limb,true,between)
       else{
         const wrap=pixels=>move('translate(50 64) scale('+(left?1:-1)*1.5625+' 1.219512) translate(-50 -39)',pixels)
-        const bones=art.rightArm(joints.map(([t,x,y,u,v])=>[t,left?100-x:x,y,u,v]),true,true).map(([r,a,t])=>limb(r,a,t))
+        // rightArm expects a right-hand target and a left-hand shoulder.
+        // The two frames are opposite even before the final SVG mirror.
+        const mirror=x=>left?x:100-x
+        const local=joints.map(([t,x,y,u,v,pivot])=>{
+          const target=left?100-x:x
+          if(!pivot)return [t,target,y,u,v]
+          const shoulder=(a,b)=>{
+            const [h,k]=pivot(mirror(a),b)
+            return [mirror(h),k]
+          }
+          return [t,target,y,u,v,shoulder]
+        })
+        const bones=art.rightArm(local,true,true).map(([r,a,t])=>limb(r,a,t))
         arm=between?bones.map(wrap).join(between):wrap(bones.join(''))
       }
       const grip=layer(side,tool+(gesture?gesture(palm):palm),track.map(([t,x,y,a=0])=>[t,

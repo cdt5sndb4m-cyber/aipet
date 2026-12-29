@@ -13,19 +13,31 @@
     hold:[8,625,450,923,318,772,94,780,10.1,8.3],
     hook:[513,624,921,904,851,706,594,779,10.7,8],
     support:[977,654,1519,885,1318,781,1067,798,13.7,7.2],
+    // Paper on a table calls for a relaxed palm. A short page turn
+    // changes the fingers while the same wrist rides the same sleeve.
+    curled:[24,178,490,390,413,342,105,294,13.7,5.95,2],
+    glide:[524,140,1014,399,978,311,608,301,13.3,6.1,2],
+    trace:[1044,115,1501,414,1476,133,1126,337,13.5,7.1,2],
+    thumb:[22,661,457,882,426,741,100,783,12.1,6.1,2],
+    leaf:[522,651,1013,899,971,731,603,790,13.7,6.2,2],
+    tell:[1024,642,1517,909,1401,740,1100,820,15.7,7.4,2],
     // The throw is driven from the wrist, so the open hand, V and fist
     // can replace one another at the same point on a moving sleeve.
-    fist:[15,135,422,417,88,285,88,285,13.2,8.3,1],
-    scissors:[516,140,994,389,581,292,581,292,16.3,7.8,1],
-    paper:[1026,83,1529,436,1096,289,1096,289,17.9,11.6,1],
-    index:[18,668,494,900,477,705,82,795,16.2,7.9,1],
-    page:[516,635,960,900,926,747,581,799,12.3,8.4,1],
-    hello:[1027,575,1512,905,1355,736,1102,805,15.6,10.7,1]
+    fist:[12,128,419,421,88,285,88,285,13.1,8.4,1],
+    scissors:[504,132,997,400,581,292,581,292,16.6,8.1,1],
+    paper:[1013,73,1533,441,1097,290,1097,290,17.8,11.1,1],
+    fingertip:[5,658,497,911,470,703,94,799,15.3,7.1,1],
+    handle:[506,627,958,905,873,754,591,798,11.5,8.1,1],
+    hello:[1016,563,1523,914,1403,728,1101,805,16.6,10.2,1]
   }
   // tilt is in the local frame of the prop, relative to its working hand.
   const poses={
     rock:['fist',0,true],paper:['paper',0,true],scissors:['scissors',0,true],
-    indicate:['index',0,true],page:['page',0],offer:['page',0,true],wave:['hello',-50,true],
+    loose:['curled',0,true],hang:['curled',0],aimDown:['curled',16,true],
+    indicate:['fingertip',16,true],page:['thumb',0],offer:['glide',0,true],wave:['hello',-64,true],
+    lantern:['handle',-7],lower:['curled',-64,true],aside:['curled',-19,true],
+    release:['curled',0,true],ease:['curled',0],turn:['thumb',0,true],
+    read:['leaf',0,true],point:['trace',0,true],explain:['tell',-19,true],
     rest:['flat',110],sort:['flat',47],pick:['pinch',5],guide:['guard',17],
     knife:['hold',91],pan:['hold',28,true],pot:['hold',-41],ladle:['hold',-19],
     lid:['guard',-17],spout:['hold',5],tongs:['hold',2],set:['pinch',40],
@@ -34,14 +46,25 @@
     sticks:['hook',-7],spoon:['hook',-12],fork:['hook',-11],bread:['pinch',-8]
   }
   function gripArt(art,left,pose){
-    const [shape,tilt,reverse]=poses[pose],sign=left!==Boolean(reverse)?1:-1
-    const [l,t,r,b,cx,cy,x,y,w,h,extra]=gestures[shape],sx=sign*w/(r-l),sy=h/(b-t)
+    const [shape,tilt,reverse]=poses[pose],sign=pose==='point'||left!==Boolean(reverse)?1:-1
+    const [l,t,r,b,tipX,tipY,x,y,w,h,extra]=gestures[shape]
+    const cx=pose==='loose'?x:tipX,cy=pose==='loose'?y:tipY
+    let sx=sign*w/(r-l),sy=h/(b-t),angle=sign*tilt
+    if((extra===2&&pose!=='loose')||pose==='wave'||pose==='indicate'){
+      // Normalise page poses around two pins, in the local space of
+      // the hand. The contact sits ten units along the forearm. Align
+      // both pins before switching drawings, including mirrored thumbs.
+      if(pose==='offer'||pose==='point'&&!left)sy=-sy
+      const dx=(cx-x)*Math.abs(sx),dy=(cy-y)*sy,k=10/Math.hypot(dx,dy)
+      angle-=sign*Math.atan2(dy,dx)*180/Math.PI
+      sx*=k;sy*=k
+    }
     // Round the overlap where bare skin goes inside the painted cuff.
     // A rectangular wrist otherwise protrudes when the forearm faces us.
     const heel='M'+(x+24)+' '+t+'H'+r+'V'+b+'H'+(x+24)+'V'+(y+76)+
       'Q'+(x-86)+' '+y+' '+(x+24)+' '+(y-76)+'Z'
-    const image=clip(heel,'<image href="scene-'+(extra?'acquaint':'hands')+'.png" width="1536" height="1024"/>')
-    const angle=sign*tilt
+    const sheet=extra===2?'paper-hands':extra?'acquaint':'hands'
+    const image=clip(heel,'<image href="scene-'+sheet+'.png" width="1536" height="1024"/>')
     const palm=group('data-hand-pose="'+pose+'" data-wrist="'+x+' '+y+'" data-hold="'+cx+' '+cy+
       '" transform="rotate('+angle+') scale('+sx+' '+sy+') translate('+-cx+' '+-cy+')"',art.skin(image))
     function wrist([time,X,Y,a=0]){

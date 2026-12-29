@@ -4,6 +4,7 @@
   'use strict'
   const node=typeof module==='object'
   const {clip,group,move}=node?require('./puppet'):root.BayPuppet
+  const acting=node?require('./peer-acting'):root.BayPeerActing
   const pages=node?require('./work-pages'):root.BayWorkPages
   const {gripArt}=node?require('./hands'):root.BayHands
   const {rig}=node?require('./cookware'):root.BayCookware
@@ -20,10 +21,23 @@
     return group('data-keepsake="'+key+'" transform="translate('+x+' '+y+') scale('+w/(r-l)+' '+h/(b-t)+') translate('+-l+' '+-t+')"',
       clip('M'+l+' '+t+'H'+r+'V'+b+'H'+l+'Z','<image href="scene-manuscripts.png" width="1536" height="1024"/>'))
   }
-  function book(id,wide,flip=false,draft){
-    const cell=id==='chengxi'?(wide?'tide':'coast'):id==='wandeng'?(wide?'night':'lights'):''
+  // A hinged board turns over the binding. Project its outside and
+  // inside separately. The illustration stays on the inside of the leaf.
+  function opening(ink,cover){
+    const right=clip('M0 -17H26V17H0Z',ink)
+    const left=clip('M-26 -17H.08V17H-26Z',ink)
+    return role('raiseBook',right+
+      role('bindingShade','<path d="M0 -12.7Q11 -15 22 -12.7V13Q11 11.4 0 13.8Z" fill="#613214"/>')+
+      role('turnOutside',move('translate(11.5 0) scale(1.46)',cover))+
+      role('turnInside',left))
+  }
+  function book(id,wide,flip=false,draft,fold=false){
+    const cover=id==='chengxi'?'coast':id==='wandeng'?'lights':''
+    const cell=wide?(id==='chengxi'?'tide':id==='wandeng'?'night':''):cover
     const owner=draft?.theme||id,route=draft?.route
-    const ink=wide?pages.spread(owner,route):cell?object(cell,-7.9,-9.9,15.8,19.8):pages.cover(owner,route)
+    const front=()=>cover?object(cover,-7.9,-9.9,15.8,19.8):pages.cover(owner,route)
+    const spread=wide?pages.spread(owner,route):''
+    const ink=!wide?front():fold?opening(spread,front()):spread
     return group('data-notebook="'+(cell||'folio')+'"'+(flip?' transform="scale(-1 1)"':''),ink)
   }
   function part(e,id){
@@ -92,8 +106,10 @@
     action.close=!!state.closePeers
     action.reduced=!!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     const lines=cues(e)
+    if(action.kind==='review')action.remark=remark(action,lines,id)
     action.speakAt=(lines.find(q=>q.id===id)?.start||0)/1000
     if(!action.reduced)action.voice=voice(id,lines,action.age,action.side)
+    action.acting=acting.prepare(action)
     return action
   }
   const armPair=(a,b,prop='')=>a.arm+b.arm+prop+a.grip+b.grip
@@ -101,20 +117,21 @@
   // in the left side of the chest, mirrored once for the other arm.
   function elbow(pose,x,y){
     const ramp=(a,b)=>Math.min(1,Math.max(0,(x-a)/(b-a)))
-    if(pose==='offer')return [27+(x-29)*.55,51+Math.max(0,y-57)*.47+4*ramp(34,44)]
-    if(pose==='spout')return [25.3+(x-25)*.19,50+(y-38)*.34]
-    if(['rock','paper','scissors','indicate','wave'].includes(pose)){
+    if(pose==='hang')return [35+(x-38)*.24,56.8+(y-66)*.19]
+    if(pose==='offer'||pose==='read'||pose==='turn')return [25.2+(x-29)*.56,50.65+Math.max(0,y-57)*.47+4*ramp(34,44)]
+    if(pose==='lantern')return [24.4+(x-25)*.21,50.5+(y-38)*.31]
+    if(['rock','paper','scissors','indicate','wave','explain'].includes(pose)){
       const tuck=ramp(34,40),rest=ramp(40,50)
-      return [34-4*tuck+8*rest,60-5*tuck+4*rest+(y-54)*.12]
+      return [34-(pose==='wave'?2:0)-4*tuck+8*rest,60-5*tuck+4*rest+(y-54)*.12]
     }
     return [27+(x-31)*.45,53.8+(y-60)*.4]
   }
-  const duet=(art,d,repeat=false)=>rig(art,d,repeat,elbow)
+  const duet=(art,d,q)=>rig(art,d,!q,elbow,q?.acting)
   function throwHand(art,q){
-    const d=10,{hand}=duet(art,d)
-    const rest=q.first?[[0,36,93,0],[1,40,91,2],[2.4,39,92,3],[4.1,37,89,0],[7,38,89,0],[10,34,96,0]]:
-      [[0,34,95,0],[1.42,35,90,-5],[2.78,37,92,2],[4.6,40,93,0],[6.3,39,92,0],[10,36,96,0]]
-    const ready=hand(true,rest,'','guide')
+    const d=10,{hand}=duet(art,d,q)
+    const rest=q.first?[[0,33,106,69],[.64,34,105,63],[1.98,38,102,51],[2.57,36,104,55],[4.1,34,105,64],[6.78,35,105,71],[10,32,107,75]]:
+      [[0,31,107,76],[1.42,32,106,71],[2.78,34,105,64],[4.6,37,104,57],[6.3,35,105,65],[10,33,106,69]]
+    const ready=hand(true,rest,'','hang')
     // Two preparatory beats. Extend for the third beat and hold. The same
     // timing is shared by both players, independent of who speaks first.
     const tilt=q.side?2:-3
@@ -122,58 +139,98 @@
       [1.44,74,79,-19],[1.8,69,73,-55],[2.02,71,74,-38],[2.34,83,82,tilt],
       [3.3,82.5,82.6,tilt],[4,82,81,tilt-1],[5.45,82,81,tilt],[6.5,81,82,tilt],
       [7,77,78,-12],[7.28,72,79,-21],[7.61,65,89,-35],[8,64,90,-47],
-      [8.6,q.won?65:66,q.won?80:92,q.won?-64:-41],[9.15,67,88,-42],[10,65,92,-29]]
+      [8.6,q.won?65:66,q.won?80:92,q.won?-64:-41],[9.15,68,88,-18],[9.6,70,95,52],[10,69,97,93]]
     const pick=shape[q.move]
     // Use the very same palm node as the forearm solver. Its clip IDs
     // are unique per instance, including two copies on the same screen.
     const result=hand(false,q.reduced?still(82,82,tilt,d):track,'',pick,sign=>
-      q.move&&!q.reduced?role('closedFist',gripArt(art,false,'rock').palm)+role('openThrow',sign):sign)
+      q.reduced?sign:role('throwSequence',(q.move?role('closedFist',gripArt(art,false,'rock').palm)+
+        role('openThrow',sign):sign))+role('looseFingers',gripArt(art,false,'loose').palm))
     return group('data-throw="'+pick+'" data-outcome="'+(q.tie?'tie':q.won?'won':'lost')+'"',armPair(ready,result))
   }
   function steps(art,q,id){
-    const d=17,{hand,layer}=duet(art,d)
+    const d=17,{hand,layer}=duet(art,d,q)
     if(id==='wandeng'){
       const grip=hand(false,q.reduced?still(82,66,0,d):
         [[0,64,83,2],[2.1,68,84,2],[3.5,76,72,0],[4.8,83,64,2],[6.1,84,63,0],
           [7,83,65,0],[8.8,81,65,0],[10.4,84,63,1],[11.6,79,65,0],[13,76,69,-2],
           [14.9,69,78,0],[17,67,79,0]],
-        role('handLantern',object('lantern',-11,-.8,22,31)),'spout')
-      const rest=hand(true,[[0,35,92],[5.6,36,92],[8.6,46,97],[12,45,94],[17,38,90]],'','guide')
+        role('handLantern',object('lantern',-11,-.8,22,31)),'lantern')
+      const rest=hand(true,[[0,34,106,64],[5.6,33,106,69],[8.6,39,101,46],[10.56,41,99,39],[12,39,102,49],[14,34,105,65],[17,32,106,72]],'','hang')
       return armPair(rest,grip)
     }
     const pencil=hand(false,q.reduced?still(93,79,9,d):
-      [[0,62,95,-11],[.8,69,84,-12],[1.42,79,77,-6],[2,85,78,-2],[2.7,92,79,7],
+      [[0,69,106,54],[.45,71,99,28],[.8,69,84,-12],[1.42,79,77,-6],[2,85,78,-2],[2.7,92,79,7],
        [3.35,91,81,9],[4.6,87,80,7],[6.15,85,78,6],[7.6,92,79,5],[8.9,90,80,4],
-       [9.8,90,80,2],[11.6,84,77,4],[12.35,79,77,-4],[13,73,84,-4],[14,65,89,-21],[17,62,95,-13]],'','indicate')
+       [9.8,90,80,2],[11.6,84,77,4],[12.35,79,77,-4],[13,73,84,-4],[14,70,95,16],[14.96,71,104,43],[17,69,106,57]],'','indicate',q.reduced?null:
+        finger=>role('indicateWater',finger)+role('restAfterPoint',gripArt(art,false,'aimDown').palm))
     const ledger=layer('pad',book(id,false),[[0,translate(39,87)],[5,translate(37,84)],[12,translate(37,84)],[17,translate(39,87)]])
     const hold=hand(true,[[0,33,92],[5,31,89],[12,31,89],[17,33,92]],'','page')
     return armPair(hold,pencil,ledger)
   }
   function wave(art,q){
-    const t=Math.max(0,q.speakAt-.92),d=t+7,{hand}=duet(art,d)
-    const rest=hand(true,[[0,35,94,0],[t+1,38,91,3],[t+2.5,37,91,1],[d,35,94,0]],'','guide')
+    const t=Math.max(0,q.speakAt-.92),d=t+7,{hand}=duet(art,d,q)
+    const rest=hand(true,[[0,31,107,76],[t+1,33,106,68],[t+2.5,36,104,59],[t+4.6,34,105,70],[d,33,106,67]],'','hang')
     const greet=q.kind==='hello'
+    const drop=greet?64:19
     const path=greet?[[1.2+t,76,71,-14],[1.65+t,74,69,-36],[2+t,78,70,-4],[2.52+t,75,70,-25]]:
       [[1.42+t,71,79,2],[2.1+t,74,80,22],[2.7+t,72,78,9]]
+    const change=palm=>{
+      const rest=()=>gripArt(art,false,greet?'lower':'aside').palm
+      return sequence(d,[[0,rest()],[t+.7,palm],[t+3.26,rest()]])
+    }
     const shape=hand(false,q.reduced?still(77,greet?75:83,greet?-12:17,d):[
-      [0,63,93,48],[.5+t,64,90,35],...path,[3.8+t,66,90,42],[d,65,94,51]],'','wave')
+      [0,68,107,drop+105],[.34+t,71,98,drop+36],[.68+t,69,84,drop-24],...path,
+      [3.12+t,70,81,drop-31],[3.64+t,73,96,drop+44],[4.72+t,69,106,drop+95],[d,68,107,drop+103]],'',greet?'wave':'explain',q.reduced?null:change)
     return armPair(rest,shape)
   }
+  // The reader comments on the other person's page, which is mirrored
+  // only in the right-hand seat. Pick the hand nearest the same detail
+  // the player can magnify in the album. Keep the other hand on the edge.
+  function remark(q,lines,id){
+    const notes=lines.slice(2,4).map(v=>({start:v.start/1000,end:v.end/1000,mine:v.id===id}))
+    const line=notes.find(v=>v.mine),listen=notes.find(v=>!v.mine)
+    const clock={seconds:Math.max(15,(lines.at(-1)?.end||0)/1000+.84),notes,listen}
+    const spot=pages.plate(q.other?.theme||q.friend,q.other?.route)
+    if(!spot||!line)return clock
+    const {start,end}=line
+    const x=51+(q.side?-1:1)*(spot.x-50)/2,y=82+(spot.y-50)*.32
+    const left=x<=51,tilt=Math.atan2(y-92,x-(left?28:74))*180/Math.PI
+    const reach=Math.max(10.32,start-.3),touch=Math.max(reach+.85,start+.98)
+    const until=Math.max(touch+.17,end-.56),back=Math.max(until+.47,end+.21)
+    return {...clock,panel:spot.n,left,x,y,tilt,reach,touch,until,back}
+  }
+  // Each change selects exactly one drawing. Timings are local to the
+  // event, so a late arrival and a replay see the same fingertips.
+  function sequence(total,frames){
+    const phase=t=>Math.round(t*100000/total)/1000+'%'
+    return frames.map(([t,palm],i)=>{
+      const key='peer-pose-'+(++voiceCount)
+      const from=i?'0%{opacity:0}':''
+      const to=i+1===frames.length?'100%{opacity:1}':phase(frames[i+1][0])+',100%{opacity:0}'
+      const css='@keyframes '+key+'{'+from+phase(t)+'{opacity:1}'+to+'}'
+      return '<style>'+css+'</style>'+group('class="handShape" style="--hand-key:'+key+';--hand-time:'+total+'s"',palm)
+    }).join('')
+  }
   function review(art,q,id){
-    const d=15,{layer,hand}=duet(art,d),side=q.side
-    // Both close-ups project chest x=100 to the very middle. The neighbours
-    // pass the books on different sides of the table. Until t=5 each holds
-    // their own cover. Both covers stay on the table during the change.
-    const page=(owner,wide)=>book(owner,wide,side,owner===id?q.own:q.other)
-    const y=side?98:82,other=side?82:98
-    const take=q.close&&!q.reduced&&q.age<15000&&!q.follow
+    const {side,remark:r}=q,d=r.seconds
+    // Close-up seat centres map to x=100 in both chest coordinate systems.
+    // Far and near lanes keep the two books clear of each other.
+    const page=(owner,wide,fold)=>book(owner,wide,side,owner===id?q.own:q.other,fold)
+    const y=side?98:83,other=side?83:98
+    const restL=[31,90,0],restR=[71,88,-147]
+    const total=Math.round(1000*d)
+    const take=q.close&&!q.reduced&&q.age<total&&!q.follow
     if(!take){
-      const {layer,hand}=duet(art,23,true)
-      const pad=layer('pages',page(q.friend,true),[[0,translate(51,82)],[3,translate(51,82)],[12,translate(51,83)],[23,translate(51,82)]])
-      const left=hand(true,[[0,31,90],[3,31,90],[12,31,91],[23,31,90]],'','page')
-      const right=hand(false,[[0,71,86,-131],[4,71,86,-131],[5.9,68,83,-125],[7,65,76,-118],[8,66,75,-120],
-        [10,68,77,-125],[11.4,69,84,-122],[12.7,71,87,-131],[19,71,87,-131],[23,71,86,-131]],'','offer',null,pad)
-      const reading=group('data-reading="" style="--beat:'+(15000-q.age-(side?2800:0))+'ms"',armPair(left,right))
+      const {layer,hand}=duet(art,23)
+      // No repeated pointing after the comment. Let both hands carry
+      // the weight of the spread, following its two corners together.
+      const shift=[[0,0,0],[3,0,0],[8,side?.43:-.38,.64],[13,.09,1],[18,-.24,.28],[23,0,0]]
+      const pad=layer('pages',page(q.friend,true),shift.map(([t,x,y])=>[t,translate(51+x,82+y)]))
+      const carry=([x,y,a])=>shift.map(([t,dx,dy])=>[t,x+dx,y+dy,a])
+      const left=hand(true,carry(restL),'','page')
+      const right=hand(false,carry(restR),'','turn',null,pad)
+      const reading=group('data-reading="" style="--beat:'+(total-q.age-(side?2800:0))+'ms"',armPair(left,right))
       if(!q.close&&!q.reduced&&q.age<9000){
         const hold=armPair(hand(true,still(42,89,0,d),'','page'),hand(false,still(59,88,-92,d),'','offer'),
           pos(51,82,role('giveCover',page(id,false))+role('takeCover',page(q.friend,false))))
@@ -181,6 +238,7 @@
       }
       return reading
     }
+    const {layer,hand}=duet(art,d,q)
     const track=[[0,57,85],[.75,58,84],[1.4,65,y],[3.15,100,y],[4.9,100,y]]
     const back=[[5,100,other],[6.35,100,other],[8.15,55,83],[8.8,51,82]]
     const pad=(tag,art,poses)=>layer(tag,art,poses.map(([t,x,y])=>[t,translate(x,y)]))
@@ -188,13 +246,34 @@
       move('scale(1 .72)',page(owner,false))
     const send=role('giveCover',pad('give',bound(id),track))
     const get=role('takeCover',pad('take',bound(q.friend),back))
-    const open=role('openPages',pos(51,82,role('turnPages',page(q.friend,true))))
-    const left=hand(true,[[0,37,94],[3,32,96],[5,32,96],[7,35,92],[8.7,44,88],[9.45,32,90],[11.2,31,90],[15,31,90]],'','page')
-    const right=hand(false,[...track.slice(0,-1).map(([t,x,y])=>[t,x-6.2,y+3,0]),
+    const open=role('openPages',pos(51,82,page(q.friend,true,true)))
+    const leftTrack=[[0,37,94],[3,32,96],[5,32,96],[7,35,92],[8.7,44,88],...(side?
+      [[9.14,45,87],[9.84,34,89]]:[[9.04,57,80],[9.39,54,77],[9.6,45,76],[9.91,35,83]])]
+    const rightTrack=[...track.slice(0,-1).map(([t,x,y])=>[t,x-6.2,y+3,0]),
       [3.85,94,y+3,0],[4.5,85,y+1,-6],[5.7,85,other+2,-2],[6.35,93.8,other+3,0],
-      [8.15,60,87,8],[8.8,57,87,3],[9.5,69,86,-89],[10.3,71,87,-130],
-      [11.3,69,83,-119],[12.5,side?65:68,side?75:82,-114],[13.45,side?67:70,side?76:80,-111],[14.4,69,84,-127],[15,71,86,-131]],'','offer',null,open)
-    return role('inTrade',armPair(left,right,send+get))+role('afterTrade',review(art,{...q,follow:true},id))
+      [8.15,60,87,8],[8.7,57,87,-18],...(side?
+      [[9.04,45,80,-57],[9.39,48,77,-77],[9.6,57,76,-92],[9.91,67,83,-130]]:
+      [[9.14,57,88,-72],[9.84,69,88,-132]])]
+    function hold(left,track,at,pose){
+      const changes=palm=>{
+        const shape=name=>gripArt(art,left,name).palm
+        const frames=left?[[0,shape('ease')],[8.33,palm]]:
+          [[0,shape('offer')],[3.9,shape('release')],[6,palm],[8.4,shape('read')],[10.02,shape('turn')]]
+        if(left===r.left)frames.push([r.reach+.18,shape('point')],[r.back-.16,shape(pose)])
+        return sequence(d,frames)
+      }
+      track.push([10.26,...at])
+      if(left===r.left)track.push([r.reach,...at],[r.touch,r.x,r.y,r.tilt],
+        [r.until,r.x,r.y,r.tilt],[r.back,...at])
+      track.push([d,...at])
+      return hand(left,track,'',pose,changes,(r.left??false)===left?open:'')
+    }
+    const left=hold(true,leftTrack,restL,'page')
+    const right=hold(false,rightTrack,restR,'turn')
+    const trade=r.left?armPair(right,left,send+get):armPair(left,right,send+get)
+    const remark=r.panel!=null?' data-detail="'+r.panel+'" data-touch="'+r.touch+'" data-until="'+r.until+'"':''
+    const first=group('class="inTrade" style="--turn-end:'+total+'ms"'+remark,trade)
+    return first+group('class="afterTrade" style="--turn-end:'+total+'ms"',review(art,{...q,follow:true},id))
   }
   function draw(art,p){
     const q=p.encounter
@@ -202,7 +281,7 @@
       q.kind==='review'?review(art,q,p.id):wave(art,q)
     return group('data-duet="'+q.kind+'" data-member="'+q.side+'" style="--beat:-'+q.age+'ms"',ink)
   }
-  const api={current,part,read,draw,object,book,cues}
+  const api={current,part,read,draw,object,book,cues,remark}
   if(node)module.exports=api
   else root.BayPeerMotion=api
 })(globalThis)

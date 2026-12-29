@@ -2,6 +2,7 @@
 (function(root){
   'use strict'
   const couture=typeof module==='object'?require('./couture.js'):root.BayCouture
+  const puppet=typeof module==='object'?require('./puppet.js'):root.BayPuppet
   const plates=typeof module==='object'?require('./plates.js').plates:root.BayPlates.plates
   const sheets={
     coats:[[116,7,364,312],[468,23,787,308],[864,13,1147,310],[120,323,357,622],[500,321,755,621],[892,324,1124,618],[125,635,357,931],[505,635,750,931],[882,638,1134,932],[73,948,404,1245],[510,946,742,1246],[872,947,1147,1249]],
@@ -41,6 +42,57 @@
     if(typeof filter==='function')return filter(svg)
     return filter?'<g style="filter:'+filter+'">'+svg+'</g>':svg
   }
+  // The collars in the signature sheets were painted on empty dress
+  // forms. Follow the inner lip (including the notch in each standing
+  // collar) so the throat replaces the lining, never a bow or a brooch.
+  // Coordinates are relative to the full illustrator's sheet.
+  const sockets={
+    jackets:[
+      [165,22,'Q172 29 199 34Q211 36 215 50L220 36L224 50Q227 37 239 33Q263 29 273 21',273,21],
+      [591,26,'Q598 36 619 46Q626 49 627 58L630 46L632 58Q635 48 641 45Q658 36 665 26',665,26],
+      [983,24,'Q990 32 1018 37Q1029 38 1033 52L1036 55Q1038 39 1050 37Q1079 33 1087 22',1087,22],
+      [161,439,'Q179 445 193 445Q214 443 220 460Q226 445 238 445Q268 438 282 439',282,439],
+      [566,439,'Q595 439 610 451L627 460L643 450Q661 436 688 438',688,438],
+      [970,439,'Q1007 441 1032 455Q1056 441 1090 439',1090,439],
+      [171,856,'Q200 868 208 872Q218 872 222 886Q225 872 237 871Q254 866 271 856',271,856],
+      [571,854,'Q581 861 604 869Q622 876 626 889Q632 876 647 871L683 855',683,855],
+      [969,856,'Q980 872 1026 876L1032 874L1042 876Q1083 873 1099 856',1099,856]
+    ],
+    coats:{
+      1:[590,30,'Q595 43 625 46Q664 44 667 29',667,29],
+      9:[199,956,'Q201 965 230 973Q235 974 237 982L240 996L242 982Q242 976 249 974Q271 969 280 957',280,957],
+      10:[592,953,'L626 991L662 953',662,953],
+      11:[960,953,'Q972 962 997 971Q1006 972 1009 981L1012 986L1017 976Q1044 964 1054 954',1054,954]
+    }
+  }
+  function neckline(kind,i,w,h,skin,frame,at){
+    const edge=sockets[kind]?.[i]
+    if(!edge)return ''
+    const [l,b,seam,r,d]=edge
+    const [u,v,x,y]=sheets[kind][i]
+    const dx=(x-u)/w,dy=(y-v)/h,c=(x+u)/2
+    const span=(frame===1?3.16:frame===2?2.97:2.78)*dx
+    const top=v-7*dy,curve=v-1.14*dy
+    const id='bay-neck-'+(++serial)
+    const ink='M'+l+' '+b+seam
+    const start=c-span,end=c+span
+    const shadow=v-.38*dy
+    const path=ink+'C'+(end+2)+' '+(d-2)+' '+(end-4)+' '+curve+' '+(end+3)+' '+top+
+      'H'+(start-3)+'C'+(start+4)+' '+curve+' '+(start-1)+' '+(b-2)+' '+l+' '+b+'Z'
+    const light='<defs><linearGradient id="'+id+'" gradientUnits="userSpaceOnUse" x1="'+c+'" y1="'+(v-2.8*dy)+
+      '" x2="'+(c+.6*dx)+'" y2="'+(v+1.6*dy)+'"><stop stop-color="#cf766e"/>'+
+      '<stop offset=".39" stop-color="#f5a38f"/><stop offset=".84" stop-color="#ffe1ce"/>'+
+      '<stop offset="1" stop-color="#ffe9d8"/></linearGradient></defs>'
+    const glint='<path d="M'+(start+5)+' '+curve+'Q'+start+' '+shadow+' '+(l+4)+' '+b+
+      'L'+(l+9)+' '+(b+3)+'Z" fill="#fff3d888"/>'
+    const depth='<path d="M'+(end-6)+' '+curve+'Q'+(end-8)+' '+v+' '+(r-5)+' '+(d+3)+
+      'L'+(r-9)+' '+(d+5)+'Z" fill="#b34c4b44"/>'
+    const throat='<path d="'+path+'" fill="url(#'+id+')" stroke="#a64c53" stroke-width="1.35"/>'+
+      puppet.clip(path,glint+depth)+
+      '<path d="'+ink+'" fill="none" stroke="#9b564b" stroke-width="1.9" opacity=".62"/>'
+    const transform='translate('+n(50-w/2)+' '+at+') scale('+(1/dx)+' '+(1/dy)+') translate('+-u+' '+-v+')'
+    return puppet.group('data-collar="'+kind+'-'+i+'" transform="'+transform+'"',light+skin(throat))
+  }
   function back(id){
     const wing=i=>{
       const half=()=>tile('wings',i,57,36,39,33)
@@ -73,6 +125,7 @@
       tint(tailored?f.hem:color,f.frame&&bottom===2?24:[23,345,69,231,137,239,215,346][Math.max(0,bottom)])
     const leather=sole?'':tint(tailored?f.sole:color,[20,244,216,43,353][foot])
     const custom=top?null:couture.jacket(number,natural?null:tailored?f.dye:color,tint,skinFilter,f.frame)
+    const collared=!!sockets[kind]?.[number]&&!!top
     const groupTone=part=>'<g style="filter:'+trim+'">'+part+'</g>'
     const leg=couture.trousers(bottom,f.frame)
     const step=i=>couture.stride(foot,i,leather,trousers,skinFilter)
@@ -83,7 +136,7 @@
     }
     return {
       // 借用原型只继承背饰和后发，专属衣裙与鞋履仍按本人衣柜处理。
-      back:back(model),custom,step,trousers,
+      back:back(model),custom,step,trousers,collared,
       get hair(){
         const style=Number.isInteger(rearHair)&&rearHair>=0&&rearHair<=8?rearHair:designs[model]?.[4]
         if(style==null)return ''
@@ -99,8 +152,16 @@
       get upper(){
         if(custom)return custom.chest
         const w=kind==='jackets'?[24,27,24,24,25,23,27,24,24][number]:[26,32,29,24,28,25,28,29,29,34,24,29][number]
-        const h=kind==='jackets'?25:([0,4,5,6,7,8,11].includes(number)?31:28)
-        return tile(kind,number,50-w/2,38,w,h,dye)
+        // Keep the waist at the same height. Bring the top of a high
+        // collar up under the chin, leaving space for the jaw in motion.
+        const at=collared?36.65:38
+        const h=(kind==='jackets'?25:[0,4,5,6,7,8,11].includes(number)?31:28)+(38-at)
+        const cloth=tile(kind,number,50-w/2,at,w,h,dye)
+        if(!collared)return cloth
+        // Signature tiles use the full figure's units. Anchor the collar
+        // and garment on the same chest joint used by tailored clothing.
+        return puppet.move('translate(50 64) scale(1.5625 1.21951219512) translate(-50 -39)',
+          cloth+neckline(kind,number,w,h,skinFilter,f.frame,at))
       },
       get train(){
         return !hem&&bottom===5?couture.lower(bottom,tailored?f.hem:color,tint,staff,true):''

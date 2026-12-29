@@ -624,7 +624,7 @@
       get hem(){return outfit.hem},
       get jacket(){
         const straps=bag?atChest(piece('carry',[bag],b=>carry(b,bag,c))):''
-        const nape=outfit.custom?'':atChest(piece('neck',[skin],b=>neck(b,s)))
+        const nape=outfit.custom||outfit.collared?'':atChest(piece('neck',[skin],b=>neck(b,s)))
         return nape+part.upper+(outfit.custom?.apron||'')+straps+
           (bag&&bag<4?atChest(outfit.bag(bag)):'')
       },
@@ -645,7 +645,7 @@
       rightArm:(path,table,close)=>posture.rightArm(part,path,table,close),
       arms:action=>posture.arms(part,action,stance),
       stanceLegs:()=>posture.legs(part,stance),
-      get upper(){return (outfit.custom?atChest(outfit.upper):outfit.upper)+(!player.dressed&&!localActor?atChest(motif?.front):'')},
+      get upper(){return (outfit.custom||outfit.collared?atChest(outfit.upper):outfit.upper)+(!player.dressed&&!localActor?atChest(motif?.front):'')},
       get sleeve(){return outfit.sleeve},
       tailoredArm:outfit.custom?.arm,
       reachSleeve:outfit.custom?.reach,

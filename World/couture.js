@@ -195,7 +195,7 @@
       let prior
       const shoulderTrack=[],cuffTrack=[]
       const anchor=mirror(sx),radius=Math.hypot(ax0,ay0)
-      for(const [t,X,Y,bendX,bendY] of wrist){
+      for(const [t,X,Y,bendX,bendY,pivot] of wrist){
         const wx=x+(X-50)*.64/scale,wy=y+(39+(Y-64)*.82-34.3)/factor
         let ex=a,ey2=b
         if(mobile){
@@ -206,8 +206,14 @@
             ex+=.32*(wx-a)+(rightSide?1:-1)*radius*.1
             ey2+=Math.max(-.2*radius,Math.min(.38*radius,(wy-b)*.34))
           }
-          const dx=ex-anchor,dy=ey2-sy,stretch=Math.hypot(dx,dy)/radius
-          shoulderTrack.push([t,'translate('+anchor+'px,'+sy+'px) rotate('+angle(dx,dy)+'deg) scale('+
+          let tx=anchor,ty=sy
+          if(pivot){
+            const [at,down]=pivot(50+(anchor-x)*scale,34.3+(sy-y)*factor)
+            tx=x+(at-50)/scale
+            ty=y+(down-34.3)/factor
+          }
+          const dx=ex-tx,dy=ey2-ty,stretch=Math.hypot(dx,dy)/radius
+          shoulderTrack.push([t,'translate('+tx+'px,'+ty+'px) rotate('+angle(dx,dy)+'deg) scale('+
             stretch+',1) rotate('+-upperAxis+'deg) translate('+-anchor+'px,'+-sy+'px)'])
         }
         const dx=wx-ex,dy=wy-ey2

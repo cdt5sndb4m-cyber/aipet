@@ -138,7 +138,8 @@ async function contact(scene){
     const seek=ms=>{for(const a of animations)a.currentTime=ms}
     const point=(el,x,y)=>new DOMPoint(x,y).matrixTransform(el.getScreenCTM())
     const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
-    const duet=all('[data-duet]')
+    const turnEnd=kind==='review'?parseFloat(el.querySelector('.inTrade').style.getPropertyValue('--turn-end')):0
+    const boards=all('.turnOutside,.turnInside')
     const visible=el=>{
       while(el!==null&&!el.matches('.peerScene')){
         const style=getComputedStyle(el)
@@ -152,12 +153,20 @@ async function contact(scene){
       const parent=cuff.closest('.inTrade,[data-reading],[data-duet]')
       const side=cuff.dataset.cuffFor
       const joint=parent.querySelector('[data-kitchen-joint="'+side+'"]')
-      return {cuff,joint,tip:read(cuff.dataset.cuffAt),side,palms:Array.from(joint.querySelectorAll('[data-wrist]'))}
+      const actor=cuff.closest('.peerFigure'),spine=actor.querySelector('.peerSpine:has(.figure-head)')
+      const head=spine?.querySelector('.bay-head:has(.figure-head)')
+      const index=Array.from(actor.querySelectorAll('[data-cuff-for]')).indexOf(cuff)
+      const sleeve=actor.querySelectorAll('[data-kitchen-joint=shoulder]')[index]
+      const signature=actor.querySelector('[data-collar]')
+      return {cuff,joint,tip:read(cuff.dataset.cuffAt),side,spine,head,sleeve,signature,
+        palms:Array.from(joint.querySelectorAll('[data-wrist]'))}
     })
-    const out={samples:0,worst:0,grip:0,minimum:1,step:0}
+    const out={samples:0,worst:0,grip:0,minimum:1,step:0,shoulder:0,elbow:0,lean:0,tilt:0,hands:{}}
     const duration=kind==='review'?26000:kind==='play'?10000:17000
+    const ticks=Array.from({length:duration/50+1},(_,i)=>50*i)
+    if(turnEnd)ticks.push(turnEnd-1,turnEnd+1,9470,9580,9610)
     let last
-    for(let t=0;t<=duration;t+=50){
+    for(const t of ticks.sort((a,b)=>a-b)){
       seek(t)
       const points=[]
       if(t<horizon){
@@ -170,31 +179,52 @@ async function contact(scene){
           }
         }
       }
-      for(const {cuff,joint,tip,side,palms} of cuffs){
+      for(const {cuff,joint,tip,side,palms,spine,head,sleeve,signature} of cuffs){
         if(!visible(cuff))continue
         const visibleHands=palms.filter(visible)
         if(visibleHands.length!==1)throw Error('wrong number of hands at '+t)
         const palm=visibleHands[0],end=read(palm.dataset.wrist)
         const wrist=point(palm,...end),local=joint.getScreenCTM().inverse()
+        out.hands[palm.dataset.handPose]=true
+        if(signature&&spine){
+          if(!sleeve||!head)throw Error('joint lost at '+t)
+          const world=spine.getScreenCTM().inverse()
+          const start=point(sleeve,38,60).matrixTransform(world)
+          out.shoulder=Math.max(out.shoulder,dist(start,new DOMPoint(side==='left'?39:61,45)))
+          out.elbow=Math.max(out.elbow,dist(point(sleeve,38,73).matrixTransform(world),point(cuff,38,60).matrixTransform(world)))
+          const weight=new DOMMatrix(getComputedStyle(spine).transform)
+          const eyeLine=weight.multiply(new DOMMatrix(getComputedStyle(head).transform))
+          const degrees=m=>Math.abs(Math.atan2(m.b,m.a)*180/Math.PI)
+          out.lean=Math.max(out.lean,degrees(weight))
+          out.tilt=Math.max(out.tilt,degrees(eyeLine))
+        }
         const error=dist(point(cuff,...tip).matrixTransform(local),wrist.matrixTransform(local))
         out.samples++
         out.worst=Math.max(out.worst,error)
         out.grip=Math.max(out.grip,dist(point(joint,0,0),point(palm,...read(palm.dataset.hold))))
         const m=new DOMMatrix(getComputedStyle(cuff).transform)
         out.minimum=Math.min(out.minimum,Math.hypot(m.c,m.d))
-        points.push(wrist)
+        const seat=+cuff.closest('[data-member]').dataset.member
+        const index=seat*2+(side==='right'?1:0)
+        if(points[index])throw Error('duplicate wrist '+index+' at '+t)
+        points[index]=wrist
         if(kind==='play'&&side==='right'){
           const shape=cuff.closest('[data-throw]').dataset.throw
-          const expected=t>=2100&&t<7000?shape:'rock'
+          const expected=t>=9400?'loose':t>=2100&&t<7000?shape:'rock'
           if(palm.dataset.handPose!==expected)throw Error('wrong sign '+t+' '+expected)
         }
       }
-      if(points.length!==4)throw Error('visible wrists '+points.length+' at '+t)
+      if(points.filter(Boolean).length!==4)throw Error('missing wrist at '+t)
       if(kind==='review'){
         const names=all('[data-notebook]').filter(visible).map(e=>e.dataset.notebook).sort()
         const goal=t<9000?'coast,lights':'night,tide'
         if(names.join(',')!==goal)throw Error('missing or duplicate at '+t+' '+names)
-        if(last&&t===15000)out.step=Math.max(...points.map((p,i)=>dist(p,last[i])))
+        if(t>=9000&&t<=10260)for(const board of boards.filter(visible)){
+          const m=new DOMMatrix(getComputedStyle(board).transform)
+          if(Math.abs(m.b)>.221||Math.abs(m.c)>.001||Math.abs(1-m.d)>.001||m.a>1.001||m.a<.009)
+            throw Error('book stretched at '+t+' '+m)
+        }
+        if(last&&t===turnEnd+1)out.step=Math.max(...points.map((p,i)=>dist(p,last[i])))
       }
       last=points
     }
@@ -211,12 +241,53 @@ async function contact(scene){
       const outgoing=positions(4999),incoming=positions(5001)
       out.pass=Math.max(...outgoing.map((p,i)=>dist(p,incoming[i])))
       out.separation=dist(outgoing[0],outgoing[1])/el.clientWidth
+      const spots={19:[77,50],26:[20.2,11.9]}
+      out.stops=[]
+      for(const item of all('.inTrade[data-detail]')){
+        const actor=item.closest('.peerFigure'),page=item.querySelector('.openPages [data-notebook]')
+        const [x,y]=spots[item.dataset.detail]
+        const t=500*(+item.dataset.touch + +item.dataset.until)
+        seek(t)
+        const pointers=all('[data-hand-pose=point]').filter(visible)
+        if(pointers.length!==1||!item.contains(pointers[0]))throw Error('pointer at '+t)
+        const hand=pointers[0],tip=point(hand,...read(hand.dataset.hold))
+        const delta=dist(tip,point(page,(x-50)*.5,(y-50)*.32))
+        const voice=captions.find(visible)?.dataset.voice
+        const look=getComputedStyle(actor.querySelector('.eye-film')).getPropertyValue('--look')
+        const left=hand.closest('[data-kitchen-joint]').dataset.kitchenJoint==='left'
+        if(delta>.15||voice!==actor.dataset.peerId||+look!==(left?4:5))
+          throw Error('wrong detail at '+t+' '+[delta,voice,actor.dataset.peerId,look,left])
+        out.stops.push(+item.dataset.detail)
+      }
+      seek(turnEnd+5000)
+      if(all('[data-hand-pose=point]').some(visible))throw Error('repeated gesture')
     }
     return out
   })
   console.log(await scene.getAttribute('data-kind'),report)
   assert.ok(report.worst<1.6&&report.grip<.18&&report.minimum>.49)
+  assert.ok(report.lean>1&&report.tilt<1.2)
+  assert.ok(report.elbow<.5&&report.shoulder<.12)
+  if(report.pass!=null)assert.deepEqual(report.stops.sort(),[19,26])
+  if(report.pass!=null)for(const key of ['offer','release','turn','page','read','point'])assert.ok(report.hands[key],key)
   if(report.pass!=null)assert.ok(report.pass<.6&&report.separation>.07&&report.step<.5)
+}
+// Opening the scene live at the second note should land on the same
+// gesture as watching through from the beginning.
+async function readPose(scene,ms){
+  return scene.evaluate((el,ms)=>{
+    const holder=el.closest('.peerFramed')
+    for(const a of holder.getAnimations({subtree:true})){a.pause();a.currentTime=ms}
+    const visible=e=>+getComputedStyle(e).opacity>.5
+    const who=Array.from(holder.querySelectorAll('[data-voice]')).filter(visible).map(e=>e.dataset.voice)
+    const people=Array.from(el.querySelectorAll('.peerFigure'),face=>{
+      const value=(q,name)=>getComputedStyle(face.querySelector(q)).getPropertyValue(name)
+      const hand=face.querySelector('[data-hand-pose=point]')
+      return [value('.eye-film','--look'),value('.lip-film','--vowel'),value('.peerSpine','transform'),
+        visible(hand.closest('.handShape')),getComputedStyle(hand.closest('[data-kitchen-joint]')).transform]
+    })
+    return {who,people}
+  },ms)
 }
 async function handshakes(browser){
   for(const [seed,minute,actions,kind] of [[77,744,K.intro,'talk'],[58,3631,K.intro,'play'],
@@ -240,6 +311,10 @@ async function handshakes(browser){
     await layout(p)
     assert.equal(await scene.getAttribute('data-age'),'0')
     await contact(scene)
+    // Completed, non-filling glances disappear from getAnimations().
+    // Sample a fresh replay rather than rewinding a partial set.
+    if(kind==='review')await d.locator('.peerActions [data-recall]').tap()
+    const second=kind==='review'?await readPose(scene,16100):null
     if(kind!=='talk'){
       await d.locator('[data-friend-ask=first]').tap()
       assert.match(await d.locator('.peerAnswer').textContent(),/你介绍/)
@@ -250,10 +325,19 @@ async function handshakes(browser){
     }
     await close()
     if(kind==='review'){
+      assert.deepEqual(second.who,['chengxi'])
+      assert.deepEqual(second.people.map(p=>p[3]),[true,false])
+      await p.clock.fastForward(14100)
+      await peer.tap()
+      assert.equal(await scene.getAttribute('data-age'),'16100')
+      assert.deepEqual(await readPose(scene,0),second)
+      await close()
       await move(minute+17)
       await peer.tap()
       assert.equal(await scene.locator('.inTrade').count(),0)
       assert.equal(await scene.locator('[data-reading]').count(),2)
+      assert.equal(await scene.locator('[data-speaking-turns],[data-leaning]').count(),0)
+      assert.ok(await scene.locator('[data-speech]').evaluateAll(nodes=>nodes.length>=2&&nodes.every(e=>getComputedStyle(e).display==='none')))
       await move(minute+20)
       assert.match(await d.locator('.peerStamp').textContent(),/刚才/)
     }

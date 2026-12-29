@@ -78,14 +78,15 @@
   function rightArm(art,track,table,close){
     const round=n=>Math.round(1000*n)/1000
     let last=null
-    const poses=track.map(([time,x,y,bendX,bendY])=>{
+    const poses=track.map(([time,x,y,bendX,bendY,pivot])=>{
       const [u,v,a,,size]=elbow(100-x,y,true,table,close,bendX,bendY)
       let twist=a
       if(last!=null)twist+=360*Math.round((last-a)/360)
       last=twist
       const bone=(x,y,angle,w,h)=>'translate('+round(x)+'px,'+round(y)+'px) rotate('+round(angle)+
         'deg) scale('+w+','+round(h)+') translate(-38px,-60px)'
-      const upper=bone(39,45,Math.atan2(39-u,v-45)*180/Math.PI,.78,Math.hypot(39-u,v-45)/13)
+      const [sx,sy]=pivot?pivot(39,45):[39,45]
+      const upper=bone(sx,sy,Math.atan2(sx-u,v-sy)*180/Math.PI,.78,Math.hypot(sx-u,v-sy)/13)
       return [time,upper,bone(u,v,twist,.77,size/11)]
     })
     const layer=(name,j)=>[name,art.gesture(name,table),poses.map(p=>[p[0],p[j]])]

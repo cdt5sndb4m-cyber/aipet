@@ -418,10 +418,19 @@
     const regard=p.encounter?.kind==='review'?'folio':p.sip!=null?'sip':p.prep?cookware.look(p.prep):p.reading?'folio':p.desk?'barista':binding?'binding':carrying?'tray':p.partner?'partner':painting?'paint':
       work==='check'?'check':p.task==='serve'&&p.spot==='till'?'counter':''
     const sip=p.sip!=null?' data-raising="'+p.offset+'"':''
-    const line=p.encounter?.voice
+    const line=p.encounter?.voice,stance=p.encounter?.acting
     const reaction=p.encounter?.kind==='play'?' data-round="'+(p.encounter.tie?'tie':p.encounter.won?'win':'loss')+'"':''
-    const acting=p.encounter?' data-scene="'+p.encounter.kind+'" data-position="'+p.encounter.side+'"'+reaction+(line?' data-speaking-turns="yes"':''):''
-    const facing=body=>(line?.sheet||'')+`<g data-motion="${action}"${sip}${acting} data-task="${p.task||''}" data-regard="${regard}" style="${phase(p)+contact+(p.encounter?';--meeting-time:-'+p.encounter.age+'ms'+(line?.style||''):'')}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
+    const acting=p.encounter?' data-scene="'+p.encounter.kind+'" data-position="'+p.encounter.side+'"'+reaction+
+      (line?' data-speaking-turns="yes"':'')+(stance?' data-leaning=""':''):''
+    const book=p.encounter?.remark
+    const detail=book?.panel!=null?';--page-look:'+(book.left?4:5)+
+      ';--detail-at:'+Math.round(1000*book.reach-160)+'ms;--detail-span:'+Math.round(1000*(book.until-book.reach)+280)+'ms':''
+    const listen=book?.listen
+    const follow=listen?';--listen-at:'+Math.round(1000*listen.start+210)+'ms;--listen-span:'+
+      Math.round(1000*(listen.end-listen.start)-360)+'ms':''
+    const cues=p.encounter?';--meeting-time:-'+p.encounter.age+'ms'+(book?';--turn-end:'+book.seconds+'s'+detail+follow:'')+
+      (line?.style||'')+(stance?.style||''):''
+    const facing=body=>(line?.sheet||'')+(stance?.sheet||'')+`<g data-motion="${action}"${sip}${acting} data-task="${p.task||''}" data-regard="${regard}" style="${phase(p)+contact+cues}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
     const seated=action==='eat'&&!p.spot||['idle','talk','eat'].includes(action)&&/^seat\d+$/.test(p.spot)
     if(art.signatureTop&&p.stride&&p.shipment&&!p.basket)return onPier(p,art)
     if(prop==='idle'&&!seated&&!p.behind)return facing(art.rest())
@@ -472,9 +481,13 @@
         art.atChest(held)+'</g></svg>')
       held=''
     }
-    if(p.encounter?.kind==='review'&&p.encounter.close){
-      const front=puppet.clip('M-64 -60H164V54.5H-64Z',art.back+(hairBack?group('bay-head',hairBack):'')+torso+eyes)
-      return facing(front+art.atChest(held))
+    if(p.encounter?.close){
+      const review=p.encounter.kind==='review'
+      const back=art.back+(hairBack?group('bay-head',hairBack):'')
+      const spine=part=>stance?group('peerSpine',part):part
+      const figure=review?puppet.clip('M-64 -60H164V54.5H-64Z',spine(back+torso+eyes)):
+        spine(back)+(art.originalLower?art.originalLower(false):art.stanceLegs())+spine(torso+eyes)
+      return facing(figure+art.atChest(held))
     }
     const atTable=seated&&p.indoors&&p.spot
     const below=carrying&&p.indoors&&p.task&&action==='walk'
