@@ -149,6 +149,7 @@
 [data-motion=walk] :is(.bay-leg-b,.bay-arm-b){animation-delay:calc(var(--beat) - 450ms)!important;--limb-side:-1}
 [data-motion=eat] .bay-head{animation:bay-bite var(--meal,18s) ease-in-out infinite}
 @media(prefers-reduced-motion:no-preference){
+  .breadFingers{animation:breadRest var(--meal,18s) steps(1,end) var(--beat) infinite}
   .bay-bite .desk-joint{animation-duration:var(--meal,18s);animation-iteration-count:infinite}
   .bay-rice{animation:bay-scoop var(--meal,18s) steps(1,end) var(--beat) infinite}
   .bay-pinch{
@@ -305,6 +306,9 @@
   0%,1.6%,8.8%,41.6%,48.8%,100%{transform:scaleY(.06)}
   4.8%,7.6%,44.8%,47.6%{transform:scaleY(1)}
 }
+.breadFingers .pinchBread{opacity:calc(1 - var(--unpin,0))}
+.breadFingers .relaxBread{opacity:var(--unpin,0)}
+@keyframes breadRest{0%,38%,98%,100%{--unpin:0}12.7%,52.7%{--unpin:1}}
 @keyframes bay-scoop{0%,8.8%,48.8%,100%{transform:scaleX(0)}1.6%,41.6%{transform:none}}
 @keyframes bay-steam{0%{transform:translate(0,0);opacity:0}25%{opacity:.54}100%{transform:translate(4px,-10px);opacity:0}}
 @keyframes bay-wave{0%,52%,100%{transform:rotate(18deg)}14%,38%{transform:rotate(-11deg)}24%{transform:rotate(4deg)}}

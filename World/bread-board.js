@@ -3,8 +3,8 @@
 (function(root){
   'use strict'
   const node=typeof module==='object'
-  const {move,group}=node?require('./puppet'):root.BayPuppet
-  const {gripArt}=node?require('./hands'):root.BayHands
+  const {group}=node?require('./puppet'):root.BayPuppet
+  const {gripArt,aligned}=node?require('./hands'):root.BayHands
   const trail=(keys,x=0,y=0)=>keys.map(([t,u,v])=>[t,u+x,v+y])
   const pin=([t,x,y])=>[t,'translate('+x+'px,'+y+'px)']
   const still=([,x,y])=>[[0,x,y],[120,x,y]]
@@ -13,16 +13,12 @@
   // same two pins. Changing the grip must never move a cuff or a tool.
   function hands(art,left,layer,marks){
     const base=gripArt(art,left,'tray')
-    const [,u,v]=base.wrist([0,0,0])
     return marks.map(([t,pose],i)=>{
-      const palm=gripArt(art,left,pose),[,x,y]=palm.wrist([0,0,0])
-      const scale=Math.hypot(u,v)/Math.hypot(x,y)
-      const turn=(Math.atan2(v,u)-Math.atan2(y,x))*180/Math.PI
       const until=marks[i+1]?.[0]??120
       const frames=[[t,'scale(1)'],[until,until<120?'scale(0)':'scale(1)']]
       if(t)frames.unshift([0,'scale(0)'])
       if(until<120)frames.push([120,'scale(0)'])
-      return layer('palm',move('rotate('+turn+') scale('+scale+')',palm.palm),frames)
+      return layer('palm',aligned(art,left,base,pose),frames)
     }).join('')
   }
   function draw(art,rig,b,kit){

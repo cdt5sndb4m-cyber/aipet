@@ -27,6 +27,10 @@
     }
     const tool=wrist.map(([t,x,y,a])=>[t,'translate('+x.toFixed(3)+'px,'+y.toFixed(3)+'px) rotate('+a+'deg)'])
     const joints=hold?hands.forearm(wrist,hold.wrist):wrist
+    if(kind==='bread')for(const j of joints){
+      const x=50+(50-j[1])*.64,y=39+(j[2]-64)*.82
+      j.push(...hands.tableElbow('bread',x,y))
+    }
     const limbs=hold&&art.reachSleeve?art.reachSleeve(74,74,joints,part,true):
       '<g transform="translate(50 64) scale(-1.5625 1.219512) translate(-50 -39)">'+
         art.rightArm(joints,!!hold,!!hold).map(layer=>part(...layer)).join('')+'</g>'
@@ -39,15 +43,22 @@
     const [lx,ly]=art.lips
     const x=50+(lx-50)/.64,y=64+(ly+1.4-39)/.82
     const [sx,sy]=meals.pickup(meal)
+    const finger=meal?.tool==='bread'
+    const rest=finger?[[2.18,53,74,10],[2.65,55,83,7],[3.1,58.5,89,4],[3.6,59.5,92,4]]:
+      [[2.18,58,70,3],[2.65,57,74,-6],[3.1,53,77,-8],[3.6,47,79,-8]]
     const bite=[[0,47,79,-8],[.24,sx,sy,-10],meal?[.5,sx+1,sy-1,-16]:[.5,51,79,-16],[.8,56,73,-7],
       [1.1,x+5,y+5,10],[1.37,x,y,20],[1.66,x,y,18],[1.92,x+6,y+5,14],
-      [2.18,58,70,3],[2.65,57,74,-6],[3.1,53,77,-8],[3.6,47,79,-8]]
-    // Two different pauses, with the hand settling on the rim in between.
-    const path=[...bite,[5.1,50,78,-6],
-      ...bite.map(([t,...p])=>[t+7.2,...p]),[12,52,78,-5],[16,50,77,-5],[18,47,79,-8]]
+      ...rest]
+    // Set down an empty hand between bites. The second pause is longer.
+    const again=bite.map(([t,...p])=>[t+7.2,...p])
+    const path=finger?[...bite,[5.6,60.5,92.5,6],[6.5,57,88,2],...again,
+      [12.3,60,92,6],[14.8,60.8,93.3,7],[16.85,60,92,4],[17.46,54,85,0],[18,47,79,-8]]:
+      [...bite,[5.1,50,78,-6],...again,[12,52,78,-5],[16,50,77,-5],[18,47,79,-8]]
     const spoon=art.cutout('wear-tableware',[649,242,1218,367],12.8,.68,35.4,6.8)
     const piece=meal&&meals.bite(meal),kind=meal?.tool||'spoon'
     const hold=hands.gripArt(art,false,kind)
+    const palm=finger?'<g class="breadFingers"><g class="pinchBread">'+hold.palm+
+      '</g><g class="relaxBread">'+hands.aligned(art,false,hold,'ease')+'</g></g>':hold.palm
     const grip=piece?.grip||[24,.8],key='bay-bite-'+(++brushId)
     // Expose the glazed spoon under the rice after a bite. Keep a single
     // handle and one wrist, including at the instant the food disappears.
@@ -60,7 +71,7 @@
     const held=draw=>'<defs>'+(piece&&kind==='spoon'?'<clipPath id="'+key+'-stem">'+stem+'</clipPath>':'')+
       '<clipPath id="'+key+'">'+(piece?'':stem)+'<rect class="bay-rice" x="-6" y="-7" width="'+(piece?22:10.15)+'" height="18"/></clipPath>'+
       '</defs><g data-utensil="'+kind+'" transform="translate('+-grip[0]+' '+-grip[1]+')">'+
-      metal+'<g clip-path="url(#'+key+')">'+ready(draw)+'</g></g>'+hold.palm
+      metal+'<g clip-path="url(#'+key+')">'+ready(draw)+'</g></g>'+palm
     return '<g class="bay-bite" data-lips="'+lx+' '+ly+'">'+heldTool(art,kind,18,path,grip,held,2,hold)+'</g>'
   }
   // Contact is at 3.48 s, once, on the second minute of this card.

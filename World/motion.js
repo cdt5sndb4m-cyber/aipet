@@ -129,7 +129,9 @@
       })+hand(81,87)))
     if(action==='eat'){
       if(sprite)return steam
-      const steady=hands.steady(art,true,'rim',29,95)
+      const side=meal?.tool==='bread'?cookware.rig(art,18,true,hands.tableElbow)
+        .hand(true,[[0,29,95],[18,29,95]],'','rim'):null
+      const steady=side?{arm:side.arm,palm:side.grip}:hands.steady(art,true,'rim',29,95)
       const warm=!meal||!['bread','fork'].includes(meal.tool)&&meal.index!==17
       return steady.arm+steady.palm+dish(art,true,meal)+(warm?steam:'')+shiftTools.scoop(art,meal)
     }

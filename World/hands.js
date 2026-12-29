@@ -74,6 +74,17 @@
     }
     return {palm,wrist}
   }
+  // Swap finger poses without moving either the wrist or the contact.
+  // A loose hand is anchored at its wrist only and cannot hold an item.
+  function aligned(art,left,base,pose){
+    const palm=gripArt(art,left,pose)
+    const [,u,v]=base.wrist([0,0,0]),[,x,y]=palm.wrist([0,0,0])
+    const span=Math.hypot(x,y)
+    if(!span||!(u||v))throw new Error('Hand pose needs two pins')
+    const scale=Math.hypot(u,v)/span
+    const turn=(Math.atan2(v,u)-Math.atan2(y,x))*180/Math.PI
+    return move('rotate('+turn+') scale('+scale+')',palm.palm)
+  }
   function forearm(track,wrist){
     const out=[wrist(track[0])]
     for(let j=1;j<track.length;j++){
@@ -98,7 +109,10 @@
     const [,u,v]=wrist([0,x,y])
     return {arm:art.tableArm(u,v),palm:move('translate('+x+' '+y+')',palm)}
   }
-  const api={gripArt,forearm,steady}
+  // In a seated view the elbow stays close to the ribs. Project the
+  // wrist in the same chest plane for the pinching and supporting arms.
+  const tableElbow=(_pose,x,y)=>[30.6+(x-32)*.24,51.2+(y-52)*.24]
+  const api={gripArt,aligned,forearm,steady,tableElbow}
   if(typeof module==='object')module.exports=api
   else root.BayHands=api
 })(globalThis)

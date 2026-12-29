@@ -154,7 +154,7 @@ async function touch(page){
     actors.push({id:'player',coat:3,look:{...BayFaces.wardrobe,frame:1}},{id:'npc3',...BayFaces.staffLook(3)})
     const point=(q,x,y)=>new DOMPoint(x,y).matrixTransform(q.getScreenCTM())
     const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
-    let count=0,max=0,noodles=0
+    let count=0,max=0,noodles=0,rests=0
     for(const [i,dish] of meals.entries()){
       for(const left of [false,true])for(const portions of [3,2,1]){
         const p=actors[(i+portions+Number(left))%actors.length]
@@ -201,17 +201,35 @@ async function touch(page){
           if(bite()!==1)throw Error(dish+' no bite')
           seek(phase+2.04)
           if(bite()!==0)throw Error(dish+' still on utensil')
+          if(m.tool==='bread'){
+            const pinch=el('.pinchBread'),relax=el('.relaxBread')
+            if(getComputedStyle(pinch).opacity!=='1')throw Error(dish+' early release')
+            seek(phase+4)
+            if(getComputedStyle(relax).opacity!=='1'||getComputedStyle(pinch).opacity!=='0')throw Error(dish+' clenched')
+            const pin=(hand,key)=>{
+              const q=hand.querySelector('[data-wrist]')
+              return point(q,...q.dataset[key].split(' ').map(Number))
+            }
+            for(const key of ['hold','wrist']){
+              const jump=dist(pin(pinch,key),pin(relax,key))
+              if(jump>.01)throw Error(dish+' moved '+key+' '+jump)
+            }
+            const fingertip=pin(relax,'hold').matrixTransform(el('.figure-chest:has(.bay-bite)').getScreenCTM().inverse())
+            if(fingertip.y<88||fingertip.x<64)throw Error(dish+' hand above table')
+            rests++
+          }
           count++
           max=Math.max(max,start,end)
         }
       }
     }
     stage.remove()
-    return {dishes:meals.length,bites:count,noodles,worstPixelError:+max.toFixed(4)}
+    return {dishes:meals.length,bites:count,noodles,rests,worstPixelError:+max.toFixed(4)}
   })
   assert.equal(result.dishes,23)
   assert.equal(result.bites,276)
   assert.equal(result.noodles,36)
+  assert.equal(result.rests,48)
   return result
 }
 async function community(page){
