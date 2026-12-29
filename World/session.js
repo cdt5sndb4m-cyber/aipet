@@ -59,6 +59,9 @@
       personalGoal:s.roster[id].goal, practice:a.skill, kept:a.kept,
       week:api.week.summary(s,a),
       ...(q?{wharf:{...q,orders:q.orders.map(l=>({to:C.sites[l.site].title,units:l.units}))}}:{}),
+      ...(shift?.post?{mailDesk:{stage:shift.post.stage,batch:shift.post.count,done:shift.post.done||0,
+        queued:shift.post.queued,ready:shift.post.ready.length,minutesLeft:shift.post.left||0,
+        writer:shift.post.author?s.roster[shift.post.author].name:null}}:{}),
       ...(s.arrivals&&!s.roster[id].custom?{onShift:shift?.label||null,
         fieldNote:api.daily.shifts.note(s,a)}:{}),
       ...(s.tailoring?{clothing:clothing(s,id),...encounters.facts(s,id)}:{}),
@@ -131,6 +134,16 @@
     if(hero){
       if(/自我介绍|你是谁|怎么称呼|叫什么/.test(text)||/你是/.test(text)&&[hero.label,hero.tag,...(hero.aliases||[])].some(k=>text.toLowerCase().includes(k.toLowerCase())))
         return base.introduction(profile)
+      if((a.id==='yuanbao'||a.id==='wenxin')&&/这批|几张|哪张|画谁的|谁的(卡|信|明信片)|取信格|配画|盖戳|盖章/.test(text)){
+        const m=f.mailDesk
+        if(!m)return '我这会儿没在当班，等我回去再看看。'
+        const each={paint:'我正在画'+m.writer+'那张的封面。',stamp:'轮到'+m.writer+'这张了，今天用船锚戳。',check:'我在核对'+m.writer+'写的收件人。'}
+        const work=each[m.stage]||'我在'+f.onShift+'。'
+        const status=m.batch?'这批有 '+m.batch+' 张，还有 '+m.minutesLeft+' 分钟就能'+(a.id==='wenxin'?'送去钟楼':'放进取信格')+'。':''
+        const later=m.queued?'后来又到了 '+m.queued+' 张，等下次开工再处理。':''
+        const box=a.id==='yuanbao'?(m.ready?'取信格里有 '+m.ready+' 张等你来拿。':'现在取信格是空的。'):''
+        return work+status+later+box
+      }
       if(/明信片|取信|寄给我/.test(text)&&s.actors.yuanbao&&s.actors.wenxin)return postStatus(s,a)
       if(a.id==='shen'&&!profile.custom&&s.floor?.supply&&/休渔|海产|鱼箱|有鱼|鱼市|鱼送|货车|装车|库存|几包|这批货|运到哪|送到哪|陆行/.test(text))
         return pierReply(f.wharf)

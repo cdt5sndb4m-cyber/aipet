@@ -1,29 +1,80 @@
 // 工具跟随手腕，左右反转、缩放和动画节拍由公共人偶系统处理。
 (function(root){
   'use strict'
-  function tools(action,art,arm,hand){
+  const cards=typeof module==='object'?require('./postcards.js'):root.BayCards
+  let brushId=0
+  // A contact track is in the card's coordinates (x,y at the tip of
+  // the brush or centre of the rubber sole). Solve the other end of
+  // that same rigid grip before projecting the two sleeve bones.
+  function heldTool(art,kind,seconds,keys,grip,cut,rest=0){
+    const name='desk-'+kind+'-'+(++brushId)
+    const ms=seconds*1000
+    const [wristX,wristY]=grip
+    const wrist=keys.map(([t,x,y,degrees=0])=>{
+      const angle=degrees*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle)
+      return [t,x+wristX*c-wristY*s,y+wristX*s+wristY*c,degrees]
+    })
+    const part=(bone,pixels,track)=>{
+      const id=name+'-'+bone
+      const frames=track.map(([t,pose])=>(t*100/seconds).toFixed(5)+'%{transform:'+pose+'}').join('')
+      return '<style>@keyframes '+id+'{'+frames+'}</style><g class="desk-joint" data-grip="'+bone+
+        '" style="--pose:'+id+';--interval:'+ms+'ms;transform:'+track[rest][1]+'">'+pixels+'</g>'
+    }
+    const tool=wrist.map(([t,x,y,a])=>[t,'translate('+x.toFixed(3)+'px,'+y.toFixed(3)+'px) rotate('+a+'deg)'])
+    const limbs=art.rightArm(wrist).map(layer=>part(...layer)).join('')
+    return '<g transform="translate(50 64) scale(-1.5625 1.219512) translate(-50 -39)">'+limbs+'</g>'+
+      part('wrist','<g class="bay-'+kind+'">'+cut+'</g>',tool)
+  }
+  // Contact is at 3.48 s, once, on the second minute of this card.
+  const press=[[0,94,92],[.72,94,84,4],[1.04,94,92],[1.34,94,92],
+    [1.77,91,81,-5],[2.22,78,76,-8],[2.91,61,80],[3.25,61,80],[3.48,61,88],
+    [3.84,61,88],[4.25,61,79],[4.94,74,76,8],[5.72,87,82,5],
+    [6.34,94,92],[60,94,92]]
+  const paint=[[0,24,89],[60,31,89],[120,40,89],[180,49,89],[240,58,89],[300,67,89],[360,74,89]]
+  function tools(action,art,arm,hand,post){
     const {ink,paper,dot,line,path}=art
     const group=(name,html)=>'<g class="bay-'+name+'">'+html+'</g>'
     const trim=(d,c,w=1.3)=>path(d,c,'stroke="'+ink+'" stroke-width="'+w+'" stroke-linejoin="round"')
     const brass='#eea744',gold='#ffe792',teal='#246375',board='#b25c33'
     const gear=(part,x,y,w,h)=>art.cutout('wear-nautical',part,x,y,w,h)
     const book=(x,y,w,h)=>gear([75,118,570,359],x,y,w,h)
+    if(post?.stage==='check'||action==='stamp'||action==='brush'){
+      const id=post?.author||'bookplate'
+      const age=post?.subminute||0
+      const printing=post?.stage==='paint'
+      const wet=printing?Math.min(1,(post.minute+age/60000)/post.span):1
+      const key='post-wash-'+(++brushId)
+      const mask=printing?'<defs><clipPath id="'+key+'"><rect class="desk-wash" x="21" y="76" width="56" height="21" transform="translate(21 0) scale('+wet+' 1) translate(-21 0)"/></clipPath></defs>':''
+      const postcard=trim('M19 75H79V98H19Z','#fff3d8',1)+mask+
+        '<g'+(printing?' clip-path="url(#'+key+')"':'')+'>'+cards.painting(id,21,76,56,21)+'</g>'
+      const asset=(area,x,y,w,h)=>art.cutout('wear-correspondence',area,x,y,w,h)
+      const holding=()=>asset([54,788,538,1125],22.5,88.2,17.5,10.1)
+      const left=()=>arm(15,88.3)+postcard+holding()
+      const clock=(body,ms=age)=>'<g data-stationery="'+(post?.stage||action)+'" style="--beat:-'+Math.floor(ms)+'ms">'+body+'</g>'
+      if(post?.stage==='check'){
+        return clock(left()+arm(85,88.3)+group('check-name','<g transform="translate(100 0) scale(-1 1)">'+holding()+'</g>'))
+      }
+      if(action==='stamp'){
+        const stamp='<defs><clipPath id="'+key+'"><path d="M-17-6H-2L-2-2Q2-1 3 3V21H-17Z"/></clipPath></defs>'+
+          '<g clip-path="url(#'+key+')">'+asset([139,45,539,642],-4.2,6,18.8,22.09)+'</g>'
+        const imprint='<g class="desk-imprint" opacity="'+(age>=3480?1:0)+'">'+
+          dot(61,88,9,'#fff4d6',7.4)+'<g transform="translate(61 88) scale(1 .8)">'+cards.seal(0,0,8.7)+'</g></g>'
+        const work=heldTool(art,'postmark',60,press,[6.51,-16.235],stamp,13)
+        const sort='<g class="mail-work" opacity="'+(age<7200?1:0)+'">'+
+          '<g class="mail-file">'+postcard+imprint+'</g>'+
+          '<g class="mail-hand">'+arm(15,88.3)+holding()+'</g>'+work+'</g>'
+        const entry='<g class="mail-entry" opacity="'+(age>=7200?1:0)+'">'+tools('write',art,arm,hand)+'</g>'
+        return clock(sort+entry)
+      }
+      const brush=asset([706,33,1230,648],-8.75,5.56,26.2,25.83)
+      const stroke=printing?paint:[[0,49,89],[360,49,89]]
+      return clock(left()+heldTool(art,'pencil',360,stroke,[21.15,-17.892],brush,printing?post.minute:0),
+        printing?post.minute*60000+age:age)
+    }
     if(action==='write'){
       const pencil=gear([681,201,1178,262],70,79,32,3.35)
       return arm(32,91)+arm(68,80)+group('pencil','<g transform="rotate(-34 70 79)">'+pencil+'</g>'+hand(68,80,-23))+
         book(50,90,44,17.5)+hand(32,91,12)
-    }
-    if(action==='stamp'||action==='brush'){
-      const sheet=action==='brush'?trim('M19 78L65 79L73 97L21 97Z','#fff1cd'):
-        gear([704,885,1173,1184],46,88,52,19)
-      if(action==='stamp'){
-        const stamp=trim('M60 80L65 76L63 68Q68 62 74 68L71 76L77 80V84H60Z','#c44438')+line('M62 81H75',brass,2.5)
-        return arm(28,90)+sheet+hand(28,90)+dot(62,89,4,'#c13530')+
-          group('postmark',arm(72,73)+stamp+hand(72,73))
-      }
-      return arm(26,91)+sheet+path('M28 93L39 82L47 89L53 85L62 94Z',teal)+dot(54,84,2,'#d33c37')+hand(26,91)+
-        group('pencil',arm(70,76)+line('M60 86L86 57',board,4)+line('M59 87L65 80',gold,4)+
-          path('M56 86L62 86Q61 93 51 95Z',ink)+hand(70,76))
     }
     if(action==='scope'){
       const scope=gear([55,538,588,708],78.5,46,44,11)

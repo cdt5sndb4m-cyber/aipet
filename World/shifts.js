@@ -3,6 +3,7 @@
   'use strict'
   const X=typeof module==='object'?require('./supply.js'):root.BaySupply
   const cafe='boli92'
+  const sorting=5,minutesPerCard=art=>art?6:2
   function gauge(minute,rain){
     const tide=minute*2*Math.PI/745
     return {level:Math.round(4+2*Math.sin(tide))+(rain?1:0),rising:Math.cos(tide)>0}
@@ -48,7 +49,7 @@
           const c=s.actors[id].postcard
           return c&&(art?c.illustrated==null:c.illustrated!=null&&c.posted==null)
         })
-        const until=s.now+5+cards.length*(art?6:2)
+        const until=s.now+sorting+cards.length*minutesPerCard(art)
         if(cards.length&&until<a.finish){
           a.batch={cards,until}
           schedule(s,until,'post',a.id)
@@ -120,12 +121,46 @@
       }[phase]
       return {spot:'pierGoods',task:phase==='load'?'fetch':'write',label,shipment}
     }
+    // The current card is derived from the existing batch. Late arrivals
+    // cannot move that cursor, including after a save or a day off.
+    function desk(s,spot){
+      const art=spot==='ink',a=s.actors[art?'wenxin':'yuanbao']
+      if(!a||!['mail','ink'].includes(spot))return null
+      const cards=mail(s)
+      const ready=art?[]:cards.filter(c=>c.posted!=null&&c.claimed==null).map(c=>c.id)
+      const waiting=cards.filter(c=>art?c.illustrated==null:c.illustrated!=null&&c.posted==null)
+      const active=onDuty(a,art?'books':'plaza')
+      const batch=active&&a.batch?.until>s.now?a.batch:null
+      const count=batch?.cards.length||0,queued=Math.max(0,waiting.length-count)
+      const state={spot,ready,queued,count}
+      if(!count)return {...state,stage:!active?'away':art?'bookplate':'ledger'}
+      const span=minutesPerCard(art),left=batch.until-s.now
+      const elapsed=count*span-left
+      if(elapsed<0)return {...state,stage:'sort',left,done:0}
+      const done=Math.floor(elapsed/span),minute=elapsed%span
+      const author=batch.cards[done]
+      return {...state,stage:art?'paint':minute?'stamp':'check',left,done,minute,span,author}
+    }
+    function correspondence(s,a){
+      const art=a.id==='wenxin',spot=art?'ink':'mail'
+      const post=desk(s,spot)
+      if(!post||post.stage==='away')return
+      const {stage,count,author,done}=post
+      const name=author?s.roster[author].name:''
+      const task=stage==='stamp'?'stamp':stage==='paint'||stage==='bookplate'?'brush':'write'
+      const label={
+        ledger:'整理今天的投递簿',bookplate:'给图书馆的藏书票画白鹤',
+        sort:'清点这批 '+count+' 张明信片，按寄件人排好',
+        check:'核对'+name+'这张卡片的收件人',stamp:'给'+name+'的明信片盖船锚戳',
+        paint:'给'+name+'的明信片画封面'
+      }[stage]+(author?' · 第 '+(done+1)+' / '+count+' 张':'')
+      return {spot,task,label,post}
+    }
     function activity(s,a){
       if(a.mode!=='work'||a.travel)return
       if(a.id==='shen')return port(s,a)
       if(a.id==='gpt')return {spot:'accounts',task:'write',label:'在钟楼旁核对街区的账本'}
-      if(a.id==='wenxin')return {spot:'ink',task:'brush',label:a.batch?'给 '+a.batch.cards.length+' 张明信片画封面':'用毛笔描绘图书馆藏书票'}
-      if(a.id==='yuanbao')return {spot:'mail',task:'stamp',label:a.batch?'核对收件人，给 '+a.batch.cards.length+' 张卡片盖戳':'在钟楼分拣街坊的信件'}
+      if(a.id==='wenxin'||a.id==='yuanbao')return correspondence(s,a)
       if(a.id==='tangli'){
         const b=loaf(s),spot='bench'
         if(baking(s)){
@@ -150,7 +185,7 @@
     function mail(s){
       return s.ids.filter(id=>s.actors[id].postcard).map(id=>({id,...s.actors[id].postcard})).sort((a,b)=>b.written-a.written)
     }
-    return {reserve,baking,start,handle,label,activity,note,mail}
+    return {reserve,baking,start,handle,label,activity,note,mail,desk}
   }
   create.gauge=gauge
   if(typeof module==='object')module.exports=create
