@@ -24,6 +24,15 @@ function prepareFront(r,source){
   erase(c,'M349 1094L390 1047L425 1055L450 1050L484 1054L513 1060L539 1053L583 1053L607 1068L629 1068L657 1070L686 1110V1536H338Z')
   r.texture('top',c.canvas)
 }
+// Behind the skirt the fluke recedes edge first. It stays full width on
+// screen even while the waist moves between the two mirrored poses.
+function frontFin(r,g,project,side){
+  const angle=rad*(7*g.drag+9*side)
+  r.grid('fluke',[75,407,331,646],26,36,(x,y)=>{
+    const [u,v]=rot((x-174)*1.48,(y-466)*1.48,angle)
+    return project(-464*side+u+g.neckShift,747+v+g.settle+9*g.swing)
+  })
+}
 function walkFront(r,g,project,cue){
   const tilt=rad*(-g.lean+.85*g.turn),nod=rad*g.head-tilt
   // Rotation about the base of the neck keeps the head over the
@@ -41,9 +50,7 @@ function walkFront(r,g,project,cue){
     return trunk(514+a+h*g.lead*2.5+free*(14*wave+12*g.breeze+10*g.drag-21*g.between-13*g.turn)+hem*(12*g.drag-18*g.between),
       396+b-h*g.neckLift+free*(11*g.swing+10*wave)+hem*(8*sin(g.phase*2+x*.013)+.038*(x-514)*g.swing))
   }
-  const side=cue.tailSide??-.70
-  r.grid('fluke',[75,407,331,646],26,36,(x,y)=>
-    trunk(514+(x-450)*1.56*side,1.48*y+28+11*g.drag+abs(x-223)*.11*g.swing))
+  frontFin(r,g,project,cue.tailSide??(.09*g.drag))
   r.grid('top',[90,0,930,1100],81,99,pose)
   if(g.face)drawFace(r,0,g.face,pose)
   for(const near of [false,true])paintSleeve(r,g,near,0,armAnchors[0][near?0:1],.96,trunk)

@@ -19,39 +19,43 @@ async function render(page){
       a.imageSmoothingQuality='high'
       return a
     }
-    const w=280,h=350,small=ctx(768,960)
+    const small=ctx(768,960)
+    // The transparent borders are asymmetrical. All poses fit in one
+    // 80 x 120 display window starting at (5, 2.5). Store a half-cycle
+    // vertically so that even the larger sheet stays within 4096 pixels.
+    const w=224,h=336
     function sheet(views){
-      const a=ctx(12*w,2*h*views.length)
+      const a=ctx(2*w*views.length,12*h)
+      const full=ctx(280,350)
       for(const [row,view] of views.entries()){
         for(let j=0;j<24;j++){
           const src=window.drawWalkCell(j/24,view)
           small.clearRect(0,0,768,960)
           small.drawImage(src,384,32,768,960,0,0,768,960)
-          a.drawImage(small.canvas,(j%12)*w,(row*2+Math.floor(j/12))*h,w,h)
+          full.clearRect(0,0,280,350)
+          full.drawImage(small.canvas,0,0,280,350)
+          const frame=full.getImageData(0,0,280,350).data
+          let pixels=0
+          for(let p=3;p<frame.length;p+=4)if(frame[p]>=48){
+            const x=(p>>2)%280,y=Math.floor(p/(4*280))
+            if(x<=14||x>=14+w-1||y<=7||y>=340)throw Error('Clipped frame '+[view,j,x,y])
+            pixels++
+          }
+          if(pixels<10000)throw Error('Incomplete frame '+[view,j])
+          a.drawImage(full.canvas,14,7,w,h,(row*2+Math.floor(j/12))*w,(j%12)*h,w,h)
         }
-      }
-      // Leave a margin at the boundaries. The game clips the bottom three display units.
-      for(let row=0;row<2*views.length;row++)for(let col=0;col<12;col++){
-        const data=a.getImageData(col*w,row*h,w,h).data
-        let pixels=0
-        for(let i=3;i<data.length;i+=4)if(data[i]>=64){
-          const x=(i>>2)%w,y=Math.floor(i/(4*w))
-          if(x===0||x===w-1||y===0||y>=h*122/125)throw Error('Clipped frame '+row+','+col)
-          pixels++
-        }
-        if(pixels<10000)throw Error('Incomplete frame '+row+','+col)
       }
       return a.canvas.toDataURL().split(',')[1]
     }
-    const b64=sheet([0,1,2,3,4])
-    const turn=sheet([.5,1.5,2.5,3.5])
+    const b64=sheet([0,45,90,135,180])
+    const turn=sheet([15,30,60,75,105,120,150,165])
     // The same face patch follows the skull through 24 frames, including
     // when a look or a blink begins in the middle of the stride.
     const expressions=[
       {x:1},{x:-1,y:-.18},{x:-.32,y:.92},{close:.54},{close:1},
       {smile:.45,x:-.6},{smile:.96},{close:1,smile:.92}
     ]
-    const visible=[0,.5,1,1.5,2,2.5],pw=98,ph=56
+    const visible=[0,15,30,45,60,75,90,105],pw=70,ph=35
     const eyes=ctx(24*pw,visible.length*expressions.length*ph)
     for(const [index,face] of expressions.entries())for(const [v,view] of visible.entries()){
       for(let j=0;j<24;j++){
@@ -59,7 +63,7 @@ async function render(page){
         small.clearRect(0,0,768,960)
         small.drawImage(src,384,32,768,960,0,0,768,960)
         const x=j*pw,y=ph*(index*visible.length+v)
-        eyes.drawImage(small.canvas,98*768/w,42*960/h,pw*768/w,ph*960/h,x,y,pw,ph)
+        eyes.drawImage(small.canvas,112*768/280,63*960/350,pw*768/280,ph*960/350,x,y,pw,ph)
         const data=eyes.getImageData(x,y,pw,ph).data
         let pixels=0
         for(let i=3;i<data.length;i+=4)if(data[i]>=80){

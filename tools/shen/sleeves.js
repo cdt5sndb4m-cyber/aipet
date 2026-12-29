@@ -3,10 +3,10 @@
 const sleeveJoints=[[584,597],[558,705],[521,845],[482,968]]
 // The puffy shoulder stays sewn to the bodice. Pivot the sleeve inside it.
 const armAnchors={
-  0:[[400,569],[626,569]],.5:[[412,380],[551,382]],
-  1:[[401,381],[518,384]],1.5:[[1141,394],[1212,389]],
-  2:[[584,594],[675,583]],2.5:[[495,361],[478,373]],
-  3:[[1221,368],[1169,374]],3.5:[[451,381],[263,399]]
+  0:[[400,569],[626,569]],15:[[286,379],[435,379]],30:[[412,380],[551,382]],
+  45:[[401,381],[518,384]],60:[[385,393],[488,390]],75:[[1141,394],[1212,389]],
+  90:[[584,594],[675,583]],105:[[495,361],[478,373]],120:[[1221,368],[1169,374]],
+  135:[[421,370]],150:[[1183,369]]
 }
 function shoulderTravel(g,angle,near,scale){
   const stride=(near?1:-1)*scale*cos(g.phase+.14)
@@ -62,19 +62,25 @@ function paintSleeve(r,g,near,yaw,shoulder,scale,attach){
 }
 
 // The back painting has its own hands disappearing behind the skirt.
-const rearSleeves=[{
+const rearSleeves={165:[{
     name:'backLeft',bounds:[130,395,248,580],pivot:[220,429],swing:4,wrist:[179,501,-3,0],
     edge:'M205 400L244 424L230 456L224 475L201 498L192 510L180 528L161 553L138 550Z'
   },{
     name:'backRight',bounds:[382,370,515,589],pivot:[408,389],swing:-4.1,wrist:[454,506,3.5,0],
     edge:'M385 385L477 377L506 567L482 577L449 533L431 498L413 471L396 431Z'
-  }]
-function splitRear(r,image,body){
-  for(const a of rearSleeves){
+  }],180:[{
+    name:'left',bounds:[226,380,355,592],pivot:[323,409],swing:5,wrist:[277,495,-4,0],
+    edge:'M293 388L347 424L317 472L258 587L225 589L220 554Z'
+  },{
+    name:'right',bounds:[485,380,616,592],pivot:[515,409],swing:-5,wrist:[560,495,4,0],
+    edge:'M545 388L491 424L521 472L580 587L613 589L618 554Z'
+  }]}
+function splitRear(r,body,deg){
+  for(const a of rearSleeves[deg]){
     const cloth=layer(1536,1024)
     const path=new Path2D(a.edge)
-    cloth.clip(path);cloth.drawImage(image,0,0)
-    r.texture(a.name,cloth.canvas)
+    cloth.clip(path);cloth.drawImage(body.canvas,0,0)
+    r.texture(a.name+deg,cloth.canvas)
     body.save();body.clip(path)
     body.clearRect(a.pivot[0]-100,a.pivot[1]+10,200,200)
     body.restore()
@@ -114,10 +120,10 @@ function revealSkirt(c,left,top,right,bottom){
   c.fillStyle=dark;c.fillRect(left,top,right-left,bottom-top)
   c.restore()
 }
-function freeTurn(c,key,midturn){
-  if(key===.5){
+function freeTurn(c,deg,midturn){
+  if(deg===30){
     lowerCollar(c,midturn)
-    erase(c,'M543 388Q557 389 567 376L573 391L723 494V610H626L592 517L556 468L530 440Z')
+    erase(c,'M543 388Q557 389 567 376L573 391L723 494V608L677 589L615 548L592 517L556 468L530 440Z')
     revealSkirt(c,510,413,547,458)
   }else{
     erase(c,'M1240 423L1373 424V494L1268 478L1237 447Z')

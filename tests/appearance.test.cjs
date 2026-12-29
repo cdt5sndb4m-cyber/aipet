@@ -117,21 +117,21 @@ test('小鲸按路段朝向取五组步态，换装、道具和借用形象保�
   const W=require('../World/identity'),T=require('../World/tailor')
   const p=W.local({id:'shen'})
   const png=fs.readFileSync(path.join(__dirname,'../World/art/shen_stride.png'))
-  assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[12*280,10*350])
+  assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[10*224,12*336])
   const turn=fs.readFileSync(path.join(__dirname,'../World/art/shen_turn.png'))
-  assert.deepEqual([turn.readUInt32BE(16),turn.readUInt32BE(20)],[12*280,8*350])
+  assert.deepEqual([turn.readUInt32BE(16),turn.readUInt32BE(20)],[16*224,12*336])
   const directions=[[0,1],[1,1],[1,0],[1,-1],[0,-1],[-1,-1],[-1,0],[-1,1]]
   const expected=[0,1,2,3,4,-3,-2,-1]
   assert.deepEqual(directions.map(([x,y])=>M.heading(x,y)),expected)
   assert.equal(M.heading(-.001,-1),4)
   for(const heading of expected){
     const html=M.draw(p,{mode:'walk',heading})
-    assert.match(html,/href="shen_turn.png" y="1250"/)
-    assert.ok(html.includes(`translate(${heading<0?100:0}px,${-250*Math.abs(heading)}px) scaleX(${heading<0?-1:1})`))
-    assert.ok(html.includes('--near-foot:'+(heading<0?'-125px':'0px')))
+    assert.match(html,/href="shen_turn.png" x="805"/)
+    assert.ok(html.includes(`translateX(${heading<0?100:0}px) scaleX(${heading<0?-1:1})`))
+    assert.ok(html.includes('--shen-view:'+Math.abs(heading)+';--near-foot:'+Number(heading<0)))
     checkPaint(html)
   }
-  assert.match(M.draw(p,{mode:'walk',left:true}),/translate\(100px,\s*-500px\)/)
+  assert.match(M.draw(p,{mode:'walk',left:true}),/translateX\(100px\) scaleX\(-1\);--shen-view:2;/)
   for(const state of [{mode:'walk',basket:true},...['carry','serveDish','clear','chat','dine','wait'].map(task=>({task}))])
     assert.doesNotMatch(M.draw(p,state),/shen_stride/)
   const suit={coat:3,bottom:1,shoes:1}
@@ -142,18 +142,24 @@ test('小鲸按路段朝向取五组步态，换装、道具和借用形象保�
 })
 
 test('小鲸转身从当前朝向沿短弧逐格经过中间姿势，背面左右衔接',()=>{
-  assert.deepEqual([...M.turnPath(3,-3)],[3.5,4,-3.5,-3])
-  assert.deepEqual([...M.turnPath(-3,3)],[-3.5,4,3.5,3])
-  assert.deepEqual([...M.turnPath(0,-2)],[-.5,-1,-1.5,-2])
-  for(let a=-3.5;a<=4;a+=.5)for(let b=-3;b<=4;b++){
+  assert.deepEqual(M.turnPath(3,-3).map(n=>n*45),[150,165,180,-165,-150,-135])
+  assert.deepEqual(M.turnPath(-3,3).map(n=>n*45),[-150,-165,180,165,150,135])
+  assert.deepEqual(M.turnPath(0,-2).map(n=>n*45),[-15,-30,-45,-60,-75,-90])
+  for(let u=-11;u<=12;u++)for(let v=-11;v<=12;v++){
+    const a=u/3,b=v/3
     const path=M.turnPath(a,b)
-    assert.equal(path.length,2*Math.min(Math.abs(a-b),8-Math.abs(a-b)))
+    assert.equal(path.length,Math.min(Math.abs(u-v),24-Math.abs(u-v)))
     assert.equal(path.at(-1)??a,b)
+    for(const [k,n] of path.entries()){
+      const step=Math.abs(n*3-(k?path[k-1]:a)*3)
+      assert.ok(step===1||step===23)
+    }
   }
 })
 
 test('小鲸先移眼后转身，镜像时注视方向同步翻转，转完放开表情',()=>{
-  for(let i=-3.5;i<=4;i+=.5)for(let j=-3.5;j<=4;j+=.5){
+  for(let u=-11;u<=12;u++)for(let v=-11;v<=12;v++){
+    const i=u/3,j=v/3
     const plan=M.turnPlan(i,j)
     if(i===j){assert.equal(plan.length,0);continue}
     assert.deepEqual(plan.map(p=>p.n),[i,...M.turnPath(i,j)])
@@ -181,9 +187,9 @@ test('室内绕过柜台和餐椅的同一条路线同时驱动位置和朝向',
     assert.equal(path.length,rows.length+1)
     const position=[...html.matchAll(/([\d.]+)%\{left:/g)].map(m=>Number(m[1]))
     assert.equal(position.at(-1),100)
-    const turns=[...html.matchAll(/([\d.]+)%(?:,100%)?\{transform:translate\(\d+px,\s*(-?\d+)px\)/g)]
-    const actual=turns.map(m=>Math.abs(Number(m[2]))/250)
-    assert.deepEqual(actual,spot==='stove'?[4,4,4,8,3,7,2]:[3,3,7,2,2,6,1,5,0])
+    const turns=[...html.matchAll(/([\d.]+)%(?:,100%)?\{transform:translateX[^;]+;--shen-view:(\d+)/g)]
+    const actual=turns.map(m=>Number(m[2]))
+    assert.deepEqual(actual,spot==='stove'?[4,4,4,12,11,3,10,9,2]:[3,3,10,9,2,2,8,7,1,6,5,0])
     rows.forEach((n,i)=>{
       const at=turns.findIndex(m=>Math.abs(Number(m[1])-position[i])<1e-8)
       assert.equal(actual[at],n)

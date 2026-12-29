@@ -60,10 +60,10 @@ function attention(t,dir,key,turn){
     band(t,2.31,2.385,2.41,2.55),
     band(t,9.59,9.65,9.69,9.83))
   const aim=clamp(turn*1.37-.58*glance+dir*.11*sin(3.1*beat),-1,1)
-  const x=mix(aim,-clamp(key*1.65),meet)
+  const x=mix(aim,-clamp(key/27),meet)
   const y=.76*glance-.21*meet+.15*nod+.08*sin(beat*2)
   return {face:{x,y,smile,close:blink},nod:9*nod,blink,
-    lead:clamp(turn*.95-notice*min(1,key)*.94,-1,1)}
+    lead:clamp(turn*.95-notice*min(1,key/45)*.94,-1,1)}
 }
 function routeCue(time){
   const t=walkCycle(time)*stridesPerLoop/WALK_PERIOD,u=t*tau/stridesPerLoop
@@ -71,11 +71,10 @@ function routeCue(time){
     -.45*sin(u)*exp(6*(cos(u)-1))
   const root=routePoint(cycle)
   const looking=routePoint(cycle+.085)
-  const heading=abs(looking.angle)*4/PI
-  const key=Math.round(heading*2)/2
-  const dir=(key===0||key===4||looking.angle>=0)?1:-1
+  const key=15*Math.round(abs(looking.angle)/(15*rad))
+  const dir=(key===0||key===180||looking.angle>=0)?1:-1
   const view=key
-  const between=sin(looking.angle*dir-key*PI/4)
+  const between=sin(looking.angle*dir-key*rad)
   const fraction=(cycle+(dir<0?.5:0))%1
   const anticipation=routePoint(cycle+.34)
   const turn=dir*sin(anticipation.angle-root.angle)*2
@@ -90,7 +89,8 @@ function routeCue(time){
     const side=(f.leg===0?-1:1)*dir*52
     return [(at.x-root.x+cos(at.angle)*side)*dir,at.y-root.y-sin(at.angle)*side]
   }
-  const tailSide=clamp(4.45*sin((cycle-.56)*tau/stridesPerLoop),-1,1)
+  const trailing=routePoint(cycle-.125).angle*dir
+  const tailSide=clamp((key<=15?2.05:1.54)*sin(trailing)+.092*sin(tau*fraction-1.21),-1,1)
   return {view,key,dir,fraction,turn,inhale,between,...gaze,breeze,yaw,foot,root,cycle,tailSide}
 }
 function orbit(r,time,close,still){

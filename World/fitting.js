@@ -134,7 +134,7 @@
           mark(true)
         }
       }
-      else if(d.heading!==undefined)walk(Number(d.heading))
+      else if(d.heading!==undefined)walk(Number(d.heading),true)
       else if(d.spin!==undefined&&!turning){
         walk(0)
         if(root.matchMedia('(prefers-reduced-motion: reduce)').matches)return

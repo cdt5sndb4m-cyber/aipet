@@ -5,10 +5,10 @@ const fs=require('node:fs')
 const path=require('node:path')
 
 // Sample the same vertex functions as the offline renderer, without browser rasterization.
-const source=['render','front','rear','gait','profile','sleeves','angles','stage'].map(name=>
+const source=['render','front','rear','gait','profile','sleeves','costume','angles','stage'].map(name=>
   fs.readFileSync(path.join(__dirname,'../tools/shen',name+'.js'),'utf8')).join('\n')
-const {directionCell:paint,routeCue,routePoint,strideAt,WALK_PERIOD}=vm.runInNewContext(
-  source+'\n;({directionCell,routeCue,routePoint,strideAt,WALK_PERIOD})')
+const {directionCell:paint,routeCue,routePoint,strideAt,bodices,WALK_PERIOD}=vm.runInNewContext(
+  source+'\n;({directionCell,routeCue,routePoint,strideAt,bodices,WALK_PERIOD})')
 
 test('海滨绕行切换朝向时支撑脚的落点固定，屈膝不拉长腿',()=>{
   const prev=[],angles=new Set()
@@ -32,18 +32,28 @@ test('海滨绕行切换朝向时支撑脚的落点固定，屈膝不拉长腿',
     }
   }
   assert.ok(contacts>2000)
-  assert.equal(angles.size,16)
+  assert.equal(angles.size,24)
 })
 
 // These landmarks belong to the skull, not the moving pupils, hair tips or
 // hem. Measure translation separately from roll, relative to the walking line.
 const skull=[
-  ['top',515.5,305],['pivot0.5',497.5,196.4],['tunic1',493,193],
-  ['pivot1.5',1216,198],['dress',715,300],['pivot2.5',540,187],
-  ['tunic3',1194,191],['pivot3.5',365,191],['tunic4',318,191]
+ ['top',515.5,305],
+ ['tunic15',370,201],
+ ['tunic30',497.5,196.4],
+ ['tunic45',493,193],
+ ['tunic60',470.7,203],
+ ['tunic75',1216,198],
+ ['dress',715,300],
+ ['tunic105',540,187],
+ ['tunic120',1194,191],
+ ['tunic135',365,194],
+ ['tunic150',1117,192],
+ ['tunic165',318,191],
+ ['tunic180',419,191]
 ]
 function landmark(cue){
-  const [name,x,y]=skull[2*cue.key]
+  const [name,x,y]=skull[cue.key/15]
   let at
   paint({grid(id,b,n,m,fn){if(id===name)at=fn}},cue.fraction,cue.key,(x,y)=>[x,y],{...cue,face:null})
   return at(x,y)
@@ -52,9 +62,9 @@ const span=a=>Math.max(...a)-Math.min(...a)
 test('直走时头部横移小于两个图集像素，保持落脚起伏和躯干承重',()=>{
   const scale=.574*280/768
   for(let k=0;k<skull.length;k++){
-    const points=Array.from({length:240},(_,j)=>landmark({key:k/2,fraction:j/240}))
-    assert.ok(span(points.map(p=>p[0]))*scale<2,'lateral drift at '+k*22.5)
-    assert.ok(span(points.map(p=>p[1]))*scale>2,'lost vertical settling at '+k*22.5)
+    const points=Array.from({length:240},(_,j)=>landmark({key:k*15,fraction:j/240}))
+    assert.ok(span(points.map(p=>p[0]))*scale<2,'lateral drift at '+k*15)
+    assert.ok(span(points.map(p=>p[1]))*scale>2,'lost vertical settling at '+k*15)
   }
   const gait=Array.from({length:24},(_,j)=>strideAt(j/24))
   assert.ok(span(gait.map(g=>g.hipShift))>4*span(gait.map(g=>g.neckShift)))
@@ -68,8 +78,9 @@ test('绕行中每个朝向内头部不跟着转弯提前量左右摆动，转�
     const cue=routeCue(j/120-1.8),view=cue.key*cue.dir
     const x=cue.dir*landmark(cue)[0]
     if(view!==previous){
-      if(Math.abs(previous)<=2&&Math.abs(view)<=2){
+      if(Math.abs(previous)<=90&&Math.abs(view)<=90){
         assert.ok(x>=faceX-1,'reverse snap at '+view)
+        assert.ok((x-faceX)*.574*280/768<9,'large face displacement at '+view)
       }
       section=[]
       previous=view
@@ -79,16 +90,18 @@ test('绕行中每个朝向内头部不跟着转弯提前量左右摆动，转�
     assert.ok(span(section)*.574*280/768<2,'turn drift at '+view)
     faceX=x
   }
-  assert.equal(seen.size,16)
+  assert.equal(seen.size,24)
 })
 
 test('目光先转向，头部不随肩膀歪斜，眨眼跨越正面时仍接得上',()=>{
   const cells=[
     [0,'top',465,305,566,305],
-    [.5,'pivot0.5',468.5,203.3,526.5,189.5],
-    [1,'tunic1',467.6,199,518.4,187.2],
-    [1.5,'pivot1.5',1188,198,1220,198],
-    [2,'dress',690,298,721,298]
+    [15,'tunic15',338,202,402,201],
+    [30,'tunic30',468.5,203.3,526.5,189.5],
+    [45,'tunic45',467.6,199,518.4,187.2],
+    [60,'tunic60',470.7,202.7,508,202.7],
+    [75,'tunic75',1188,198,1220,198],
+    [90,'dress',690,298,721,298]
   ]
   for(const [key,name,x,y,u,v] of cells){
     const rolls=[]
@@ -116,17 +129,23 @@ test('目光先转向，头部不随肩膀歪斜，眨眼跨越正面时仍接�
 })
 
 test('转身时两片尾鳍保持原宽，尾柄扫过背面后仍连在鳍根',()=>{
-  for(let k=0;k<=160;k++){
-    const cue=routeCue(5.7+k/100)
-    if(cue.key!==4)continue
+  const seen=new Set()
+  let prior
+  for(let k=0;k<=540;k++){
+    const cue=routeCue(3.64+k/100)
+    if(cue.key<135)continue
+    seen.add(cue.key*cue.dir)
     const layers=new Map()
-    paint({grid(name,area,n,m,fn){layers.set(name,fn)}},cue.fraction,4,(x,y)=>[x,y],cue)
+    paint({grid(name,area,n,m,fn){layers.set(name,fn)}},cue.fraction,cue.key,(x,y)=>[x,y],cue)
     const fin=layers.get('rearFin')
     const [a,b]=fin(35,408),[c,d]=fin(161,408)
-    assert.ok(Math.abs(Math.hypot(a-c,b-d)-126*1519/1013)<1e-6)
+    assert.ok(Math.abs(Math.hypot(a-c,b-d)-126*1519/bodices[cue.key].foot)<1e-6)
     const [x,y]=fin(94,496),[u,v]=layers.get('stalk')(48,0,.5,0)
     assert.ok(Math.hypot(x-u,y-v)<1e-6)
+    if(prior)assert.ok(Math.hypot(x*cue.dir-prior[0],y-prior[1])<32,'tail jumped at '+k)
+    prior=[x*cue.dir,y]
   }
+  assert.equal(seen.size,7)
 })
 
 test('海滨路线在八个转弯和首尾衔接处保持位置和行走方向连续',()=>{
@@ -137,27 +156,29 @@ test('海滨路线在八个转弯和首尾衔接处保持位置和行走方向�
   }
 })
 
-test('游戏表情图按六个朝向、八种神态和完整的 24 帧步态排列',()=>{
+test('游戏表情图按八个朝向、八种神态和完整的 24 帧步态排列',()=>{
   const png=fs.readFileSync(path.join(__dirname,'../World/art/shen_lids.png'))
-  assert.equal(png.readUInt32BE(16),24*98)
-  assert.equal(png.readUInt32BE(20),8*6*56)
+  assert.equal(png.readUInt32BE(16),24*70)
+  assert.equal(png.readUInt32BE(20),8*8*35)
 })
 
 // Distances inside the face, across the shoulders and on the belt must not
 // change with arm swing. Measurements are in the source painting coordinates.
 const checks=[
   ['top',[[465,305,566,305],[398,497,626,497],[491,588,548,588],[516,441,491,614]]],
-  ['tunic1',[[462,204,521,204],[388,320,540,320],[430,404,520,404],[493,303,492,410],[414,347,513,406]]],
+  ['tunic45',[[462,204,521,204],[388,320,540,320],[430,404,520,404],[493,303,492,410],[414,347,513,406]]],
   ['dress',[[673,290,756,290],[558,502,712,502],[602,610,726,610]]],
-  ['tunic3',[[1164,191,1225,191],[1101,330,1240,330],[1131,403,1200,403],[1080,402,1235,405]]],
-  ['tunic4',[[269,210,375,210],[236,340,402,340],[243,424,394,424],[261,407,379,471]]]
+  ['tunic120',[[1164,191,1225,191],[1101,330,1240,330],[1131,403,1200,403],[1080,402,1235,405]]],
+  ['tunic165',[[269,210,375,210],[236,340,402,340],[243,424,394,424],[261,407,379,471]]],
+  ['tunic135',[[309,175,406,175],[302,318,405,318],[307,419,409,419]]],
+  ['tunic180',[[382,206,448,206],[349,330,495,330],[342,404,505,404]]]
 ]
-test('小鲸五个视角的头部、肩宽和腰带在整个步态中保持原长，手臂仍独立摆动',()=>{
+test('小鲸七个视角的头部、肩宽和腰带在整个步态中保持原长，手臂仍独立摆动',()=>{
   for(const [i,[layer,pairs]] of checks.entries()){
     const expected=[],reach=[]
     for(let j=0;j<96;j++){
       const layers=new Map()
-      paint({grid(name,area,n,m,transform){layers.set(name,transform)}},j/96,i,(x,y)=>[x,y])
+      paint({grid(name,area,n,m,transform){layers.set(name,transform)}},j/96,[0,45,90,120,165,135,180][i],(x,y)=>[x,y])
       const project=layers.get(layer)
       for(const [k,[ax,ay,bx,by]] of pairs.entries()){
         const [x,y]=project(ax,ay),[u,v]=project(bx,by)
@@ -165,7 +186,7 @@ test('小鲸五个视角的头部、肩宽和腰带在整个步态中保持原�
         if(!j)expected[k]=d
         assert.ok(Math.abs(d-expected[k])<.001,layer+' pair '+k+' sample '+j+' deviation '+Math.abs(d-expected[k]))
       }
-      const [name,x,y]=i===4?['backRight',467,533]:['sleeve',518,861]
+      const [name,x,y]=layer==='tunic165'?['backRight165',467,533]:layer==='tunic180'?['right180',573,531]:['sleeve',518,861]
       const [a,b]=layers.get(name)(x,y),[u,v]=project(x,y)
       reach.push(Math.hypot(a-u,b-v))
     }
@@ -174,18 +195,18 @@ test('小鲸五个视角的头部、肩宽和腰带在整个步态中保持原�
 })
 
 test('斜向、转身和侧身时双手保持低于腰带，侧面摆臂与异侧脚同步',()=>{
-  for(const key of [0,.5,1,1.5,2,2.5,3,3.5]){
+  for(let key=0;key<=150;key+=15){
     for(let i=0;i<96;i++){
       const arms=[]
       const fraction=i/96
       paint({grid(name,area,n,m,transform){
         if(name==='sleeve')arms.push(transform)
       }},fraction,key,(x,y)=>[x,y],{key})
-      assert.equal(arms.length,key===3.5?1:2)
+      assert.equal(arms.length,key>=135?1:2)
       for(const [index,at] of arms.entries()){
         const [x,y]=at(521,845),[sx,sy]=at(584,597)
         assert.ok(y>728 && y-sy>154,'wrist too high '+[key,index,i,x,y])
-        if(key===2 && i%48===0){
+        if(key===90 && i%48===0){
           const g=strideAt(fraction)
           const oppositeFoot=g.feet[index]
           assert.ok((x-sx)*(oppositeFoot.x-g.origin)>0,'same-side march')
