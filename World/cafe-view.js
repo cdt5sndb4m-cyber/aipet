@@ -55,8 +55,10 @@
     const hour=width=>'<path d="M0 9V-'+(width===9?44:60)+'" stroke="#3e2922" stroke-width="'+width+'" stroke-linecap="round" transform="rotate('+
       (width===9?t*.5:t*6)+')"/>'
     const sky=night?'#091838ea':rain?'#13456463':low?'#ff743635':'none'
-    const drops=rain?Array.from({length:43},(_,j)=>'<path d="M'+(j*47%390)+' '+(j*157%750-160)+'l-9 '+(21+12*(j%3))+
-      '" stroke="#e8f5ff99" stroke-width="3" stroke-linecap="round"/>').join(''):''
+    const ms=Date.now()%60000
+    const drops=rain?Array.from({length:58},(_,j)=>'<path d="M'+(j*47%404)+' '+(j*157%713-135)+'l-9 '+(19+10*(j%3))+
+      '" stroke="#ecf9ff9c" stroke-width="'+(2+j%2)+'" stroke-linecap="round" style="--rain:-'+
+      ((j*673+ms)%1500)+'ms"/>').join(''):''
     const town=night?Array.from({length:18},(_,j)=>'<circle cx="'+(j*51%365)+'" cy="'+(511+j*47%57)+
       '" r="'+(j%3+2)+'" fill="#ffdd8b"/>').join(''):''
     const pane='<defs><clipPath id="'+glass+'"><path d="M0 0H100Q356 7 356 211V571L0 584Z"/></clipPath>'+

@@ -8,7 +8,7 @@ const assert=require('node:assert/strict')
 const K=require('./film_samples.cjs'),B=require('./bread_samples.cjs')
 const url=pathToFileURL(path.resolve(__dirname,'../build/world/index.html')).href
 function exercise(list){
-  const info={samples:0,pen:0,corners:0,cuff:0,grip:0,slide:0,checks:0,cases:[],end:[],loops:[]}
+  const info={samples:0,pen:0,corners:0,cuff:0,grip:0,food:0,holds:0,slide:0,checks:0,cases:[],end:[],loops:[]}
   const world=document.createElement('div')
   world.className='firstWord'
   world.style='position:fixed;top:0;left:0;width:500px;height:610px;z-index:50000'
@@ -52,9 +52,10 @@ function exercise(list){
     if(!el('[data-baking],[data-cafe-work]'))throw Error('no work')
     if(!el('[data-wearing]'))throw Error(role+' missing work clothes')
     const pairs=['left','right'].map(side=>{
-      const hand=joint(side).querySelector('[data-wrist]'),sleeve=el('[data-cuff-for="'+side+'"]')
-      return {wrist:nums(hand.dataset.wrist),grip:nums(hand.dataset.hold),end:nums(sleeve.dataset.cuffAt),
-        sleeve,hand,joint:joint(side),side}
+      const sleeve=el('[data-cuff-for="'+side+'"]')
+      const hands=[...joint(side).querySelectorAll('[data-wrist]')].map(hand=>
+        ({hand,wrist:nums(hand.dataset.wrist),grip:nums(hand.dataset.hold)}))
+      return {end:nums(sleeve.dataset.cuffAt),sleeve,hands,joint:joint(side),side}
     })
     const d=parseFloat(joint('left').style.getPropertyValue('--k-total'))*1000
     const board=joint('board')
@@ -64,18 +65,35 @@ function exercise(list){
     const marks=node=>point(node,0,0).matrixTransform(ref)
     let set
     const times=Array.from({length:121},(_,i)=>d*i/120)
-    if(board)times.push(7000,8500,14900,20000,61000,119999)
+    if(board)times.push(...Array.from({length:360},(_,i)=>(i+1)*1000/3),8500,14900,59999,60001,119999)
     for(const ms of times.sort((a,b)=>a-b)){
       seek(ms)
       for(const item of pairs){
-        const {wrist,grip,end,sleeve,hand,joint,side}=item
-        const local=joint.getScreenCTM().inverse()
+        const {end,sleeve,hands,joint:anchor,side}=item
+        const open=hands.filter(h=>{
+          const m=h.hand.getScreenCTM()
+          return Math.abs(m.a*m.d-m.b*m.c)>.00001
+        })
+        if(open.length!==1)throw Error(role+' palm count at '+ms+' = '+open.length)
+        const {hand,wrist,grip}=open[0]
+        const local=anchor.getScreenCTM().inverse()
         const cuff=dist(point(sleeve,...end).matrixTransform(local),point(hand,...wrist).matrixTransform(local))
         if(cuff>info.cuff){info.cuff=cuff;info.worst=[role,side,ms]}
         info.grip=Math.max(info.grip,dist(point(hand,...grip).matrixTransform(local),new DOMPoint(0,0)))
         if(board&&ms<=8500){
           const grip=point(board,side==='left'?14:86,92).matrixTransform(local)
           info.slide=Math.max(info.slide,dist(grip,new DOMPoint(0,0)))
+        }
+        if(board){
+          const hold=(key,x,y)=>{
+            const pos=point(joint(key),x,y).matrixTransform(local)
+            info.food=Math.max(info.food,dist(pos,new DOMPoint(0,0)))
+            info.holds++
+          }
+          if(side==='right'&&ms>=14000&&ms<=42000)hold('blade',0,0)
+          if(ms>=46000&&ms<=58000||ms>=89000&&ms<=102000)hold('crown',side==='left'?-19:19,-3)
+          if(side==='left'&&ms>=62000&&ms<=73500)hold('lettuce',13,-1)
+          if(side==='right'&&ms>=74000&&ms<=86000)hold('vegetable',-13,-1)
         }
         info.samples++
       }
@@ -148,6 +166,8 @@ async function main(){
     assert.equal(result.corners,24)
     assert.ok(result.cuff<.6)
     assert.ok(result.grip<.003)
+    assert.ok(result.holds>820)
+    assert.ok(result.food<.02)
     assert.ok(result.slide<.01)
     assert.ok(result.checks>30)
     assert.deepEqual(result.end,['plate','plate'])

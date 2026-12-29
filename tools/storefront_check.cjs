@@ -75,7 +75,12 @@ async function sale(browser){
   const paid=await compare(p,d,cafeId)
   assert.deepEqual(paid.stock,['0'])
   assert.ok(paid.tasks.includes('serveDish'))
-  assert.deepEqual(paid.jobs.sort(),['braid','ticket'])
+  assert.deepEqual(paid.jobs.sort(),['braid','tasting','ticket'])
+  for(const [station,job] of [['bench','tasting'],['pastry','braid'],['coffee','ticket']]){
+    const jobAt='[data-spot="'+station+'"] [data-cafe-work="'+job+'"]'
+    assert.equal(await q.locator(jobAt).count(),1)
+    assert.equal(await d.locator('.room '+jobAt).count(),1)
+  }
   await close()
   await move(809)
   assert.ok((await scene(q)).jobs.includes('empty'))

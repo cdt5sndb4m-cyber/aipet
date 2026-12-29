@@ -24,7 +24,8 @@
 }
 .cafeStage>button:is([data-zoom-art],:hover,:active){cursor:zoom-in;pointer-events:auto;background:none}
 .cafeStage>button:focus-visible{outline:3px solid #fff8e2;outline-offset:-6px}
-.cafeStage>button>svg{left:15.45%;width:69.1%;height:auto;max-height:none}
+.cafeStage>button>svg{left:15.45%;width:69.1%;height:auto;max-height:none;overflow:visible}
+.portraitViewer>svg:has([data-bread-board]){overflow:visible}
 .cafeWall[data-sky=night] image{filter:saturate(.74) brightness(.65)}
 .cafeWall[data-sky=low] image{filter:sepia(.31) saturate(1.16) brightness(.93)}
 .cafeWall[data-sky=rain] image{filter:saturate(.77) brightness(.88)}
@@ -54,7 +55,8 @@
 }
 .breadPaper h3{margin:4px 0;color:#9a421a;font:700 20px/1.5 "STKaiti","Songti SC",serif}
 .breadPaper[data-flavour=crumb] h3{color:#22645a}
-.breadPaper p{margin-bottom:6px}
+.breadPaper p{margin-bottom:6px;text-wrap:balance}
+.breadDrawing small{text-wrap:balance}
 .breadDrawing{text-align:center}
 .breadDrawing svg{display:block;width:100%;max-height:92px;transform:rotate(-5deg);margin:auto}
 .breadDrawing [data-sketch]{transform-origin:50px 86px}
@@ -90,12 +92,12 @@
   .breadLink{gap:8px;padding:8px;grid-template-columns:44px minmax(0,1fr) 10px}
 }
 @media(prefers-reduced-motion:no-preference){
-  .bakeryRain{animation:bakeryDrops 1.4s linear infinite}
+  .bakeryRain path{animation:bakeryDrops 1.5s linear var(--rain) infinite}
   .drawStripe{transform-origin:31px 80px;animation:breadTrace 60s linear var(--beat) both}
   .drawStripe.fromRight{transform-origin:67px 80px}
   .drawStar{stroke-dasharray:1;animation:breadSign 25s ease-in-out calc(var(--beat) + 8s) both}
 }
-@keyframes bakeryDrops{to{transform:translate(-26px,118px)}}
+@keyframes bakeryDrops{0%{opacity:0}19%,72%{opacity:1}100%{opacity:0;transform:translate(-41px,138px)}}
 @keyframes breadTrace{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes breadSign{
   0%{stroke-dashoffset:1}
@@ -160,3 +162,16 @@
   0%,65%,100%{--look:5}6%,38%,51%{--look:var(--mark,4)}
   32%,57%,83%{--look:3}75%{--look:9}78%,89%{--look:0}
 }
+@media(prefers-reduced-motion:no-preference){
+  .freshRoll{animation:breadCool 42s ease-out both}
+  [data-bench-work=plate] [data-attention]{--span:120s;--regard:cafeBuild}
+}
+@keyframes breadCool{0%{opacity:.95}65%{opacity:.41}100%{opacity:0}}
+@keyframes cafeBuild{
+  0%,4%,16%,31%,38%,51%,57%,66%,74%,84%,100%{--look:3}
+  10%,21%,60%,65%,91%{--look:5}
+  26%,47%,49%,79%,87%{--look:4}
+  35%,95%{--look:0}
+}
+/* Exchange hand shapes on a single frame, without two thumbs during a handoff. */
+[data-bread-board] [data-kitchen-joint=palm]{animation-timing-function:steps(1,end)}

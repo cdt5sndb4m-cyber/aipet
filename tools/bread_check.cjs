@@ -106,7 +106,7 @@ async function firstBite(browser){
   await view('braid','tangli')
   assert.equal(await d.locator('[data-taste]').count(),0)
   assert.match(await d.locator('.cafeCaption').innerText(),/辫尾/)
-  for(const [t,stage,part] of [[505,'proof','dial'],[523,'oven','oven'],[533,'plate','loaf'],[534,'plate','sandwich']]){
+  for(const [t,stage,part] of [[505,'proof','dial'],[523,'oven','oven'],[533,'plate','crown'],[534,'plate','lettuce']]){
     await move(t);await view(stage,'tangli')
     assert.equal(await d.locator('[data-bakery-part='+part+']').count()>0,true)
     assert.equal(await d.locator('.breadStages [aria-current=step]').count(),1)

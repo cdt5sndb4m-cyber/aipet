@@ -4,6 +4,7 @@
   'use strict'
   const node=typeof module==='object'
   const {group,move,clip}=node?require('./puppet'):root.BayPuppet
+  const boardWork=node?require('./bread-board'):root.BayBreadBoard
   const cells={
     board:[14,70,500,304],dough:[545,57,980,309],loaf:[1039,64,1516,301],
     oven:[36,361,478,668],pad:[553,351,980,649],pencil:[1033,482,1519,535],
@@ -15,14 +16,19 @@
     crust:[1045,395,1273,631],crumb:[1250,399,1510,637],
     study:[10,764,489,959],moons:[522,776,995,949],recipe:[1050,735,1508,971]
   }
+  const buns={
+    crown:[62,102,750,321],heel:[798,157,1468,335],lettuce:[55,450,741,617],
+    vegetable:[779,463,1480,598],blade:[50,778,747,869],oval:[792,722,1475,932]
+  }
   function part(key,x,y,w,h){
-    const food=Object.hasOwn(dough,key)
-    const [l,t,r,b]=(food?dough:cells)[key]
+    const sheet=Object.hasOwn(dough,key)?dough:Object.hasOwn(buns,key)?buns:cells
+    const file=sheet===cells?'bakery':sheet===buns?'buns':'dough'
+    const [l,t,r,b]=sheet[key]
     // The two torn edges overlap in x, never on the same scanline.
     const edge=key==='crust'?'M1045 395H1273V490L1243 539V631H1045Z':
       key==='crumb'?'M1288 399H1510V637H1250V531L1288 478Z':'M'+l+' '+t+'H'+r+'V'+b+'H'+l+'Z'
     return group('data-bakery-part="'+key+'" transform="translate('+x+' '+y+') scale('+w/(r-l)+' '+h/(b-t)+') translate('+-l+' '+-t+')"',
-      clip(edge,'<image href="scene-'+(food?'dough':'bakery')+'.png" width="1536" height="1024"/>'))
+      clip(edge,'<image href="scene-'+file+'.png" width="1536" height="1024"/>'))
   }
   // A loose braid rises taller. A thin tail browns first. Use the same
   // silhouette on the board, in the toaster, and on the customer's plate.
@@ -30,7 +36,7 @@
     if(taste!=='crust'&&taste!=='crumb')return part(key,x,y,w,h)
     const tail=taste==='crust',dx=w*(tail?.052:-.044),dy=h*(tail?-.07:.14)
     const food=part(key,x-dx,y-dy,w+dx*2,h+dy)
-    if(!tail||!['loaf','sandwich'].includes(key))return food
+    if(!tail||!['loaf','sandwich','crown'].includes(key))return food
     // A darker baked edge. Clip the duplicate exactly to the bread image.
     return food+clip('M'+(x-w*.07)+' '+y+'h'+(w*.2)+'q'+(-w*.06)+' '+(h*.5)+' 0 '+h+'h'+(-w*.2)+'Z',
       group('style="filter:brightness(.85) saturate(1.22)"',part(key,x-dx,y-dy,w+dx*2,h+dy)))
@@ -62,7 +68,6 @@
   const elbow=(pose,x,y)=>[28+(x-32)*.41,52+(y-54)*.42]
   const arms=(left,right,prop='')=>left.arm+right.arm+prop+left.grip+right.grip
   const xy=(x,y)=>'translate('+x+'px,'+y+'px)'
-  const times=([t,x,y])=>[t,xy(x,y)]
   const reduce=()=>!!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   function mix(art,rig){
     // Two separate pushes and a fold. The heel of each palm compresses
@@ -131,22 +136,7 @@
       [4.32,85,79,-5],[6.8,90,93],[8.3,91,96],[12,89,96]],'','set')
     return left.arm+toaster(b.progress,b.taste)+timer.arm+left.grip+timer.grip
   }
-  function plate(art,rig,b){
-    const {hand,layer}=rig(art,16,false,elbow)
-    // Move the board and both grips together, then leave the same loaf
-    // on the counter. Reopening a minute later never lifts it again.
-    const path=reduce()?[[0,0,0],[16,0,0]]:[[0,-4,-8],[1,-4,-8],[2.4,-2,-9],[4.2,1,-7],[5.9,1,-3],[7,0,0],[8.5,0,0]]
-    const carry=(left,x)=>hand(left,[...path.map(([t,u,v])=>[t,x+u,92+v]),
-      ...(!reduce()?[[10,x,95],[11.4,left?10:90,95],[13.5,left?14:86,91],[16,left?16:84,96]]:[])],'','tray')
-    // CSS falls back to the initial pose after the last keyframe. Pin
-    // the board through the end while both palms release their grip.
-    const track=path.map(times)
-    if(track.at(-1)[0]<16)track.push([16,xy(0,0)])
-    const cooked=bread(b.progress?'sandwich':'loaf',b.taste,23,69,54,22)
-    const boardArt=layer('board',board()+shadow(50,89,24,3)+cooked,track)
-    const steam=group('class="bay-steam"','<path d="M40 70q-5-5 0-11M55 66q6-6 2-10" fill="none" stroke="#fff5deb0" stroke-width="1.2" stroke-linecap="round"/>')
-    return group('class="bay-crate"',arms(carry(true,14),carry(false,86),boardArt)+steam)
-  }
+  const plate=(art,rig,b)=>boardWork.draw(art,rig,b,{board,part,bread,shadow,elbow})
   const steps={mix,braid,proof,oven,plate}
   function draw(art,rig,b){
     return group('data-baking="'+b.step+'" data-bake-span="'+b.span+'"'+(b.taste?' data-bake-taste="'+b.taste+'"':''),steps[b.step](art,rig,b))

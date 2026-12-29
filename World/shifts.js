@@ -202,7 +202,7 @@
           if(t<10)return bench('knead','braid',6,10,'把三股面团编成辫子')
           if(left>12)return bench('write','proof',10,total-12,'面团在醒发，记下计时器的读数')
           if(left>2)return bench('oven','oven',total-12,total-2,'等辫子面包烤到金黄')
-          return bench('plate','plate',total-2,total,left===2?'把出炉的面包装盘':'把面包夹好，准备送上柜台')
+          return bench('plate','plate',total-2,total,left===2?'放稳案板，把出炉的面包横着切开':'铺上菜叶和金黄的蔬饼，合起面包')
         }
         const done=b?.day===day(s.now)&&b.until<=s.now
         return {spot,task:'write',desk:done?'tasting':'ledger',label:done?'记录试烤口感':'核对谷蔬到货单，整理试烤配方'}
