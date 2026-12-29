@@ -123,24 +123,70 @@ internal static class ResidentCheck
         }
         await Check(core,"""
             delete window.castStop
-            const {before,after}=castFixture.mailbox
-            let s=BayWorld.load(before).state
+            const mail=castFixture.mailbox
+            let s
             const modal=(title,body)=>{
               $('#dialogInner').innerHTML='<div class="detail"><h2>'+title+'</h2><span>'+BayWorld.stamp(s.now)+'</span><button data-action="close">关闭</button></div>'+body
               $('#dialog').scrollTop=0
             }
             const street=BayStreets({state:()=>s,esc:x=>String(x),modal})
-            street.click({site:'zhonglou1'})
-            if(!$('[data-collect-mail]'))throw Error('no mail at tower')
-            street.click({letters:'mail'})
-            if(!$('.mailPickup')||$('.letterBoard').textContent.includes(BayCatalog.stars.shen.card))throw Error('unclaimed post')
-            s=BayWorld.load(after).state
-            street.refresh()
-            if(document.querySelectorAll('.letterBoard .post').length!==4||!$('.letterBoard').textContent.includes(BayCatalog.stars.shen.card))
-              throw Error('replay mail')
+            window.mailScene=(key,stage)=>{
+              s=BayWorld.load(mail[key]).state
+              BayView.render(s,null)
+              street.click({site:s.player.site})
+              const work=$('#dialog [data-stationery="'+stage+'"]')
+              if(stage&&(!work||!work.querySelector('image[href="scene-letters.png"]')))throw Error('mail stage '+key)
+              if(stage==='paint'&&!work.querySelector('.desk-wash'))throw Error('missing wet paint')
+              if(stage==='stamp'&&!work.querySelector('.desk-imprint [data-imprint]'))throw Error('missing anchor')
+              if(stage&&stage!=='check'&&work.querySelectorAll('[data-grip]').length!==3)throw Error('disconnected hand')
+            }
+            window.checkLetters=()=>{
+              mailScene('before')
+              if(!$('#dialog [data-collect-mail]')||!$('#dialog .mailDrawer')||
+                 document.querySelectorAll('#dialog [data-letter-slot]').length!==4)throw Error('no mail at tower')
+            }
+            window.checkReader=()=>{
+              street.click({letters:'mail'})
+              street.click({readCard:'shen'})
+              if(!$('.mailPickup')||$('.postReader')||$('.letterBoard').textContent.includes(BayCatalog.stars.shen.card))throw Error('unclaimed post')
+              mailScene('after')
+              if($('#dialog [data-letter-slot]')||$('#dialog [data-collect-mail]'))throw Error('already collected')
+              street.click({letters:'mail'})
+              if(document.querySelectorAll('.letterBoard [data-read-card]').length!==4||!$('.letterBoard').textContent.includes(BayCatalog.stars.shen.card))
+                throw Error('replay mail')
+            }
+            window.openLetter=(action)=>street.click(action)
             """);
+        await Check(core,"mailScene('drawing','paint')");
+        await Save(core,"mail-drawing");
+        await Check(core,"mailScene('checking','check')");
+        await Save(core,"mail-checking");
+        await Check(core,"mailScene('stamping','stamp')");
+        await Save(core,"mail-stamping");
+        await Check(core,"checkLetters()");
+        await Save(core,"mail-ready");
+        await Check(core,"checkReader()");
         await Save(core,"postcards");
-        await Check(core,"$('#dialog').close()");
+        await Check(core,"""
+            openLetter({readCard:'shen'})
+            if(!$('.turnCard[aria-pressed=false] .paintSide[aria-hidden=false] image')||document.activeElement!==$('.turnCard'))throw Error('cover')
+            """);
+        await Save(core,"mail-front");
+        await Check(core,"""
+            openLetter({turnCard:''})
+            if(!$('.turnCard[aria-pressed=true] .wordSide[aria-hidden=false] [data-imprint]')||
+               $('.noteLines').textContent!==BayCatalog.stars.shen.card)throw Error('missing message')
+            """);
+        await Task.Delay(400);
+        await Save(core,"mail-back");
+        await Check(core,"""
+            openLetter({readCard:$('.postNav [data-read-card]:last-child').dataset.readCard})
+            if($('.postReader').dataset.received==='shen'||$('.turnCard').getAttribute('aria-pressed')!=='false')throw Error('next card')
+            openLetter({mailList:''})
+            if(!document.activeElement.hasAttribute('data-read-card'))throw Error('mail focus')
+            for(const key of ['checkReader','checkLetters','openLetter','mailScene'])delete window[key]
+            $('#dialog').close()
+            """);
         await Task.Delay(180);
         await Check(core,"""
             window.origFetch=window.fetch

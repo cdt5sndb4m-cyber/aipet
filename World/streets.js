@@ -127,8 +127,10 @@
       }
       const stock=b.bazaar?s.groceries?.rows[b.zone].stock||0:b.kind==='shop'?E.counter(s,b.id).stock:null
       const shipment=b.id==='chaoxi21'&&s.floor?.supply?BaySupply.pier(s.floor.supply,s.now):null
+      const spot=b.id===C.venues.plaza?'mail':b.id===C.venues.books?'ink':null
+      const desk=spot?E.daily.shifts.desk(s,spot):null
       const scene=BayVenue.render(b,s.now%1440,rain(),stock,cast,s.timeline?E.real.wall(s)+Date.now()%60000:Date.now(),
-        true,BayFixtures.dirty(s.floor?.orders||[],b.id,s.now),s.floor?.retail[b.id]?.rack,shipment)
+        true,BayFixtures.dirty(s.floor?.orders||[],b.id,s.now),s.floor?.retail[b.id]?.rack,shipment,desk)
       const desc=live.map(id=>{
         const p=s.roster[id],hero=B.star(p),known=P.known(s,id)
         const who=known?p.name:hero?.motif
@@ -140,11 +142,13 @@
         desc.push(p.name+' · '+p.label)
       }
       if(s.player.room===room.key)desc.unshift('你在这里')
+      const pickup=there&&desk?.ready.length&&s.player.room===room.key?
+        `<button class="mailDrawer" data-collect-mail aria-label="从取信格取走 ${desk.ready.length} 张明信片"><span>${desk.ready.length}</span></button>`:''
       const greet=!there?'':live.filter(id=>!P.known(s,id)).map(id=>`<button data-meet="${id}" class="primary">向${B.star(s.roster[id])?.motif||(s.actors[id].mode==='work'?'值班的居民':'身旁的居民')}打招呼</button>`).join('')
       const wave=canWave(s,room.key)?'<button data-wave="'+room.key+'">向小鲸挥手</button>':''
       const photos=live.filter(id=>!E.encounters.reason(s,id)).map(id=>
         `<button data-shutter="${id}">和${s.roster[id].name}拍照</button>`).join('')
-      return `<div class="room ${b.kind}">${scene}</div>
+      return `<div class="room ${b.kind}">${scene}${pickup}</div>
         <small>${desc.join('　')||'这里看起来很安静。'}</small>${greet}${wave}${photos}`
     }
     function task(p){
@@ -286,9 +290,16 @@
           const p=s.roster[c.id],hero=B.star(p),claimed=c.claimed!=null
           const stage=claimed?'已签收':c.posted!=null?'等你来取':c.illustrated!=null?'等邮差盖戳':'等图书馆配画'
           const place=B.places[c.place].name
+          if(claimed){
+            const cover=BayCards.cover(c.id)
+            return `<button class="letterCard post mailed" data-letter="${p.id}" data-read-card="${p.id}">
+              <span class="tinyPrint">${cardFace(c.id)}</span>
+              <span class="letterCopy"><b>${esc(p.name)}<em> · ${cover.title}</em></b>
+              <span>${esc(hero.card)}</span><strong>翻开明信片　›</strong></span></button>`
+          }
           return `<article class="letterCard post" data-letter="${p.id}"><span class="letterArt"><img src="${p.id}_idle.png" alt=""></span>
             <span class="letterCopy"><b>${p.name}</b><em>${hero.label} · ${stage}</em>
-            <span>${claimed?hero.card:'完成「'+p.goal+'」的第 '+c.practice+' 次练习后写下。'}</span>
+            <span>完成「${p.goal}」的第 ${c.practice} 次练习后写下。</span>
             <strong>${place} · ${E.stamp(c.written)}</strong>
             <small>${c.posted!=null?'钟楼邮戳 · '+E.stamp(c.posted):'还在制作中'}</small></span></article>`
         }).join('')
@@ -301,6 +312,52 @@
       modal('街角留言板',`<nav class="letterTabs">${nav}</nav><small>${instruction}</small>
         <section class="letterBoard" data-page="${page}">${rows}</section>`)
       $('dialog').querySelector('.letterBoard').scrollTop=top
+    }
+    function cardFace(id){
+      const title=BayCards.cover(id)
+      return `<svg viewBox="0 0 617 408" role="img" aria-label="${title.alt}">${BayCards.painting(id,0,0,617,408)}</svg>`
+    }
+    function reader(id){
+      const s=state(),received=E.daily.shifts.mail(s).filter(c=>c.claimed!=null)
+      const index=received.findIndex(c=>c.id===id)
+      if(index===-1)return
+      const c=received[index],p=s.roster[id],star=B.star(p)
+      if(!star)return
+      const name=esc(p.name),cover=BayCards.cover(id)
+      const n=received.length,near=d=>received[(index+d+n)%n].id
+      const before=$('dialog').querySelector('.letterBoard')?.scrollTop??$('dialog').querySelector('.postReader')?.dataset.top??0
+      const seal='<svg viewBox="0 0 100 70" aria-hidden="true">'+BayCards.seal(38,35,30)+
+        '<path d="M59 29q8-6 16 0t19 0m-35 8q8-6 16 0t19 0m-35 8q8-6 16 0t19 0" fill="none" stroke="#9e3925" stroke-width="2"/></svg>'
+      const from=c.place==='home'?'家中':B.places[c.place].name
+      modal(name+'的明信片',`<section class="postReader" data-received="${id}" data-top="${before}">
+        <button class="turnCard" data-turn-card aria-pressed="false" aria-label="翻到留言面">
+          <span class="souvenir">
+            <span class="paintSide" aria-hidden="false">${cardFace(id)}</span>
+            <span class="wordSide" aria-hidden="true">
+              <span class="noteHeading"><b>致　${esc(s.player.name||'旅人')}</b><span class="postSeal">${seal}</span></span>
+              <span class="noteLines">${esc(star.card)}</span>
+              <span class="noteBy">${name}　写于${from}</span>
+              <span class="noteFoot">老城钟楼盖戳　${E.stamp(c.posted)}</span>
+            </span>
+          </span>
+        </button>
+        <div class="postTitle"><b>《${cover.title}》</b><button type="button" data-turn-card>翻到留言面</button></div>
+        <div class="postDates"><span>写于 ${E.stamp(c.written)}</span><span>配画 ${E.stamp(c.illustrated)}</span><span>签收 ${E.stamp(c.claimed)}</span></div>
+        <nav class="postNav"><button data-mail-list>返回信箱</button>${n>1?
+          `<button data-read-card="${near(-1)}">上一张</button><small>${index+1} / ${n}</small><button data-read-card="${near(1)}">下一张</button>`:''}</nav>
+      </section>`)
+      $('dialog').scrollTop=0
+      $('dialog').querySelector('.turnCard').focus({preventScroll:true})
+    }
+    function turnCard(){
+      const face=$('dialog').querySelector('.turnCard')
+      if(!face)return
+      const reading=face.getAttribute('aria-pressed')!=='true',next=reading?'翻到画面':'翻到留言面'
+      face.setAttribute('aria-pressed',String(reading))
+      face.setAttribute('aria-label',next)
+      face.querySelector('.wordSide').setAttribute('aria-hidden',String(!reading))
+      face.querySelector('.paintSide').setAttribute('aria-hidden',String(reading))
+      $('dialog').querySelector('.postTitle button').textContent=next
     }
     function neighbors(){
       const s=state()
@@ -449,6 +506,15 @@
       else if(d.watch){$('dialog').close();V.watchBus(d.watch)}
       else if(d.unfollow!==undefined)V.unwatch()
       else if(d.dinners!==undefined)dinners()
+      else if(d.readCard!==undefined)reader(d.readCard)
+      else if(d.turnCard!==undefined)turnCard()
+      else if(d.mailList!==undefined){
+        const view=$('dialog').querySelector('.postReader')
+        if(view){
+          letters('mail',Number(view.dataset.top))
+          $('dialog').querySelector('[data-read-card="'+view.dataset.received+'"]')?.focus({preventScroll:true})
+        }
+      }
       else if(d.letters!==undefined)letters(d.letters)
       else if(d.collectMail!==undefined){
         const line=act('collectMail',{site:C.venues.plaza})

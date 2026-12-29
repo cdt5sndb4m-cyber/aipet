@@ -53,8 +53,7 @@
     return '<g data-gesture="'+hand+'">'+upper+move(x,y,0,wrap('elbow',forearm))+'</g>'
   }
   // 工具定义的是手心位置。两段骨骼解出肘点，近身时向镜头弯肘，掌心由道具层绘制。
-  function reach(art,x,y){
-    if(x>50)return mirror(reach(art,100-x,y))
+  function elbow(x,y,grip=false){
     const tx=50+(x-50)*.64,ty=39+(y-64)*.82,dx=tx-39,dy=ty-45
     const span=Math.hypot(dx,dy)||1
     const offset=Math.sqrt(Math.max(0,15*15-span*span/4))
@@ -62,10 +61,32 @@
     const ey=45+dy/2+dx/span*offset
     const u=ty<58?Math.min(37,tx+3):ex,v=ty<58?Math.max(52,ty+7):Math.max(51,ey)
     const angle=Math.atan2(u-tx,ty-v)*180/Math.PI
-    const length=Math.max(3,Math.hypot(tx-u,ty-v)-1.75)
+    const length=Math.max(3,Math.hypot(tx-u,ty-v)-(grip?0:1.75))
+    return [u,v,angle,0,length]
+  }
+  function reach(art,x,y){
+    if(x>50)return mirror(reach(art,100-x,y))
     // 撤销道具层变换，保持肩点与空手行走一致。
     return '<g transform="translate(50 64) scale(1.5625 1.219512) translate(-50 -39)">'+
-      sleeve(art,'hold',[u,v,angle,0,length])+'</g>'
+      sleeve(art,'hold',elbow(x,y))+'</g>'
+  }
+  // Solve the elbow from the animated grip. Put both pieces in the same
+  // space as a static reach, without ever translating the shoulder.
+  function rightArm(art,track){
+    const round=n=>Math.round(1000*n)/1000
+    let last=null
+    const poses=track.map(([time,x,y])=>{
+      const [u,v,a,,size]=elbow(100-x,y,true)
+      let twist=a
+      if(last!=null)twist+=360*Math.round((last-a)/360)
+      last=twist
+      const bone=(x,y,angle,w,h)=>'translate('+round(x)+'px,'+round(y)+'px) rotate('+round(angle)+
+        'deg) scale('+w+','+round(h)+') translate(-38px,-60px)'
+      const upper=bone(39,45,Math.atan2(39-u,v-45)*180/Math.PI,.78,Math.hypot(39-u,v-45)/13)
+      return [time,upper,bone(u,v,twist,.77,size/11)]
+    })
+    const layer=(name,j)=>[name,art.gesture(name),poses.map(p=>[p[0],p[j]])]
+    return [layer('shoulder',1),layer('cuff',2)]
   }
   // 行走时每条手臂单独逆着腿摆，交谈时改用向同伴摊开的手。
   function arms(art,action,stance){
@@ -106,7 +127,7 @@
     return '<g data-stance="'+pose+'" style="--breath:'+breath+'s">'+
       wrap('mantle',art.back)+move(art.trousers?hip*.16:hip,0,0,wrap('balance',hair))+(art.originalLower?art.originalLower(false):legs(art,pose))+(art.trousers?costume:'')+move(art.trousers?hip*.16:hip,0,0,wrap('balance',body))+'</g>'
   }
-  const api={choose,draw,legs,arms,reach}
+  const api={choose,draw,legs,arms,reach,rightArm}
   if(typeof module==='object')module.exports=api
   else root.BayPosture=api
 })(globalThis)

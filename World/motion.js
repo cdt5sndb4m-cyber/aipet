@@ -71,12 +71,12 @@
   // 桌面、手腕与餐具用同一套局部坐标。上菜和撤盘各取同一只碗的满、空两帧。
   const dish=(art,full)=>art.cutout('wear-tableware',full?[62,108,573,550]:[668,711,1185,1161],50,87,34,25)
   // 原有像素居民的立绘自带手臂和进餐姿势。让道具沿用同一套定位，避免多画肢体。
-  function tools(action,art,atStove=false,shared=false,sprite=false,fish=false){
+  function tools(action,art,atStove=false,shared=false,sprite=false,fish=false,post=null){
     const {ink,paper,dot,line,path,prop}=art
     const arm=(x,y)=>sprite?'':art.reach(x,y)
     const hand=(x,y,twist=0)=>sprite?'':'<g transform="translate('+x+' '+y+') rotate('+twist+') scale('+(x>50?-1:1)+' 1) translate(-22 -93)">'+art.hand()+'</g>'
     const steam=group('bay-steam',line('M44 76q-5-4 0-9t0-8M54 76q-4-5 1-9','#fffce6b3',1.1))
-    if(['write','brush','stamp','scope','light','knead','oven','plate'].includes(action))return shiftTools(action,art,arm,hand)
+    if(['write','brush','stamp','scope','light','knead','oven','plate'].includes(action))return shiftTools(action,art,arm,hand,post)
     if(action==='tray'||action==='clear'){
       const full=action==='tray'
       const bowl=()=>dish(art,full)+(full?steam:'')
@@ -434,7 +434,8 @@
   function rig(p,art){
     const {action}=p
     const prop=p.basket?'basket':p.task==='carry'?'lift':p.task==='serveDish'?'tray':p.task==='clear'?'clear':action
-    const facing=body=>`<g data-motion="${action}" data-task="${p.task||''}" style="${phase(p)}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
+    const contact=action==='stamp'?';--stamp-time:-'+Math.floor(p.post?.subminute||0)+'ms':''
+    const facing=body=>`<g data-motion="${action}" data-task="${p.task||''}" style="${phase(p)+contact}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
     const seated=action==='eat'&&!p.spot||['idle','talk','eat'].includes(action)&&/^seat\d+$/.test(p.spot)
     if(art.signatureTop&&p.stride&&p.shipment&&!p.basket)return onPier(p,art)
     if(prop==='idle'&&!seated)return facing(art.rest())
@@ -447,7 +448,7 @@
     const torso=art.originalLower?art.jacket:seated&&art.flared?'<g transform="translate(50 57) scale(1.04 .72) translate(-50 -57)">'+art.hem+'</g>'+art.jacket:
       action==='walk'&&art.flared?group('bay-hem',art.hem)+art.jacket:art.torso
     const hands=prop==='walk'||prop==='talk'||prop==='idle'?art.arms(prop):''
-    const held=p.shipment?exchange(p,art):tools(prop,art,p.indoors,p.shared,false,p.fish)
+    const held=p.shipment?exchange(p,art):tools(prop,art,p.indoors,p.shared,false,p.fish,p.post)
     const body=group('bay-body',torso+eyes+hands+art.atChest(held))
     const leg=i=>seated?art.sideLeg(i,i?3:-3,i?-5:5,true):art.sideLeg(i)
     const feet=art.originalLower?art.originalLower(seated):action==='talk'&&!seated?art.stanceLegs():group('bay-leg-a',leg(0))+group('bay-leg-b',leg(1))
@@ -468,6 +469,8 @@
       p.subminute=Number.isFinite(state.subminute)?state.subminute:Date.now()%60000
     }
     p.fish=p.task==='fetch'&&(p.spot==='pierGoods'||person.id==='supply3'&&state.site==='chaoxi21')
+    if(state.post&&(p.id==='wenxin'&&p.spot==='ink'||p.id==='yuanbao'&&p.spot==='mail'))
+      p.post={...state.post,subminute:Number.isFinite(state.subminute)?state.subminute:Date.now()%60000}
     p.basket=!!state.basket
     p.shared=!!state.shared
     return faces.draw(person,false,art=>rig(p,art),detail)

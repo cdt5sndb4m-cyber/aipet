@@ -638,6 +638,7 @@
       originalLower:set&&bottom===set[1]&&shoes===set[2]?seated=>puppet.lowerBody(id,true,seated):null,
       rest:()=>painted?part.original():posture.draw(part,stance),
       reach:(x,y)=>posture.reach(part,x,y),
+      rightArm:path=>posture.rightArm(part,path),
       arms:action=>posture.arms(part,action,stance),
       stanceLegs:()=>posture.legs(part,stance),
       get upper(){return outfit.upper+(!player.dressed&&!localActor?atChest(motif?.front):'')},
