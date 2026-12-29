@@ -157,11 +157,22 @@ internal sealed class TownWindow : Form
                           if(document.querySelectorAll('#facePreview [data-mouth]').length!==3 ||
                              document.querySelectorAll('#facePreview [data-tress="7"]').length!==2)throw Error('speech or braids')
                           click('#avatar [data-page="1"]')
-                          if(!$('#facePreview [data-motion="talk"]'))throw Error('action lost on tab change')
+                          if(!$('#facePreview [data-motion="talk"] .player-speech'))throw Error('action lost on tab change')
                           click('[data-avatar-view="eat"]')
                           click('#facePreview')
                           click('.portraitViewer .actionViewer button')
+                          const viewer=$('.portraitViewer')
+                          const focus=viewer.querySelector('.player-focus')
+                          const follow=viewer.querySelector('.actionViewer button:last-child')
+                          if(!focus||viewer.querySelectorAll('.player-iris').length!==2||
+                             !viewer.querySelector('.bay-furniture')||follow.textContent!=='跟着看')throw Error('player close-up')
+                          if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+                            follow.click()
+                            viewer.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft'}))
+                            if(+focus.style.getPropertyValue('--aim-x')!==-1)throw Error('eye aim')
+                          }
                           click('.portraitViewer .actionViewer button+button')
+                          if(!follow.disabled)throw Error('pause did not freeze the gaze')
                           if(!$('.portraitViewer.paused .bay-spoon') ||
                              $('.portraitViewer svg').dataset.look!==$('#facePreview svg').dataset.look ||
                              $('.portraitViewer svg').dataset.frame!=='1')throw Error('meal preview')

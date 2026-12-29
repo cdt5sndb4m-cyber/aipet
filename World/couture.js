@@ -43,6 +43,86 @@
     return {x,y,waist,sx,sy,ex,ey,wx,wy,left,right,cell,without,hem,hue}
   }
   const dyed=(style,part)=>typeof style==='function'?style(part):style?group('style="filter:'+style+'"',part):part
+  // Each neckline follows the edge of the shirt in atlas pixels. Leave
+  // the ruffle, buckle or hood with the fabric when dyeing darker skin.
+  const collars={
+    flyer:[305,21,'L306 30Q324 42 343 30',343,21],
+    ranger:[886,14,'Q886 19 894 23L903 46L911 24Q920 18 920 14',920,14],
+    captain:[310,638,'Q311 645 319 649Q326 652 327 658Q329 650 337 649L344 643',344,637],
+    formal:[883,634,'Q883 639 892 642L902 656L912 643Q921 638 921 634',921,634],
+    tea:[331,15,'L331 23L341 27L345 34L350 27L359 23',359,14],
+    wool:[895,632,'L895 647Q909 654 923 647',923,632],
+    chef:[325,16,'L326 21Q339 24 343 40L345 40Q348 23 361 20',361,16],
+    cargo:[886,14,'L886 22L902 48L917 21',917,14],
+    cafe:[331,638,'L331 646Q336 649 342 650L347 658L351 651L362 646',362,638],
+    marina:[889,639,'Q889 645 898 648L903 655Q910 648 917 645',917,639],
+    rain:[311,14,'L311 25L305 34L311 44Q325 39 338 44L343 34L337 25',337,14],
+    blazer:[920,14,'L921 22L927 22L930 26Q935 23 940 26L944 23L948 23',948,14],
+    cape:[918,636,'L917 652Q917 656 913 658L920 667Q933 663 947 668L953 658L946 653',946,636]
+  }
+  let collarSerial=0
+  function neckline(key,x,y,scale,factor,frame,skin,cloth){
+    const [a,b,seam,c,d]=collars[key]
+    const at=y-4.1/factor,edge=y+1.05/factor
+    const span=(frame===1?2.84:frame===2?2.52:2.23)/scale
+    const l=x-span,r=x+span
+    const throat='M'+a+' '+b+seam+'L'+c+' '+d
+    const clear=throat+'L'+(c+1)+' '+(y-6)+'H'+(a-1)+'Z'
+    // The jaw sits a little higher on a custom face. Either way the
+    // shaded nape reaches behind it, even at the top of a step.
+    const piece=throat+'C'+r+' '+(d-4)+' '+(r-2)+' '+edge+' '+(r+1)+' '+at+
+      'H'+(l-1)+'C'+(l+2)+' '+edge+' '+l+' '+(b-4)+' '+a+' '+b+'Z'
+    const id='bay-throat-'+(++collarSerial)
+    const light='<defs><linearGradient id="'+id+'" gradientUnits="userSpaceOnUse" x1="'+x+'" y1="'+(y-1.6/factor)+
+      '" x2="'+(x+3)+'" y2="'+(y+4.5/factor)+'">'+
+      '<stop stop-color="#cb746e"/><stop offset=".4" stop-color="#ee947c"/>'+
+      '<stop offset=".72" stop-color="#ffceaf"/><stop offset="1" stop-color="#ffe4d5"/></linearGradient></defs>'
+    const neck='<path d="'+piece+'" fill="url(#'+id+')" stroke="#a05b55" stroke-width=".66"/>'+
+      clip(piece,
+        '<path d="M'+(l-3)+' '+at+'H'+(r+2)+'V'+edge+'Q'+x+' '+(y+1.93/factor)+' '+(l-3)+' '+(y+1.15/factor)+'Z" fill="#8a3b4825"/>'+
+        '<path d="M'+(l+1)+' '+(y-3/factor)+'Q'+(l+2)+' '+y+' '+(a+2)+' '+b+'L'+(a+6)+' '+(b+3)+'Z" fill="#fff2d973"/>'+
+        '<path d="M'+(r-2)+' '+y+'Q'+(r-3)+' '+(y+3)+' '+(c-1)+' '+(d+4)+'L'+(c-5)+' '+(d+5)+'Z" fill="#bc555a51"/>')+
+      '<path d="'+throat+'" fill="none" stroke="#a14d55" stroke-width="1.26" opacity=".62"/>'
+    return group('data-neckline="'+key+'"',light+clip(clear,cloth,true)+dyed(skin,neck))
+  }
+  // Cut along the actual cuff, including the lace on the white sleeve.
+  // The cape front and its lining stay on the shoulders while hands move.
+  const cuffs={
+    ranger:'M767 232L772 226L782 226L790 228L797 236L831 267V319H709V232Z',
+    flyer:'M184 224L188 222L201 226L211 234L225 247V318H130V223Z',
+    rain:'M182 228L194 214L199 217L205 222L208 224V284H132V228Z',
+    cape:'M810 849L822 843L826 846L831 850L836 852L853 863V912H728V850Z'
+  }
+  const movingSleeve={
+    // Trace the white blouse independently from the gold cape edging.
+    cape:'M846 784L856 763L863 754L875 747L887 733L892 723L897 751L885 802L878 820L871 827L859 831L849 842L849 862L837 864L832 862L829 861L824 868L815 874L801 884L799 882L809 868L801 871L796 883L792 891L786 892L790 875L778 885L777 882L788 868L799 859L813 851L811 838L827 831L834 818L829 812L830 800L844 785Z',
+    ranger:'M810 100L823 100L837 106L842 113L842 136L836 155L817 193L804 221L797 243L793 292H744V176Z',
+    rain:'M247 101L270 108L280 111L277 124L267 156L255 181L238 207L227 216L219 225L213 232L201 232L198 237L185 252L184 270H140V141H228Z'
+  }
+  // The original hands have different fingertips. Only the cut at the
+  // upper sleeve is symmetric. A mirrored mask used to clip the pinky.
+  const rightSleeve={
+    cape:'M1020 784L1009 759L1001 754L982 732L975 724L969 750L977 801L986 822L997 829L1008 832L1016 845L1018 864L1036 864L1040 868L1055 878L1069 888L1070 885L1059 867L1068 870L1072 887L1076 886L1084 891L1081 878L1092 884L1092 881L1080 867L1072 860L1054 852L1058 837L1043 832L1032 819L1038 805L1035 794Z',
+    rain:'M399 101L378 109L368 112L369 131L387 176L409 211L417 216L434 233L444 232L459 251L465 274H508V146H421Z'
+  }
+  const mirrorShape=(path,x)=>path.replace(/(M|L|H)(\d+)/g,(_,c,n)=>c+(2*x-n))
+  function capeLining(){
+    const id='bay-drape-'+(++collarSerial)
+    const cloth='<defs><linearGradient id="'+id+'" x1="0" x2=".93" y2=".26">'+
+      '<stop stop-color="#8c8478"/><stop offset=".22" stop-color="#626f67"/>'+
+      '<stop offset=".55" stop-color="#3e4d4e"/><stop offset="1" stop-color="#242b3c"/></linearGradient></defs>'
+    // Use the fold from behind the cuff for the inner fabric. The mirrored
+    // panels have continuous piping right up to the edge of the shoulders.
+    const edge='M887 691Q835 728 761 824C748 844 753 860 769 875Q789 894 808 902Q859 888 918 806Z'
+    const folds=move('translate(823 827) rotate(14) scale(4.9 5.6) translate(-801 -836)',
+      image('wear-boutique',1254))
+    const side=()=>'<path d="'+edge+'" fill="url(#'+id+')" stroke="#bc986a" stroke-width="3.6"/>'+
+      clip(edge,group('opacity=".67"',folds)+
+        '<path d="M882 716Q818 785 793 880Q807 827 869 786Q834 841 830 894L918 867L926 733Z" fill="#1c233a63"/>'+
+        '<path d="M853 748Q807 800 780 871Q804 828 846 781L825 789Z" fill="#f2e2cf26"/>')+
+      '<path d="M776 816C724 865 803 887 811 898Q855 883 878 859" fill="none" stroke="#ffe9af" stroke-width="1.65" opacity=".78"/>'
+    return group('data-lining="cape"',cloth+side()+move('translate(1866 0) scale(-1 1)',side()))
+  }
   function jacket(number,color,tint,skin,frame){
     const key=frame&&tailored[number]||counter[number]
     if(!key)return null
@@ -52,12 +132,22 @@
     const scale=straight?(frame===1?.191:.165):Math.min(.165,Math.max(.131,factor))
     const dye=tint(color,q.hue)
     const place=part=>move('translate(50 34.3) scale('+scale+' '+factor+') translate(-'+x+' -'+y+')',part)
+    // Upper coat and table reach share the same coordinates as the
+    // accessories, palms and changing tools, including in the fitting room.
+    const chestSpace=part=>move('translate(50 '+(64+(34.3-39)/.82)+') scale('+
+      (scale/.64)+' '+(factor/.82)+') translate(-'+x+' -'+y+')',part)
     function sleeve(i,bend){
       const mirror=a=>i?2*x-a:a
-      const path=i?right:left
-      // 手掌和袖口一起绕肘转，皮肤和布料分开染色。
-      const painted=()=>dyed(dye,clip(windowAt(y,wy+1),cell()))+
-        dyed(skin,clip(windowAt(wy-1,wy+80),cell()))
+      const shape=path=>i?mirrorShape(path,x):path
+      const path=i&&rightSleeve[key]?rightSleeve[key]:movingSleeve[key]?shape(movingSleeve[key]):i?right:left
+      const edge=cuffs[key]
+      // Match the slant of the cuff on both sides, below the frills.
+      const painted=()=>{
+        if(!edge)return dyed(dye,clip(windowAt(y,wy+1),cell()))+
+          dyed(skin,clip(windowAt(wy-1,wy+80),cell()))
+        const rim=shape(edge)
+        return dyed(dye,clip(rim,cell(),true))+dyed(skin,clip(rim,cell()))
+      }
       return place(P.arm(painted,[mirror(sx),sy,mirror(ex),ey,path],2,bend))
     }
     // 握餐具时不再借另一件外套的袖子。用原稿的肘与袖口确定前臂方向，
@@ -111,16 +201,24 @@
         clip(cap,move('rotate('+-upperAxis+') translate('+-u+' '+-ey+')',part(y,ey+20))))
       const upper=move('rotate('+lift+' '+mirror(sx)+' '+sy+')',shoulder)
       const sleeve=dyed(dye,upper+elbow)
-      return move('translate(50 64) scale(1.5625 1.219512) translate(-50 -39)',place(sleeve))
+      return chestSpace(sleeve)
     }
     return {
+      get lining(){
+        return key==='cape'?place(dyed(dye,capeLining())):''
+      },
       get apron(){
         if(key!=='chef')return ''
         return place(clip('M272 181L414 181L456 426L411 442L382 449L346 433L316 446L226 422Z',cell()))
       },
       get chest(){
         const body=()=>{
+          if(key==='cape'){
+            const edge='M751 628H1115V839L1087 818L1041 801L1030 793L1036 773L1022 763L1002 753L982 740L969 726L972 750L977 786H888L893 756L892 723L882 737L862 752L836 764L829 775L834 793L807 807L779 820L757 839H751Z'
+            return clip(edge,cell())
+          }
           const cut=({
+            rain:'M210 5H440V112H385L379 143L405 181L417 230L380 226L355 225L311 230L299 238L264 234L232 239L256 176L272 144L263 113H211Z',
             flyer:'M245 5H402V225L349 229L342 218H306L298 229L241 225Z',
             ranger:'M791 0H1013V130L992 258L932 261L923 222H883L875 261L805 258V135Z',
             captain:'M215 628H441V783H394L406 857L369 864L319 866L301 866L297 842L288 863L248 856L260 783H215Z',
@@ -130,16 +228,25 @@
         }
         // 有色布料与手、领口用不同的颜色变换。
         // 肩缝内多留一片同色布料，抬臂时填上衣身与转动裁片间的空隙。
-        const seam=clip('M'+(sx-15)+' '+(y+20)+'H'+(2*x-sx+15)+'V'+sy+
+        const seam=key==='cape'?'':key==='rain'?
+          clip('M216 73L274 59H377L424 75L421 107L392 122L380 157H269L265 123L221 112Z',cell()):clip('M'+(sx-15)+' '+(y+20)+'H'+(2*x-sx+15)+'V'+sy+
           'L'+(2*x-sx-14)+' '+(sy+37)+'H'+(sx+14)+'L'+(sx-15)+' '+sy+'Z',cell())
-        // Keep the V of the neckline. The top edge on the mannequin belongs
-        // behind the character's neck, especially in a seated close-up.
-        return place(dyed(dye,seam+clip(windowAt(y+20,hem),body()))+dyed(skin,clip(windowAt(y+10,y+21),body())))
+        return chestSpace(neckline(key,x,y,scale,factor,frame,skin,
+          dyed(dye,seam+clip(windowAt(y-3,key==='cape'?840:hem),body()))))
       },
       arm:sleeve,reach
     }
   }
-  function lower(bottom,color,tint,staff){
+  // 星河长裙的拖尾在双腿后面。以原稿暗褶补齐被原腿挡住的窄条。
+  function train(q,base){
+    const edge='M256 932H435V1053L400 1101Q392 1116 375 1115Q354 1117 348 1112Q332 1104 323 1106L295 1119L256 1095Z'
+    const fold=move('translate(342 1040) scale(4.3 1.39) translate(-273 -1039)',image('wear-promenade',1254))
+    const lining=clip(edge,fold+
+      '<path d="M259 937L274 1107L303 1124L294 994L334 1118L319 935M327 925L349 1120L366 1115L351 941M361 931L403 1110L416 1093L390 932" fill="#26194555"/>')
+    const border='M282 908H410L399 991L397 1050L389 1103L383 1116L390 1117L390 1195H290V1131L299 1127L295 1104L286 1048Z'
+    return group('data-train="stars"',lining+clip(border,base,true))
+  }
+  function lower(bottom,color,tint,staff,rear=false){
     const spec=skirts[staff===8&&bottom%2===1&&bottom<6?'cafe':bottom]
     if(!spec)return ''
     const [key,y,end,w,h,legs,hue]=spec
@@ -147,8 +254,11 @@
     const dx=w/({stars:365,blazer:322,sport:174,cafe:306,cape:430,college:312}[key])
     const side=259
     const area='M'+(q.x-side)+' '+y+'h'+(2*side)+'v'+(end-y)+'h-'+(2*side)+'Z'
-    const gate=key==='stars'?'M278 780H412L522 910L548 1109L451 1195H383L375 1138L313 1121L289 1195H151L140 925Z':area
-    const cloth=clip(legs,clip(gate,clip(area,q.without())),true)
+    if(rear&&key!=='stars')return ''
+    const gate=key==='stars'?'M278 780H412L483 899L522 910L555 1137L505 1195H162L140 925L215 894Z':area
+    const base=clip(gate,clip(area,q.without()))
+    const flounce='M162 765H529V904L489 954L512 978L492 1000L505 1040Q461 1034 416 1028Q410 1010 430 1006Q466 988 419 983Q393 982 404 968Q400 951 385 960Q354 962 329 937Q330 951 321 951L298 953L295 976Q279 993 250 980L218 1018L170 993Z'
+    const cloth=key==='stars'?(rear?train(q,base):clip(flounce,base)):clip(legs,base,true)
     return move('translate(50 57) scale('+dx+' '+h/(end-y)+') translate(-'+q.x+' -'+y+')',dyed(tint(color,hue),cloth))
   }
   // 每行五双独立鞋袜。分界线顺着两腿之间的透明区域，保留前脚的鞋尖和后脚的鞋跟。
@@ -165,26 +275,62 @@
     [1045,1151,810,812,974,953,1101,1098,1118,1135,1141]
   ]
   const border=[1,255,497,744,995,1253]
-  function stride(foot,side,leather,pants){
+  // 原图是前后脚的站姿。用鞋底和靴口的实测落点校正到同一地面。
+  // 裤腿已经画到脚踝，靴筒应塞在裤脚后，不要把袜子覆在裤子上。
+  const soles=[
+    [589,563,84,213],[589,552,315,448],[588,563,565,693],[590,561,816,951],[588,550,1061,1194],
+    [602,559,78,211],[601,569,333,455],[600,559,572,702],[602,566,815,948],[601,564,1066,1202]
+  ]
+  // 裸露的腿和鞋子分开染色。袜边、绑带和蝴蝶结仍使用鞋色。
+  const ankleCuts={
+    1:[
+      'M250 2H366V365H337L339 407Q320 412 303 406L297 380H250Z M320 454L329 455L348 452L368 502Q345 490 320 507L313 496L323 483L318 476Z M323 522Q342 504 364 511L375 531Q367 540 347 540Q329 539 323 522Z',
+      'M377 2H496V338H449L448 364Q433 384 413 380L410 344H377Z M412 425L438 419L449 444L459 450L454 474Q433 465 411 472Z M414 486Q429 477 454 488Q450 504 436 511Q417 515 410 507Z'
+    ],
+    2:[
+      'M497 2H590V354H575V384Q558 391 535 385L530 356H497Z',
+      'M600 2H736V330H696L696 355Q681 374 658 370L655 343H600Z'
+    ],
+    4:[
+      'M993 2H1133V452L1091 458L1090 468L1083 479L1059 468L1056 462L1042 461H993Z M1052 479L1073 487L1054 508Q1047 490 1052 479Z M1083 495Q1102 509 1109 530Q1096 544 1068 533L1060 524Z M1089 487L1095 479L1098 494Z',
+      'M1141 2H1253V375L1203 379L1206 400L1191 402Q1187 406 1197 419L1176 440L1160 420L1156 386H1141Z M1183 447L1209 423Q1211 445 1204 467Z M1160 436L1171 448L1160 459Z M1175 455L1200 480Q1195 508 1169 505Q1158 505 1155 496L1161 471Z'
+    ]
+  }
+  function stride(foot,side,leather,pants,skin){
     const [lx,rx,ly,ry,la,ra,...gap]=footwear[foot]
     const col=foot%5,y=foot>4?629:3
     const edge=border[col+side],x=side?rx:lx,knee=side?ry:ly,ankle=side?ra:la
     const path='M'+edge+' '+y+'H'+gap[0]+'L'+gap[1]+' '+knee+'L'+gap[2]+' '+(knee+130)+
       'L'+gap[3]+' '+(knee+269)+'L'+gap[4]+' '+(y+604)+'H'+edge+'Z'
     const src=image('wear-stride',1254)
-    const sx=.09,sy=52/590
-    const mid=side?56:44
+    const sole=soles[foot],sx=.09,sy=51.5/sole[side]
+    const heel=sole[side+2],mid=side?56:44
     const dy=67
     const joint=dy+(knee-y)*sy
+    const borderTop=foot===4?(side?385:444):ankle-8
     const bend=dy+(ankle-y)*sy
-    const section=(a,b,dyOffset=0)=>move('translate('+mid+' '+(dy+dyOffset)+') scale('+sx+' '+sy+') translate(-'+x+' -'+y+')',
-      clip(path,clip(windowAt(a,b),src)))
+    const shift=(x-heel)*sx
+    // The stocking, boot and knee remain a single continuous contour.
+    // A common origin avoids a lateral jump between the upper/lower cuts.
+    const base=mid+shift*.7
+    const mask=ankleCuts[foot]?.[side]
+    const tone=part=>skin&&mask?skin(part,foot===2?'#d8baa7':'#f6e5dc'):part
+    function section(a,b,centre=base,boot=false){
+      const piece=()=>clip(path,clip(windowAt(a,Math.min(b,y+sole[side]+2)),src))
+      const fabric=boot&&mask?
+        group('data-ankle="skin"',tone(clip(mask,piece())))+dyed(leather,clip(mask,piece(),true)):
+        boot?dyed(leather,piece()):tone(piece())
+      return move('translate('+centre+' '+dy+') scale('+sx+' '+sy+') translate(-'+x+' -'+y+')',fabric)
+    }
     return {
-      joint,bend,
+      joint,bend,origin:base,
       get thigh(){return section(y,knee+28)},
-      get calf(){return section(knee-26,ankle+19)},
-      get foot(){return dyed(leather,section(pants?Math.max(ankle,y+426):ankle-8,y+601,pants&&side?2:0))},
-      get sample(){return dyed(leather,section(ankle-9,y+601))}
+      get calf(){return section(knee-26,borderTop+9)},
+      get foot(){
+        const top=pants?Math.max(borderTop,y+409):borderTop
+        return section(top,y+606,pants?mid+shift+(side?1.1:-1.1):base,true)
+      },
+      get sample(){return section(borderTop,y+606,base,true)}
     }
   }
   // 新版工装裤与牛仔裤来自同一张正面原画。保留左右裤袋、裤脚和鞋尖的差异。

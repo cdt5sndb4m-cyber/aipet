@@ -31,6 +31,7 @@ jobs:
       - run: brew install xcodegen
       - run: xcodegen generate
       - name: 编译海湾生活并核对离线资源
+        id: package
         run: |
           set -eu
           xcodebuild -project BayTown.xcodeproj -scheme BayTown -configuration Release \
@@ -45,12 +46,6 @@ jobs:
           zip -qry BayTown-unsigned.ipa Payload
           unzip -tq BayTown-unsigned.ipa
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: BayTown-unsigned-ipa
-          path: BayTown-unsigned.ipa
-          retention-days: 30
-
       - name: 发布海湾生活 iOS 测试包
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
@@ -61,3 +56,12 @@ jobs:
             适用于 iOS 17 及以上的未签名测试包。安装前需要自行签名。
             启动后直接进入海湾生活。升级前请在「存档与设置」导出海湾生活存档。
           files: BayTown-unsigned.ipa
+
+      # 备用归档服务超时时，已通过校验的主分支安装包仍可从 Releases 下载。
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        continue-on-error: ${{ github.ref == 'refs/heads/main' }}
+        with:
+          name: BayTown-unsigned-ipa
+          path: BayTown-unsigned.ipa
+          retention-days: 30

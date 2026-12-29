@@ -14,7 +14,7 @@ function checkPaint(html){
 }
 
 test('外观沿用旧存档色号，每个捏脸选项都影响原稿',()=>{
-  const draw=look=>F.draw({look,coat:0},true).replace(/bay-(paint|lock|skin)-\d+/g,'$1')
+  const draw=look=>F.draw({look,coat:0},true).replace(/(bay-(?:paint|lock|skin|throat|drape)|cornea)-\d+/g,'$1')
   const base=draw(F.defaults)
   assert.match(base,/viewBox="0 0 100 92"/)
   for(const [key,count] of Object.entries(F.limits)){
@@ -272,7 +272,7 @@ test('九款头发和四套衣服在名片、地图、室内和乘车头像使�
   }
 })
 test('分层捏脸的每个选项都改变画面，额外字段、缺件和越界值无效',()=>{
-  const clean=s=>s.replace(/data-[a-z]+="[^"]*"/g,'').replace(/bay-(paint|lock|skin)-\d+/g,'$1')
+  const clean=s=>s.replace(/data-[a-z]+="[^"]*"/g,'').replace(/(bay-(?:paint|lock|skin|throat|drape)|cornea)-\d+/g,'$1')
   for(const [key,count] of Object.entries(F.ranges)){
     const variants=new Set()
     for(let i=0;i<count;i++){
@@ -314,7 +314,7 @@ test('原有居民合影沿用她的专属原画和徽记',()=>{
 })
 
 test('试穿四种上装和六种下装时保留脸和发型，名片与行走的搭配完全一致',()=>{
-  const strip=svg=>svg.replace(/bay-(paint|lock|skin)-\d+/g,'$1')
+  const strip=svg=>svg.replace(/(bay-(?:paint|lock|skin|throat|drape)|cornea)-\d+/g,'$1')
   const person={coat:0,look:{...F.wardrobe,color:6,hair:8,cheek:1,eye:2,iris:3,nose:1,skin:3,brow:2,mouth:2}}
   const lower=new Set(),upper=new Set()
   for(let coat=0;coat<4;coat++)for(let bottom=0;bottom<6;bottom++){
@@ -613,4 +613,66 @@ test('14 种原型可借用原画后发和背饰，衣服、徽记及名字按�
       checkPaint(html)
     }
   }
+})
+
+test('四种眼形和三套骨架独立裁切两眼，笑眼闭合时保留原来的轮廓',()=>{
+  for(const frame of [0,1,2])for(const eye of [0,1,2,3])for(let iris=0;iris<6;iris++){
+    const p={id:'player',coat:1,look:{...F.wardrobe,frame,eye,iris,gap:iris,height:6-iris,skin:iris%5}}
+    const still=F.draw(p,true),live=M.draw(p,{mode:'talk'}),gallery=F.draw(p,true,null,true)
+    assert.match(still,new RegExp('data-eye-art="'+eye+'"'))
+    assert.doesNotMatch(still,/player-focus|player-speech/)
+    for(const html of [live,gallery]){
+      assert.equal(html.split('class="player-focus"').length,2)
+      assert.equal(html.split('class="player-iris"').length,3)
+      assert.equal(html.split('data-lid="').length,3)
+      assert.match(html,eye===1?/data-rest="smile"/:/data-rest="open"/)
+      assert.match(html,frame?/wear-gaze\.png/:/wear-eyes\.png/)
+    }
+    checkPaint(still+gallery+live)
+  }
+})
+
+test('所有领口、蝴蝶结和交叉鞋带分层，拖尾位于实际双腿后面',()=>{
+  const necks=new Set()
+  for(const frame of [0,1,2])for(let coat=0;coat<6;coat++)for(let shoes=0;shoes<5;shoes++){
+    const p={id:'player',coat,look:{...F.wardrobe,frame,shoes,skin:4,bottom:5}}
+    const html=M.draw(p,{mode:'walk'})
+    const key=html.match(/data-neckline="(\w+)"/)?.[1]
+    assert.ok(key)
+    necks.add(key)
+    assert.equal(html.includes('data-lining="cape"'),key==='cape')
+    assert.equal(html.split('data-ankle="skin"').length-1,[1,2,4].includes(shoes)?2:0)
+    const train=html.indexOf('data-train="stars"'),leg=html.indexOf('data-leg="0"')
+    assert.ok(train>0&&train<leg&&leg<html.indexOf('class="bay-hem"'))
+    checkPaint(html+F.sample(p,'bottom')+F.sample(p,'shoes'))
+  }
+  for(const i of [3,5,9]){
+    const html=M.draw({id:'npc'+i,...F.staffLook(i),uniform:true},{task:'serve'})
+    necks.add(html.match(/data-neckline="(\w+)"/)?.[1])
+  }
+  assert.deepEqual([...necks].sort(),['blazer','cafe','cape','captain','cargo','chef','flyer','formal','marina','rain','ranger','tea','wool'])
+})
+
+test('主角和同桌街坊用同一拍交替回应，进食特写单独补桌面',()=>{
+  const a={id:'player',coat:1,look:{...F.wardrobe,frame:0,eye:3}}
+  const b={id:'npc5',...F.staffLook(5)}
+  const talk=M.windowSeat(a,b,'chat')
+  assert.equal(talk.split('data-regard="partner"').length,3)
+  assert.match(talk,/class="player-speech"/)
+  assert.match(talk,/class="lip-film"/)
+  assert.doesNotMatch(talk,/class="bay-furniture"/)
+  const delay=[...talk.matchAll(/--beat:-(\d+)ms/g)].map(m=>Number(m[1]))
+  assert.equal(delay[1]-delay[0],1800)
+  const food=M.draw(a,{mode:'eat'},true)
+  assert.match(food,/class="bay-furniture"/)
+  assert.match(food,/class="bay-bite"/)
+  checkPaint(food+talk)
+})
+
+test('说话抬臂和搬货有独立的关节曲线，步态不能覆盖装卸动作',()=>{
+  const css=['motion','attention'].map(file=>require('node:fs').readFileSync(
+    require('node:path').resolve(__dirname,'../World/'+file+'.css'),'utf8')).join('\n')
+  const names=[...css.matchAll(/@keyframes ([\w-]+)/g)].map(m=>m[1])
+  assert.equal(new Set(names).size,names.length)
+  for(const key of ['bay-crate-lift','bay-explain','bay-stride','cast-answer','cast-bite'])assert.ok(names.includes(key))
 })
