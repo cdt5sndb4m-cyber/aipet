@@ -1,0 +1,53 @@
+/* The piece leaves the loaf once at 1.08 s. At 2.76 s only the held
+   end remains. At 23.4 s it is gone. A throttled window holds the final
+   pose until the next real minute arrives. */
+.breadLeft,.breadWhole,.breadHalf,.breadGrasp{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+  [data-eating-bread] :is(.breadIntact,.breadLeft,.breadWhole,.breadHalf,.breadGrasp,.breadFree){
+    animation:var(--tear) 60s steps(1,end) var(--beat) both
+  }
+  .breadIntact{--tear:loafBefore}
+  .breadLeft{--tear:loafAfter}
+  .breadWhole{--tear:heldWhole}
+  .breadHalf{--tear:heldHalf}
+  .breadGrasp{--tear:holdBread}
+  .breadFree{--tear:openBread}
+  [data-eating-bread] .bay-bite .desk-joint{animation-iteration-count:1}
+  [data-eating-bread] .bay-head{animation:tasteBread 60s ease-in-out var(--beat) both}
+  [data-eating-bread] :is(.lip-film,.player-speech){animation:chewBread 60s steps(1,end) var(--beat) both}
+  [data-eating-bread] .player-brows{animation:enjoyBread 60s ease-in-out var(--beat) both}
+  [data-eating-bread] :is([data-attention],.player-focus){--regard:lookBread;--span:60s}
+}
+@keyframes loafBefore{0%{opacity:1}1.8%,100%{opacity:0}}
+@keyframes loafAfter{0%{opacity:0}1.8%,100%{opacity:1}}
+@keyframes heldWhole{0%,4.6%,100%{opacity:0}1.8%{opacity:1}}
+@keyframes heldHalf{0%,39%,100%{opacity:0}4.6%{opacity:1}}
+@keyframes holdBread{0%,39.7%,100%{opacity:0}1.1%{opacity:1}}
+@keyframes openBread{0%,39.7%,100%{opacity:1}1.1%{opacity:0}}
+@keyframes tasteBread{
+  0%,36%,78%,100%{--bay-rise:0px;--bay-lean:0deg}
+  4.15%,4.85%,38.2%,39.25%{--bay-rise:1.4px;--bay-lean:0deg}
+  5.4%,6.5%,39.9%,41%{--bay-rise:-.29px;--bay-lean:0deg}
+  6%,7.1%,40.5%,41.6%{--bay-rise:.21px;--bay-lean:0deg}
+  11%,28%,46%,65%,89%{--bay-rise:-.33px;--bay-lean:-.34deg}
+  16%,33%,57%,72%,92%{--bay-rise:.52px;--bay-lean:.46deg}
+}
+@keyframes chewBread{
+  0%,5.3%,6.4%,7.55%,8.75%,39.54%,40.6%,41.7%,42.8%,100%{--vowel:0}
+  3.64%,37.83%{--vowel:2}
+  4.14%,38.37%{--vowel:1}
+  4.62%,5.88%,7%,8.2%,39%,40.06%,41.2%,42.23%{--vowel:3}
+}
+@keyframes enjoyBread{
+  0%,5.1%,10%,35%,39.8%,46%,100%{transform:translateY(0)}
+  3.9%,38.1%{transform:translateY(-.53px)}
+  8.5%,43.8%{transform:translateY(-.28px)}
+}
+@keyframes lookBread{
+  0%,3.64%,16.1%,32%,39.2%,55%,96%,100%{--look:3}
+  1.9%,6.6%,35.5%,58.3%{--look:5}
+  8.3%,23%,44%,68%,91%{--look:var(--listener,var(--front,0))}
+  12.7%,28%,38.05%,49%,64%,83%{--look:var(--front,0)}
+  15%,60%,80%{--look:4}
+  21.9%,74%{--look:2}
+}

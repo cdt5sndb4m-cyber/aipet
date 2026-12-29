@@ -4,6 +4,7 @@
   const cards=typeof module==='object'?require('./postcards.js'):root.BayCards
   const hands=typeof module==='object'?require('./hands.js'):root.BayHands
   const meals=typeof module==='object'?require('./meals.js'):root.BayMeals
+  const table=typeof module==='object'?require('./bread-table'):root.BayBreadTable
   let brushId=0
   // A contact track is in the card's coordinates (x,y at the tip of
   // the brush or centre of the rubber sole). Solve the other end of
@@ -16,12 +17,13 @@
       const angle=degrees*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle)
       return [t,x+wristX*c-wristY*s,y+wristX*s+wristY*c,degrees]
     })
-    const part=(bone,pixels,track)=>{
+    const part=(bone,pixels,track,end=[38,71])=>{
       const id=name+'-'+bone
       const arm=hold&&(bone==='shoulder'||bone==='cuff')
       const at=arm?track.findIndex(([t])=>t===keys[rest][0]):rest
       const frames=track.map(([t,pose])=>(t*100/seconds).toFixed(5)+'%{transform:'+pose+'}').join('')
-      return '<style>@keyframes '+id+'{'+frames+'}</style><g class="desk-joint" data-grip="'+bone+
+      const mark=bone==='cuff'&&kind==='bread'?' data-sleeve-end="'+end.join(' ')+'"':''
+      return '<style>@keyframes '+id+'{'+frames+'}</style><g class="desk-joint"'+mark+' data-grip="'+bone+
         '" style="--pose:'+id+';--interval:'+ms+'ms;'+(arm?'animation-timing-function:linear;':'')+
         'transform:'+track[at][1]+'">'+pixels+'</g>'
     }
@@ -42,6 +44,7 @@
   function scoop(art,meal){
     const [lx,ly]=art.lips
     const x=50+(lx-50)/.64,y=64+(ly+1.4-39)/.82
+    if(meal?.tear&&!meal.tear.still)return table.eat(art,meal,heldTool,x,y)
     const [sx,sy]=meals.pickup(meal)
     const finger=meal?.tool==='bread'
     const rest=finger?[[2.18,53,74,10],[2.65,55,83,7],[3.1,58.5,89,4],[3.6,59.5,92,4]]:

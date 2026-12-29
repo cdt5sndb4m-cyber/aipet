@@ -80,6 +80,7 @@
       const {age,minute}=p.prep
       return '--beat:-'+age+'ms;--wait-tea:-'+(age+minute*60000+hash(p.id))+'ms'
     }
+    if(p.tearAge!=null)return '--beat:'+(-p.tearAge)+'ms;--meal:60000ms'
     if(p.action==='eat'){
       // A shared table clock keeps partners from lifting both spoons at once.
       // Hash only stable ids, never interpolate a visitor's text into CSS.
@@ -429,6 +430,7 @@
     const carrying=prop==='tray'||prop==='teaTray'||prop==='basket'||prop==='clear'||p.task==='carry'
     const regard=p.encounter?.kind==='review'?'folio':p.sip!=null?'sip':p.prep?cookware.look(p.prep):p.reading?'folio':p.desk?'barista':binding?'binding':carrying?'tray':p.partner?'partner':painting?'paint':
       work==='check'?'check':p.task==='serve'&&p.spot==='till'?'counter':''
+    const tearing=p.tearAge!=null?' data-eating-bread=""':''
     const sip=p.sip!=null?' data-raising="'+p.offset+'"':''
     const workKey=p.batch?.step||p.desk?.type
     const pen=p.desk?.type==='crumbNote'?' data-stroke="'+p.desk.minute+'" data-star-side="'+p.desk.taste+'"':''
@@ -450,7 +452,7 @@
     const gaze=intro?';--intro-span:'+intro.end+'ms;--guest-eye:'+(p.left?2:1):''
     const cues=meeting?';--meeting-time:-'+meeting.age+'ms'+(book?';--turn-end:'+book.seconds+'s'+detail+follow:'')+
       (line?.style||'')+(stance?.style||''):''
-    const facing=body=>(line?.sheet||'')+(stance?.sheet||'')+`<g data-motion="${action}"${sip}${acting}${welcome}${benchWork} data-task="${p.task||''}" data-regard="${regard}" style="${phase(p)+contact+cues+gaze}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
+    const facing=body=>(line?.sheet||'')+(stance?.sheet||'')+`<g data-motion="${action}"${sip}${tearing}${acting}${welcome}${benchWork} data-task="${p.task||''}" data-regard="${regard}" style="${phase(p)+contact+cues+gaze}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
     const seated=action==='eat'&&!p.spot||['idle','talk','eat'].includes(action)&&/^seat\d+$/.test(p.spot)
     if(art.signatureTop&&p.stride&&p.shipment&&!p.basket)return onPier(p,art)
     if(prop==='idle'&&!seated&&!p.behind)return facing(art.rest())
@@ -570,13 +572,20 @@
     }
     p.windowSeat=!!state.windowSeat
     p.table=typeof state.site==='string'&&/^seat[0-3]$/.test(p.spot)?state.site:''
-    p.meal=meals.ticket(state.dish,state.portions,state.taste)
+    p.meal=meals.ticket(state.dish,state.portions,state.taste,state.breadTime)
     if(p.action==='pan'||p.action==='pour')p.prep=cookware.read(p.action,state)
     p.carryMeal=p.task==='approach'&&state.carryMeal===true&&!!p.meal
     // During a long conversation only one side pauses for a bite.
     // Keep the social task and partner for both views of the same table.
     if(p.task==='chat'&&p.table&&p.meal?.portions&&state.minute%4===(Number(p.spot[4])&1))p.action='eat'
     if(p.action==='eat'&&p.meal?.portions===0)p.action='idle'
+    const tear=p.meal?.tear
+    if(tear&&!tear.still&&p.table&&['dine','chat'].includes(p.task)){
+      p.action='eat'
+      const age=Number.isFinite(state.subminute)?Math.min(59999,Math.max(0,state.subminute)):Date.now()%60000
+      const pause=tear.step?(tear.step*6257+Number(p.spot[4])*4321)%12498:0
+      p.tearAge=Math.round(age)-pause
+    }
     if(p.id==='shen'&&!person.companion&&!person.custom&&!person.picture&&!person.ornament){
       p.stride=true
       p.heading=isFacing(state.heading)?state.heading:(p.left?-2:2)

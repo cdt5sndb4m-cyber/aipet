@@ -79,7 +79,7 @@
   }
   function abandoned(rest,i){
     if(rest===null)return ''
-    const item=food.ticket(rest?.dish,rest?.portions,rest?.taste)
+    const item=food.ticket(rest?.dish,rest?.portions,rest?.taste,rest?.breadTime)
     if(!item)return '<span class="usedSeat used'+i+'" aria-hidden="true"></span>'
     // Keep the plate in its original seat coordinate system, including
     // the reflection of the right-hand diner.
@@ -102,7 +102,7 @@
         const n=index*2+i
         if(!seated(p))return used.includes(n)?abandoned(leftovers?.[n],i):''
         return '<div class="tablePlace side'+i+'" data-side="'+i+'">'+p.art({...p.state,
-          left:!!i,indoors:true,site,minute,windowSeat:true})+'</div>'
+          left:!!i,indoors:true,site,minute,subminute:ms%60000,windowSeat:true})+'</div>'
       }).join('')
       const legend=places.map((p,i)=>'<div><b>'+(p?esc(p.name):(i?'右座':'左座'))+'</b>'+
         '<span>'+label(p,used.includes(index*2+i))+'</span></div>').join('')

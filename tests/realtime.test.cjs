@@ -619,6 +619,7 @@ test('试烤从实收原料预留一份，面板、库存与动作同步，售�
     assert.equal(loc.task,task)
     const html=M.draw(W.local(s.roster[id]),loc)
     assert.ok(html.includes('data-task="'+task+'"')&&html.includes(prop))
+    return html
   }
   const site='boli92',store=()=>e.counter(s,site),flour=()=>s.floor.supply.bins[site].stock[0]
   until(411)
@@ -645,8 +646,15 @@ test('试烤从实收原料预留一份，面板、库存与动作同步，售�
   assert.equal(e.save(s),raw)
   until(529)
   inspect('tangli','bench','oven','bay-wick')
+  until(533)
+  const board=inspect('tangli','bench','plate','data-sandwich="assembly"')
+  for(const layer of ['blade','heel','lettuce','vegetable','crown'])
+    assert.ok(board.includes('data-bakery-part="'+layer+'"'),layer)
+  assert.equal(store().stock,available)
   until(534)
-  inspect('tangli','bench','plate','bay-crate')
+  const closing=inspect('tangli','bench','plate','data-bread-board')
+  assert.doesNotMatch(closing,/class="bay-crate/)
+  assert.equal(store().stock,available)
   assert.equal(store().item,'热三明治')
   until(535)
   assert.equal(store().stock,available+1)

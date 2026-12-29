@@ -206,7 +206,7 @@
         }
         if(dirty.includes(i)){
           const food=typeof module==='object'?require('./meals'):root.BayMeals
-          const rest=leftovers?.[i],item=food?.ticket(rest?.dish,rest?.portions,rest?.taste)
+          const rest=leftovers?.[i],item=food?.ticket(rest?.dish,rest?.portions,rest?.taste,rest?.breadTime)
           if(rest===null||item){
             front+='<g data-dirty="'+i+'">'+(item?'<g transform="translate('+(x-50)+' 102)">'+food.plate(item)+'</g>':'')+
               oval(x+21,200,2,2,wood)+oval(x+25,204,2,1,wood)+'</g>'

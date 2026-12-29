@@ -23,7 +23,16 @@
   const dirty=(orders,site,now)=>orders.filter(o=>o.site===site&&now>=o.until&&now<o.clean+2).map(o=>o.seat)
   // When a diner leaves early, the plate remains untouched until the
   // return trip. A cancelled delivery has no dish on the table.
-  const orderDish=o=>({dish:o.dish,...(o.taste?{taste:o.taste}:{})})
+  const orderDish=o=>({dish:o.dish,...(o.taste?{taste:o.taste}:{}),...(o.breadLeft?{breadTime:o.breadLeft}:{})})
+  // The clock starts when the plate reaches the seat. A bite is never a
+  // command or an inventory transaction. Leaving freezes that last edge.
+  function breadTime(o,now){
+    if(o.dish!=='辫子面包三明治')return null
+    const start=(o.send??o.sat)+1
+    const count=o.until-1-start,step=now-start
+    if(step<0||step>=count)return null
+    return {step,count}
+  }
   function leftovers(orders,site,now){
     const result={}
     for(const o of orders){
@@ -69,6 +78,8 @@
   function vacate(orders,jobs,o,now){
     if(now>=o.until)return
     if(o.dish)o.left=remaining(o,now)
+    const cut=breadTime(o,now)
+    if(cut)o.breadLeft={...cut,still:true}
     if(o.send!=null&&o.send>=now)o.send=null
     const spans=windows(orders.filter(q=>q!==o),o.site,jobs)
     const earliest=Math.max(now,o.send==null?now:o.send+2)
@@ -133,7 +144,8 @@
   function plate(p,now,orders){
     const o=orders?.find(q=>q.site===p.site&&q.seat===p.seat&&q.sat===p.sat)
     if(!o?.dish||now>=o.until)return {}
-    return {...orderDish(o),portions:remaining(o,now)}
+    const cut=breadTime(o,now)
+    return {...orderDish(o),portions:remaining(o,now),...(cut?{breadTime:cut}:{})}
   }
   function dining(p,now,other,orders){
     const spot='seat'+p.seat

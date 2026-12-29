@@ -3,6 +3,7 @@
   'use strict'
   const P=typeof module==='object'?require('./puppet.js'):root.BayPuppet
   const bake=typeof module==='object'?require('./bakery'):root.BayBakery
+  const table=typeof module==='object'?require('./bread-table'):root.BayBreadTable
   const special='辫子面包三明治'
   const cells=[
     [12,34,297,274],[319,40,596,258],[616,28,907,275],[928,38,1212,270],[1234,37,1523,274],
@@ -26,10 +27,14 @@
     [special,'bread','plate']
   ]
   const menu=new Map(recipes.map(([name,tool,vessel,x,y,r],index)=>[name,{name,tool,vessel,index,x,y,r}]))
-  function ticket(name,portions,taste){
+  function ticket(name,portions,taste,breadTime){
     const entry=menu.get(name)
     if(!entry)return null
     const details=name===special&&['crust','crumb'].includes(taste)?{taste}:{}
+    if(name===special&&portions>0&&portions<=3&&Number.isInteger(portions)){
+      const tear=table.plan(breadTime,details.taste)
+      if(tear)details.tear=tear
+    }
     return {...entry,...details,portions:Number.isInteger(portions)&&portions>=0&&portions<=3?portions:3}
   }
   const source=name=>'<image width="1536" height="1024" href="scene-'+name+'.png"/>'
@@ -48,23 +53,25 @@
   // in the final sheet are the empty lacquer and bamboo lunch boxes.
   // Keep the carrier, the food and the torn end separate. A plate
   // returned halfway through the meal still shows the correct remainder.
-  function braided(portions,taste){
+  function braided(portions,taste,tear){
     const first=taste==='crumb'?'crumb':'crust'
     const food=bake.bread('sandwich',taste,-16,-10.1,32,14.6)
+    const serve=filling=>sprite('dishes',19,40,18.6)+'<g data-bread-first="'+first+'">'+filling+'</g>'
+    if(tear&&portions)return serve(table.plate(tear,food))
     const broken=first==='crust'?'M-4 -10Q-1 -8 -3 -5L-1 -3L-4 -1L-1 2L-2 5H18V-11Z':
       'M-15 -10H-4Q-6 -6 -3 -4Q1 -1 4 -5L6 -7L15 -9V6H-15Z'
     const piece=portions===3?food:portions===2?P.clip(broken,food):
       portions===1?bake.part(first==='crust'?'crumb':'crust',-9,-6,13.5,10.2):''
     const crumbs=!portions||portions===3?'':'<path d="M-12 2h1.9v1H-12ZM-8 -.5h1v1.9h-1ZM6 4h2v1H6Z" fill="#a45b28"/>'
-    return sprite('dishes',19,40,18.6)+'<g data-bread-first="'+first+'">'+piece+crumbs+'</g>'
+    return serve(piece+crumbs)
   }
-  function plate({vessel,index,portions,taste}){
+  function plate({vessel,index,portions,taste,tear}){
     const flat=vessel==='plate',box=vessel==='box'
     const width=flat?40:36,height=flat?18.6:box?21:23.5
     const sheet=portions===1||!portions&&box?'last':portions===2?'halves':'dishes'
     const cell=portions?index:box?(index===6?18:19):(flat?19:18)
     return '<g data-dish-art="'+index+'" data-portions-left="'+portions+'" transform="translate(50 '+(100-height/2)+')">'+
-      (index===22?braided(portions,taste):index>=18?greens(4*(index%2)+3-portions,width,height,index>=20?'braise':'greens'):sprite(sheet,cell,width,height))+'</g>'
+      (index===22?braided(portions,taste,tear):index>=18?greens(4*(index%2)+3-portions,width,height,index>=20?'braise':'greens'):sprite(sheet,cell,width,height))+'</g>'
   }
   // Location of the next forkful in each successive painting. Convert
   // from the dish's front view to the same table coordinates as the wrist.
@@ -77,6 +84,7 @@
   ]
   function pickup(meal){
     if(!meal)return [45,81]
+    if(meal.tear)return meal.tear.target
     if(meal.name===special){
       if(meal.portions===3)return meal.taste==='crumb'?[49,88]:[39,89]
       return meal.portions===2?[55,89]:[47,91]

@@ -111,7 +111,13 @@
   }
   // In a seated view the elbow stays close to the ribs. Project the
   // wrist in the same chest plane for the pinching and supporting arms.
-  const tableElbow=(_pose,x,y)=>[30.6+(x-32)*.24,51.2+(y-52)*.24]
+  function tableElbow(_pose,x,y){
+    // As the wrist crosses the jacket, keep some visible forearm in
+    // front of the upper sleeve. Ease out of the fold on either side.
+    const d=Math.max(0,1-Math.hypot((x-34)/9,(y-49.5)/10))
+    const fold=d*d*(3-2*d)
+    return [30.6+(x-32)*.24-3.1*fold,51.2+(y-52)*.24+3*fold]
+  }
   const api={gripArt,aligned,forearm,steady,tableElbow}
   if(typeof module==='object')module.exports=api
   else root.BayHands=api

@@ -269,3 +269,75 @@ test('地图、特写、餐盘只接受约定的纸面与口感，不把陌生�
   assert.equal(food.ticket(B.special,2,'bad').taste,undefined)
   assert.equal(food.ticket('热三明治',2,'crust').taste,undefined)
 })
+
+test('上桌才开始掰面包，切走镜头、保存重开和换桌查看都不重复出餐',()=>{
+  const commands=[...start,order()]
+  const s=run(535,commands)
+  let last,shape
+  for(let now=535;now<=552;now++){
+    advance(s,now)
+    const p=P.locate(s)
+    const m=food.ticket(p.dish,p.portions,p.taste,p.breadTime)
+    if(now<537||now===552){
+      assert.equal(p.breadTime,undefined)
+      assert.equal(m.tear,undefined)
+      continue
+    }
+    assert.deepEqual(p.breadTime,{step:now-537,count:15})
+    const q=P.locate(run(now,commands))
+    assert.deepEqual(q.breadTime,p.breadTime)
+    assert.deepEqual(food.ticket(q.dish,q.portions,q.taste,q.breadTime).tear,m.tear)
+    assert.match(food.plate(m),new RegExp('data-tear="'+(now-537)+'"'))
+    if(last)assert.equal(m.tear.before,last)
+    const paths=m.tear.before.split('Z').slice(0,-1)
+    assert.equal(paths.length,552-now)
+    if(!shape)shape=paths
+    assert.equal(paths[0],shape[now-537])
+    last=m.tear.after
+  }
+  assert.equal(last,'')
+  assert.equal(s.player.cash,53)
+  assert.equal(s.floor.orders.filter(o=>o.taste).length,1)
+})
+
+test('先揪软心或从脆边掰起会沿不同路径吃完同一块，不漏角也不生成第二份',()=>{
+  const table=require('../World/bread-table')
+  for(let count=6;count<=36;count++)for(const taste of ['crust','crumb']){
+    const first=table.plan({step:0,count},taste)
+    assert.equal(first.edge,taste==='crust')
+    assert.ok(taste==='crust'?first.target[0]<36:Math.abs(first.target[0]-46.4)<4)
+    const cuts=first.before.split('Z').slice(0,-1)
+    assert.equal(cuts.length,count)
+    assert.equal(new Set(cuts).size,count)
+    for(let step=0;step<count;step++){
+      const p=table.plan({step,count},taste)
+      assert.equal(p.before,cuts.slice(step).join('Z')+'Z')
+      assert.equal(p.before.slice(cuts[step].length+1),p.after)
+      assert.ok(p.target.every(Number.isFinite))
+    }
+  }
+  for(const t of [false,{},'"><image',[],{count:500,step:0},{count:24,step:24},{count:18,step:-1},
+    {count:20,step:1.8},{count:12,step:'0'},{count:5,step:2}]){
+    assert.equal(table.plan(t,'crust'),null)
+    assert.equal(food.ticket(B.special,2,'crust',t).tear,undefined)
+  }
+  assert.equal(food.ticket('牛角包',3,'crumb',{step:0,count:15}).tear,undefined)
+})
+
+test('提前离席只留下实际的盘沿缺口，清桌时不把整盘食物变回来',()=>{
+  const s=run(542,[...start,order()])
+  const p=P.locate(s),orders=s.floor.orders
+  const o=orders.find(o=>o.taste)
+  const before=food.ticket(p.dish,p.portions,p.taste,p.breadTime)
+  F.vacate(orders,[],o,s.now)
+  const plate=F.leftovers(orders,B.shop,s.now)[o.seat]
+  assert.deepEqual(plate.breadTime,{...p.breadTime,still:true})
+  assert.ok(o.clean>=s.now)
+  for(const part of [plate,F.service(orders,B.shop,o.clean+2)]){
+    const m=food.ticket(part.dish,part.portions,part.taste,part.breadTime)
+    assert.equal(m.tear.before,before.tear.before)
+    assert.ok(m.tear.still)
+    assert.doesNotMatch(food.plate(m),/class="breadIntact"|class="breadLeft"/)
+  }
+  assert.equal(F.leftovers(orders,B.shop,o.clean+2)[o.seat],undefined)
+})
