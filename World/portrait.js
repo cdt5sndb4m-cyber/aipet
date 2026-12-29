@@ -25,7 +25,11 @@
       figure?.dataset.look?figure.querySelector('[data-motion]')?.dataset.motion:null
     const preview=['walk','talk','eat'].includes(mode)
     if(figure?.dataset.original||figure?.dataset.wearing){
-      dialog.append(figure.cloneNode(true))
+      const copy=figure.cloneNode(true)
+      // A transient greeting belongs to the live view, not the still painting.
+      copy.querySelector('[data-greet]')?.remove()
+      copy.removeAttribute('data-waving')
+      dialog.append(copy)
     }else if(figure?.dataset.folk){
       dialog.innerHTML=root.BayFaces.draw({id:figure.dataset.folk,look:root.BayFaces.defaults,coat:0})
     }else if(figure){

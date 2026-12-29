@@ -113,6 +113,23 @@ function portraitRenderer(){
   return context.BayPortrait
 }
 
+test('挥手只在请求时加载，收步与起步可换脚，站定后共用同一侧手掌',()=>{
+  const actor=require('../World/identity').local({id:'shen'})
+  const png=fs.readFileSync(path.join(__dirname,'../World/art/shen_hello.png'))
+  assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[8*224,12*336])
+  assert.doesNotMatch(M.draw(actor,{task:'approach'}),/shen_hello/)
+  const cells=new Set()
+  for(let frame=0;frame<72;frame++){
+    const entry=M.helloFrame(frame,false),other=M.helloFrame(frame,true)
+    assert.equal(entry,frame)
+    if(frame<12||frame>=60)assert.ok(other>=72&&other<96)
+    else assert.equal(other,entry)
+    cells.add(entry);cells.add(other)
+  }
+  assert.equal(cells.size,96)
+  for(const invalid of [-1,72,NaN,2.5])assert.equal(M.helloFrame(invalid,true),null)
+})
+
 test('小鲸按路段朝向取五组步态，换装、道具和借用形象保留原动作',()=>{
   const W=require('../World/identity'),T=require('../World/tailor')
   const p=W.local({id:'shen'})

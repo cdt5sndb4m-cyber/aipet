@@ -93,8 +93,21 @@ function routeCue(time){
   const tailSide=clamp((key<=15?2.05:1.54)*sin(trailing)+.092*sin(tau*fraction-1.21),-1,1)
   return {view,key,dir,fraction,turn,inhale,between,...gaze,breeze,yaw,foot,root,cycle,tailSide}
 }
-function orbit(r,time,close,still){
-  const t=walkCycle(time),cue=routeCue(t)
+// A fixed camera watches two normal steps on each side of the stop.
+// The walking and braking curves share a world position and velocity.
+const VISIT_PERIOD=HELLO_PERIOD+2.4
+function visitCue(t){
+  const local=t-1.2
+  const greeting=greetingAt(local)
+  const before=local<0,after=local>HELLO_PERIOD
+  const extra=before?local:after?local-HELLO_PERIOD:0
+  const {fraction,gait}=!extra?greeting:{fraction:extra/1.2,gait:strideAt(extra/1.2,{face:{}})}
+  const root={x:0,y:greeting.depth-STEP/2+extra*STEP/.6}
+  return {root,fraction,gait,view:0,key:0,dir:1,yaw:0,blink:gait.face.close||0,
+    foot:(f,origin)=>f.at??[f.leg?54:-54,f.x-origin]}
+}
+function orbit(r,time,close,still,visit=false){
+  const t=walkCycle(time),cue=visit?visitCue(t):routeCue(t)
   const {root,dir,view:i,fraction}=cue
   const unit=.46,z=.235,cx=768+root.x*unit,cy=870+root.y*unit*z
   const map=(x,y)=>[cx+x*unit*dir,cy+(y-groundY)*unit]
@@ -109,7 +122,7 @@ function orbit(r,time,close,still){
   }
   shade(cx+45,cy+2,435,70,.47)
   shade(cx+81,cy+6,534,116,.17)
-  const g=strideAt(fraction)
+  const g=cue.gait||strideAt(fraction)
   for(const a of g.feet){
     const [along,depth]=cue.foot(a,g.origin)
     const [x,y]=map(along,groundY+z*depth)

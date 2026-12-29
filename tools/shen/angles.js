@@ -37,7 +37,7 @@ function clothesForAngles(r,images){
   }
 }
 function directionCell(r,fraction,key,project,cue={}){
-  const g=strideAt(fraction,cue)
+  const g=cue.gait||strideAt(fraction,cue)
   if(cue.foot)for(const f of g.feet)f.at=cue.foot(f,g.origin)
   if(key===90)return drawStride(r,g,project)
   const legView=calfAt[key],v=calves[legView]

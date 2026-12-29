@@ -4,11 +4,12 @@ const vm=require('node:vm')
 const fs=require('node:fs')
 const path=require('node:path')
 
+const distance=([x,y],[u,v])=>Math.hypot(x-u,y-v)
 // Sample the same vertex functions as the offline renderer, without browser rasterization.
-const source=['render','front','rear','gait','profile','sleeves','costume','angles','stage'].map(name=>
+const source=['render','front','rear','gait','profile','sleeves','greeting','costume','angles','stage'].map(name=>
   fs.readFileSync(path.join(__dirname,'../tools/shen',name+'.js'),'utf8')).join('\n')
-const {directionCell:paint,routeCue,routePoint,strideAt,bodices,WALK_PERIOD}=vm.runInNewContext(
-  source+'\n;({directionCell,routeCue,routePoint,strideAt,bodices,WALK_PERIOD})')
+const {directionCell:paint,routeCue,routePoint,strideAt,bodices,WALK_PERIOD,greetingAt}=vm.runInNewContext(
+  source+'\n;({directionCell,routeCue,routePoint,strideAt,bodices,WALK_PERIOD,greetingAt})')
 
 test('海滨绕行切换朝向时支撑脚的落点固定，屈膝不拉长腿',()=>{
   const prev=[],angles=new Set()
@@ -17,7 +18,6 @@ test('海滨绕行切换朝向时支撑脚的落点固定，屈膝不拉长腿',
     const p=routeCue(k/200),g=strideAt(p.fraction,p)
     angles.add(p.key*p.dir)
     for(const f of g.feet){
-      const distance=([x,y],[u,v])=>Math.hypot(x-u,y-v)
       assert.ok(Math.abs(distance(f.hip,f.knee)-313)<1e-6,'thigh at '+k)
       assert.ok(Math.abs(distance(f.knee,f.ankle)-Math.hypot(67,273))<1e-6,'shin at '+k)
       // Mirroring swaps the source legs. Track the physical foot through the turn.
@@ -214,4 +214,72 @@ test('斜向、转身和侧身时双手保持低于腰带，侧面摆臂与异�
       }
     }
   }
+})
+
+test('收步先落稳一只脚，站定挥手期间两只鞋都留在原地，再从相同的步态接回去',()=>{
+  for(const other of [false,true]){
+    let prev=[],contacts=0
+    for(let n=0;n<=360;n++){
+      const t=n/100,{gait:g,depth}=greetingAt(t,other)
+      for(const f of g.feet){
+        const at=f.at??[f.leg?54:-54,f.x-g.origin]
+        const support=f.contact!=='air'&&[at[0],depth+at[1]]
+        if(support&&prev[f.leg]){
+          assert.ok(distance(prev[f.leg],support)<.0001,'sliding at '+[t,other,f.leg])
+          contacts++
+        }
+        prev[f.leg]=support
+        if(t>=.6&&t<=3){
+          assert.ok(support)
+          assert.equal(f.lift,0)
+          assert.ok(Math.abs(f.sole[1]-f.lane-1517)<1e-6)
+          assert.equal(f.pitch,0)
+          assert.ok(Math.abs(at[1])<1e-5)
+        }
+      }
+      assert.ok(Math.abs(g.head)<.25)
+      assert.ok(Math.abs(g.neckShift)<3.11)
+    }
+    assert.ok(contacts>580)
+    for(const t of [0,3.6]){
+      const {gait:g}=greetingAt(t,other)
+      const base=strideAt((other?.5:0)+(t?1:0))
+      for(const key of ['settle','head','lean','neckLift','swing','hipShift','neckShift','drag']){
+        assert.ok(Math.abs(g[key]-base[key])<1e-7,key)
+      }
+      assert.deepEqual(g.feet,base.feet)
+    }
+  }
+})
+
+test('先屈肘露出掌心，再点头弯眼笑，左右脚换位不改变挥手的一侧',()=>{
+  const xs=[],heights=[]
+  for(let n=0;n<=72;n++){
+    const t=n/20
+    const normal=greetingAt(t),other=greetingAt(t,true)
+    if(n>=12&&n<=60){
+      assert.equal(JSON.stringify(normal.gait.feet.map(f=>f.at)),JSON.stringify(other.gait.feet.map(f=>f.at)))
+      for(const key of ['settle','lean','head','wind','neckLift','drag','swing'])
+        assert.ok(Math.abs(normal.gait[key]-other.gait[key])<1e-6,'mismatch '+[n,key])
+    }
+    const g=normal.gait
+    if(n===22){assert.equal(g.face.close,1);assert.ok(g.face.smile>.8)}
+    if(n===26){assert.ok(g.face.close<.2);assert.ok(g.face.smile>.8)}
+    const layers=new Map()
+    g.face=null
+    paint({grid(name,b,n,m,project){layers.set(name,project)}},normal.fraction,0,(x,y)=>[x,y],normal)
+    assert.equal(layers.has('salute'),!!g.wave.palm)
+    if(t>=1.1&&t<=2.25){
+      const finger=layers.get('salute')(1170,22)
+      const wrist=layers.get('salute')(1166,310)
+      const elbow=layers.get('salute')(1166,745)
+      assert.ok(finger[0]<-180&&finger[1]<wrist[1]&&wrist[1]<elbow[1],'arm order '+t)
+      assert.ok(Math.abs(distance(elbow,wrist)-139)<1,'forearm length '+t)
+      assert.ok(Math.abs(distance(wrist,finger)-114)<1,'finger length '+t)
+      xs.push(finger[0])
+    }
+    heights.push(layers.get('top')(514,308)[1])
+  }
+  assert.ok(Math.max(...xs)-Math.min(...xs)>100)
+  assert.ok(heights[22]>heights[30]+7)
 })

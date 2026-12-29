@@ -9,7 +9,7 @@ const armAnchors={
   135:[[421,370]],150:[[1183,369]]
 }
 function shoulderTravel(g,angle,near,scale){
-  const stride=(near?1:-1)*scale*cos(g.phase+.14)
+  const stride=(near?1:-1)*scale*cos(g.phase+.14)*(1-(g.rest||0))
   return [(17*sin(angle)+4*cos(angle))*stride,(4*cos(angle)-2)*stride]
 }
 function reach(g,near,yaw){
@@ -25,10 +25,11 @@ function reach(g,near,yaw){
     [.27+arc*.51*follow+.066*cos(2*beat-.3),.29-.12*follow],
     [.04+arc*.44*relax+.028*sign+.042*sin(2*beat-.92),.05-.115*relax]
   ]
-  return angles.map(([a,b])=>{
+  const axes=angles.map(([a,b])=>{
     const forward=sin(a),side=-sign*sin(b)*cos(a)
     return [travel*forward+across*side,cos(a)*cos(b)+.08*(across*forward-travel*side)]
   })
+  return g.rest?restArm(g,near,axes):axes
 }
 function sleevePose(g,near,yaw,[cx,cy],scale,attach){
   const axes=reach(g,near,yaw)

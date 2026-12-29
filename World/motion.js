@@ -230,6 +230,75 @@
       return {n,at,focus:i===end?null:ahead>0?1:2}
     })
   }
+  // The middle four columns are a common stand. Only the two walking
+  // half-steps need a left and a right entry. The raised hand never flips.
+  function helloFrame(frame,other){
+    if(!Number.isInteger(frame)||frame<0||frame>=72)return null
+    if(!other)return frame
+    return frame<12?frame+72:frame>=60?frame+24:frame
+  }
+  const greetings=new WeakMap()
+  function wave(el){
+    if(!el||!el.isConnected||greetings.has(el))return
+    const reduced=root.matchMedia?.('(prefers-reduced-motion: reduce)')
+    if(reduced?.matches)return
+    const walking=el.dataset.stride==='shen'
+    const gait=walking?el.querySelector('.shen-strip').getAnimations?.()[0]:null
+    if(walking&&!gait)return
+    const caption=el.dataset.original==='shen'
+    if(!walking&&!caption&&!(el.dataset.rig==='shen'&&el.querySelector('[data-motion="idle"] [data-painting="shen"]')))return
+    // Only load the extra sheet on demand. Keep the old art visible until
+    // the first usable frame, including during file errors and tab changes.
+    const group=root.document.createElementNS('http://www.w3.org/2000/svg','g')
+    group.setAttribute('data-greet','')
+    if(caption)group.setAttribute('transform','translate(26 0) scale(2.46)')
+    group.style.visibility='hidden'
+    group.innerHTML=puppet.clip('M5 2.5H85V122H5Z',
+      '<image x="5" y="2.5" width="640" height="1440" preserveAspectRatio="none"/>')
+    const img=group.querySelector('image')
+    let frame,first,other,prior
+    function end(){
+      root.cancelAnimationFrame(frame)
+      img.onload=img.onerror=null
+      group.remove()
+      el.removeAttribute('data-waving')
+      greetings.delete(el)
+    }
+    function advance(){
+      if(!el.isConnected||reduced?.matches||!group.isConnected)return end()
+      const now=walking?gait.currentTime:root.performance.now()
+      if(now==null)return end()
+      if(first===undefined){
+        if(walking){
+          const {delay,duration}=gait.effect.getTiming()
+          const step=(now-delay)/duration
+          // Finish the current swing, then start on a heel strike. Both
+          // phases use the same clock as pause / frame advance in the studio.
+          const landing=Math.ceil(step-1/12)
+          other=landing%2!==0
+          first=delay+landing*duration
+        }else first=now
+      }
+      const count=Math.floor((now-first+.001)/50)
+      if(count>=(walking?72:48))return end()
+      if(count>=0&&count!==prior){
+        const index=helloFrame(count+(walking?0:12),other)
+        img.setAttribute('x',5-80*Math.floor(index/12))
+        img.setAttribute('y',2.5-120*(index%12))
+        if(prior===undefined){
+          el.setAttribute('data-waving','')
+          group.style.visibility='visible'
+        }
+        prior=count
+      }
+      frame=root.requestAnimationFrame(advance)
+    }
+    greetings.set(el,end)
+    img.onerror=end
+    img.onload=()=>{img.onload=null;advance()}
+    el.append(group)
+    img.setAttribute('href','shen_hello.png')
+  }
   const turning=new WeakMap()
   function showAngle(el,n,focus=null){
     if(el.dataset.facing!==String(n))el.dataset.facing=String(n)
@@ -242,23 +311,19 @@
   }
   function orient(el,n,animate=false,greet=false){
     if(!isFacing(n))return
+    if(greet&&greetings.has(el))return
+    greetings.get(el)?.()
     const pending=turning.get(el)
     if(pending!==undefined){
       root.cancelAnimationFrame(pending)
       turning.delete(el)
     }
     const from=Number(el.dataset.facing)
-    const reduced=root.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    const plan=animate&&!reduced?turnPlan(from,n):[]
-    const expression=el.querySelector('.shen-gaze')
-    expression.removeAttribute('data-greet')
+    const reduced=root.matchMedia?.('(prefers-reduced-motion: reduce)')
+    const plan=animate&&!reduced?.matches?turnPlan(from,n):[]
     function arrive(){
       showAngle(el,n)
-      if(greet&&!reduced){
-        // Read the reset style so a second greeting starts at its first frame.
-        root.getComputedStyle(expression).animationName
-        expression.setAttribute('data-greet','')
-      }
+      if(greet&&!reduced?.matches&&n===0)wave(el)
     }
     if(!plan.length)return arrive()
     // Follow the existing stride clock. Pausing the mirror pauses the turn
@@ -270,6 +335,7 @@
     function next(){
       turning.delete(el)
       if(!el.isConnected)return
+      if(reduced?.matches)return arrive()
       const elapsed=now()-start
       // A busy render may miss one deadline. Show that cel on the next
       // paint instead of snapping over it. Do not replay a background tab.
@@ -429,7 +495,7 @@
     update()
     if(!timer&&paths.size)timer=setInterval(update,125)
   }
-  const api={pose,draw,local,overlay,follow,groups,slots,spread,angles,heading,headingAt,orient,turnPath,turnPlan}
+  const api={pose,draw,local,overlay,follow,groups,slots,spread,angles,heading,headingAt,orient,turnPath,turnPlan,wave,helloFrame}
   if(node)module.exports=api
   else root.BayMotion=api
 })(globalThis)

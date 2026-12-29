@@ -1,5 +1,22 @@
 # 小鲸海滨散步的原画与补充素材
 
+## 0.21.14 · 小鲸抬手
+
+两次都用内置 ImageGen 参考[正面走姿](poses/forward.png)，各自输出一张透明素材。动作由[收步与挥手](greeting.js)控制。[正面图层](front.js)只取补画的衣料和后发，保留已有的五官、刘海和领结。
+
+### [salute.png](poses/salute.png)
+
+```text
+Prepare a professional hand-drawn 2D character animation parts cel based on the supplied original game drawing, for rigging. Two separate isolated parts on a wide transparent canvas. Show exactly TWO versions of the SAME character's RIGHT forearm from the rounded elbow at bottom through dark bloused sleeve, cuff, wrist to fingertips at top. No human figure, no upper arm, no head or surroundings. No labels, no crop, no guide marks, no extraneous parts. Space them well apart side by side, both oriented straight up with fingertip and wrist positions level to make them interchangeable. The character is turned directly to camera and lifting her RIGHT hand up beside her head in a warm little hello wave, so this arm would appear on the viewer's LEFT of her face.
+LEFT part: the hand just beginning to wave, three-quarter view, foreshortened narrow palm partly turned toward us, fingertips relaxed slightly curled toward camera. RIGHT part: the fully visible palm facing the camera, thumb extending to the RIGHT of the image, pinky at LEFT edge, fingers extended upward, nicely tapered slender fingers very gently separated in a natural friendly wave, 5 digits including the thumb. Beautiful precise anatomy. No lines on fingertips implying fingernails on palms. Same delicate young-adult feminine anime proportions, small soft peach hand, fine warm rose outlines and delicate soft cel shading as reference. The wrist is slim. Fingers and palm together are about 44% of the length of each piece, cuff about 16%, dark loose fabric about 40%. Recreate this exact reference's long dark purple sleeve fabric and white shirt cuff with its single broad muted navy stripe with subtle tiny gold braid horizontally across center. Rounded, gently bunched fabric at elbow, as a complete closed rounded shape. Fine richly shaded Japanese game illustration art, preserve the same detail, material and light as reference, absolutely clean transparent outside silhouette. No other objects.
+```
+
+### [bodice.png](poses/bodice.png)
+
+```text
+Use this precise original game character drawing as a source plate for professional Live2D layered art preparation. Make a localized occlusion clean-up. Retain the EXACT SAME front view and pixel registration as the source, exact same head, feet, body, dress, apron, puffy shoulders, belt with 4 buttons, tied white bow behind her waist, the same skirt folds, embroidery, trim, gold wave lines and the two gold bows in precisely the same positions. Camera and framing unchanged, full length portrait on transparent background. We are preparing a layer of the costume for a skeletal rig. The hands and dark long sleeves BELOW the purple puff shoulder pieces are on a SEPARATE layer so they must be INVISIBLE in this image. Keep the puffy cap sleeves at her shoulders. Fill in all the small areas hidden by the two long sleeves and hands in the original, with the existing artwork pattern, extending the dark pleated skirt and continuous gold embroidery behind each hand, and the white waist sash bow, cascading hair and pale apron frills behind each long sleeve. The resulting layer should look like the same girl posing with both arms completely hidden behind her back. Her waist and skirt should be fully visible, no hands, no forearms on top of the skirt or at her sides, no detached items. Match original warm anime painting, subtle textures, shading, details. No type, annotations, background, added accessories or other changes.
+```
+
 ## 0.21.13 · 向右转身的五个姿势
 
 这四张透明素材用内置 ImageGen 参考图编辑生成。画稿提供静态姿势。[衣料分层](costume.js)、[视线](eyes.js)、[尾鳍](rear.js)和[行走](angles.js)在本地按骨骼与路线计算。保留以前的原画以便比较。下列提示词按参考图的实际次序记录。
