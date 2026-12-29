@@ -184,10 +184,13 @@
         const b=loaf(s),spot='bench'
         if(baking(s)){
           const t=s.now-b.start,left=b.until-s.now
-          if(t<10)return {spot,task:'knead',label:'在案板上揉面、编辫子'}
-          if(left>12)return {spot,task:'write',label:'面团在醒发，记下计时器的读数'}
-          if(left>2)return {spot,task:'oven',label:'等辫子面包烤到金黄'}
-          return {spot,task:'plate',label:'把出炉的面包装盘'}
+          const bench=(task,step,start,end,label)=>({spot,task,label,bake:{step,minute:t-start,span:end-start}})
+          const total=t+left
+          if(t<6)return bench('knead','mix',0,6,'在案板上揉面')
+          if(t<10)return bench('knead','braid',6,10,'把三股面团编成辫子')
+          if(left>12)return bench('write','proof',10,total-12,'面团在醒发，记下计时器的读数')
+          if(left>2)return bench('oven','oven',total-12,total-2,'等辫子面包烤到金黄')
+          return bench('plate','plate',total-2,total,'把出炉的面包装盘')
         }
         const done=b?.day===day(s.now)&&b.until<=s.now
         return {spot,task:'write',label:done?'记录试烤口感':'核对谷蔬到货单，整理试烤配方'}

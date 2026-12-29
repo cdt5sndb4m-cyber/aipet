@@ -166,16 +166,11 @@ dialog:has(.busSchedule) #dialogInner{padding:16px;gap:10px}
 }
 .people button>svg{width:42px;height:38px}
 .avatar>svg{width:100%;height:100%}
-.bay-knead{transform-origin:50px 72px;animation:bay-press 1.4s ease-in-out infinite}
-.bay-dough{transform-origin:50px 92px;animation:bay-dough 1.4s ease-in-out infinite}
-.bay-flour{animation:bay-flour 1.4s ease-out infinite}
+[data-baking] .bay-crate{animation:none}
 .bay-telescope{transform-origin:57px 46px;transform:rotate(var(--sight,0rad));animation:bay-sight 5.4s ease-in-out infinite}
 [data-motion=scope] .bay-head{animation:none}
 .bay-lantern{transform-origin:80px 63px;animation:bay-lantern 3.4s ease-in-out infinite}
 .bay-wick{animation:bay-wick 3s ease-in-out infinite}
-@keyframes bay-press{0%,100%{transform:translate(0,-3px)}42%,56%{transform:translate(0,4px) scaleX(1.12)}}
-@keyframes bay-dough{0%,100%{transform:scale(1)}42%,56%{transform:scale(1.17,.68)}}
-@keyframes bay-flour{0%,39%,100%{opacity:0}44%{opacity:.96}80%{opacity:0;transform:translateY(-14px)}}
 @keyframes bay-sight{0%,100%{transform:rotate(calc(var(--sight,0rad) + 2deg))}35%,53%{transform:rotate(var(--sight,0rad))}75%{transform:rotate(calc(var(--sight,0rad) - 2deg))}}
 @keyframes bay-lantern{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(10deg)}}
 @keyframes bay-wick{0%,8%,25%,34%,100%{opacity:.45}14%,31%{opacity:1}}

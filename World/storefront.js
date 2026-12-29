@@ -4,7 +4,7 @@
 (function(root){
   'use strict'
   const C=BayCity,V=BayView,E=BayWorld,B=BayCatalog,P=E.presence
-  function interior(s,b,room,rain,street=false){
+  function interior(s,b,room,rain,street=false,guest=null){
     const own=street&&b.kind==='home'
     const visitors=s.ids.filter(id=>(!own||s.player.busy?.id===id)&&P.locate(s,id).room===room.key&&(b.kind!=='home'||P.known(s,id)))
     const live=BayMotion.groups(visitors.map(id=>({id,site:b.id,...BayMotion.local(s,s.actors[id])}))).flat().map(p=>p.id)
@@ -18,7 +18,8 @@
     if(s.player.look&&s.player.room===room.key)cast.push({state:{...P.locate(s),id:'player'},name:'我',me:true,link:'type="button" data-zoom-art aria-label="查看我的全身造型"',art:st=>V.walker({...s.player,id:'player'},st)})
     for(const id of live){
       const known=P.known(s,id),a=s.actors[id],st={id,site:b.id,...BayMotion.local(s,a),...E.daily.actor(s,a)}
-      const link=known?'data-person="'+id+'"':there?'data-meet="'+id+'"':'disabled'
+      const link=known?'data-person="'+id+'"':there&&P.hint(s,id).publicNow?
+        'data-meet="'+id+'"'+(guest===id?' data-first-face':''):'disabled'
       cast.push({state:st,link,name:known?s.roster[id].name:B.star(s.roster[id])?.tag||(there?'打招呼':'路人'),
         art:p=>V.sprite(s.roster[id],p.mode,p.left??(st.partner?id>st.partner:!!s.player.busy),b.id,p)})
     }

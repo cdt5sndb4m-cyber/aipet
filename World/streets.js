@@ -111,7 +111,9 @@
     }
     function inside(b,key){
       const s=state(), room=C.doors[key]||b.rooms[0]
-      const {cast,scene,live,crew,freight,there,desk,used,leftovers,ms}=BayStorefront.interior(s,b,room,rain())
+      const offer=room.key===s.player.room?E.dayPlan.firstStop(s):null
+      const guest=offer?.kind==='meet'&&!offer.walk?offer.id:null
+      const {cast,scene,live,crew,freight,there,desk,used,leftovers,ms}=BayStorefront.interior(s,b,room,rain(),false,guest)
       const tables=b.kind==='home'||b.kind==='neighbor'?
         BayBooth.kitchen(room.key,cast,s.now%1440,rain(),$('dialog'),ms):
         BayBooth.service(b.id,cast,s.now%1440,rain(),used,$('dialog'),leftovers,ms)
@@ -128,7 +130,10 @@
       if(s.player.room===room.key)desc.unshift(b.id===E.film.shop&&!C.onDuty(b.id,s.now)?'你在橱窗前':'你在这里')
       const pickup=there&&desk?.ready.length&&s.player.room===room.key?
         `<button class="mailDrawer" data-collect-mail aria-label="从取信格取走 ${desk.ready.length} 张明信片"><span>${desk.ready.length}</span></button>`:''
-      const greet=!there?'':live.filter(id=>!P.known(s,id)).map(id=>`<button data-meet="${id}" class="primary">向${B.star(s.roster[id])?.motif||(s.actors[id].mode==='work'?'值班的居民':'身旁的居民')}打招呼</button>`).join('')
+      const greeting=id=>`<button data-meet="${id}" class="primary"${id===guest?' data-first-meet':''}>向${B.star(s.roster[id])?.motif||(s.actors[id].mode==='work'?'值班的居民':'身旁的居民')}打招呼</button>`
+      const strangers=there?live.filter(id=>!P.known(s,id)&&P.hint(s,id).publicNow):[]
+      const welcome=strangers.includes(guest)?greeting(guest):''
+      const greet=strangers.filter(id=>id!==guest).map(greeting).join('')
       const wave=canWave(s,room.key)?'<button data-wave="'+room.key+'">向小鲸挥手</button>':''
       const photos=live.filter(id=>!E.encounters.reason(s,id)).map(id=>
         `<button data-shutter="${id}">和${s.roster[id].name}拍照</button>`).join('')
@@ -138,7 +143,7 @@
       const moment=BayKitchen.moment(s,room)
       if(moment)return '<div class="liveKitchen">'+tables+'<div class="mealSide">'+moment+
         BayKitchen.conversation(s,chatInfo(s.player.busy.id),esc)+floor+'</div></div>'
-      return `${floor}${BayTogether.hint(s,room.key)}${tables}
+      return `${floor}${welcome}${BayTogether.hint(s,room.key)}${tables}
         <small>${desc.join('　')||'这里看起来很安静。'}</small>${greet}${wave}${photos}`
     }
     function task(p){
@@ -221,7 +226,8 @@
       const blue=ref===BayHandoff.shop?BayCounter.link(s):''
       const nextBox=ref===BayHandoff.shop&&!blue?E.dayPlan.box(s):null
       const boxHint=nextBox?.wait?'23:00 夜班会把空箱放到柜台边，到时可以搭把手。':''
-      const guidance=[routeAlert,shipping,boxHint].filter(Boolean).map(line=>'<small class="tripNote">'+line+'</small>').join('')
+      const warning=line=>line?'<small class="tripNote">'+line+'</small>':''
+      const guidance=warning(routeAlert)+warning(boxHint)
       const atMeal=room.key===s.player.room&&['potluck','supper'].includes(busy?.kind)
       const travel=atMeal?'':busy?'<small>'+P.describe(s)+' · 还需 '+(busy.until-s.now)+' 分钟</small>':minutes?`<small>${route} · 约 ${path.meters} 米</small><button data-depart="${ref}" class="primary">步行出发 · ${minutes} 分钟</button>`:b.kind==='home'&&room.key!==s.player.room?'<small>你就在这栋楼，可以换房号拜访邻居。</small>':'<small>你现在就在这里。</small>'
       const depot=s.floor?.supply&&['xingang70',...BaySupply.sources.flat()].includes(ref)?
@@ -268,7 +274,7 @@
         <select id="door" ${fair||outside?'hidden':''} aria-label="楼层和房号">${list}</select>${mailbox}${kitchen}${blue}${films}${guidance}${inside(b,room.key)}${fitting}
         <p ${fair||h||atMeal?'hidden':''}>${person&&!P.known(s,person)?'这里住着一位邻居。08:00 到 22:00 可以来敲门。':person && room.kind==='vacant'?esc(s.roster[person].bio)||'新搬来的邻居。':ref==='boli66'?'全天营业，三班店员轮流照看货架。':room.detail}</p>
         ${!minutes&&s.player.look&&offer?.staff&&!fitting&&!receipt?'<small data-greeting>'+offer.staff.name+'说「'+P.callName(s.player)+'，'+(!offer.stock?'今天这份卖完了，等补货再来吧。':seats.length?'坐下吃，还是带走？':'要来一份'+offer.item+'吗？')+'」</small>':''}
-        ${receipt&&!fitting?'<strong>'+receipt+'</strong>':''}${family}${BayBusView.option(s,ref)}${fair}${fair&&b.bazaar&&!busy&&s.player.greens>=2?BayKitchen.join:''}${fair&&b.bazaar&&!busy?nextDoor(s,z):''}${fair&&b.bazaar&&!busy&&minutes?'<small>'+route+' · 约 '+path.meters+' 米</small>':travel}${!atMeal?BayKitchen.noteLink(s,room.key):''}${social}${draw}${submit}${request}${depot}${checkout}${personInfo}${!request?task(s.player):""}
+        ${receipt&&!fitting?'<strong>'+receipt+'</strong>':''}${family}${BayBusView.option(s,ref)}${fair}${fair&&b.bazaar&&!busy&&s.player.greens>=2?BayKitchen.join:''}${fair&&b.bazaar&&!busy?nextDoor(s,z):''}${fair&&b.bazaar&&!busy&&minutes?'<small>'+route+' · 约 '+path.meters+' 米</small>':travel}${!atMeal?BayKitchen.noteLink(s,room.key):''}${social}${draw}${submit}${warning(shipping)}${request}${depot}${checkout}${personInfo}${!request?task(s.player):""}
         <div class="actions"><button data-action="directory">其他街道</button><button data-action="bag">我的口袋</button></div>`)
       $('door').onchange=e=>visit(ref,e.target.value)
     }
@@ -529,8 +535,13 @@
       else if(d.blue)blueCounter(d.blue,d)
       else if(d.meet){
         const line=act('introduce',{},d.meet)
-        choose(d.meet);notice(line)
-        if(d.meet==='shen')BayMotion.wave($('panel').querySelector('.heroArt [data-original="shen"]'))
+        choose(d.meet)
+        const hello=$('panel').querySelector('.firstWord')
+        if(hello)hello.scrollIntoView({block:'nearest',inline:'nearest'})
+        else notice(line)
+        // A firstWord portrait owns the greeting. Do not superimpose a
+        // second wave when the player caught her speaking to someone else.
+        if(!hello&&d.meet==='shen')BayMotion.wave($('panel').querySelector('.heroArt [data-original="shen"]'))
       }
       else if(d.wave){
         if(canWave(state(),d.wave)){

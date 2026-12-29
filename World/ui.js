@@ -10,7 +10,7 @@
   const win=window.chrome?.webview
   const key='aipet.bay.v1'
   const pending=new Map(),drafts=new Map()
-  let state, selected=null, tab='life', timer
+  let state, selected=null, tab='life', timer, hello=null
   let locked=false, switching=null, journalDay=null, outingLimit=0
   function notify(text) {
     $('notice').textContent=text; $('notice').hidden=false
@@ -37,7 +37,7 @@
       for(const id of pending.keys())stopReply(id)
       drafts.clear()
       models.clear();mealDrafts.clear();plaza.leave()
-      state=next;locked=false;selected=null;tab='life';journalDay=null;outingLimit=0
+      state=next;locked=false;hello=null;selected=null;tab='life';journalDay=null;outingLimit=0
       $('saveAlert').hidden=true
       render();dialog.close();ready()
     }
@@ -90,6 +90,9 @@
     if(switching)throw Error('正在切换存档，请稍候。')
     if (locked) throw Error('请先从设置恢复存档')
     const result=E.command(state,{...opts,type,id})
+    // Only the greeting just delivered at the door belongs on the card.
+    // Never promote a later private message or an imported conversation.
+    hello=type==='introduce'?{id,at:Date.now(),line:state.actors[id].messages.at(-1)}:null
     persist()
     return result
   }
@@ -106,6 +109,7 @@
     if(id&&!P.known(state,id)) throw Error('请先认识这位居民')
     if(dialog.open)dialog.close()
     fold(false)
+    if(id!==hello?.id)hello=null
     selected=id;tab='life';journalDay=null
     $('journal').scrollTop=0
     render()
@@ -119,8 +123,21 @@
     if(visitor)return BayFaces.draw(visitor,pose==='px_head')
     return '<img alt="" style="filter:hue-rotate('+(p.tint||0)+'deg)" src="'+model+'_idle.png">'
   }
+  function atDoor(a,p,age){
+    const person=BayFitting.person(state,a.id)||BayIdentity.local(p)
+    if(!person||a.travel)return card(p,'idle')
+    const where=P.locate(state,a.id)
+    const st={id:a.id,site:where.site,...BayMotion.local(state,a),...E.daily.actor(state,a),indoors:true}
+    if(st.partner||st.encounter)return card(p,'idle')
+    return BayMotion.greeting(person,st,hello.line.text,age)
+  }
   function cover(a,p,chat=false){
     const hero=BayCatalog.star(p)
+    const age=hello&&Date.now()-hello.at
+    if(!chat&&hello?.id===a.id&&hello.line===a.messages.at(-1)&&age>=0&&age<45000)
+      return '<div class="hero storyCover firstWord" role="status"><div><span class="label">'+(hero?.tag||esc(p.job))+
+        ' · 初次见面</span><h2>'+esc(p.name)+'</h2><p>'+esc(hello.line.text)+'</p></div>'+
+        '<button type="button" class="heroArt" data-zoom-art aria-label="放大查看'+esc(p.name)+'打招呼时的样子">'+atDoor(a,p,age)+'</button></div>'
     return '<div class="hero storyCover'+(chat?' chatting':'')+'"><div><span class="label">'+(hero?hero.label+' · '+hero.motif:p.job)+'</span><h2>'+p.name+'</h2>'+
       (hero&&!chat?'<small>'+p.job+'</small>':'')+'<p>'+esc(E.location(state,a.id))+'</p></div>'+
       '<button type="button" class="heroArt" data-zoom-art aria-label="放大查看'+p.name+'的立绘">'+card(p,'idle')+'</button></div>'
@@ -499,6 +516,12 @@
         actions.rename();return
       }
       if(friends.click(el))return
+      if(d.firstStop){
+        tick()
+        const target=BayExplore.action(state,d.firstStop)
+        if(!target)return notify('街上的情况变了，再看一眼吧。')
+        return street.click(target)
+      }
       if(d.outingLimit!==undefined){
         const next=Number(d.outingLimit)
         if(![0,5,15].includes(next))return

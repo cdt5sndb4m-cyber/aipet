@@ -5,6 +5,7 @@
   'use strict'
   const node=typeof module==='object'
   const F=node?require('./fixtures'):root.BayFixtures
+  const bake=node?require('./bakery'):root.BayBakery
   const r=(x,y,w,h,c,a=0)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+a+'" fill="'+c+'"/>'
   const o=(x,y,w,h,c)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+w+'" ry="'+h+'" fill="'+c+'"/>'
   const line=(d,c,w=1)=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round"/>'
@@ -147,34 +148,24 @@
   function cups(hand){
     const hold=[[0,32,91],[1.5,32,91],[3,39,76],[4.5,42,76],[5.7,37,78],[7.2,42,76],
       [9,38,78],[10.8,38,78],[12,40,73],[13.2,39,73],[14.8,32,91],[18,32,91]]
-    const handle='<g data-cup-handle="">'+o(1,0,5,5,'#295257')+o(1,0,3.8,3.6,ivory)+o(1,0,2.3,2.2,'#6f5443')+
-      shape('M3 -4H24Q24 8 14 8Q4 8 3 -4','#244f50')+shape('M4 -4H23Q23 7 14 7Q5 7 4 -4',ivory)+
-      o(13.5,-4,10.5,2.7,'#379c93')+o(13.5,-4,8.7,1.8,'#d1b998')+
-      line('M5 -1Q14 2 22 -1','#b84825',1.2)+o(13,3.6,2,1.9,brass)+'</g>'
-    const cloth='<g data-cup-cloth="">'+shape('M-8 -2L-4 -7L6 -5L8 5L5 10L-2 7L-10 3Z','#4e696c')+
-      shape('M-7 -2L-4 -6L5 -4L7 5L5 9L-2 6L-9 3Z','#b6e0cf')+
-      line('M-6 2L3 6L6 5M-5 0L5 4','#678d89')+'</g>'
+    const handle='<g data-cup-handle="">'+bake.part('cup',-2.6,-8,26.4,16.5)+'</g>'
+    const cloth='<g data-cup-cloth="">'+bake.part('cloth',-10,-6,21,13)+'</g>'
     const b=hand(false,[[0,72,90,4],[1.5,72,90,4],[3,58,77,8],[4.5,52,76,-10],[5.7,54,80,4],
       [7.2,52,76,12],[9,54,80,-6],[10.8,56,74],[12,69,87],[13.2,71,90],[14.8,72,90],[18,72,90]],cloth,'sort')
     const a=hand(true,hold,handle,'steady')
-    return o(45,99,19,3,'#70312966')+o(45,97,17,3.3,'#176468')+o(45,96,16,2.7,ivory)+
-      o(45,96,9,1.7,'#c6a879')+a.arm+b.arm+a.grip+b.grip
+    return o(45,99,19,3,'#70312966')+bake.part('saucer',27,90,36,11)+a.arm+b.arm+a.grip+b.grip
   }
   function stencil(hand,type,seat){
     const order=type==='ticket',empty=type==='empty'
     const work=order||empty
     const base=work?'#38635d':'#80452e'
-    const sheet=r(21,74,58,26,dark,2)+r(22,75,56,24,base,2)+r(25,76,49,21,ivory,1)+
-      line('M27 79H72M27 94H72',brass,.8)
+    const sheet=o(50,99,30,3,'#62341455')+bake.part('pad',20,73,60,28)
     const mark=work?empty?
       line('M41 82L57 91M41 91L57 82','#b83b29',2.7):
       [0,1].map(i=>r(35+13*i,81,10,10,'#e4c089',1)+r(36+13*i,82,8,8,(seat>>1)===i?'#287d70':ivory,1)).join('')+
         line('M62 83H68M62 86H68M62 89H68',base,1):
-      type==='braid'?'<g data-braid="">'+rep(4,i=>pos(35+7*i,86,
-        shape('M-4 -3Q2 -7 6 1Q3 6 -4 -3','#dc8446')+shape('M-4 4Q-5 -1 4 0Q5 4 -4 4','#bb5b33')))+'</g>':
-        '<g data-crescent="">'+rep(3,i=>pos(38+i*11,86,shape('M0 -5A5 5 0 1 0 5 0A4 4 0 0 1 0 -5','#b5652b')))+'</g>'
-    const pen=shape('M-2 1L1 -6L17 -16L19 -13L3 -2Z','#562d32')+
-      line('M2 -4L17 -14.5','#dt733d',2.6)+line('M1 -3L-1 0','#362831',1.2)
+      type==='braid'?'<g data-braid="">'+bake.part('study',31,80,36,14)+'</g>':
+        '<g data-crescent="">'+bake.part('moons',31,80,36,14)+'</g>'
     // The tip is the moving origin. A fixed offset on the pencil is
     // gripped throughout the trace and while the hand hovers in review.
     const trace=[[0,61,80],[2,61,80],[3,38,84],[4,42,91],[5,45,84],
@@ -183,7 +174,7 @@
     const off=[8,-8]
     const a=hand(true,[[0,28,91],[2,28,91],[4,30,85],[8,30,85],[10,28,91],[18,28,91]],'','steady')
     const b=hand(false,trace.map(([t,x,y])=>[t,x+off[0],y+off[1]]),
-      '<g data-pencil-tip="" transform="translate(-8 8)">'+pen+'</g>','pick')
+      '<g data-pencil-tip="">'+bake.pencil()+'</g>','pick')
     return sheet+mark+a.arm+b.arm+a.grip+b.grip
   }
   function read(state){

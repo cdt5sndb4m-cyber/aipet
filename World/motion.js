@@ -10,6 +10,7 @@
   const meals=node?require('./meals.js'):root.BayMeals
   const crate=node?require('./crate.js'):root.BayCrate
   const arcade=node?require('./arcade.js'):root.BayArcade
+  const bakery=node?require('./bakery.js'):root.BayBakery
   const ferry=node?require('./ferry.js'):root.BayFerry
   const cookware=node?require('./cookware.js'):root.BayCookware
   const peers=node?require('./peer-motion.js'):root.BayPeerMotion
@@ -72,6 +73,8 @@
   function phase(p){
     const t=root.document?.timeline?.currentTime||0
     const hash=s=>Array.from(s).reduce((n,c)=>(n*31+c.charCodeAt(0))%2371,0)
+    if(p.batch)return '--beat:-'+p.batch.age+'ms'
+    if(p.desk)return '--beat:-'+p.subminute+'ms'
     if(p.sip!=null)return '--beat:'+(-p.sip)+'ms'
     if(p.prep){
       const {age,minute}=p.prep
@@ -103,7 +106,8 @@
     const arm=(x,y)=>sprite?'':art.reachSleeve?art.reachSleeve(x,y):art.reach(x,y)
     const hand=(x,y,twist=0)=>sprite?'':'<g transform="translate('+x+' '+y+') rotate('+twist+') scale('+(x>50?-1:1)+' 1) translate(-22 -93)">'+art.hand()+'</g>'
     const steam=group('bay-steam',line('M44 76q-5-4 0-9t0-8M54 76q-4-5 1-9','#fffce6b3',1.1))
-    if(['write','brush','stamp','scope','light','knead','oven','plate'].includes(action))return shiftTools(action,art,arm,hand,post)
+    if(['knead','oven','plate'].includes(action))return bakery.sample(action)
+    if(['write','brush','stamp','scope','light'].includes(action))return shiftTools(action,art,arm,hand,post)
     if(action==='tray'||action==='clear'||action==='teaTray'){
       const full=action==='tray'
       const hot=full&&(!meal||!['bread','fork'].includes(meal.tool)&&meal.index!==17)
@@ -418,7 +422,9 @@
     const regard=p.encounter?.kind==='review'?'folio':p.sip!=null?'sip':p.prep?cookware.look(p.prep):p.reading?'folio':p.desk?'barista':binding?'binding':carrying?'tray':p.partner?'partner':painting?'paint':
       work==='check'?'check':p.task==='serve'&&p.spot==='till'?'counter':''
     const sip=p.sip!=null?' data-raising="'+p.offset+'"':''
-    const line=p.encounter?.voice,stance=p.encounter?.acting
+    const intro=p.greeting
+    const bite=action==='eat'||p.sip!=null
+    const line=p.encounter?.voice||(!bite&&intro?.voice),stance=p.encounter?.acting
     const reaction=p.encounter?.kind==='play'?' data-round="'+(p.encounter.tie?'tie':p.encounter.won?'win':'loss')+'"':''
     const acting=p.encounter?' data-scene="'+p.encounter.kind+'" data-position="'+p.encounter.side+'"'+reaction+
       (line?' data-speaking-turns="yes"':'')+(stance?' data-leaning=""':''):''
@@ -428,9 +434,12 @@
     const listen=book?.listen
     const follow=listen?';--listen-at:'+Math.round(1000*listen.start+210)+'ms;--listen-span:'+
       Math.round(1000*(listen.end-listen.start)-360)+'ms':''
-    const cues=p.encounter?';--meeting-time:-'+p.encounter.age+'ms'+(book?';--turn-end:'+book.seconds+'s'+detail+follow:'')+
+    const meeting=p.encounter||intro
+    const welcome=intro?' data-first-words="'+(bite?'dine':intro.wave?'wave':'busy')+'"':''
+    const gaze=intro?';--intro-span:'+intro.end+'ms;--guest-eye:'+(p.left?2:1):''
+    const cues=meeting?';--meeting-time:-'+meeting.age+'ms'+(book?';--turn-end:'+book.seconds+'s'+detail+follow:'')+
       (line?.style||'')+(stance?.style||''):''
-    const facing=body=>(line?.sheet||'')+(stance?.sheet||'')+`<g data-motion="${action}"${sip}${acting} data-task="${p.task||''}" data-regard="${regard}" style="${phase(p)+contact+cues}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
+    const facing=body=>(line?.sheet||'')+(stance?.sheet||'')+`<g data-motion="${action}"${sip}${acting}${welcome} data-task="${p.task||''}" data-regard="${regard}" style="${phase(p)+contact+cues+gaze}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
     const seated=action==='eat'&&!p.spot||['idle','talk','eat'].includes(action)&&/^seat\d+$/.test(p.spot)
     if(art.signatureTop&&p.stride&&p.shipment&&!p.basket)return onPier(p,art)
     if(prop==='idle'&&!seated&&!p.behind)return facing(art.rest())
@@ -469,6 +478,7 @@
     let held=p.encounter?peers.draw(art,p):p.behind&&prop==='idle'?shiftTools.rest(art,''):p.sip!=null?cookware.sip(art,p.sip,dish(art,true,p.meal)):
       p.prep?cookware.draw(art,p):p.shipment?exchange(p,art):pause?shiftTools.rest(art,waiting?'':dish(art,true,p.meal)):
       p.blueBox?crate.held(art,cookware.rig,p.task,p.subminute,p.crateCount):
+      p.batch?bakery.draw(art,cookware.rig,p.batch):
       p.desk?arcade.draw(art,cookware.rig,p.desk):
       p.reading?ferry.reading(art,cookware.rig,p.reading):
       tools(prop,art,p.indoors,p.shared,false,p.fish,p.post,p.teaTray?p.setting:p.meal)
@@ -500,7 +510,12 @@
     if(p.behind&&!p.prep){
       const h=p.spot==='bench'?68:p.spot==='pastry'?66:p.spot==='coffee'?65:61
       const clip=puppet.clip('M-80 -80H180V'+h+'H-80Z',mantle+hair+feet+body)
-      return facing(group('behindWorktop',clip)+art.atChest(held))
+      // A portrait has no room scenery to hide the lower edge of the
+      // counter. Place the worktop behind the tools, in the same space.
+      const worktop=furniture(
+        art.cutout('wear-service',[7,338,1247,854],50,99,86,42.5)+
+        art.cutout('wear-service',[7,90,1247,348],50,64.3,86,36))
+      return facing(group('behindWorktop',clip)+worktop+art.atChest(held))
     }
     if(p.prep){
       const station=group('stationBody',puppet.clip('M-80 -80H180V54H-80Z',mantle+hair+feet+body))
@@ -516,7 +531,14 @@
     }
     return seated?facing(seat+lower(mantle+hair)+feet+lower(body)):facing(mantle+hair+feet+body)
   }
-  function draw(person,state,detail=false,foreground=null){
+  function greeting(person,state,text,age){
+    // Only a free hand can wave. At work the pencil stays in the hand,
+    // at dinner the mouth still follows the spoon.
+    const free=state.mode==='rest'&&!state.task&&!state.partner&&!state.trip
+    const line=state.partner||state.encounter?null:peers.greeting(person.id,text,age,free)
+    return draw(person,state,true,null,line)
+  }
+  function draw(person,state,detail=false,foreground=null,greeting=null){
     const p=pose(state,person.id)
     p.partner=typeof state.partner==='string'?state.partner:''
     if(p.action==='talk'&&p.partner&&state.encounter){
@@ -524,6 +546,14 @@
       if(peer&&peer.friend===p.partner){
         p.encounter=peer
         if(peer.close&&typeof foreground==='function')p.foreground=foreground
+      }
+    }
+    if(greeting){
+      p.greeting=greeting
+      if(greeting.wave){
+        p.action='talk'
+        p.encounter=greeting.wave
+        p.left=true
       }
     }
     p.windowSeat=!!state.windowSeat
@@ -550,7 +580,16 @@
       p.post={...state.post,subminute:Number.isFinite(state.subminute)?state.subminute:Date.now()%60000}
     if(state.sample===true&&p.task==='write'&&ferry)
       p.reading=['flags','swallow','fish','binder'].includes(state.mark)?state.mark:'plain'
+    p.batch=bakery.read(state)
     p.desk=arcade?.read(state)
+    if(p.desk){
+      // Carry the 18-second motion across the minute boundary. The
+      // street, the room and a greeting can all mount at different times.
+      const t=Date.now()
+      const minute=Number.isInteger(state.minute)?state.minute:Math.floor(t/60000)
+      const ms=Number.isFinite(state.subminute)?Math.min(59999,Math.max(0,Math.round(state.subminute))):t%60000
+      p.subminute=minute%3*60000+ms
+    }
     p.behind=!!state.indoors&&!!arcade?.kind(state.site)&&!state.from&&
       (p.desk||p.spot==='bench'||p.spot==='till'&&p.task==='serve')
     p.blueBox=state.blueBox===true&&['carry','place'].includes(p.task)
@@ -649,7 +688,7 @@
         spot:'seat'+i,indoors:true,windowSeat:true},true)
     }).join('')
   }
-  const api={pose,draw,windowSeat,local,overlay,follow,groups,slots,spread,angles,heading,headingAt,orient,turnPath,turnPlan,wave,helloFrame,loadingSlots,cargoAge,cargoWindow}
+  const api={pose,draw,greeting,windowSeat,local,overlay,follow,groups,slots,spread,angles,heading,headingAt,orient,turnPath,turnPlan,wave,helloFrame,loadingSlots,cargoAge,cargoWindow}
   if(node)module.exports=api
   else root.BayMotion=api
 })(globalThis)

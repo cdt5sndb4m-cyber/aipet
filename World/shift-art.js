@@ -70,10 +70,9 @@
     [6.34,94,92],[60,94,92]]
   const paint=[[0,24,89],[60,31,89],[120,40,89],[180,49,89],[240,58,89],[300,67,89],[360,74,89]]
   function tools(action,art,arm,hand,post){
-    const {ink,paper,dot,line,path}=art
+    const {ink,dot,path}=art
     const group=(name,html)=>'<g class="bay-'+name+'">'+html+'</g>'
     const trim=(d,c,w=1.3)=>path(d,c,'stroke="'+ink+'" stroke-width="'+w+'" stroke-linejoin="round"')
-    const brass='#eea744',gold='#ffe792',teal='#246375',board='#b25c33'
     const gear=(part,x,y,w,h)=>art.cutout('wear-nautical',part,x,y,w,h)
     const book=(x,y,w,h)=>gear([75,118,570,359],x,y,w,h)
     if(post?.stage==='check'||action==='stamp'||action==='brush'){
@@ -124,27 +123,7 @@
         gear([211,838,423,1215],81,83,29,42)+group('wick',dot(81,90,6,'#ffefafa6'))
       return arm(22,89)+hand(22,89)+arm(81,64)+group('lantern',lamp)+hand(81,64)
     }
-    const plank=trim('M17 82L79 82L90 92L87 98H14L11 92Z',board)+path('M17 84H79L86 91H15Z','#efae62')+
-      line('M14 93H88',gold,1.9)
-    if(action==='knead'){
-      const dough=trim('M27 88Q27 74 45 77Q52 72 59 76Q74 75 75 87Q63 94 27 88Z','#ffdea1')+
-        line('M31 85Q35 77 46 80M50 78Q59 76 62 80',paper,2.3)
-      return plank+group('dough',dough)+
-        group('knead',arm(40,80)+arm(61,81)+hand(40,80)+hand(61,81))+
-        group('flour',dot(22,86,1.1,paper)+dot(24,80,1.4,paper)+dot(74,81,1.1,paper)+dot(77,78,1.2,paper))
-    }
-    const bread=trim('M22 88Q18 76 31 74Q37 68 46 73Q52 67 61 72Q72 66 79 78Q83 87 72 90L27 91Z','#d8752e')+
-      [29,42,55,68].map(x=>line('M'+x+' 77q8 -6 10 4l-8 4',gold,3.4)).join('')+
-      line('M26 87Q55 92 74 87','#ac4c28',1.6)
-    if(action==='oven'){
-      const oven=trim('M15 70H85V98H15Z',teal)+trim('M19 74H72V94H19Z',ink)+
-        group('wick',path('M22 78H70V92H22Z','#e58332'))+
-        '<g transform="translate(15 32) scale(.62)">'+bread+'</g>'+
-        dot(78,78,3,gold)+dot(78,87,3,brass)+line('M25 75H67',paper,2.2)
-      return arm(17,85)+arm(83,85)+oven+hand(17,85)+hand(83,85)
-    }
-    return group('crate',arm(21,94)+arm(79,94)+plank+bread+hand(21,94)+hand(79,94)+
-      group('steam',line('M40 70Q35 66 41 61M55 67Q50 64 55 59',paper,1.73)))
+    return ''
   }
   tools.scoop=scoop
   tools.rest=(art,bowl)=>{

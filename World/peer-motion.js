@@ -96,6 +96,21 @@
     return {sheet:'<style>@keyframes '+name+'{'+states.join('')+'}</style>',
       style:';--turns:'+name+';--until:'+duration+'ms;--response:'+(side?1800:0)+'ms'}
   }
+  // A single local greeting. The general conversation renderer never takes
+  // its cue from the text of a chat, a profile or a server snapshot.
+  function greeting(id,text,age,free=false){
+    if(typeof text!=='string'||!text||!Number.isFinite(age)||age<0||age>=45000)return null
+    age=Math.round(age)
+    const reduced=!!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const end=Math.min(8600,Math.max(2200,570+Array.from(text).length*208))
+    const line={age,end,reduced,voice:reduced?null:voice(id,[{id,text,start:240,end}],age,0)}
+    if(free){
+      const wave={...line,kind:'hello',close:true,first:true,side:0,speakAt:.24}
+      wave.acting=acting.prepare(wave)
+      line.wave=wave
+    }
+    return line
+  }
   function read(id,state){
     const e=state.encounter
     if(!e||!Array.isArray(e.who)||!Number.isInteger(state.elapsed)||state.elapsed<0||state.elapsed>=20)return null
@@ -281,7 +296,7 @@
       q.kind==='review'?review(art,q,p.id):wave(art,q)
     return group('data-duet="'+q.kind+'" data-member="'+q.side+'" style="--beat:-'+q.age+'ms"',ink)
   }
-  const api={current,part,read,draw,object,book,cues,remark}
+  const api={current,part,read,draw,object,book,cues,remark,greeting}
   if(node)module.exports=api
   else root.BayPeerMotion=api
 })(globalThis)

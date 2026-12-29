@@ -107,12 +107,20 @@
       if(arrival>api.DAY*3650)throw Error('行程超出世界时间范围')
       p.trip={from:p.site,to,since:s.now,until:arrival}
       p.site=p.room=null
+      // Remember the face visible when the player set out. Derive it
+      // during replay as well, without reserving a seat or an encounter.
+      delete p.firstLook
+      if(s.tailoring&&minutes<5&&!p.errand&&!Object.keys(p.contacts).length){
+        const peer=outings(s)[0]
+        if(peer)p.firstLook={id:peer.id,site:to,until:peer.until+2}
+      }
       if(!fast)return '预计 '+clock(arrival)+' 到达'
       api.advance(s,arrival)
       return '已到达'+C.sites[to].address
     }
     function settle(s){
       const p=s.player
+      if(p.firstLook&&(s.now>=p.firstLook.until||p.firstLook.site!==(p.trip?.to||p.site)))delete p.firstLook
       if(p.trip?.until===s.now){
         const {to,potluck}=p.trip
         arrive(p,to)
@@ -180,6 +188,7 @@
         throw Error(atHome?'没有人应门。白天有空时再来敲门吧。':'对方正忙，过会儿再打招呼吧。')
       const where=atHome?C.sites[site].address+'的门口':C.sites[site].title
       const event=log(s,'intro',[id],'你和'+resident.name+'在'+where+'交换了联系方式',{site,room})
+      delete s.player.firstLook
       s.player.contacts[id]={since:s.now,site,source:event.id}
       const page=s.player.pages.find(x=>x.who.includes(id))
       const greeting=page?'我看过你画《'+page.title+'》，还记得吗？':atHome?'原来你也住这附近。':

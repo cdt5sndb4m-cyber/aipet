@@ -54,7 +54,7 @@
   }
   // 放大一份独立的动作快照。切换视角或停帧不会暂停房间时间。
   function expand(trigger){
-    const figure=trigger.querySelector('svg[data-original],svg[data-look],svg[data-folk],svg[data-wearing]'),img=trigger.querySelector('img')
+    const figure=trigger.querySelector('svg[data-original],svg[data-look],svg[data-folk],svg[data-wearing],svg[data-rig]'),img=trigger.querySelector('img')
     if(!figure&&!img)return
     const dialog=document.createElement('dialog')
     dialog.className='portraitViewer'
@@ -65,7 +65,7 @@
     const pose=figure?.querySelector('[data-motion]')
     const editing=trigger.id==='facePreview'
     if(editing)dialog.classList.add('fittingRoom')
-    const live=!!pose&&(editing||!!figure.dataset.folk||!!trigger.closest('.room'))
+    const live=!!pose&&(editing||!!figure.dataset.folk||!!trigger.closest('.room')||pose.hasAttribute('data-first-words'))
     const mode=editing?trigger.dataset.mode:pose?.dataset.motion
     const preview=live||figure?.dataset.look&&(editing||['walk','talk','eat'].includes(mode))
     if(live||figure?.dataset.original||figure?.dataset.wearing){

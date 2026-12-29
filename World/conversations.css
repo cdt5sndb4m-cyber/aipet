@@ -283,3 +283,38 @@
   11%,20%,37%,51%,59%,65%,84%{--look:5}
   16%,44%,55%,88%{--look:3}
 }
+/* An introduction has one line. Looking up for a moment must not reset
+   the work clock or replace the bite already on its way to the mouth. */
+@media(prefers-reduced-motion:no-preference){
+  [data-motion][data-first-words]:not([data-first-words=dine]) [data-speech]{display:inline}
+  [data-motion][data-first-words]:not([data-first-words=dine]) :is(.lip-film,.player-speech){
+    animation:var(--turns,none) var(--until,0ms) steps(1,end) 1 both;
+    animation-delay:var(--meeting-time)!important
+  }
+  [data-motion][data-first-words]:not([data-regard=paint],[data-motion=stamp]) .eye-film{
+    --frame:var(--lid,var(--greeting-look,var(--look,0)));
+    animation:var(--regard,eyes-rest) var(--span,16.2s) steps(1,end) infinite,
+      eyes-blink var(--pulse) steps(1,end) infinite,meetEyes var(--intro-span) steps(1,end) 1;
+    animation-delay:var(--desk-time,var(--beat,0ms)),calc(var(--beat,0ms) + var(--stagger)),var(--meeting-time)!important
+  }
+  [data-motion][data-first-words=wave] [data-attention]{--start-look:var(--front,0);--back-to:var(--front,0)}
+  [data-motion][data-first-words=busy]:is([data-task=write],[data-task=serve],[data-task=knead]) .bay-head{
+    animation:bay-look 9.7s ease-in-out infinite,acknowledge 2.05s ease-in-out 1;
+    animation-delay:var(--beat,0ms),var(--meeting-time)!important
+  }
+}
+@keyframes acknowledge{
+  0%,100%{translate:0 0}
+  18%,68%{translate:0 -.38px}
+  43%{translate:0 .48px}
+}
+@keyframes meetEyes{
+  0%{--greeting-look:var(--start-look,3)}
+  4%,46%,71%{--greeting-look:var(--guest-eye)}
+  12%,34%,80%{--greeting-look:var(--front,0)}
+  23%{--greeting-look:8}
+  24%{--greeting-look:9}
+  31%{--greeting-look:6}
+  60%{--greeting-look:var(--back-to,3)}
+  95%{--greeting-look:var(--back-to,4)}
+}

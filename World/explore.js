@@ -12,6 +12,54 @@
     <path d="M0 114L70 100L104 104L142 94L180 105V128H0Z" fill="#225c58"/>
     <path d="M22 113l22-36 22 36z M125 104l18-41 18 41z" fill="#2d6963"/>
   </svg>`
+  // One local opportunity before the address book has its first entry.
+  // Show what is happening now, never promise that a stranger will wait.
+  const stopKey=(s,q)=>[s.now,q.kind,q.site,q.walk,q.id||''].join('/')
+  function first(s,q){
+    if(!q)return ''
+    const here=C.sites[q.site],travel=q.kind==='travel'
+    const eta=q.arrival==null?'':(E.day(q.arrival)>E.day(s.now)?'明天 ':'')+E.clock(q.arrival)
+    const road=travel?'还有 '+q.walk+' 分钟 · '+eta+' 到':q.walk?q.walk+' 分钟 · '+eta+' 到':here.title+' · 就在这里'
+    let title,detail,art,kind
+    if(q.id){
+      kind='stopActor'
+      const a=s.actors[q.id],st={id:a.id,site:q.site,...BayMotion.local(s,a),...E.daily.actor(s,a),indoors:true}
+      const tag=BayCatalog.star(s.roster[a.id])?.motif
+      const who=tag||(a.mode==='work'?'当班的居民':'一位街坊')
+      title=travel?'前往'+here.title:q.walk?'步行去'+here.title:'进门打个招呼'
+      const what=String(st.label||a.reason||'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+      detail=travel?'看看那边，到了再打招呼':!q.walk?who+'就在里面':
+        what&&what.length<16?who+' · '+what:who+'在这里，去认识一下？'
+      const person=BayFitting.person(s,a.id)||BayIdentity.local(s.roster[a.id])
+      art=person?BayMotion.draw(person,st,true):'<img src="'+s.roster[a.id].picture+'" alt="">'
+    }else if(q.site===BayHandoff.shop&&q.kind!=='travel'){
+      kind='box'
+      art='<svg viewBox="21 69 58 35" aria-hidden="true">'+BayCrate.small()+'</svg>'
+      if(q.kind==='handle'){
+        title=q.walk?'步行去新港便利店':'看看柜台边的空箱'
+        detail=q.wait?'23:00 夜班把空箱拿出来':'帮夜班翻个提手，不用接单'
+      }else [title,detail]={
+        letter:['翻过那只蓝箱的箱签','提手上多了一截布'],
+        carried:['小姚提起了那只箱子','这批货正往架子上搬'],
+        signed:['小姚在柜台前','跟她说说上次的蓝箱']
+      }[q.kind]
+    }else if(q.kind==='locker'){
+      kind='basket'
+      art='<svg viewBox="-50 -43 100 86" aria-hidden="true">'+BayMeals.greens(10,100,86)+'</svg>'
+      const locker=BaySupply.locker(s.floor.supply)
+      title=q.walk?'走回海湾公寓':'看看楼下的时蔬篮'
+      detail='自提柜余 '+locker.stock+' 篮 · 一篮 '+locker.price+' 枚'
+    }else{
+      kind='street'
+      title=travel?'前往'+here.title:'到'+here.title+'了'
+      detail=travel?'先看看目的地':q.busy?'刚才那位正忙，先看看这里？':'刚才那位不在了，进门看看？'
+      art='<img alt="" src="'+BayScenery.print(here,s.now%1440,true)+'">'
+    }
+    return '<button type="button" class="firstStop" data-first-stop="'+stopKey(s,q)+'" data-stop="'+q.kind+
+      '"><span class="stopView '+kind+'" aria-hidden="true">'+art+'</span>'+
+      '<span class="stopText"><small>'+road+'</small><b>'+title+'</b><span>'+detail+'</span></span>'+
+      '<svg viewBox="0 0 18 22" width="18" height="22" aria-hidden="true"><path d="m5 5 6 6-6 6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg></button>'
+  }
   function dashboard(s,budget=0){
     const p=s.player,known=Object.keys(p.contacts)
     const going=p.trip||p.busy
@@ -68,7 +116,8 @@
       (warehouse&&!going?'<small class="tripNote">补货 · '+warehouse+'</small>':'')+
       '<button class="entry-row" data-room="'+home.key+'">'+thumb(home.site)+'<span><b>海湾公寓 · 我家</b><small>'+
         C.sites[home.site].address+' · '+home.door+' 室，换房号拜访邻居</small></span><i>›</i></button>'
-    return `<section class="welcome"><div><small>栖澜市　/　${C.roads[C.sites[p.site||p.trip.from].road].block}</small>
+    const offer=!budget||p.trip?E.dayPlan.firstStop(s):null
+    return first(s,offer)+`<section class="welcome"><div><small>栖澜市　/　${C.roads[C.sites[p.site||p.trip.from].road].block}</small>
       <h2>${p.name}</h2><button data-action="rename">${p.look?'调整形象':'创建角色'}</button>${p.closet?.length?' <button data-action="outfits">常穿 · '+p.closet.length+'</button>':''}</div>${p.look?'<button type="button" class="portrait-mini" data-zoom-art aria-label="查看我的全身立绘">'+BayFaces.draw(p)+'</button>':skyline}</section>
       <div class="where"><strong>${P.describe(s)}</strong><small>${p.cash} 金币　·　认识了 ${known.length} 位居民</small>
       ${going?'<small>还需 '+(going.until-s.now)+' 分钟 · 离线期间继续</small>':''}</div>
@@ -100,6 +149,15 @@
         const note=page?E.stamp(page.since)+' · '+page.sky+' · '+page.detail:C.zones[C.sites[site].zone].region+' · '+C.sites[site].title+' · '+distance(site)+' 米 ›'
         return `<button class="entry-row" data-site="${site}"><span>${page?'✓ ':''}${C.sites[site].address} · ${title}<small>${note}</small></span></button>`
       }).join('')}</div>`
+  }
+  dashboard.action=(s,key)=>{
+    const q=E.dayPlan.firstStop(s)
+    if(!q||stopKey(s,q)!==key)return null
+    if(q.kind==='travel')return {site:q.site}
+    if(q.walk)return {depart:q.site}
+    if(q.kind==='locker')return {room:P.home}
+    if(q.site===BayHandoff.shop&&!['meet','missed'].includes(q.kind)&&!q.wait)return {blue:'open'}
+    return {site:q.site}
   }
   root.BayExplore=dashboard
 })(globalThis)

@@ -107,7 +107,7 @@
       if(p.errand)addJob()
       for(const q of P.outings(s)){
         if(q.known)continue
-        add({kind:'meet',site:q.site,arrival:q.arrival,finish:q.arrival,label:'有机会认识新朋友',until:q.until})
+        add({kind:'meet',id:q.id,site:q.site,arrival:q.arrival,finish:q.arrival,label:'有机会认识新朋友',until:q.until})
       }
       const cost=E.sketches.minutes(s)
       if(cost<=budget){
@@ -126,7 +126,35 @@
       }
       return rows
     }
-    return {counter,warning,delivery,freightText,box,choices}
+    // The first walk is an ordinary plan with a five-minute budget. No
+    // actor or time slot is held. On arrival, ask the room again.
+    function firstStop(s){
+      const p=s.player
+      if(!p.look||!s.tailoring||p.busy||p.errand||p.trip?.potluck||Object.keys(p.contacts).length)return null
+      const seen=p.firstLook
+      const same=seen&&s.now<seen.until&&P.chance(s,seen.id)
+      if(p.trip){
+        if(p.trip.run||p.trip.until-p.trip.since>4)return null
+        const {to:site,until:arrival}=p.trip
+        const boxTime=site===shop&&!p.blueBox&&!H.open(arrival)
+        const id=!boxTime&&same?.likely&&same.site===site?seen.id:undefined
+        return {kind:'travel',site,arrival,walk:arrival-s.now,id}
+      }
+      if(p.site===shop&&p.blueBox&&p.blueBox.met==null&&H.present(s)){
+        const status=H.view(E,s)
+        if(['letter','carried'].includes(status.phase)||status.phase==='signed'&&status.ready)
+          return {kind:status.phase,site:shop,walk:0}
+      }
+      if(p.site===shop&&!p.blueBox&&!H.open(s.now))return choices(s,5).find(q=>q.kind==='handle')||null
+      if(seen?.site===p.site&&s.now<seen.until){
+        if(same?.likely&&P.locate(s,seen.id).room===p.room)
+          return {kind:'meet',id:seen.id,site:p.site,walk:0}
+        return {kind:'missed',site:p.site,walk:0,busy:P.locate(s,seen.id).room===p.room}
+      }
+      // Buying again is not the next step if the player already has food.
+      return choices(s,5).find(v=>['handle','meet'].includes(v.kind)||v.kind==='locker'&&!p.greens)||null
+    }
+    return {counter,warning,delivery,freightText,box,choices,firstStop}
   }
   if(typeof module==='object')module.exports=create
   else root.createDayPlan=create

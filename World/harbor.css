@@ -150,3 +150,66 @@ header button:hover,header button.quiet:hover,.compass button:hover,#directory:h
 #panel .where{padding-left:3px}
 #districtMap .addresses .front:hover .awning{filter:none}
 .souvenir .sitters{left:7%;bottom:1%}
+
+/* The first activity fits in the visible strip of the open journal. */
+.firstStop{
+  --base:#165560;--end:#237672;--glow:#a5dfb8;
+  isolation:isolate;position:relative;display:grid;grid-template-columns:minmax(84px,29%) minmax(0,1fr) 18px;
+  align-items:center;gap:9px;padding:0 12px 0 0;min-height:100px;width:100%;overflow:hidden;
+  border:1px solid #183f53;text-align:left;
+  background:linear-gradient(121deg,var(--end),var(--base) 60%);color:#fffcf4;
+  box-shadow:inset 0 1px #fff6ca45,0 3px 7px #192e4521;border-radius:16px
+}
+.firstStop:has(.box){--base:#273758;--end:#495b89;--glow:#7595c9}
+.firstStop:has(.basket){--base:#345537;--end:#547e52;--glow:#ffdc8a}
+.firstStop[data-stop=travel]{--base:#1c486e;--end:#31697c;--glow:#78d8f0}
+.firstStop:hover{background:linear-gradient(149deg,var(--base),var(--end));color:#fff}
+.firstStop:focus-visible{outline:3px solid #a94c21;outline-offset:2px}
+.firstStop .stopView{align-self:stretch;position:relative;min-width:0;pointer-events:none}
+.stopView::before{
+  content:"";position:absolute;width:119%;aspect-ratio:1;bottom:-49px;left:-14%;border-radius:50%;
+  background:radial-gradient(circle at 48% 1%,var(--glow),transparent 75%);border:1px solid #ffeaab99
+}
+.stopView>svg,.stopView>img{
+  position:absolute;top:50%;left:50%;width:95%;max-height:92%;transform:translate(-48%,-50%);
+  object-fit:contain;filter:drop-shadow(0 3px 3px #12273259)
+}
+.stopView.stopActor>svg{top:1px;max-height:none;width:154%;transform:translateX(-48%)}
+.stopText{display:grid;gap:3px;padding:10px 0;min-width:0;overflow-wrap:anywhere}
+.stopText small{color:#ffe4a7;font-weight:600;font-size:12px;line-height:1.4}
+.stopText b{font-size:17px;color:white;line-height:1.35}
+.stopText>span{font-size:13px;font-weight:500;color:#faf9ef;line-height:1.4}
+@media(max-width:359px){
+  .firstStop{grid-template-columns:26% minmax(0,1fr) 14px;padding-right:8px;gap:6px;min-height:87px}
+  .stopText b{font-size:15px}
+  .stopText>span{font-size:12px}
+  .stopView.stopActor>svg{top:5%;width:174%}
+}
+
+#dialog .room [data-first-face]>b{
+  background:#ffe1a0;color:#4d3224;border:1px solid #fff8dc;
+  box-shadow:0 0 0 1px #764b2f,0 1px 6px #4729149e
+}
+#dialogInner [data-first-meet]{min-height:46px;margin-top:-5px}
+#panel .storyCover.firstWord{padding:12px 14px;scroll-margin-block-end:calc(12px + env(safe-area-inset-bottom))}
+#panel .firstWord>div{width:56%;align-self:flex-start}
+#panel .firstWord .heroArt{width:48%;right:-1%;overflow:hidden}
+#panel .firstWord .heroArt>svg:has([data-first-words]){
+  position:absolute;top:1%;left:50%;transform:translateX(-50%);width:176%;height:auto;max-height:none;max-width:none
+}
+#panel .firstWord .heroArt>svg:has([data-first-words=dine]){top:-12%;width:166%}
+:is(.firstWord,.stopView) .bay-furniture{display:inline}
+.firstWord :is(.seatedBody,.stationBody)>g,
+:is(.firstWord,.portraitViewer,.clerkPortrait,.citizenName) .behindWorktop>g{clip-path:none}
+#panel .firstWord h2{margin:0 0 4px;font-size:20px}
+#panel .firstWord p{margin:0;font-size:14px;line-height:1.5;padding:8px 10px;border-radius:3px 12px 12px;
+ background:#fffdf1ee;color:#1f4243}
+@media(max-width:845px) and (max-height:645px){
+  body:not(.folded) .island:has(+ .paper :is(.firstStop,.firstWord)){min-height:300px;height:calc(100svh - 170px)}
+}
+@media(max-width:340px){
+  #directory{font-size:11px;min-height:34px;padding:5px 6px;max-width:calc(100vw - 182px)}
+  #directory svg{display:none}
+  #dialogInner>.detail>h2{font-size:17px;min-width:0}
+  #dialogInner>.detail>[data-action=close]{padding:7px 10px;flex:none;white-space:nowrap}
+}
