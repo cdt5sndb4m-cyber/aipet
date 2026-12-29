@@ -62,7 +62,7 @@
     }
     // 握餐具时不再借另一件外套的袖子。用原稿的肘与袖口确定前臂方向，
     // 在袖子局部纵轴上缩短透视长度，掌心与勺柄仍由道具层控制。
-    function reach(px,py){
+    function reach(px,py,wrist,animate){
       const rightSide=px>50,mirror=a=>rightSide?2*x-a:a
       const tx=x+(px-50)*.64/scale,ty=y+(39+(py-64)*.82-34.3)/factor
       const u=mirror(ex),ax=mirror(q.wx)-u,ay=wy-ey
@@ -73,7 +73,10 @@
       const dx=tx-a,dy=ty-b
       const angle=(a,b)=>Math.atan2(b,a)*180/Math.PI
       const length=Math.max(.43,(Math.hypot(dx,dy)-5)/Math.hypot(ax,ay))
-      const part=(a,b)=>clip(rightSide?right:left,clip(windowAt(a,b),cell()))
+      // The cape hangs behind the arm. Only the white sleeve bends.
+      const seam=key==='cape'?'M853 742L874 731L899 731L878 805L846 852L806 842L822 827L832 802L826 802L835 779Z':left
+      const pattern=rightSide?seam.replace(/(M|L|H)(\d+)/g,(_,c,n)=>c+(2*x-n)):seam
+      const part=(a,b)=>clip(pattern,clip(windowAt(a,b),cell()))
       // 两段的接头分别收圆，弯肘时不会露出原图的横切边。
       const round=(part,dir)=>{
         const w=key==='cape'?42:32
@@ -81,8 +84,20 @@
           't'+w+' '+(-33*dir)+'l150 '+(-190*dir)+'h-370Z'
         return clip(path,part)
       }
-      const elbow=move('translate('+a+' '+b+') rotate('+angle(dx,dy)+') scale('+length+' '+(rightSide?.8:1)+') rotate('+
-        -angle(ax,ay)+') translate('+-u+' '+-ey+')',round(part(ey-20,wy),-1))
+      const cuff=round(part(ey-20,wy),-1)
+      const plain='translate('+a+' '+b+') rotate('+angle(dx,dy)+') scale('+length+' '+(rightSide?.8:1)+') rotate('+
+        -angle(ax,ay)+') translate('+-u+' '+-ey+')'
+      // Keep this coat's actual sleeve. The elbow stays planted while the
+      // forearm follows the same wrist keys as the utensil in chest space.
+      let prior
+      const elbow=wrist?animate('cuff',cuff,wrist.map(([t,X,Y])=>{
+        const dx=x+(X-50)*.64/scale-a,dy=y+(39+(Y-64)*.82-34.3)/factor-b
+        const k=Math.max(.25,(Math.hypot(dx,dy)-2)/Math.hypot(ax,ay))
+        const raw=angle(dx,dy)
+        prior=prior==null?raw:raw+360*Math.round((prior-raw)/360)
+        return [t,'translate('+a+'px,'+b+'px) rotate('+prior+'deg) scale('+k+',.8) rotate('+
+          -angle(ax,ay)+'deg) translate('+-u+'px,'+-ey+'px)']
+      })):move(plain,cuff)
       const upper=move('rotate('+lift+' '+mirror(sx)+' '+sy+')',round(part(y,ey+20),1))
       const sleeve=dyed(dye,upper+elbow)
       return move('translate(50 64) scale(1.5625 1.219512) translate(-50 -39)',place(sleeve))
@@ -106,7 +121,9 @@
         // 肩缝内多留一片同色布料，抬臂时填上衣身与转动裁片间的空隙。
         const seam=clip('M'+(sx-15)+' '+(y+20)+'H'+(2*x-sx+15)+'V'+sy+
           'L'+(2*x-sx-14)+' '+(sy+37)+'H'+(sx+14)+'L'+(sx-15)+' '+sy+'Z',cell())
-        return place(dyed(dye,seam+clip(windowAt(y+20,hem),body()))+dyed(skin,clip(windowAt(y-3,y+21),body())))
+        // Keep the V of the neckline. The top edge on the mannequin belongs
+        // behind the character's neck, especially in a seated close-up.
+        return place(dyed(dye,seam+clip(windowAt(y+20,hem),body()))+dyed(skin,clip(windowAt(y+10,y+21),body())))
       },
       arm:sleeve,reach
     }

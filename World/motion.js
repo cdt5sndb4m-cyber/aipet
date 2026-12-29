@@ -62,7 +62,16 @@
   }
   function phase(p){
     const t=root.document?.timeline?.currentTime||0
-    const seed=Array.from(p.id).reduce((n,c)=>(n*31+c.charCodeAt(0))%2371,0)
+    const hash=s=>Array.from(s).reduce((n,c)=>(n*31+c.charCodeAt(0))%2371,0)
+    if(p.action==='eat'){
+      // A shared table clock keeps partners from lifting both spoons at once.
+      // Hash only stable ids, never interpolate a visitor's text into CSS.
+      const pair=p.partner&&p.partner!==p.id?[p.id,p.partner].sort():[p.id]
+      const seed=hash(pair.join('/')),interval=16700+(seed*613)%3201
+      const offset=(seed*937)%interval+(pair[1]===p.id?Math.round(interval*.245):0)
+      return `--beat:-${Math.round(t)+offset}ms;--meal:${interval}ms`
+    }
+    const seed=hash(p.id)
     return `--beat:-${Math.round(t)+(p.action==='talk'?(p.left?1800:0):seed)}ms`
   }
   const group=(cls,art)=>`<g class="${cls}">${art}</g>`
@@ -94,10 +103,8 @@
       })+hand(81,87)))
     if(action==='eat'){
       if(sprite)return steam
-      const sleeve=art.reachSleeve||arm
-      const spoon=art.cutout('wear-tableware',[649,242,1218,367],60,76,40,6.6)
-      return sleeve(36,91)+sleeve(74,74)+dish(art,true)+steam+hand(36,91,-48)+
-        group('bay-spoon',spoon+hand(74,74,77))
+      const steady='<g transform="translate(35.5 89) rotate(-61) translate(-22.4 -90.4)">'+art.hand()+'</g>'
+      return art.tableArm(35.5,89)+dish(art,true)+steam+steady+shiftTools.scoop(art)
     }
     if(action==='talk'){
       const bubble=path('M66 8Q66 2 73 2H92Q99 2 99 10V16Q99 22 92 22H82L73 29L75 22Q66 22 66 15Z',ink)+
@@ -434,8 +441,12 @@
   function rig(p,art){
     const {action}=p
     const prop=p.basket?'basket':p.task==='carry'?'lift':p.task==='serveDish'?'tray':p.task==='clear'?'clear':action
-    const contact=action==='stamp'?';--stamp-time:-'+Math.floor(p.post?.subminute||0)+'ms':''
-    const facing=body=>`<g data-motion="${action}" data-task="${p.task||''}" style="${phase(p)+contact}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
+    // Both eyes and the held tool read the same clock. Mirroring the actor
+    // mirrors the two eyes as well, including when facing a table partner.
+    const work=p.post?.stage,painting=work==='paint'
+    const contact=work?';--desk-time:-'+Math.floor(p.post.subminute+(painting?p.post.minute*60000:0))+'ms':''
+    const regard=p.partner?'partner':painting?'paint':work==='check'?'check':''
+    const facing=body=>`<g data-motion="${action}" data-task="${p.task||''}" data-regard="${regard}" style="${phase(p)+contact}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
     const seated=action==='eat'&&!p.spot||['idle','talk','eat'].includes(action)&&/^seat\d+$/.test(p.spot)
     if(art.signatureTop&&p.stride&&p.shipment&&!p.basket)return onPier(p,art)
     if(prop==='idle'&&!seated)return facing(art.rest())
@@ -447,6 +458,14 @@
     const eyes=group('bay-head',art.atHead(art.headFor(action)))
     const torso=art.originalLower?art.jacket:seated&&art.flared?'<g transform="translate(50 57) scale(1.04 .72) translate(-50 -57)">'+art.hem+'</g>'+art.jacket:
       action==='walk'&&art.flared?group('bay-hem',art.hem)+art.jacket:art.torso
+    if(p.windowSeat&&seated){
+      const under=puppet.clip('M-60 -30H160V54H-60Z',art.back+(hairBack?group('bay-head',hairBack):'')+torso+eyes)
+      const shadow=art.dot(50,67.25,13,'#48252625',2.1)+art.dot(50,67,8.2,'#48252643',1.5)
+      // Clip at the back edge, before placing the sleeves, dishes and
+      // cutlery. Talking at the table leaves the bowls where they were.
+      const arms=action==='eat'?tools(action,art,true):shiftTools.rest(art,dish(art,true))
+      return facing(under+shadow+art.atChest(arms))
+    }
     const hands=prop==='walk'||prop==='talk'||prop==='idle'?art.arms(prop):''
     const held=p.shipment?exchange(p,art):tools(prop,art,p.indoors,p.shared,false,p.fish,p.post)
     const body=group('bay-body',torso+eyes+hands+art.atChest(held))
@@ -458,6 +477,8 @@
   }
   function draw(person,state,detail=false){
     const p=pose(state,person.id)
+    p.partner=typeof state.partner==='string'?state.partner:''
+    p.windowSeat=!!state.windowSeat
     if(p.id==='shen'&&!person.companion&&!person.custom&&!person.picture&&!person.ornament){
       p.stride=true
       p.heading=isFacing(state.heading)?state.heading:(p.left?-2:2)
@@ -548,7 +569,14 @@
     update()
     if(!timer&&paths.size)timer=setInterval(update,125)
   }
-  const api={pose,draw,local,overlay,follow,groups,slots,spread,angles,heading,headingAt,orient,turnPath,turnPlan,wave,helloFrame,loadingSlots,cargoAge,cargoWindow}
+  function windowSeat(first,second,task){
+    return [first,second].map((person,i)=>{
+      const partner=i?first.id:second.id
+      return draw(person,{task:task==='chat'?'chat':'dine',partner,left:!!i,
+        spot:'seat'+i,indoors:true,windowSeat:true},true)
+    }).join('')
+  }
+  const api={pose,draw,windowSeat,local,overlay,follow,groups,slots,spread,angles,heading,headingAt,orient,turnPath,turnPlan,wave,helloFrame,loadingSlots,cargoAge,cargoWindow}
   if(node)module.exports=api
   else root.BayMotion=api
 })(globalThis)

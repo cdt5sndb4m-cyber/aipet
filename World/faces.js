@@ -246,7 +246,7 @@
     }
     const speech=action==='talk'||action==='eat'
     const mouth=(name,i)=>puppet.group('data-mouth="'+name+'" data-lip="'+i+'"'+(name==='rest'?'':' opacity="0"'),
-      mark(i,(f.shape===1?58.8:58.4)+(i>=3?.75:0)))
+      mark(i,lipHeight(f)-(i>=3?0:.75)))
     // 选了开怀大笑也要能在音节间闭嘴。
     return mark([7,6,8][f.nose],53)+mouth('rest',speech&&f.mouth===2?0:[0,1,3,2][f.mouth])+
       (speech?mouth('say',f.mouth===2?3:4)+mouth('round',5):'')
@@ -497,8 +497,8 @@
   }
   // 领口原稿是为衣架绘制的。让颈侧高光渐隐在立领内侧，遮住空领口的上沿。
   function collar({p,lin},s){
-    p('M45.8 55.2Q50 57 54.2 55.2L54.4 58.2Q50 62 45.6 58.2Z',
-      lin(49,55,50,60,s.shadow,s.shade,s.shade,s.base+'00'))
+    p('M45.8 55.2Q50 57 54.2 55.2L54.4 60.6Q50 63 45.6 60.6Z',
+      lin(49,55,50,62,s.shadow,s.shade,s.base,s.base+'00'))
   }
   // 挎包跟躯干，放在手臂和动作道具后，坐下也不会留在原地。
   function carry(b,bag,c){
@@ -556,6 +556,7 @@
   const place=(name,transform,content)=>content?'<g class="figure-'+name+'" transform="'+transform+'">'+content+'</g>':''
   const atHead=art=>place('head','translate(50 36) scale(.518) translate(-50 -67)',art)
   const atChest=art=>place('chest','translate(50 39) scale(.64 .82) translate(-50 -64)',art)
+  const lipHeight=f=>(f.shape===1?58.8:58.4)+.75
   function draw(player,portrait=false,rig=null,detail=false){
     const f=dress(player.look,player.coat)
     const resident=!rig&&player.companion&&!player.dressed?null:folk?.design(player)
@@ -594,11 +595,14 @@
     const piece=(name,keys,fn)=>layer(name+':'+id+':'+keys.join(':')+(motif?.hair||'')+(cloth||''),fn,pixel)
     const hair=[f.hair,f.color]
     // 玩家画稿的横幅比居民宽。以下巴为支点校正，后发、镜框、表情和聊天口型沿同一条中线移动。
-    const headWidth=f.frame===1?.7:f.frame===2?.717:.738
+    const headWidth=f.frame===1?.7:f.frame===2?.717:.738,chin=63
     const headLayer=resident?atHead:art=>atHead(place('profile',
-      'translate(50 60.5) scale('+headWidth+' .89) translate(-50 -67)',art))
+      'translate(50 '+chin+') scale('+headWidth+' .89) translate(-50 -67)',art))
     const part={
       trousers,cutout,signatureTop,
+      // Contact in the head layer, before the shared neck translation.
+      lips:[50+((resident?.mouthX??50)-50)*.518,
+        36+((resident?.mouth??(chin+(lipHeight(f)-67)*.89))-67)*.518],
       atHead:headLayer,atChest,ink,paper,dot,line,path,
       prop:(key,paint)=>layer('prop:'+key,paint,pixel),
       get back(){return model?outfit.back:atChest(motif?.back)},
@@ -613,7 +617,10 @@
       },
       get head(){return part.headFor('idle')},
       headFor(action){
-        if(resident)return resident.head+outfit.clip+(!localActor&&motif?outfits.pin(player.companion,68,32,7):'')
+        if(resident){
+          const head=resident.head+outfit.clip+(!localActor&&motif?outfits.pin(player.companion,68,32,7):'')
+          return rig&&resident.tilt?puppet.move('rotate('+resident.tilt+' 50 67)',head):head
+        }
         const face=foundation(f)+piece('face',[f.skin,f.cheek,f.gap,f.height],b=>complexion(b,f,s))
         const open=expression(f)
         const eyes=f.eye===1||portrait?open:puppet.group('data-lid="open"',open)+
@@ -633,12 +640,20 @@
           (bag&&bag<4?atChest(outfit.bag(bag)):'')
       },
       get torso(){return part.hem+part.jacket},
-      gesture:key=>outfit.gesture(key),
+      gesture(key,table){
+        const layer=outfit.gesture(key)
+        if(!table)return layer
+        // Hide the square ends of the sleeve on deep elbow bends.
+        return puppet.clip(key==='shoulder'?
+          'M30 54H46V67C46 76.4 30 76.4 30 67Z':
+          'M30 74V65C30 56.5 46 56.5 46 65V74Z',layer)
+      },
       original:painted?()=>puppet.bind(id,outfit.badge):null,
       originalLower:set&&bottom===set[1]&&shoes===set[2]?seated=>puppet.lowerBody(id,true,seated):null,
       rest:()=>painted?part.original():posture.draw(part,stance),
       reach:(x,y)=>posture.reach(part,x,y),
-      rightArm:path=>posture.rightArm(part,path),
+      tableArm:(x,y)=>outfit.custom?outfit.custom.reach(x,y):posture.reach(part,x,y,true),
+      rightArm:(path,table)=>posture.rightArm(part,path,table),
       arms:action=>posture.arms(part,action,stance),
       stanceLegs:()=>posture.legs(part,stance),
       get upper(){return outfit.upper+(!player.dressed&&!localActor?atChest(motif?.front):'')},

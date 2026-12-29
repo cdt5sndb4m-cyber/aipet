@@ -1,0 +1,133 @@
+/* Frame 0 exposes the painting. 1/2 glance left/right, 3/4/5 look at
+   the desk, 6–8 pass through a blink, 9 smiles, 10 opens smiling eyes.
+   These are small texture changes, never a second head transform. */
+[data-attention],[data-speech]{display:none}
+:is(.asleep,.photoPair) :is([data-attention],[data-speech]){display:none!important}
+@media(prefers-reduced-motion:no-preference){
+  :is([data-motion=talk],[data-motion=eat]) [data-speech]{display:inline}
+  .lip-film{
+    transform:translateX(calc(-1 * var(--vowel,0) * var(--strip)));
+    animation:cast-answer 10.8s steps(1,end) var(--beat,0ms) infinite
+  }
+  [data-motion=eat] .lip-film{animation:cast-bite var(--meal,18s) steps(1,end) var(--beat,0ms) infinite}
+  :is([data-motion],[data-stance],[data-painting]) [data-attention]{display:inline}
+  :is([data-attention=qwen],[data-attention=claude],[data-attention=glm]){--front:10}
+  .eye-film{
+    --frame:var(--lid,var(--look,0));
+    transform:translateX(calc((1 - var(--frame)) * var(--window)));
+    animation:var(--regard,eyes-rest) var(--span,16.2s) steps(1,end) var(--beat,0ms) infinite,
+      eyes-blink var(--pulse) steps(1,end) calc(var(--beat,0ms) + var(--stagger)) infinite
+  }
+  [data-motion=walk] [data-attention]{--regard:eyes-road;--span:10.7s}
+  [data-motion=talk] [data-attention]{--regard:eyes-answer;--span:10.8s}
+  [data-motion=talk][data-regard=partner] [data-attention]{--listener:2}
+  [data-motion=eat] [data-attention]{--regard:eyes-bowl;--span:var(--meal,18s)}
+  [data-motion=eat][data-regard=partner] [data-attention]{--listener:2}
+  :is([data-motion=write],[data-motion=pan],[data-motion=pour],[data-motion=brush],
+      [data-motion=knead],[data-motion=oven],[data-motion=lift],[data-motion=wipe],
+      [data-motion=plate]) [data-attention]{--regard:eyes-job;--span:12.3s}
+  [data-motion=scope] [data-attention]{--regard:eyes-road}
+  [data-regard=check] [data-attention]{--regard:eyes-check;--span:5.7s}
+  [data-regard=check] .eye-film{animation-delay:var(--desk-time),calc(var(--beat,0ms) + var(--stagger))}
+  [data-regard=paint] .eye-film{
+    animation:eyes-paint 360s steps(1,end) var(--desk-time) both,
+      eyes-blink var(--pulse) steps(1,end) var(--desk-time) infinite
+  }
+  [data-motion=stamp] .eye-film{
+    animation:eyes-seal 60s steps(1,end) var(--desk-time,0ms) both
+  }
+}
+/* 0 is a closed smile, 1 a vowel, 2 a smaller rounded shape, 3 a
+   closed chew. The listener's clock runs half a turn ahead. */
+@keyframes cast-answer{
+  0%,6%,12%,16%,33.3%,37%,41.5%,46%,66.7%,71.8%,78.4%,100%{--vowel:0}
+  1.3%,7.2%,10.4%,13.3%,34.5%,38.7%,44%,68.8%,73.6%{--vowel:1}
+  3%,8.8%,15%,36%,42.7%,67.8%,70.2%,75.9%{--vowel:2}
+}
+@keyframes cast-bite{
+  0%,10.1%,13%,16.3%,50.1%,53%,56.3%,100%{--vowel:0}
+  6%,46%{--vowel:2}
+  7.3%,47.3%{--vowel:1}
+  8.9%,11.8%,14.5%,48.9%,51.8%,54.5%{--vowel:3}
+}
+@keyframes eyes-rest{
+  0%,100%{--look:0}
+  14.5%,18%{--look:2}
+  19.5%,45.4%{--look:var(--front,0)}
+  46%{--look:4}
+  49.6%,65%{--look:0}
+  73%{--look:1}
+  76.6%{--look:var(--front,0)}
+  87.5%{--look:0}
+}
+@keyframes eyes-road{
+  0%,64%,100%{--look:2}
+  32%,87%{--look:var(--front,0)}
+  49.2%{--look:5}
+  53.7%{--look:2}
+}
+/* The phases of two speakers differ by 1.8 s. A moment of thought
+   precedes the second reply and a smile comes after the third. */
+@keyframes eyes-answer{
+  0%,21%,46%,68%,94%,100%{--look:var(--listener,var(--front,0))}
+  14.5%{--look:3}
+  27%{--look:var(--front,0)}
+  35.8%{--look:4}
+  40.4%{--look:var(--front,0)}
+  61.5%{--look:0}
+  78.5%{--look:8}
+  79.2%{--look:9}
+  84.3%{--look:6}
+  84.8%{--look:var(--front,0)}
+}
+@keyframes eyes-bowl{
+  0%,6.8%,14%,37%,46.5%,51%,75%,98%,100%{--look:3}
+  3.1%,43%,55%{--look:5}
+  18.2%,57.4%,86%{--look:var(--listener,var(--front,0))}
+  27%,69%,93%{--look:var(--front,0)}
+}
+@keyframes eyes-job{
+  0%,33%,72%,100%{--look:3}
+  11%,81%{--look:5}
+  23%{--look:var(--front,0)}
+  52%,90%{--look:4}
+}
+@keyframes eyes-check{
+  0%,46%,100%{--look:4}
+  20%,65%{--look:5}
+  37%,79%{--look:3}
+  89%{--look:var(--front,0)}
+}
+@keyframes eyes-paint{
+  0%,28%{--look:4}
+  12%,45.4%,82%{--look:var(--front,0)}
+  12.33%,27.6%{--look:4}
+  29%,45.7%,64%{--look:3}
+  63.4%{--look:5}
+  65%,82.4%,99%{--look:5}
+  99.6%,100%{--look:3}
+}
+/* Eyes find the stamp pad, then the corner of the paper before the
+   hand arrives. Keep the eyes open through contact at 3.48 s. */
+@keyframes eyes-seal{
+  0%{--look:5}
+  2.7%{--look:3}
+  7.3%{--look:6}
+  7.38%{--look:7}
+  7.51%{--look:8}
+  7.62%{--look:5}
+  8.78%,17.8%,47.2%,73.1%{--look:4}
+  12.18%{--look:var(--front,0)}
+  13.2%,24%,39.1%,62%,86%,100%{--look:3}
+  16%,35%,55.4%,77%{--look:5}
+  23.7%,39%,55.2%,72.94%,85.7%{--look:7}
+  31.9%,58.3%,93.3%{--look:var(--front,0)}
+}
+/* Short, asymmetric closes. The two gaps in a cycle have different
+   lengths. Release the override to the gaze selected by the activity. */
+@keyframes eyes-blink{
+  0%,20.46%,52.44%,94.24%,100%{--lid:initial}
+  19.3%,51.28%,93.09%{--lid:6}
+  19.58%,51.54%,93.36%{--lid:7}
+  20.12%,52.1%,93.9%{--lid:8}
+}
