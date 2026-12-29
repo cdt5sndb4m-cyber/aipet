@@ -6,13 +6,13 @@
   const X=typeof module==='object'?require('./supply.js'):root.BaySupply
   const H=typeof module==='object'?require('./handoff.js'):root.BayHandoff
   const createShifts=typeof module==='object'?require('./shifts.js'):root.createBayShifts
-  function daily({city:C,dressing,day,weather,log,roll,places,clock,off}){
+  function daily({city:C,dressing,day,weather,log,roll,places,clock,off,bread}){
     const staff=C.staff, byId=id=>staff.find(n=>n.id===id)
     const bond=(a,b)=>[a,b].sort().join('/')
     const retail=staff.filter(n=>C.sites[n.site].goods)
     const step=(n,site,rain)=>C.duration(C.route(n.home,site),rain)
     const stock=(s,id)=>s.floor.retail[id]||s.stores[C.sites[id].place]
-    const shifts=createShifts({day,weather,off,clock,log,stock,schedule,receive,pending})
+    const shifts=createShifts({day,weather,off,clock,log,stock,schedule,receive,pending,bread})
     function schedule(s,at,kind,id){
       const q=s.floor.events
       q.push({at,kind,id})
@@ -156,6 +156,7 @@
           if(!id)return
           const sale=offer(s,id)
           retailSale(s,id,sale.price)
+          if(sale.taste)bread.sale(s,'supply'+i)
           return sale
         }
       })
@@ -202,6 +203,7 @@
       const o=preview(s,p.site,p.seat,until,hot)
       if(!o)return
       if(dish||!hot)o.dish=hot?dish:F.packedLunch
+      if(p.taste&&hot&&dish===bread.special)o.taste=p.taste
       s.floor.orders.push(o)
       if(o.send!=null){
         p.served=o.send+1
@@ -270,6 +272,10 @@
           p.item=sale.item
           f.wallets[id]-=sale.price
           retailSale(s,p.site,sale.price)
+          if(sale.taste){
+            p.taste=sale.taste
+            bread.sale(s,id)
+          }
           log(s,'sale',[],byId(id).name+'花 '+sale.price+' 枚买了'+sale.item,{place:p.site,paid:sale.price})
         }
       }
@@ -322,6 +328,7 @@
           f.ties[key]={meals:count,day:day(s.now)}
           log(s,'table',[],byId(id).name+'和'+byId(q.id).name+'在'+C.sites[p.site].title+'第 '+count+' 次同桌吃饭',{place:p.site})
         }
+        if(kind==='breadInk')bread.sign(s)
         if(['inspection','loaf','releaseFlour','post'].includes(kind))shifts.handle(s,kind,id)
         if(kind==='shelf'){
           const j=f.jobs[id].shift(),store=stock(s,id)

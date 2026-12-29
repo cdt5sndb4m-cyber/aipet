@@ -14,17 +14,21 @@ function paintEyes(ctx,art,rig,pose,fringe){
     }
     ctx.restore()
   }
-  // The three smiling paintings have no visible iris. Use the corners of
+  // Winks and smiling paintings can hide an iris. Use the corners of
   // their original lashes and a matching hand-picked iris gradient.
   function peek(mark){
     const [cx,cy,rx,ry,dark,light,l,t,r,b,lashMask]=mark
-    if(close>=.8||smile)return
+    // On a wink, the visible eye closes along a different arc from a
+    // smile. Pair its ordinary blink with a lowered second lash too.
+    const wink=!eyes[0][4].startsWith('#')
+    if(close>=.8&&!wink||smile)return
     ctx.save()
-    const k=close===0?1:.51
+    const k=wink?1-close:close===0?1:.51
     const side=cx<360?-1:1
     const far=side<0?l:r,near=side<0?r:l
     const h=ry*(.79-y*.18)
-    const peak=cy-h*k
+    const lid=cy+(wink?ry*.31*close:0)
+    const peak=lid-h*k
     const u=side<0?t:b,v=side<0?b:t
     const rim=new Path2D(lashMask)
     ctx.fillStyle=ctx.strokeStyle=skin
@@ -34,8 +38,14 @@ function paintEyes(ctx,art,rig,pose,fringe){
     const ax=far,ay=(u+cy)/2+ry*.14
     const bx=near,by=(v+cy)/2+ry*.08
     const ctrl=2*peak-(ay+by)/2
-    const lower=cy+ry*(k*.98)
+    const lower=lid+ry*(k*.98)
     const edge='M'+ax+' '+ay+'Q'+cx+' '+ctrl+' '+bx+' '+by
+    if(wink&&close===1){
+      ctx.fillStyle=lash
+      ctx.fill(new Path2D(edge+'Q'+cx+' '+(ctrl-ry*.53)+' '+ax+' '+ay+'l15 -8 -9 11Z'))
+      ctx.restore()
+      return
+    }
     const aperture=new Path2D(edge+'Q'+cx+' '+(2*lower-(ay+by)/2)+' '+ax+' '+ay+'Z')
     ctx.save()
     ctx.clip(aperture)

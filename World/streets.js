@@ -143,7 +143,8 @@
       const moment=BayKitchen.moment(s,room)
       if(moment)return '<div class="liveKitchen">'+tables+'<div class="mealSide">'+moment+
         BayKitchen.conversation(s,chatInfo(s.player.busy.id),esc)+floor+'</div></div>'
-      return `${floor}${welcome}${BayTogether.hint(s,room.key)}${tables}
+      const pastry=room.key===E.bread.room?BayCafe.link(s,'room'):''
+      return `${floor}${welcome}${pastry}${BayTogether.hint(s,room.key)}${tables}
         <small>${desc.join('　')||'这里看起来很安静。'}</small>${greet}${wave}${photos}`
     }
     function task(p){
@@ -200,12 +201,12 @@
         !minutes&&offer?.staff&&seats.length?`<strong>堂食 · 选座后用餐 18 分钟</strong>
           <div class="meal-grid">${seats.map(({seat,dirty,taken,served})=>{
             const hint=dirty?'待收桌':taken?'有人':!offer.stock?'售罄':!served?'暂忙':E.clock(served)+' 上菜'
-            return `<button data-dine="${seat}" data-expected="${offer.item}/${offer.price}" data-ref="${ref}" ${!served||!offer.stock||s.player.cash<offer.price?'disabled':''}
+            return `<button data-dine="${seat}" data-expected="${E.quote(offer)}" data-ref="${ref}" ${!served||!offer.stock||s.player.cash<offer.price?'disabled':''}
               ${dirty?'data-dirty':''}>${seat<2?'一':'二'}桌 · ${seat%2?'右':'左'}<small>${hint}</small></button>`
           }).join('')}</div>`:''
-      const buy=label=>`<button data-buy="${ref}" data-expected="${offer.item}/${offer.price}" class="primary">${label}</button>`
-      const checkout=offer&&ref!=='zhonglou9'?`<div class="prom"><div class="detail"><strong>${offer.item} · ${offer.price} 金币</strong><span>余 ${offer.stock} 份</span></div>
-        ${BayMarket.tag(offer.supply)}
+      const buy=label=>`<button data-buy="${ref}" data-expected="${E.quote(offer)}" class="primary">${label}</button>`
+      const checkout=offer&&ref!=='zhonglou9'?`<div class="prom"><div class="detail"><strong>${offer.item}${offer.taste?' · '+E.bread.name[offer.taste]:''} · ${offer.price} 金币</strong><span>余 ${offer.stock} 份</span></div>
+        ${offer.taste?'<small>这一份按你的口感试烤，卖完就换下一份。</small>':''}${BayMarket.tag(offer.supply)}
         ${jobEnd?`<small>${E.clock(jobEnd)} 预计上架 · 在途货物暂不出售</small>`:''}
         ${offer.staff?`<button data-npc="${offer.staff.id}">${offer.staff.name} 当班 · 查看班次</button>`:'<small>已打烊，下个班次再来吧。</small>'}
         <small>累计营业额 ${offer.sales} · 你的零钱 ${s.player.cash}</small>
@@ -441,6 +442,42 @@
       }
       dialog.scrollTop=top
     }
+    function bakery(d={},updating=false){
+      const s=state(),box=$('dialog'),old=box.querySelector('.breadPage')
+      const focus=old?.contains(document.activeElement)?document.activeElement:null
+      const top=updating||d.bakery==='counter'?box.scrollTop:0
+      if(d.bakery==='seat'){
+        visit(E.bread.shop,E.bread.room)
+        const seat=box.querySelector('button[data-dine]:not(:disabled)')||box.querySelector('button[data-buy]')
+        if(seat){
+          seat.scrollIntoView({block:'center'})
+          seat.focus({preventScroll:true})
+        }
+        return
+      }
+      const lens=d.bakery==='counter'||d.bakery==='open'?d.lens:old?.dataset.pinned
+      let receipt=''
+      if(d.bakery==='choose'||d.bakery==='take'){
+        receipt=act('bread',{step:d.bakery,taste:d.taste,room:d.at,rev:Number(d.rev)},'player')
+        afterTravel()
+      }
+      modal('第一口 · 点心台',BayCafe.page(s,lens,receipt))
+      const page=box.querySelector('.breadPage')
+      if(lens&&page.querySelector('.cafeCounter')?.dataset.who===lens)page.dataset.pinned=lens
+      if(updating||d.bakery==='counter'){
+        const key=focus?.dataset
+        const match=key&&[...page.querySelectorAll('button')].find(el=>
+          !el.disabled&&Object.keys(key).every(k=>el.dataset[k]===key[k]))
+        match?.focus({preventScroll:true})
+      }else if(receipt){
+        const line=page.querySelector('.breadThanks')
+        line.tabIndex=-1
+        line.focus({preventScroll:true})
+        line.scrollIntoView({block:'nearest'})
+        return
+      }else box.querySelector('[data-action=close]')?.focus({preventScroll:true})
+      box.scrollTop=top
+    }
     function openPage(key,refreshing=false){
       const box=$('dialog'),top=box.scrollTop
       const current=refreshing&&$('recipeBook')?.contains(document.activeElement)?document.activeElement:null
@@ -459,9 +496,9 @@
     }
     function bag(){
       const p=state().player
-      modal('我的口袋',`<h2>${p.cash} 金币</h2>${BayKitchen.journey(state())}<button data-room="${P.home}">我的厨房 · 时蔬 ${p.greens||0} 篮</button>${BayKitchen.noteLink(state())}${task(p)}<small>当前位置 · ${P.describe(state())}。从地图点进商店，步行到店后可以向当班店员买东西。</small>
+      modal('我的口袋',`<h2>${p.cash} 金币</h2>${BayKitchen.journey(state())}<button data-room="${P.home}">我的厨房 · 时蔬 ${p.greens||0} 篮</button>${BayKitchen.noteLink(state())}${BayCafe.link(state(),'book')}${task(p)}<small>当前位置 · ${P.describe(state())}。从地图点进商店，步行到店后可以向当班店员买东西。</small>
         <button data-site="zhonglou9">逛织岸服装店</button><button data-action="fitting">打开我的衣柜</button>
-        <div class="street-index">${p.items.slice().reverse().map(x=>`<button ${x.farm?'data-room="'+P.home+'"':'data-site="'+x.site+'"'} class="entry-row"><span>${x.item} · ${x.price} 金币<small>${E.stamp(x.time)} · ${x.clerk}${x.clerk===C.sites[x.site].title?'':' · '+C.sites[x.site].title}</small></span></button>`).join('')||'还没有购物记录。'}</div><button data-action="directory">去逛街</button>`)
+        <div class="street-index">${p.items.slice().reverse().map(x=>`<button ${x.farm?'data-room="'+P.home+'"':'data-site="'+x.site+'"'} class="entry-row"><span>${x.item}${x.taste?' · '+E.bread.name[x.taste]:''} · ${x.price} 金币<small>${E.stamp(x.time)} · ${x.clerk}${x.clerk===C.sites[x.site].title?'':' · '+C.sites[x.site].title}</small></span></button>`).join('')||'还没有购物记录。'}</div><button data-action="directory">去逛街</button>`)
     }
     function newcomer(key){
       const s=state(),zone=k=>C.sites[C.doors[k].site].zone
@@ -532,6 +569,7 @@
     function click(d){
       if(film.click(d))return true
       if(d.preview!==undefined){$('dialog').close();V.preview(Number(d.preview))}
+      else if(d.bakery)bakery(d)
       else if(d.blue)blueCounter(d.blue,d)
       else if(d.meet){
         const line=act('introduce',{},d.meet)
@@ -703,6 +741,7 @@
       const board=$('dialog').querySelector('.letterBoard')
       const meal=$('dialog').querySelector('[data-meal-offer]')
       if(film.refresh())return
+      if($('dialog').querySelector('.breadPage'))return bakery({},true)
       if($('dialog').querySelector('.blueStory'))blueCounter('refresh')
       else if($('recipeBook'))openPage($('recipeBook').dataset.page,true)
       else if(meal||$('mealFriends'))planMeal(meal?.dataset.mealOffer)

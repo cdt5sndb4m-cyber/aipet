@@ -8,7 +8,7 @@
     const tide=minute*2*Math.PI/745
     return {level:Math.round(4+2*Math.sin(tide))+(rain?1:0),rising:Math.cos(tide)>0}
   }
-  function create({day,weather,off,clock,log,stock,schedule,receive,pending}){
+  function create({day,weather,off,clock,log,stock,schedule,receive,pending,bread}){
     const onDuty=(a,place)=>a?.mode==='work'&&a.place===place&&!a.travel
     const loaf=s=>s.floor.bake
     const baking=s=>loaf(s)?.until>s.now?1:0
@@ -39,6 +39,7 @@
       b.start=s.now
       b.until=s.now+(a.learned?35:40)
       schedule(s,b.until,'loaf',a.id)
+      if(s.player.breadCard)bread.attach(s)
       a.shiftNote={at:s.now,text:'从今天送到的谷蔬里取了一份，开始揉面了。'}
     }
     function start(s,a){
@@ -56,6 +57,7 @@
         }
       }
       if(a.id==='tangli')mix(s,a)
+      if(s.player.breadCard&&(a.id==='tangli'||a.id==='kimi'))bread.overlap(s)
       if(a.id==='chengxi'||a.id==='wandeng'){
         a.checkAt=Math.min(a.finish-1,s.now+8)
         if(a.checkAt>s.now)schedule(s,a.checkAt,'inspection',a.id)
@@ -96,12 +98,14 @@
         store.braidedThrough=Math.max(store.sold,store.braidedThrough||0)+1
         a.shiftNote={at:s.now,text:'辫子面包三明治出炉了，今天这盘只做了一份。'}
         log(s,'delivery',[id],s.roster[id].name+'在云端咖啡上架了一份辫子面包三明治',{place:'cafe',units:1})
+        if(s.player.breadCard)bread.cooked(s,store.braidedThrough)
       }
     }
     function label(s,site,offer){
       if(s.floor&&site===cafe){
         const store=stock(s,cafe)
-        if(store.sold<store.braidedThrough&&store.stock>0)return {...offer,item:'辫子面包三明治'}
+        if(store.sold<store.braidedThrough&&store.stock>0)return {...offer,item:'辫子面包三明治',
+          ...(s.player.breadCard&&bread.onShelf(s)?{taste:s.player.breadCard.taste}:{})}
       }
       return offer
     }
@@ -169,6 +173,10 @@
         return {task:'write',spot:'coffee',desk:'cup',label:'擦干净咖啡杯，收好杯碟'}
       }
       if(a.id==='kimi'){
+        const r=s.player.breadCard
+        if(r?.drawing)return {task:'write',spot:'pastry',desk:'crumbNote',taste:r.taste,
+          minuteOnCard:s.now-r.drawing.start,model:r.drawing.model,
+          label:'在口感卡上画'+(r.drawing.model==='loaf'?'辫子面包':'棠梨的配方')+'，给'+bread.name[r.taste]+'点一颗星'}
         const b=loaf(s),braid=b?.day===day(s.now)&&b.until<=s.now
         return {task:'write',spot:'pastry',desk:braid?'braid':'crescent',
           label:braid?'照着今天的辫子面包，给明天的点心描花样':'拿月牙模在纸上试排明天的点心'}
@@ -184,16 +192,20 @@
         const b=loaf(s),spot='bench'
         if(baking(s)){
           const t=s.now-b.start,left=b.until-s.now
-          const bench=(task,step,start,end,label)=>({spot,task,label,bake:{step,minute:t-start,span:end-start}})
+          const card=s.player.breadCard
+          const taste=card?.batch?.start===b.start?card.taste:null
+          const bench=(task,step,start,end,label)=>({spot,task,
+            label:taste&&step==='braid'?bread.method[taste]:label,
+            bake:{step,minute:t-start,span:end-start,...(taste?{taste}:{})}})
           const total=t+left
           if(t<6)return bench('knead','mix',0,6,'在案板上揉面')
           if(t<10)return bench('knead','braid',6,10,'把三股面团编成辫子')
           if(left>12)return bench('write','proof',10,total-12,'面团在醒发，记下计时器的读数')
           if(left>2)return bench('oven','oven',total-12,total-2,'等辫子面包烤到金黄')
-          return bench('plate','plate',total-2,total,'把出炉的面包装盘')
+          return bench('plate','plate',total-2,total,left===2?'把出炉的面包装盘':'把面包夹好，准备送上柜台')
         }
         const done=b?.day===day(s.now)&&b.until<=s.now
-        return {spot,task:'write',label:done?'记录试烤口感':'核对谷蔬到货单，整理试烤配方'}
+        return {spot,task:'write',desk:done?'tasting':'ledger',label:done?'记录试烤口感':'核对谷蔬到货单，整理试烤配方'}
       }
       const working=a.checkAt-s.now<=8&&a.checkAt<a.finish
       if(a.id==='chengxi')return {spot:'rail',task:working?'scope':'write',label:working?'用望远镜对准水尺':'记录水位，画下石阶旁的礁石'}

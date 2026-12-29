@@ -195,7 +195,7 @@
     const w=E.week.summary(state,a)
     const bar=(label,v)=>'<div class="meter"><span>'+label+'</span><meter min="0" max="100" value="'+v+'"></meter><span>'+v+'</span></div>'
     const friends=state.ids.filter(k=>P.known(state,k)&&k!==selected && state.bonds[E.pair(k,selected)]).sort((x,y)=>state.bonds[E.pair(y,selected)]-state.bonds[E.pair(x,selected)]).slice(0,3)
-    return cover(a,p)+BayTogether.hint(state,state.player.room,a.id)+BayFilm.link(state,a.id)+BayKitchen.doorstep(state,a.id)+
+    return cover(a,p)+BayCafe.link(state,'person',a.id)+BayTogether.hint(state,state.player.room,a.id)+BayFilm.link(state,a.id)+BayKitchen.doorstep(state,a.id)+
       BayAlbum.link(state,a.id)+BayFitting.summary(state,a.id)+
       '<button data-room="'+E.city.roomFor(state,a.id,'home').key+'" class="home-line">'+E.city.address(E.city.roomFor(state,a.id,'home'))+'　›</button>'+
       (p.bio?'<small>'+esc(p.bio)+'</small>':'')+
@@ -299,7 +299,7 @@
     }
     $('panel').innerHTML=!state.player.look&&tab==='life'?'<div class="welcome"><h2>欢迎来到栖澜市</h2><p>先创建角色，再出门认识街坊。</p></div>'+button('rename','创建角色',true):tab==='life'?(a?details(a,p):BayTogether.hint(state,state.player.room)+BayExplore(state,outingLimit)):tab==='week'?journal(a,p):tab==='chat'?chat(a,p):tab==='market'?market():
       '<div class="subhead"><h2>镇上见闻</h2><small>最近的相遇、工作与生活记录</small></div>'+
-      events(state.events.filter(e=>['intro','photo','sketch','publish','meet','review','workpiece','pay','skill','empty','cook','offer','share','kept','supper','potluck'].includes(e.kind)&&e.who.every(id=>P.known(state,id))).slice(-45).reverse())
+      events(state.events.filter(e=>['intro','photo','sketch','publish','meet','review','workpiece','pay','skill','empty','cook','offer','share','kept','supper','potluck','firstBite','bakeNote','breadInk'].includes(e.kind)&&e.who.every(id=>P.known(state,id))).slice(-45).reverse())
     if ($('messages')) $('messages').scrollTop=$('messages').scrollHeight
   }
   const dialog=$('dialog')
@@ -317,8 +317,8 @@
       (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':
         $('saveAlert').hidden?'':'<p class="warn">最新进度未写入，请先导出存档。</p>')+
       '<label class="check"><input type="checkbox" id="history"> 同时导出私聊和私人记忆</label>'+
-      '<small>可读 v1 至 v20。身份和新版外形用 v18，合照用 v19。下厨、翻箱签、借画或介绍朋友等新操作使用 v20，换机前请确认接收端支持 v20。</small>'+
-      '<small>导出文件为明文，包含自定义立绘与设定、身份、约定、合照、厨房手记、速写、借画和介绍朋友的经历。模型密钥不会导出。</small>'+
+      '<small>可读 v1 至 v20。身份和新版外形用 v18，合照用 v19。下厨、翻箱签、借画、口感卡或介绍朋友等新操作使用 v20，换机前请确认接收端支持 v20。</small>'+
+      '<small>导出文件为明文，包含自定义立绘与设定、身份、约定、合照、厨房手记、速写、借画、口感卡和介绍朋友的经历。模型密钥不会导出。</small>'+
       '<div class="actions">'+button('export','导出存档',true)+button('import','导入存档')+'</div><hr>'+
       '<div class="actions">'+(selected?button('model','智能体设置'):'')+button('new','另开新档')+'</div>'+
       (localStorage.getItem(key+'.previous')?button('restore','查看上次替换前的备份'):''))

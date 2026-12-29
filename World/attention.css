@@ -26,7 +26,7 @@
   [data-motion=talk] .player-brows{animation:brow-reply 10.8s ease-in-out infinite}
   [data-motion=eat] .player-brows{animation:brow-taste var(--meal,18s) ease-in-out infinite}
   :is([data-motion],[data-stance],[data-painting]) [data-attention]{display:inline}
-  :is([data-attention=qwen],[data-attention=claude],[data-attention=glm],
+  :is([data-attention=gemini],[data-attention=qwen],[data-attention=claude],[data-attention=glm],
       [data-attention=folk5],[data-attention=folk11],[data-attention=folk18]){--front:10}
   [data-motion]:not([data-motion=talk],[data-motion=eat],[data-motion=idle])
     :is([data-speech=folk5],[data-speech=folk24],[data-speech=folk26]){

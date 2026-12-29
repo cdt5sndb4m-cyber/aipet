@@ -23,11 +23,12 @@
   const dirty=(orders,site,now)=>orders.filter(o=>o.site===site&&now>=o.until&&now<o.clean+2).map(o=>o.seat)
   // When a diner leaves early, the plate remains untouched until the
   // return trip. A cancelled delivery has no dish on the table.
+  const orderDish=o=>({dish:o.dish,...(o.taste?{taste:o.taste}:{})})
   function leftovers(orders,site,now){
     const result={}
     for(const o of orders){
       if(o.site!==site||!o.dish||now<o.until||now>=o.clean+2)continue
-      result[o.seat]=o.left===null?null:{dish:o.dish,portions:o.left??0}
+      result[o.seat]=o.left===null?null:{...orderDish(o),portions:o.left??0}
     }
     return result
   }
@@ -79,7 +80,7 @@
     for(const o of orders){
       if(o.site!==site)continue
       const spot='tray'+o.seat, table=(o.seat<2?'一':'二')+'桌'
-      const meal=o.dish?{dish:o.dish}:{}
+      const meal=o.dish?orderDish(o):{}
       if(now===o.send)return {spot,from:'till',task:'serveDish',label:'给'+table+'送餐',...meal}
       if(now===o.clean)return {spot,from:'till',task:'approach',label:'去收拾'+table}
       if(now===o.clean+1)return {spot,task:'wipe',label:'擦拭'+table}
@@ -132,7 +133,7 @@
   function plate(p,now,orders){
     const o=orders?.find(q=>q.site===p.site&&q.seat===p.seat&&q.sat===p.sat)
     if(!o?.dish||now>=o.until)return {}
-    return {dish:o.dish,portions:remaining(o,now)}
+    return {...orderDish(o),portions:remaining(o,now)}
   }
   function dining(p,now,other,orders){
     const spot='seat'+p.seat

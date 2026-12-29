@@ -410,6 +410,12 @@
     return '<style>'+keyframes(name,on,off)+keyframes(name+'-log',off,on)+'</style>'+
       layer(name+'-log',ledger)+layer(name,tools('lift',art,true,false,false,true))
   }
+  // The close camera looks straight across the waist-high counter. Drop
+  // the table, not the shoulders. Solve both elbows in the new plane.
+  const drop=14
+  const bench=(art,seconds,repeats)=>cookware.rig(art,seconds,repeats,
+    (_pose,x,y)=>[27+(x-32)*.43,42+(y-45)*.48],
+    {fill(){},anchor:()=>(x,y)=>[x,y-drop]})
   function rig(p,art){
     const {action}=p
     const prop=p.basket?'basket':p.teaTray?'teaTray':p.task==='carry'?'lift':p.task==='serveDish'||p.carryMeal?'tray':p.task==='clear'?'clear':action
@@ -422,6 +428,9 @@
     const regard=p.encounter?.kind==='review'?'folio':p.sip!=null?'sip':p.prep?cookware.look(p.prep):p.reading?'folio':p.desk?'barista':binding?'binding':carrying?'tray':p.partner?'partner':painting?'paint':
       work==='check'?'check':p.task==='serve'&&p.spot==='till'?'counter':''
     const sip=p.sip!=null?' data-raising="'+p.offset+'"':''
+    const workKey=p.batch?.step||p.desk?.type
+    const pen=p.desk?.type==='crumbNote'?' data-stroke="'+p.desk.minute+'" data-star-side="'+p.desk.taste+'"':''
+    const benchWork=workKey?' data-bench-work="'+workKey+'"'+pen:''
     const intro=p.greeting
     const bite=action==='eat'||p.sip!=null
     const line=p.encounter?.voice||(!bite&&intro?.voice),stance=p.encounter?.acting
@@ -439,7 +448,7 @@
     const gaze=intro?';--intro-span:'+intro.end+'ms;--guest-eye:'+(p.left?2:1):''
     const cues=meeting?';--meeting-time:-'+meeting.age+'ms'+(book?';--turn-end:'+book.seconds+'s'+detail+follow:'')+
       (line?.style||'')+(stance?.style||''):''
-    const facing=body=>(line?.sheet||'')+(stance?.sheet||'')+`<g data-motion="${action}"${sip}${acting}${welcome} data-task="${p.task||''}" data-regard="${regard}" style="${phase(p)+contact+cues+gaze}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
+    const facing=body=>(line?.sheet||'')+(stance?.sheet||'')+`<g data-motion="${action}"${sip}${acting}${welcome}${benchWork} data-task="${p.task||''}" data-regard="${regard}" style="${phase(p)+contact+cues+gaze}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
     const seated=action==='eat'&&!p.spot||['idle','talk','eat'].includes(action)&&/^seat\d+$/.test(p.spot)
     if(art.signatureTop&&p.stride&&p.shipment&&!p.basket)return onPier(p,art)
     if(prop==='idle'&&!seated&&!p.behind)return facing(art.rest())
@@ -478,8 +487,8 @@
     let held=p.encounter?peers.draw(art,p):p.behind&&prop==='idle'?shiftTools.rest(art,''):p.sip!=null?cookware.sip(art,p.sip,dish(art,true,p.meal)):
       p.prep?cookware.draw(art,p):p.shipment?exchange(p,art):pause?shiftTools.rest(art,waiting?'':dish(art,true,p.meal)):
       p.blueBox?crate.held(art,cookware.rig,p.task,p.subminute,p.crateCount):
-      p.batch?bakery.draw(art,cookware.rig,p.batch):
-      p.desk?arcade.draw(art,cookware.rig,p.desk):
+      p.batch?bakery.draw(art,p.counter?bench:cookware.rig,p.batch):
+      p.desk?arcade.draw(art,p.counter?bench:cookware.rig,p.desk):
       p.reading?ferry.reading(art,cookware.rig,p.reading):
       tools(prop,art,p.indoors,p.shared,false,p.fish,p.post,p.teaTray?p.setting:p.meal)
     // A tail or wing of the second resident can stick past the centre.
@@ -508,14 +517,15 @@
     const back=art.back
     const mantle=action==='walk'&&back&&art.fixedMantle?group('bay-body',back):back
     if(p.behind&&!p.prep){
-      const h=p.spot==='bench'?68:p.spot==='pastry'?66:p.spot==='coffee'?65:61
+      const h=p.counter?47.4+drop:p.spot==='bench'?68:p.spot==='pastry'?66:p.spot==='coffee'?65:61
       const clip=puppet.clip('M-80 -80H180V'+h+'H-80Z',mantle+hair+feet+body)
       // A portrait has no room scenery to hide the lower edge of the
       // counter. Place the worktop behind the tools, in the same space.
       const worktop=furniture(
         art.cutout('wear-service',[7,338,1247,854],50,99,86,42.5)+
         art.cutout('wear-service',[7,90,1247,348],50,64.3,86,36))
-      return facing(group('behindWorktop',clip)+worktop+art.atChest(held))
+      const tools=art.atChest(held)
+      return facing(group('behindWorktop',clip)+worktop+(p.counter?puppet.move('translate(0 '+drop+')',tools):tools))
     }
     if(p.prep){
       const station=group('stationBody',puppet.clip('M-80 -80H180V54H-80Z',mantle+hair+feet+body))
@@ -558,7 +568,7 @@
     }
     p.windowSeat=!!state.windowSeat
     p.table=typeof state.site==='string'&&/^seat[0-3]$/.test(p.spot)?state.site:''
-    p.meal=meals.ticket(state.dish,state.portions)
+    p.meal=meals.ticket(state.dish,state.portions,state.taste)
     if(p.action==='pan'||p.action==='pour')p.prep=cookware.read(p.action,state)
     p.carryMeal=p.task==='approach'&&state.carryMeal===true&&!!p.meal
     // During a long conversation only one side pauses for a bite.
@@ -588,10 +598,11 @@
       const t=Date.now()
       const minute=Number.isInteger(state.minute)?state.minute:Math.floor(t/60000)
       const ms=Number.isFinite(state.subminute)?Math.min(59999,Math.max(0,Math.round(state.subminute))):t%60000
-      p.subminute=minute%3*60000+ms
+      p.subminute=p.desk.type==='crumbNote'?ms:minute%3*60000+ms
     }
     p.behind=!!state.indoors&&!!arcade?.kind(state.site)&&!state.from&&
       (p.desk||p.spot==='bench'||p.spot==='till'&&p.task==='serve')
+    p.counter=p.behind&&state.counter===true&&!!(p.batch||p.desk)
     p.blueBox=state.blueBox===true&&['carry','place'].includes(p.task)
     if(p.blueBox){
       p.crateCount=state.units

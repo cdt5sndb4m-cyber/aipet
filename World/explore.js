@@ -121,7 +121,7 @@
       <h2>${p.name}</h2><button data-action="rename">${p.look?'调整形象':'创建角色'}</button>${p.closet?.length?' <button data-action="outfits">常穿 · '+p.closet.length+'</button>':''}</div>${p.look?'<button type="button" class="portrait-mini" data-zoom-art aria-label="查看我的全身立绘">'+BayFaces.draw(p)+'</button>':skyline}</section>
       <div class="where"><strong>${P.describe(s)}</strong><small>${p.cash} 金币　·　认识了 ${known.length} 位居民</small>
       ${going?'<small>还需 '+(going.until-s.now)+' 分钟 · 离线期间继续</small>':''}</div>
-      ${BayKitchen.doorstep(s)}
+      ${BayKitchen.doorstep(s)}${BayCafe.link(s,'home')}
       ${s.arrivals?`<button class="letterLink" data-letters>
         <span><b>街角留言板 · AI 娘</b><small>去城里遇见 DS、GPT 和她们的朋友</small></span>
         <span class="letterPeek">${['shen','gpt','yuanbao'].map(id=>BayFolk.illustration(id,true)).join('')}</span>›</button>`:''}
@@ -142,7 +142,7 @@
     const p=s.player,from=p.site||p.trip.to
     const distance=id=>C.route(from,id).meters
     return `<p>老城九处，其他街区各一处。按距当前位置的路程排列，最快每幅 6 分钟。到潮汐书屋交三张新作，可领 8 金币。</p>
-      ${BayFilm.book(s)}
+      ${BayFilm.book(s)}${BayCafe.link(s,'book')}
       <button data-site="${E.sketches.shop}">潮汐书屋 · 已投稿 ${p.published} 张 / 手中 ${p.pages.length-p.published} 张</button>
       <div class="street-index">${Object.entries(E.sketches.views).sort(([a],[b])=>distance(a)-distance(b)).map(([site,[title]])=>{
         const page=p.pages.find(x=>x.site===site)

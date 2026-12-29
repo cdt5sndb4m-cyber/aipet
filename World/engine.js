@@ -148,6 +148,10 @@
     if (s.now>=s.cityAt && !clerk) return false
     if (!shop || !open(a.place,s.now) || a.cash<item.price || shop.stock<1) return false
     shop.stock--; shop.sold++; shop.sales+=item.price; shop.today+=item.price
+    if(item.taste){
+      api.bread.sale(s,a.id)
+      if(a.dining&&recipient===a.id)a.dining.taste=item.taste
+    }
     if(s.floor)api.daily.low(s,city.venues[a.place])
     if(s.floor?.supply)s.floor.fund+=item.price
     a.cash-=item.price
@@ -481,6 +485,7 @@
   const groceries=node?require('./groceries.js'):root.BayGroceries
   const api={groceries,create,city,moveIn,welcome,advance,needs,weather,clock,stamp,day,location,open,minutes,freeAt,log,message,encounter,buy,set,pair,own,DAY}
   api.dressing=(node?require('./wardrobe.js'):root.createBayWardrobe)(api,roll)
+  api.bread=(node?require('./bread-note.js'):root.createBreadNote)(api)
   api.daily=(node?require('./daily.js'):root.createBayDaily)({...api,roll,places,off:(s,id,d)=>week.isOff(s,id,d)})
   api.social=(node?require('./social.js'):root.createBaySocial)({...api,roll},catalog)
   api.presence=(node?require('./presence.js'):root.createBayPresence)(api)

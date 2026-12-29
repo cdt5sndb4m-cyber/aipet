@@ -12,14 +12,28 @@
   const dough={
     ropes:[12,92,480,254],fold:[522,99,990,257],raw:[1041,85,1514,265],
     dial:[105,345,402,677],sandwich:[492,380,1014,652],
-    crust:[1045,395,1263,631],crumb:[1264,399,1510,637],
+    crust:[1045,395,1273,631],crumb:[1250,399,1510,637],
     study:[10,764,489,959],moons:[522,776,995,949],recipe:[1050,735,1508,971]
   }
   function part(key,x,y,w,h){
     const food=Object.hasOwn(dough,key)
     const [l,t,r,b]=(food?dough:cells)[key]
+    // The two torn edges overlap in x, never on the same scanline.
+    const edge=key==='crust'?'M1045 395H1273V490L1243 539V631H1045Z':
+      key==='crumb'?'M1288 399H1510V637H1250V531L1288 478Z':'M'+l+' '+t+'H'+r+'V'+b+'H'+l+'Z'
     return group('data-bakery-part="'+key+'" transform="translate('+x+' '+y+') scale('+w/(r-l)+' '+h/(b-t)+') translate('+-l+' '+-t+')"',
-      clip('M'+l+' '+t+'H'+r+'V'+b+'H'+l+'Z','<image href="scene-'+(food?'dough':'bakery')+'.png" width="1536" height="1024"/>'))
+      clip(edge,'<image href="scene-'+(food?'dough':'bakery')+'.png" width="1536" height="1024"/>'))
+  }
+  // A loose braid rises taller. A thin tail browns first. Use the same
+  // silhouette on the board, in the toaster, and on the customer's plate.
+  function bread(key,taste,x,y,w,h){
+    if(taste!=='crust'&&taste!=='crumb')return part(key,x,y,w,h)
+    const tail=taste==='crust',dx=w*(tail?.052:-.044),dy=h*(tail?-.07:.14)
+    const food=part(key,x-dx,y-dy,w+dx*2,h+dy)
+    if(!tail||!['loaf','sandwich'].includes(key))return food
+    // A darker baked edge. Clip the duplicate exactly to the bread image.
+    return food+clip('M'+(x-w*.07)+' '+y+'h'+(w*.2)+'q'+(-w*.06)+' '+(h*.5)+' 0 '+h+'h'+(-w*.2)+'Z',
+      group('style="filter:brightness(.85) saturate(1.22)"',part(key,x-dx,y-dy,w+dx*2,h+dy)))
   }
   const at=(x,y,html)=>move('translate('+x+' '+y+')',html)
   const oval=(x,y,w,h,c)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+w+'" ry="'+h+'" fill="'+c+'"/>'
@@ -34,7 +48,8 @@
     const age=b.minute*60000+Math.min(59999,Math.max(0,Math.round(ms)))
     // Keep the ingredients, proofing height and colour stable within
     // a game minute. Only the hands interpolate between minute ticks.
-    return {step:b.step,age,span:b.span,progress:b.minute/(b.span-1)}
+    return {step:b.step,age,span:b.span,progress:b.minute/(b.span-1),
+      ...(['crust','crumb'].includes(b.taste)?{taste:b.taste}:{})}
   }
   const board=()=>shadow(50,96,38,4)+part('board',9,74,82,28)
   const loaf=()=>part('loaf',23,69,54,22)
@@ -73,8 +88,8 @@
   function braid(art,rig,b){
     const {hand}=rig(art,12,true,elbow)
     const x=31+30*b.progress
-    const ropes=part('ropes',22,74,56,18)
-    const folded=b.progress===0?ropes:b.progress===1?part('raw',22,74,56,18):part('fold',22,74,56,18)
+    const style=b.progress>0?b.taste:null
+    const folded=bread(b.progress===0?'ropes':b.progress===1?'raw':'fold',style,22,74,56,18)
     const left=hand(true,[[0,x-4,84],[2,x-3,79],[3.3,x+1,82],[4.7,x-4,85],[6.4,x-4,86],
       [8,x,84],[9.5,x-2,83],[10.6,x-5,84],[12,x-4,84]],'','guide')
     const right=hand(false,[[0,x+10,80],[1.4,x+4,78],[2.7,x+5,85],[3.7,x+3,85],
@@ -85,7 +100,7 @@
   function proof(art,rig,b){
     const {hand}=rig(art,16,true,elbow)
     const h=10+7*b.progress
-    const dough=part('raw',13,94-h,36,h)
+    const dough=bread('raw',b.taste,13,94-h,36,h)
     const slip=part('pad',51,73,37,27)
     const dial=at(13,96,part('dial',-8.5,-10.75,17,17)+
       move('rotate('+Math.round(b.progress*340)+')','<path d="M0 1V-4.6" stroke="#a32d1c" stroke-width="1.1"/>')+
@@ -99,9 +114,9 @@
       'l.7 1 .8 -2 .7 1h2m2 0h1m1 0h1.6m2.2 0q1 -1.8 1.8 .2q1 2 2.3 -.4h3" stroke="#7f534e" stroke-width=".63" fill="none"/>').join('')
     return board()+shadow(31,91,15,2)+dough+slip+rows+arms(watch,write,dial)
   }
-  function toaster(progress){
+  function toaster(progress,taste){
     const h=9.2+4*progress
-    const glass=part('raw',22,90-h,43,h)+group('opacity="'+progress.toFixed(3)+'"',part('loaf',22,90-h,43,h))
+    const glass=bread('raw',taste,22,90-h,43,h)+group('opacity="'+progress.toFixed(3)+'"',bread('loaf',taste,22,90-h,43,h))
     const wick=group('class="bay-wick"',oval(43,91.5,17,1.25,'#ffdc55b8')+oval(43,91,21,2.6,'#ff91024d'))
     return shadow(50,99,39,4)+part('oven',10,67,80,34)+glass+wick+
       '<path d="M22 92L35 76H41L28 92M49 92L62 76H63L51 92Z" fill="#fff7e429"/>'
@@ -114,9 +129,9 @@
     const timer=hand(false,reduce()?[[0,89,96],[12,89,96]]:[
       [0,89,96],[1.24,90,88],[2.1,81,81],[2.67,81,81,8],[3.38,81,81,-22],
       [4.32,85,79,-5],[6.8,90,93],[8.3,91,96],[12,89,96]],'','set')
-    return left.arm+toaster(b.progress)+timer.arm+left.grip+timer.grip
+    return left.arm+toaster(b.progress,b.taste)+timer.arm+left.grip+timer.grip
   }
-  function plate(art,rig){
+  function plate(art,rig,b){
     const {hand,layer}=rig(art,16,false,elbow)
     // Move the board and both grips together, then leave the same loaf
     // on the counter. Reopening a minute later never lifts it again.
@@ -127,15 +142,45 @@
     // the board through the end while both palms release their grip.
     const track=path.map(times)
     if(track.at(-1)[0]<16)track.push([16,xy(0,0)])
-    const boardArt=layer('board',board()+shadow(50,89,24,3)+loaf(),track)
+    const cooked=bread(b.progress?'sandwich':'loaf',b.taste,23,69,54,22)
+    const boardArt=layer('board',board()+shadow(50,89,24,3)+cooked,track)
     const steam=group('class="bay-steam"','<path d="M40 70q-5-5 0-11M55 66q6-6 2-10" fill="none" stroke="#fff5deb0" stroke-width="1.2" stroke-linecap="round"/>')
     return group('class="bay-crate"',arms(carry(true,14),carry(false,86),boardArt)+steam)
   }
   const steps={mix,braid,proof,oven,plate}
   function draw(art,rig,b){
-    return group('data-baking="'+b.step+'" data-bake-span="'+b.span+'"',steps[b.step](art,rig,b))
+    return group('data-baking="'+b.step+'" data-bake-span="'+b.span+'"'+(b.taste?' data-bake-taste="'+b.taste+'"':''),steps[b.step](art,rig,b))
   }
-  const api={read,draw,sample,part,pencil}
+  // The sketch on the saved card and the one under the pencil share
+  // the same coordinates. One pass per minute, then the little star.
+  function illustration(model,taste,minute=4){
+    const copy=()=>part(model==='recipe'?'recipe':'study',31,80,36,14)
+    let art=copy()
+    if(minute<3){
+      const y=minute===0?80:minute===1?85:90
+      const i='bay-pencil-'+(++serial)
+      const mask='<defs><clipPath id="'+i+'">'+(y>80?'<rect x="31" y="80" width="36" height="'+(y-80)+'"/>':'')+
+        '<rect class="drawStripe '+(minute===1?'fromRight':'')+'" x="31" y="'+y+'" width="36" height="5"/></clipPath></defs>'
+      art=mask+group('clip-path="url(#'+i+')"',art)
+    }else{
+      const {points,color}=star(taste)
+      const stroke='<path class="'+(minute===3?'drawStar':'dryStar')+'" d="M'+points.join('L')+
+        'Z" pathLength="1" stroke="'+color+'" stroke-width=".95" stroke-linejoin="round" stroke-linecap="round" fill="none"/>'
+      art+=group('data-star="'+taste+'"',stroke)
+    }
+    return group('data-sketch="'+model+'" data-pass="'+minute+'"',art)
+  }
+  function star(taste){
+    const tip=taste==='crust',x=tip?35:49
+    // Five equal strokes occupy exactly a fifth of the path length each.
+    const points=Array.from({length:5},(_,j)=>{
+      const angle=j*4*Math.PI/5
+      return [x+4*Math.sin(angle),82-4*Math.cos(angle)].map(n=>Math.round(n*1000)/1000)
+    })
+    return {points,color:tip?'#ba411e':'#14665a'}
+  }
+  let serial=0
+  const api={read,draw,sample,part,pencil,bread,illustration,star}
   if(node)module.exports=api
   else root.BayBakery=api
 })(globalThis)

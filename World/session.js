@@ -58,9 +58,11 @@
     const shift=(s.arrivals||id==='shen'&&s.floor?.supply)&&!s.roster[id].custom?api.daily.shifts.activity(s,a):null
     const q=shift?.shipment,meal=potluck.memory(s,id),film=api.film.memory(s,id)
     const introductions=api.friendship.memory(s,id),work=api.friendship.lastWork(s,id)
+    const bread=api.bread.memory(s,id)
     return {speaker:s.roster[id].name, player:s.player.name, playerAddress:P.callName(s.player), playerPronoun:P.pronoun(s.player),
       acquaintance:s.player.contacts[id]?.since??null, time:stamp(s.now), weather:weather(s), where:location(s,id),
       ...(meal?{homeMeal:meal}:{}),
+      ...(bread?{breadCard:bread}:{}),
       ...(film?{shortFilm:film}:{}),
       ...(introductions.length?{introductions}:{}),
       ...(work?{lastWork:work}:{}),
@@ -118,6 +120,8 @@
     }
     const social=api.friendship.comment(s,a,text)||api.friendship.reply(s,a,text)
     if(social)return social
+    const bread=api.bread.reply(s,a.id,text)
+    if(bread)return bread
     const film=api.film.reply(s,a.id,text)
     if(film)return film
     const dinner=potluck.comment(s,a,text,f.homeMeal)
@@ -286,6 +290,7 @@
     return {...api.daily.offer(s,ref),stock,staff:C.onDuty(ref,s.now),
       sales:site.goods?(ledger?.sales||0)+(s.floor?.retail[ref]?.sales||0):s.stores[site.place].sales}
   }
+  const quote=({item,price,taste})=>item+'/'+price+(taste?'/'+taste:'')
   function streetAction(s,c){
     const p=s.player,site=C.sites[c.site]
     if(typeof c.site!=='string'||!Object.hasOwn(C.sites,c.site)) throw Error('门牌无效')
@@ -373,13 +378,13 @@
     if(!['purchase','dine'].includes(c.type))throw Error('无法在这里进行这项操作')
     if(!offer.stock||p.cash<offer.price)throw Error('已售罄或零钱不足')
     const {item,price,staff}=offer
-    if(c.expected!==undefined&&c.expected!==item+'/'+price)throw Error('菜单或价格刚有变化，请刷新后重新选择')
+    if(c.expected!==undefined&&c.expected!==quote(offer))throw Error('菜单或价格刚有变化，请刷新后重新选择')
     if(c.type==='dine'){
       const choice=api.daily.menu(s,c.site).find(p=>p.seat===c.seat)
       if(!choice)throw Error('请选择餐厅内的座位')
       if(choice.taken)throw Error(choice.dirty?'这里还没收拾好':'这个座位已经有人')
       if(!choice.served)throw Error('店员暂时忙不过来，可以稍后再点或选外带')
-      p.busy={kind:'dine',site:c.site,seat:c.seat,sat:s.now,until:s.now+18}
+      p.busy={kind:'dine',site:c.site,seat:c.seat,sat:s.now,until:s.now+18,...(offer.taste?{taste:offer.taste}:{})}
       api.daily.book(s,p.busy,p.busy.until,true,item)
     }
     if(site.goods){
@@ -394,13 +399,15 @@
     if(s.floor)api.daily.low(s,c.site)
     if(s.floor?.supply)s.floor.fund+=price
     p.cash-=price
-    if(c.type!=='dine')p.items.push({item,time:s.now,site:c.site,clerk:staff.name,price})
+    if(offer.taste)api.bread.sale(s,'player')
+    if(c.type!=='dine')p.items.push({item,time:s.now,site:c.site,clerk:staff.name,price,...(offer.taste?{taste:offer.taste}:{})})
     const line=c.type==='dine'?'已点'+item+' · '+clock(p.busy.served)+' 送到你的座位':staff.name+'在'+site.title+'把'+item+'交给了你'
     log(s,'sale',[],line,{place:site.place||site.id,paid:price,clerk:staff.id})
     return line
   }
   function apply(s,c,legacy) {
     if(H.actions.includes(c.type))return H.apply(api,s,c)
+    if(c.type==='bread')return api.bread.apply(s,c)
     if(c.type==='film')return api.film.apply(s,c)
     if(c.type==='sketch')return api.sketches.start(s,c.site,c.mark)
     if(c.type==='publish')return api.sketches.submit(s)
@@ -531,7 +538,7 @@
       if(['name','go','clock'].includes(input.type))throw Error('实时小镇不支持这项操作')
       if(!s.player.look&&input.type!=='avatar')throw Error('请先创建你的角色')
     }else if(input.type==='avatar')throw Error('此存档尚未切换到实时模式')
-    const town=H.actions.includes(input.type)||['film','heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
+    const town=H.actions.includes(input.type)||['bread','film','heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
     if(!town && !s.ids.includes(input.id)) throw Error('角色或操作无效')
     const c={time:s.now,id:town?'player':input.id,type:input.type}
     if(c.type==='moveIn'){
@@ -545,6 +552,12 @@
         if(input.identity!==undefined)c.identity=input.identity
         if(input.closet!==undefined)c.closet=input.closet
       }
+    }
+    else if(c.type==='bread'){
+      c.step=input.step
+      c.rev=input.rev
+      c.room=input.room
+      if(input.taste!==undefined)c.taste=input.taste
     }
     else if(c.type==='film'){
       c.step=input.step
@@ -607,7 +620,7 @@
     if(s.timeline)api.real.sync(s)
     return record(s,['raiseCup','acquaint'].includes(input?.type)?{...input,ms:Date.now()%60000}:input)
   }
-  Object.assign(api,{context,reply,command,counter,upcoming,availability,slots,safePlace,lessonConflict,lessonMinutes})
+  Object.assign(api,{context,reply,command,counter,quote,upcoming,availability,slots,safePlace,lessonConflict,lessonMinutes})
   api.agents=(node?require('./agents.js'):root.createBayAgents)(api,base)
   Object.assign(api,(node?require('./archive.js'):root.createBayArchive)(api,record,privateTypes,advance))
   if (node) module.exports=api

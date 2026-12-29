@@ -2,6 +2,8 @@
 (function(root){
   'use strict'
   const P=typeof module==='object'?require('./puppet.js'):root.BayPuppet
+  const bake=typeof module==='object'?require('./bakery'):root.BayBakery
+  const special='辫子面包三明治'
   const cells=[
     [12,34,297,274],[319,40,596,258],[616,28,907,275],[928,38,1212,270],[1234,37,1523,274],
     [10,301,302,508],[315,298,600,516],[615,320,900,509],[917,291,1215,527],[1222,323,1532,502],
@@ -20,13 +22,15 @@
     ['饭团','bread','plate',1383,672,63],['牛角包','bread','plate',167,916,56],
     ['盖饭','spoon','bowl',393,878,36],['自带便当','sticks','box',720,941,38],
     ['清炒时蔬','sticks','plate',188,173,45],['时蔬汤','spoon','bowl',240,430,32],
-    ['萝卜焖时蔬','sticks','plate',148,201,49],['胡萝卜浓汤','spoon','bowl',205,494,45]
+    ['萝卜焖时蔬','sticks','plate',148,201,49],['胡萝卜浓汤','spoon','bowl',205,494,45],
+    [special,'bread','plate']
   ]
   const menu=new Map(recipes.map(([name,tool,vessel,x,y,r],index)=>[name,{name,tool,vessel,index,x,y,r}]))
-  function ticket(name,portions){
+  function ticket(name,portions,taste){
     const entry=menu.get(name)
     if(!entry)return null
-    return {...entry,portions:Number.isInteger(portions)&&portions>=0&&portions<=3?portions:3}
+    const details=name===special&&['crust','crumb'].includes(taste)?{taste}:{}
+    return {...entry,...details,portions:Number.isInteger(portions)&&portions>=0&&portions<=3?portions:3}
   }
   const source=name=>'<image width="1536" height="1024" href="scene-'+name+'.png"/>'
   function sprite(sheet,i,width,height){
@@ -42,13 +46,25 @@
   }
   // Three painted servings, then the used vessel. The last two cells
   // in the final sheet are the empty lacquer and bamboo lunch boxes.
-  function plate({vessel,index,portions}){
+  // Keep the carrier, the food and the torn end separate. A plate
+  // returned halfway through the meal still shows the correct remainder.
+  function braided(portions,taste){
+    const first=taste==='crumb'?'crumb':'crust'
+    const food=bake.bread('sandwich',taste,-16,-10.1,32,14.6)
+    const broken=first==='crust'?'M-4 -10Q-1 -8 -3 -5L-1 -3L-4 -1L-1 2L-2 5H18V-11Z':
+      'M-15 -10H-4Q-6 -6 -3 -4Q1 -1 4 -5L6 -7L15 -9V6H-15Z'
+    const piece=portions===3?food:portions===2?P.clip(broken,food):
+      portions===1?bake.part(first==='crust'?'crumb':'crust',-9,-6,13.5,10.2):''
+    const crumbs=!portions||portions===3?'':'<path d="M-12 2h1.9v1H-12ZM-8 -.5h1v1.9h-1ZM6 4h2v1H6Z" fill="#a45b28"/>'
+    return sprite('dishes',19,40,18.6)+'<g data-bread-first="'+first+'">'+piece+crumbs+'</g>'
+  }
+  function plate({vessel,index,portions,taste}){
     const flat=vessel==='plate',box=vessel==='box'
     const width=flat?40:36,height=flat?18.6:box?21:23.5
     const sheet=portions===1||!portions&&box?'last':portions===2?'halves':'dishes'
     const cell=portions?index:box?(index===6?18:19):(flat?19:18)
     return '<g data-dish-art="'+index+'" data-portions-left="'+portions+'" transform="translate(50 '+(100-height/2)+')">'+
-      (index>=18?greens(4*(index%2)+3-portions,width,height,index>=20?'braise':'greens'):sprite(sheet,cell,width,height))+'</g>'
+      (index===22?braided(portions,taste):index>=18?greens(4*(index%2)+3-portions,width,height,index>=20?'braise':'greens'):sprite(sheet,cell,width,height))+'</g>'
   }
   // Location of the next forkful in each successive painting. Convert
   // from the dish's front view to the same table coordinates as the wrist.
@@ -61,6 +77,10 @@
   ]
   function pickup(meal){
     if(!meal)return [45,81]
+    if(meal.name===special){
+      if(meal.portions===3)return meal.taste==='crumb'?[49,88]:[39,89]
+      return meal.portions===2?[55,89]:[47,91]
+    }
     if(meal.portions===3)return meal.vessel==='plate'?[50,89]:[50,85]
     const cell=remaining[meal.index]
     return meal.portions===2?cell.slice(0,2):cell.slice(2)
@@ -83,6 +103,11 @@
     const {tool,x,y,r}=m
     const bread=tool==='bread',sticks=tool==='sticks'
     const grip=bread?[8,2.5]:sticks?[23,-1]:[24,.8]
+    if(m.name===special){
+      const crust=(m.taste!=='crumb')===(m.portions===3)
+      const sample=bake.part(crust?'crust':'crumb',-.75,-3.3,11.2,7.25)
+      return {grip,utensil:'',sample,strands:''}
+    }
     const noodles=[0,4,11].includes(m.index)
     const food=bread?'M-1 -2L2 -5Q8 -7 12 -3L14 2Q11 6 4 4L1 5L-1 2Z':
       'M-3.5 -1Q-3 -3.7 -.5 -3.4Q3 -4 4 -.4Q5 3 0 2Q-4 3 -3.5 -1Z'

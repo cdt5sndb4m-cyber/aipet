@@ -156,11 +156,13 @@
     return o(45,99,19,3,'#70312966')+bake.part('saucer',27,90,36,11)+a.arm+b.arm+a.grip+b.grip
   }
   function stencil(hand,type,seat){
-    const order=type==='ticket',empty=type==='empty'
+    const order=type==='ticket',empty=type==='empty',tasting=type==='tasting',ledger=type==='ledger'
     const work=order||empty
     const base=work?'#38635d':'#80452e'
     const sheet=o(50,99,30,3,'#62341455')+bake.part('pad',20,73,60,28)
-    const mark=work?empty?
+    const notes=rep(3,i=>line('M'+(tasting?54:37)+' '+(83+i*3.4)+'q2 -2 3 .1t3 0t3 0h2',base,.65))
+    const mark=tasting?bake.part('study',31,82,21,10)+notes:
+      ledger?notes+rep(3,i=>line('M53 '+(83+i*3.4)+'h5m3 0h4',base,.65)):work?empty?
       line('M41 82L57 91M41 91L57 82','#b83b29',2.7):
       [0,1].map(i=>r(35+13*i,81,10,10,'#e4c089',1)+r(36+13*i,82,8,8,(seat>>1)===i?'#287d70':ivory,1)).join('')+
         line('M62 83H68M62 86H68M62 89H68',base,1):
@@ -177,9 +179,42 @@
       '<g data-pencil-tip="">'+bake.pencil()+'</g>','pick')
     return sheet+mark+a.arm+b.arm+a.grip+b.grip
   }
+  function sketch(art,rig,{taste,model,minute}){
+    const {hand}=rig(art,60,false)
+    const sheet=o(50,99,30,3,'#62341455')+bake.part('pad',20,73,60,28)
+    const left=hand(true,[[0,27,91],[7,28,93],[19,29,88],[31,28,91],[44,27,94],[57,27,91],[60,27,91]],'','steady')
+    const trace=[]
+    if(minute<3){
+      const reverse=minute===1
+      const x=i=>reverse?67-i*3:31+i*3
+      const y=80+minute*5
+      trace.push([0,x(0),minute===0?85:y])
+      for(let j=0;j<12;j++){
+        const t=j*5
+        trace.push([t+1.5,x(j)+.9,y+3.4],[t+2.55,x(j+.7),y+.5+j%3*.4],
+          [t+3.5,x(j+.4),y+2],[t+5,x(j+1),y+(minute===2?4:5)])
+      }
+    }else{
+      // Each stroke reaches its corner at the instant its ink appears.
+      const {points}=bake.star(taste),[x,y]=points[0]
+      trace.push([0,67,94],[2,69,91],[5,55,76])
+      for(let j=0;j<=5;j++)trace.push([8+5*j,...points[j%5]])
+      trace.push([34,x,y],[35.6,x+4,y-2],[37,x+7,y-2],[41,65,80],[46,72,89],[55,72,90],[60,72,89])
+    }
+    const right=hand(false,trace.map(([t,x,y])=>[t,x+8,y-8]),
+      '<g data-pencil-tip="">'+bake.pencil()+'</g>','pick')
+    return sheet+bake.illustration(model,taste,minute)+left.arm+right.arm+left.grip+right.grip
+  }
   function read(state){
     if(state.task!=='write'||state.site!=='boli92')return null
     const type=state.desk
+    if(state.spot==='bench'&&['tasting','ledger'].includes(type))return {type}
+    if(state.spot==='pastry'&&type==='crumbNote'){
+      const {model,taste,minuteOnCard:minute}=state
+      if(!['recipe','loaf'].includes(model)||!['crust','crumb'].includes(taste)||
+        !Number.isInteger(minute)||minute<0||minute>3)return null
+      return {type,taste,model,minute}
+    }
     if(state.spot==='pastry'&&['braid','crescent'].includes(type))return {type}
     if(state.spot==='coffee'&&['empty','cup','ticket'].includes(type)){
       if(type==='ticket'&&(!Number.isInteger(state.seat)||state.seat<0||state.seat>3))return null
@@ -187,7 +222,9 @@
     }
     return null
   }
-  function draw(art,rig,{type,seat}){
+  function draw(art,rig,task){
+    const {type,seat}=task
+    if(type==='crumbNote')return '<g data-cafe-work="crumbNote">'+sketch(art,rig,task)+'</g>'
     const {hand}=rig(art,18)
     return '<g data-cafe-work="'+type+'"'+(type==='ticket'?' data-check-seat="'+seat+'"':'')+'>'+
       (type==='cup'?cups(hand):stencil(hand,type,seat))+'</g>'

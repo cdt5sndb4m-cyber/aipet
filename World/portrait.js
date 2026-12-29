@@ -65,7 +65,7 @@
     const pose=figure?.querySelector('[data-motion]')
     const editing=trigger.id==='facePreview'
     if(editing)dialog.classList.add('fittingRoom')
-    const live=!!pose&&(editing||!!figure.dataset.folk||!!trigger.closest('.room')||pose.hasAttribute('data-first-words'))
+    const live=!!pose&&(editing||!!figure.dataset.folk||!!trigger.closest('.room,.cafeCounter')||pose.hasAttribute('data-first-words'))
     const mode=editing?trigger.dataset.mode:pose?.dataset.motion
     const preview=live||figure?.dataset.look&&(editing||['walk','talk','eat'].includes(mode))
     if(live||figure?.dataset.original||figure?.dataset.wearing){

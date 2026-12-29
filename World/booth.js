@@ -79,7 +79,7 @@
   }
   function abandoned(rest,i){
     if(rest===null)return ''
-    const item=food.ticket(rest?.dish,rest?.portions)
+    const item=food.ticket(rest?.dish,rest?.portions,rest?.taste)
     if(!item)return '<span class="usedSeat used'+i+'" aria-hidden="true"></span>'
     // Keep the plate in its original seat coordinate system, including
     // the reflection of the right-hand diner.
