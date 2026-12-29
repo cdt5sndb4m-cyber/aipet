@@ -137,3 +137,45 @@ function orbit(r,time,close,still,visit=false){
   petals(r,t,true)
   return {time:t,dir,view:i,key:cue.key,center:cx,y:cy,unit,blink:cue.blink}
 }
+
+// One isolated handoff between two entries in the log. The game chooses
+// which four-second slots are active from a real two-minute shipping order.
+const PIER_PERIOD=12
+function harbor(r,t,z,still){
+  const active=t>=4&&t<8,phase=t*tau/PIER_PERIOD
+  const cue=active?dutyAt((t-4)*LIFT_PERIOD/4,true):t>=3&&t<9?ledgerChange(t):dutyAt(t%4*LOG_PERIOD/4,false)
+  const cx=768,cy=897,unit=.51
+  const point=(x,y)=>[cx+x*unit,cy+(y-groundY)*unit]
+  const focus=z<0?259:465
+  r.begin(1+abs(z)*(z<0?1.17:1.73),cx,mix(512,focus,abs(z)))
+  r.time(phase)
+  r.quad('wharf',[0,0,1717,916],(x,y)=>[-58+x*1024/916,y*1024/916],{kind:2})
+  const swell=3.6*sin(3*phase)
+  r.quad('freight',[86,8,1452,570],(x,y)=>{
+    const [u,v]=rot((x-769)*.393,(y-560)*.393,rad*.62*cos(3*phase))
+    return [326+u,593+v+swell]
+  })
+  const shadow=(x,y,w,h,a)=>r.quad('shade',[0,0,700,132],(u,v)=>
+    [x+(u-350)*w/700,y+(v-66)*h/132],{opacity:a})
+  shadow(cx+25,cy+2,408,78,.53)
+  if(still)r.quad('original',[0,0,1254,1254],(x,y)=>[cx+(x-618)*1.222*unit,cy+(y-1242)*1.222*unit])
+  else{
+    for(const i of [-1,1])shadow(cx+27*i,cy-1,83,21,.83)
+    function belt(){
+      shadow(979,954,1030,106,.43)
+      r.quad('rollers',[0,0,1942,809],(x,y)=>[453+x*.713,420+y*.69])
+    }
+    if(active||cue.gait.work.over)cue.beforeHands=belt
+    directionCell(r,cue.fraction,0,point,cue)
+    if(!cue.beforeHands)belt()
+    if(t<4||t>=8){
+      // The next sealed parcel waits at the input until both hands are free.
+      const out=t>=8&&t<9
+      const x=out?cx+1080*ease(t-8):cx-195*(1-smooth(3.31,4,t))
+      const opacity=out||t<4?1:smooth(9.28,10,t)
+      shadow(x,560,200,19,.82*opacity)
+      r.quad('load',[310,512,948,869],(u,v)=>[x+(u-627)*unit*.47,558+(v-858)*unit*.47],{opacity})
+    }
+  }
+  return {time:t,center:cx,y:cy,unit,blink:cue.gait.face.close,active}
+}

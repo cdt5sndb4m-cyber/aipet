@@ -20,7 +20,7 @@ test('三端共用的立绘、头像和像素动作完整，小豆使用原地�
   const expected = ids.flatMap(id => {
     const poses = ['idle', 'px_head', 'px', 'px_sleep', 'px_eat']
     if (id !== 'doubao') poses.push('px_walk')
-    if (id === 'shen') poses.push('stride', 'turn', 'lids', 'hello')
+    if (id === 'shen') poses.push('stride', 'turn', 'lids', 'hello', 'pier', 'dockwear')
     return poses.map(pose => id + '_' + pose + '.png')
   })
   const art = path.join(__dirname, '../World/art')

@@ -50,13 +50,16 @@
   }
   function context(s,id) {
     const a=s.actors[id],hero=base.star(s.roster[id])
+    const shift=(s.arrivals||id==='shen'&&s.floor?.supply)&&!s.roster[id].custom?api.daily.shifts.activity(s,a):null
+    const q=shift?.shipment
     return {speaker:s.roster[id].name, player:s.player.name, playerAddress:P.callName(s.player), playerPronoun:P.pronoun(s.player),
       acquaintance:s.player.contacts[id]?.since??null, time:stamp(s.now), weather:weather(s), where:location(s,id),
       ...(hero?{character:hero.label+' · '+hero.motif,occupation:s.roster[id].job}:{}),
       ...(a.postcard?{postcard:postStatus(s,a)}:{}),
       personalGoal:s.roster[id].goal, practice:a.skill, kept:a.kept,
       week:api.week.summary(s,a),
-      ...(s.arrivals&&!s.roster[id].custom?{onShift:api.daily.shifts.activity(s,a)?.label||null,
+      ...(q?{wharf:{...q,orders:q.orders.map(l=>({to:C.sites[l.site].title,units:l.units}))}}:{}),
+      ...(s.arrivals&&!s.roster[id].custom?{onShift:shift?.label||null,
         fieldNote:api.daily.shifts.note(s,a)}:{}),
       ...(s.tailoring?{clothing:clothing(s,id),...encounters.facts(s,id)}:{}),
       address:a.travel?C.position(s,a).street:C.address(C.roomFor(s,id,a.place)),
@@ -77,6 +80,19 @@
     if(c.claimed!=null)return '你在'+stamp(c.claimed)+'从钟楼取走了那张卡片。'
     if(c.posted!=null)return '已经盖好邮戳了，去老城钟楼的取信格看看吧。'
     return c.illustrated!=null?'画已经配好了，等钟楼的邮差盖戳。':'写好了，等图书馆那边配画。'
+  }
+  function pierReply(q){
+    if(!q)return '我这会儿没在码头当班，得看看今天的出入库单才知道。'
+    const pause=q.closed?'今天休渔，没有新鱼进库。':''
+    if(q.phase==='market')return pause+'这几天轮到银沙鱼市供货啦，码头这边不接新单。'
+    const stock=q.stock?'冷库里还有 '+q.stock+' 包可以订。':'这边已经没有能订的海产了。'
+    const lines=q.orders.map(l=>l.units+' 包送去'+l.to).join('，')
+    if(q.pending){
+      const waiting=q.minutesLeft?'陆行到啦，我正帮他装车，约 '+q.minutesLeft+' 分钟后就发车。':'我把箱子封好了，正等陆行来取。'
+      return pause+waiting+'这趟有 '+lines+'。'+stock
+    }
+    if(q.road)return pause+'陆行已经开走了，车上还有 '+lines+'。'+stock
+    return pause+stock+(q.closed?'':q.stock?'我刚数过鱼箱。':'等下一批渔船靠岸再来看吧。')
   }
   function reply(s,a,text) {
     const f=context(s,a.id)
@@ -116,6 +132,8 @@
       if(/自我介绍|你是谁|怎么称呼|叫什么/.test(text)||/你是/.test(text)&&[hero.label,hero.tag,...(hero.aliases||[])].some(k=>text.toLowerCase().includes(k.toLowerCase())))
         return base.introduction(profile)
       if(/明信片|取信|寄给我/.test(text)&&s.actors.yuanbao&&s.actors.wenxin)return postStatus(s,a)
+      if(a.id==='shen'&&!profile.custom&&s.floor?.supply&&/休渔|海产|鱼箱|有鱼|鱼市|鱼送|货车|装车|库存|几包|这批货|运到哪|送到哪|陆行/.test(text))
+        return pierReply(f.wharf)
       if(/在忙|工作|值班|干嘛|做什么|在干什么/.test(text)&&f.onShift)return '我在'+f.onShift+'。'
       if(/值班记录|刚才|刚刚/.test(text)&&f.fieldNote)return f.fieldNote.when+'，'+f.fieldNote.text
     }

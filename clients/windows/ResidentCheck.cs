@@ -90,12 +90,24 @@ internal static class ResidentCheck
                 if(!$('#dialog').open)$('#dialog').showModal()
                 $('#dialog').scrollTop=0
               }
+              BayView.render(s,null)
               const street=BayStreets({state:()=>s,esc:x=>String(x),modal})
               street.click({site})
               const worker=document.querySelector('#dialog [data-person="'+id+'"]')
               if(site==='zhonglou1'&&Number($('#dialog [data-clock]')?.dataset.clock)!==s.now%1440)throw Error('clock hands')
               const actor=worker?.querySelector('[data-rig="'+id+'"]')
-              if(!actor?.querySelector('.figure-head image[href="'+id+'_idle.png"]')||
+              if(id==='shen'){
+                const role=actor?.querySelector('[data-pier]'),dock=loc.shipment
+                const sheet=i===7?'shen_pier':'shen_dockwear'
+                if(!role?.querySelector('image[href="'+sheet+'.png"]')||
+                   Number(role.dataset.pier)!==(dock.minutesLeft?dock.pending:0))
+                  throw Error('missing dock animation '+dock.phase)
+                if(!!$('#dialog [data-freight="fresh"]')!==!!dock.stock||
+                   !!$('#dialog [data-freight="packed"]')!==!!dock.pending||
+                   !!$('#dialog [data-spot=pierTruck]')!==!!dock.minutesLeft||
+                   !!$('#dialog [data-fixture=rollers]')!==!!dock.minutesLeft)
+                  throw Error('freight mismatch '+dock.phase)
+              }else if(!actor?.querySelector('.figure-head image[href="'+id+'_idle.png"]')||
                  actor.querySelectorAll('.bay-ankle image:is([href="'+id+'_idle.png"],[href="wear-stride.png"])').length!==2)
                 throw Error('incomplete cast artwork '+id)
               if(!worker?.querySelector('[data-task="'+task+'"]')||worker.dataset.spot!==loc.spot)
@@ -103,7 +115,7 @@ internal static class ResidentCheck
               if(i===6&&!$('#dialog').textContent.includes('辫子面包三明治'))throw Error('bread not on menu')
             }
             """);
-        for(int i=0;i<11;i++)
+        for(int i=0;i<14;i++)
         {
             await Check(core,"castStop("+i+")");
             await Save(core,"shift-"+i);

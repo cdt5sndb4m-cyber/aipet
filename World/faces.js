@@ -583,7 +583,8 @@
     const outfit=atelier.wardrobe({id,model,set,coat,bottom,shoes,f,uniform,tailored,skinFilter:art=>toneSkin(skin,art),
       color:player.companion?.color??(resident&&Number.isInteger(resident.index)?resident.tint:null),
       rearHair:player.rearHair,ornament:player.ornament})
-    const painted=set&&coat===set[0]&&bottom===set[1]&&shoes===set[2]&&!(player.rearHair>=0)
+    const signatureTop=set&&coat===set[0]&&!(player.rearHair>=0)
+    const painted=signatureTop&&bottom===set[1]&&shoes===set[2]
     // 近景保留矢量眉形、镜框和衣领。街景小人继续复用光栅缓存。
     const pixel=!!rig&&!portrait&&!detail&&!!root.document&&!!root.Path2D
     const ink='#312038',paper=cream
@@ -597,7 +598,7 @@
     const headLayer=resident?atHead:art=>atHead(place('profile',
       'translate(50 60.5) scale('+headWidth+' .89) translate(-50 -67)',art))
     const part={
-      trousers,cutout,
+      trousers,cutout,signatureTop,
       atHead:headLayer,atChest,ink,paper,dot,line,path,
       prop:(key,paint)=>layer('prop:'+key,paint,pixel),
       get back(){return model?outfit.back:atChest(motif?.back)},
@@ -647,17 +648,21 @@
       get tote(){return piece('whale',[],b=>carry(b,4,c))},
       get footwear(){return outfit.step(0).sample+outfit.step(1).sample},
       pants:i=>outfit.thigh(i)+outfit.calf(i),
-      sideLeg:(side,knee=0,toe=0,seated=false)=>{
-        const leg=outfit.step(side),cx=side?56:44
-        const hip=trousers?outfit.thigh(side):leg.thigh
-        const shin=trousers?outfit.calf(side):leg.calf
+      // The stock stride has a trailing heel. At a workbench, plant
+      // the support shoe on both sides and keep the two trouser seams.
+      planted:()=>part.sideLeg(0,0,0,false,true)+part.sideLeg(1,0,0,false,true)+part.hem,
+      sideLeg:(side,knee=0,toe=0,seated=false,planted=false)=>{
+        const leg=outfit.step(planted?0:side),cx=side?56:44
+        const stand=body=>planted?puppet.move('translate('+cx+' 0) scale('+(side?1.21:-1.21)+' 1) translate(-45 0)',body):body
+        const hip=trousers?outfit.thigh(side):stand(leg.thigh)
+        const shin=trousers?outfit.calf(side):stand(leg.calf)
         const y=trousers?91:leg.joint
         const hinge=(a,py,v)=>'<g transform="rotate('+a+' '+cx+' '+py+')">'+v+'</g>'
-        const ankle=place('foot','translate(0 0)',leg.foot)
+        const ankle=place('foot','translate(0 0)',stand(leg.foot))
         const foot='<g class="bay-ankle">'+hinge(toe,trousers?108:leg.bend,ankle)+'</g>'
         const lap=seated?'<g transform="translate('+cx+' '+y+') scale(1.04 .34) translate(-'+cx+' -'+y+')">'+hip+'</g>':hip
         return '<g data-leg="'+side+'" style="--knee:'+cx+'px '+y+'px;--shoe:'+cx+'px '+(trousers?108:leg.bend)+'px">'+lap+
-          '<g class="bay-shin">'+hinge(knee,y,shin+foot)+'</g></g>'
+          '<g class="bay-shin">'+hinge(knee,y,planted&&trousers?foot+shin:shin+foot)+'</g></g>'
       },
     }
     const twins=key=>part[key]+'<g transform="translate(100 0) scale(-1 1)">'+part[key]+'</g>'

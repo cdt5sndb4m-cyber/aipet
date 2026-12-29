@@ -30,19 +30,23 @@ function mailbox(){
   return {before,after}
 }
 function shifts(){
-  // 只在测试程序中回放固定日期的 v14 档，建角、步行、相识都要通过引擎检查。
+  // 只在测试程序中回放固定日期的存档，建角、步行、相识都要通过引擎检查。
   const base=JSON.parse(E.save(E.real.fresh(1)))
   base.timeline.epochDay=Date.parse('2026-12-27T00:00:00Z')/86400000
   return [[411,'chengxi','scope'],[500,'tangli','knead'],[1010,'wandeng','light'],
     [511,'tangli','write'],[529,'tangli','oven'],[534,'tangli','plate'],[535,'tangli','write'],
-    [620,'shen','fetch'],[555,'gpt','write'],[532,'yuanbao','stamp'],[918,'wenxin','brush']].map(([now,id,task])=>{
+    [620,'shen','write',1,'empty'],[555,'gpt','write'],[532,'yuanbao','stamp'],[918,'wenxin','brush'],
+    [2040,'shen','write',77,'pack'],[2064,'shen','fetch',77,'load'],[2066,'shen','write',77,'count']
+  ].map(([now,id,task,seed=1,phase])=>{
     const site=E.city.venues[B.profiles[id].work]
     const commands=[avatar,
       {type:'depart',id:'player',site,time:now-48},
       {type:'introduce',id,time:now-1}]
-    const file=record(base,now,commands)
+    const file=record({...base,seed},now,commands)
     const s=E.load(file).state
-    assert.equal(E.presence.locate(s,id).task,task)
+    const where=E.presence.locate(s,id)
+    assert.equal(where.task,task)
+    assert.equal(where.shipment?.phase,phase)
     assert.ok(s.player.contacts[id])
     return {id,site,task,file}
   })

@@ -129,8 +129,81 @@ async function studio(page){
   assert.ok(await page.locator('#angles').isHidden())
 }
 
+async function pier(page,reduced=false){
+  const result=await page.evaluate(reduced=>{
+    const E=BayWorld,s=E.create(77,0,0,0)
+    E.daily.setup(s)
+    const room=document.createElement('div'),person=BayIdentity.local(BayCatalog.profiles.shen)
+    room.className='room facility'
+    document.body.append(room)
+    const el=sel=>room.querySelector(sel)
+    const rows=[]
+    // Recreate a room from a fresh snapshot at each instant. No performance
+    // clock or DOM node survives from one call to the next.
+    function visit(minute,sub,online=false,uniform=person){
+      E.advance(s,minute)
+      const q=BaySupply.report(s.floor.supply,s.now)
+      const cast=BayMarket.crew(q.workers).filter(p=>p.site==='chaoxi21').map(p=>({
+        state:p,name:p.name,art:st=>BayMotion.draw(p,st)}))
+      if(!online)cast.push({name:'小鲸',state:E.daily.actor(s,s.actors.shen),art:st=>BayMotion.draw(uniform,st)})
+      room.innerHTML=BayVenue.render(BayCity.sites.chaoxi21,s.now%1440,false,null,cast,minute*60000+sub,!online,[],null,q.pier)
+      for(const a of room.getAnimations({subtree:true})){a.pause();a.currentTime=0}
+      const opacity=sel=>el(sel)?Number(getComputedStyle(el(sel)).opacity):0
+      const dx=sel=>el(sel)?new DOMMatrix(getComputedStyle(el(sel)).transform).e:0
+      const at=-Math.round((dx('.shen-entries')+dx('.shen-cargo'))/80)||0
+      const courier=opacity('.pier-shift+.pier-shift')
+      const box=opacity('.pier-pass')
+      if(box&&courier)throw Error('duplicate handoff')
+      if(at<0||at>9)throw Error('unregistered column '+at)
+      // Outside an order any page in the normal four-column ledger is valid.
+      if(q.pier.phase!=='load'&&at>=4)throw Error('crate outside loading time')
+      rows.push([q.pier.phase==='load'?at:0,box,courier,!!el('[data-fixture="rollers"]'),Math.round(dx('.pier-pass>g'))])
+      return q.pier
+    }
+    const empty=visit(540,0)
+    if(el('[data-freight]')||empty.phase!=='empty')throw Error('empty berth')
+    const pending=visit(2040,0)
+    if(!el('[data-freight="packed"]')||!el('[data-freight="fresh"]')||pending.pending!==2)throw Error('missing order')
+    rows.length=0
+    visit(2064,1200)
+    const denim=BayTailor.fit(person,{coat:3,bottom:6,shoes:1},BayFaces)
+    visit(2064,1500,false,denim)
+    if(!el('[data-pier] image[href="shen_dockwear.png"]')||!el('[data-pier] image[href="wear-lower.png"]'))
+      throw Error('missing separates')
+    const y=new DOMMatrix(getComputedStyle(el('.shen-lines')).transform).f
+    if(y!==(reduced?0:-480))throw Error('unregistered belt '+y)
+    if(reduced)visit(2064,4500,true)
+    else{
+      const brace=el('.shen-stance').getAnimations()[0]
+      // Lean into the lift at half a second and straighten again by 1.5s.
+      const length=()=>new DOMMatrix(getComputedStyle(el('.shen-stance')).transform).d
+      if(!brace||length()!==1)throw Error('knees not straightened')
+      brace.currentTime=-1000
+      if(Math.abs(length()-.973)>.001)throw Error('knee timing')
+    }
+    if(!reduced){
+      visit(2064,4500)
+      visit(2064,6120)
+      visit(2064,19000)
+      visit(2064,59400)
+      visit(2065,1200)
+      visit(2065,4500,true)
+      visit(2065,6120,true)
+      const sent=visit(2066,0)
+      if(el('[data-freight="packed"]')||sent.pending||sent.road!==2)throw Error('uncleared order')
+    }
+    if(BayMarket.manifest(undefined)!==''||!BayMarket.manifest(pending).includes('老陈鱼丸铺'))throw Error('manifest')
+    room.remove()
+    return rows
+  },reduced)
+  assert.deepEqual(result,reduced?[[5,0,0,true,0],[5,0,0,true,0],[0,1,0,true,0]]:[
+    [5,0,0,true,0],[5,0,0,true,0],[8,1,0,true,44],[2,0,1,true,0],[3,0,0,true,0],
+    [9,0,0,true,0],[5,0,0,true,0],[0,1,0,true,44],[0,0,1,true,0],[0,0,0,false,0]
+  ])
+}
 async function game(page){
   await page.goto(file('build/world/index.html'))
+  await pier(page)
   const turns=await page.evaluate(async ()=>{
     const room=document.createElement('div')
     room.className='room'
@@ -225,6 +298,7 @@ async function game(page){
   assert.deepEqual(visit,{stranger:false,first:true,known:true,live:true,unchanged:true,away:false,busy:false})
   await page.setViewportSize({width:375,height:756})
   await page.emulateMedia({reducedMotion:'reduce'})
+  await pier(page,true)
   await page.evaluate(()=>{
     const s=BayWorld.real.fresh(77)
     s.player.contacts.shen={}
@@ -251,7 +325,7 @@ async function main(){
     await studio(page)
     await game(page)
     assert.deepEqual(errors,[])
-    console.log('小鲸的 576 组动作、视线、镜像、改向、双脚收步、挥手、当面重逢、室内拐角和减少动态效果均通过。')
+    console.log('小鲸的 576 组动作、视线、镜像、改向、双脚收步、挥手、当面重逢、室内拐角、码头交接和减少动态效果均通过。')
   }finally{await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

@@ -59,33 +59,61 @@
       p('M334 37L353 19H416L435 37Z',blue)+r(378,4,12,18,copper)+optic+
       r(453,27,13,131,copper,5)+r(458,28,3,122,cream)+r(446,78,28,8,beam)
   }
-  function pier(level){
-    const boat=p('M185 121H332L315 136H208Z',ink)+p('M188 120H329L323 126H196Z',red)+
-      r(193,117,133,4,cream)+r(204,100,97,17,paper,2)+r(222,88,61,13,cream)+r(217,86,71,4,red)+
-      repeat(8,i=>r(210+i*11,104,7,7,'#216079',1))+repeat(4,i=>r(228+i*13,91,9,6,ink,1))+
-      r(254,66,2,20,ink)+p('M256 66L273 69L256 74Z',red)+r(294,91,9,10,ink)+r(294,89,9,4,red)+
-      l('M197 117V112H204M304 117V110H317V117',cream,1.5)
-    const gauge=r(349,53,15,110,ink,2)+r(351,56,11,106,paper)+
-      repeat(9,i=>r(351,58+i*11,6,5,red)+r(351,64+i*11,3,1,ink))+
-      p('M337 '+(148-11*level)+'l11 5 -11 5Z',gold)+r(327,152-11*level,12,2,gold)
-    const hut=r(398,49,82,106,'#c8633c')+repeat(8,i=>r(400+i*12,50,2,99,'#ee9050'))+
-      p('M384 53L425 21H480V53Z',ink)+p('M393 49L427 25H480V49Z','#327473')+r(386,49,94,4,cream)+
-      r(409,64,45,46,ink)+r(414,69,35,34,'#ffbb64')+r(429,67,3,39,beam)+r(410,82,41,4,beam)+r(402,107,58,6,ink)
-    const ring=o(45,143,26,26,ink)+o(45,143,24,24,paper)+r(39,119,12,47,red)+r(21,137,48,12,red)+o(45,143,13,13,'#365267')
-    return '<g class="ferry">'+boat+'</g>'+hut+g(-143,0,gauge)+
-      r(0,139,480,6,beam)+r(0,139,480,2,cream)+r(0,152,480,4,'#743e38')+
-      repeat(7,i=>r(10+i*76,130,10,48,beam)+r(9+i*76,129,12,6,cream,1)+r(11+i*76,136,2,38,gold))+
-      r(0,8,7,153,ink)+p('M7 8L70 17L7 33Z',paper)+p('M7 8L18 10V30L7 33ZM28 11L43 13V24L28 27Z',red)+ring+
-      repeat(3,i=>l('M'+(229+i*39)+' '+(21+i%2*14)+'q6 -4 10 2q5 -7 11 -5',paper,2))
+  // Source plate, 1717 x 916. The water spans y=113..166 in game space.
+  // Clip each prop independently, so the tide and delivery state can differ.
+  const sheet={ferry:[86,8,1366,562],fresh:[20,697,470,304],
+    packed:[510,692,480,308],cart:[1005,614,528,396]}
+  function prop(part,x,bottom,width){
+    const [u,v,w,h]=sheet[part],height=width*h/w
+    return '<svg x="'+(x-width/2)+'" y="'+(bottom-height)+'" width="'+width+'" height="'+height+
+      '" viewBox="'+[u,v,w,h].join(' ')+'" overflow="hidden"><image width="1536" height="1024" href="scene-freight.png"/></svg>'
+  }
+  function pier(t,rain,level){
+    const night=t<335||t>=1155,low=t<460||t>1000
+    // A floating marker reads the same tide that the observer reports.
+    const gaugeX=167,water=149-.8*(level-4)
+    const tick=i=>154-8*i
+    const gauge=g(gaugeX,0,o(0,172,10,2.4,'#31243d58')+
+      r(-5,80,10,91,'#3c394b',2)+r(-3.8,82,7.6,86,'#fff1cd',1)+
+      repeat(9,i=>r(-3.5,tick(i),5,3.3,red)+r(-3.5,tick(i)+5,2,.75,ink))+
+      r(-6,80,12,2.6,'#b97b42',1.2)+r(-6,80,12,1,cream)+
+      p('M-12 '+(tick(level)-2.5)+'l9 4 -9 4Z','#dc491a')+
+      r(-14,tick(level)-3,3,10,gold,1)+r(-6,162,12,9,'#515658',1)+r(-6,162,12,2,'#c2b4a1'))
+    const boat=prop('ferry',254,water,144)
+    const stripes=repeat(48,i=>{
+      const x=54+i*191%346,y=119+i*31%43
+      return p('M'+x+' '+y+'l'+(4+i%13)+' -.4 -3 1Z',i%2?'#ffffffbe':'#c5fff492')
+    })
+    const shade=night?'#101842b9':rain?'#233d5c69':low?t>720?'#e95a3455':'#fb9b6a38':''
+    const cabin=night?repeat(9,i=>g(214.6+i*9.29,water-20.8,
+      r(-.6,-.6,7,9,'#ffb04a51',1.3)+r(0,0,6.3,7.2,'#ffd78bba',1)+
+      r(.5,.2,5.4,1.25,'#fff8ce8f',.6)+r(3,0,.45,7,'#9449318a'))):''
+    const lamps=night?
+      repeat(26,i=>o(18+i*91%361,13+i*47%53,i%3?.31:.61,.55,'#f2f9ffcc'))+
+      '<g class="optic">'+o(64,76,12,12,'#ffd0992e')+o(64,76,4,4,'#fff09c9f')+o(64,76,1.9,1.9,paper)+'</g>'+
+      repeat(10,i=>r(345+i*43%70,100+i*19%11,1.7,2.3,'#ffd578cc'))+
+      p('M453 92L463 89V113L453 114ZM468 88L479 85V109L468 111Z','#fcd2749e')+
+      l('M453 101L463 99M468 98L479 95M458 91V113M474 87V110','#613c3d9c',.87)+
+      repeat(9,i=>o(468,100,18+i*1.7,19+i*2,'#ffc96f05')):''
+    const drops=rain?'<g class="dock-rain">'+repeat(89,i=>l('M'+(i*139%494)+' '+(i*29%277-18)+'l-2.7 8','#f0fdff99',.87))+'</g>':''
+    return '<svg viewBox="0 0 480 256" class="backdrop coast wharf" aria-hidden="true" data-tide="'+level+'">'+
+      '<image href="scene-wharf.png" width="480" height="256" preserveAspectRatio="xMidYMid slice"/>'+
+      '<g opacity=".24" transform="translate(0 '+(water*1.31)+') scale(1 -.31)">'+boat+'</g>'+
+      '<g class="swell">'+stripes+'</g><g class="ferry">'+
+      o(254,water-1,72,2.8,'#0e416778')+boat+
+      l('M185 '+water+'q22 -1 60 .1t81 -.9','#cff8fcd6',1)+'</g>'+
+      gauge+(shade?r(0,0,480,256,shade):'')+lamps+(night?'<g class="ferry">'+cabin+'</g>':'')+drops+'</svg>'
   }
   function coast(t,rain,level,lighthouse){
+    if(!lighthouse)return pier(t,rain,level)
     const boardwalk=repeat(7,i=>r(0,163+i*16,480,16,i%2?'#995745':'#b66945')+
       r(0,163+i*16,480,2,'#663e3c')+r(0,165+i*16,480,2,'#faaf697b')+
       repeat(7,j=>r((i%3)*34+j*93-27,163+i*16,2,16,'#55363a')+r(i%3*21+j*85,169+i*16,37,1,'#febb7577')))
-    return '<svg viewBox="0 0 480 256" class="backdrop coast '+(lighthouse?'beacon':'wharf')+'" aria-hidden="true">'+
-      sky(t,rain)+boardwalk+(lighthouse?tower():pier(level))+
+    return '<svg viewBox="0 0 480 256" class="backdrop coast beacon" aria-hidden="true">'+
+      sky(t,rain)+boardwalk+tower()+
       (t<335||t>=1155?r(0,157,480,100,'#151d4a45'):'')+
-      o(lighthouse?342:117,210,39,6,'#31213960')+'</svg>'
+      o(342,210,39,6,'#31213960')+'</svg>'
   }
+  coast.prop=prop
   root.bayCoast=coast
 })(globalThis)

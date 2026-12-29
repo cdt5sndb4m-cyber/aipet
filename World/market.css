@@ -10,6 +10,8 @@
 .baySupply .origins small{padding:0 8px;font-size:12px;color:#4f6357}
 .baySupply .freight{background:#204c54;border-radius:10px 10px 0 0;padding:8px 12px;margin-top:10px;color:#fff2ce;font-size:15px}
 .baySupply .freight small{display:block;color:#c4e5de;font-size:13px}
+.baySupply .wharfBill{margin:10px 2px 0;border-left:3px solid #53a5a6;padding-left:9px;color:#285952;font-size:14px}
+.baySupply .wharfBill small{display:block;font-size:13px;color:#4a5d5b}
 .baySupply .bayDepot{background:#e8eedb;padding:3px 12px;font-size:13px;border:0;width:100%;border-radius:0 0 10px 10px;color:#345452;min-height:36px}
 .baySupply .bayDepot b{font-size:20px}
 .baySupply .supplyNotes{margin:8px 0}.baySupply .supplyNotes small,.baySupply details small{display:block;font-size:12px;color:#79573c;padding:2px 0}
@@ -167,14 +169,14 @@ dialog:has(.busSchedule) #dialogInner{padding:16px;gap:10px}
 .bay-knead{transform-origin:50px 72px;animation:bay-press 1.4s ease-in-out infinite}
 .bay-dough{transform-origin:50px 92px;animation:bay-dough 1.4s ease-in-out infinite}
 .bay-flour{animation:bay-flour 1.4s ease-out infinite}
-.bay-telescope{transform-origin:59px 44px;animation:bay-sight 5.4s ease-in-out infinite}
+.bay-telescope{transform-origin:57px 46px;transform:rotate(var(--sight,0rad));animation:bay-sight 5.4s ease-in-out infinite}
 [data-motion=scope] .bay-head{animation:none}
 .bay-lantern{transform-origin:80px 63px;animation:bay-lantern 3.4s ease-in-out infinite}
 .bay-wick{animation:bay-wick 3s ease-in-out infinite}
 @keyframes bay-press{0%,100%{transform:translate(0,-3px)}42%,56%{transform:translate(0,4px) scaleX(1.12)}}
 @keyframes bay-dough{0%,100%{transform:scale(1)}42%,56%{transform:scale(1.17,.68)}}
 @keyframes bay-flour{0%,39%,100%{opacity:0}44%{opacity:.96}80%{opacity:0;transform:translateY(-14px)}}
-@keyframes bay-sight{0%,100%{transform:rotate(5deg)}35%,53%{transform:rotate(-6deg)}75%{transform:rotate(2deg)}}
+@keyframes bay-sight{0%,100%{transform:rotate(calc(var(--sight,0rad) + 2deg))}35%,53%{transform:rotate(var(--sight,0rad))}75%{transform:rotate(calc(var(--sight,0rad) - 2deg))}}
 @keyframes bay-lantern{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(10deg)}}
 @keyframes bay-wick{0%,8%,25%,34%,100%{opacity:.45}14%,31%{opacity:1}}
 @media(prefers-reduced-motion:reduce){.signatureActor [data-motion] g{animation:none!important}}

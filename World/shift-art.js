@@ -6,15 +6,19 @@
     const group=(name,html)=>'<g class="bay-'+name+'">'+html+'</g>'
     const trim=(d,c,w=1.3)=>path(d,c,'stroke="'+ink+'" stroke-width="'+w+'" stroke-linejoin="round"')
     const brass='#eea744',gold='#ffe792',teal='#246375',board='#b25c33'
-    const star=(x,y,r,c)=>path('M'+Array.from({length:10},(_,j)=>{
-      const a=Math.PI*j/5,b=j%2?r*.46:r
-      return (x+b*Math.sin(a)).toFixed(2)+' '+(y-b*Math.cos(a)).toFixed(2)
-    }).join('L')+'Z',c)
+    const gear=(part,x,y,w,h)=>art.cutout('wear-nautical',part,x,y,w,h)
+    const book=(x,y,w,h)=>gear([75,118,570,359],x,y,w,h)
+    if(action==='write'){
+      const pencil=gear([681,201,1178,262],70,79,32,3.35)
+      return arm(32,91)+arm(68,80)+group('pencil','<g transform="rotate(-34 70 79)">'+pencil+'</g>'+hand(68,80,-23))+
+        book(50,90,44,17.5)+hand(32,91,12)
+    }
     if(action==='stamp'||action==='brush'){
-      const sheet=trim('M19 78L65 79L73 97L21 97Z','#fff1cd')
+      const sheet=action==='brush'?trim('M19 78L65 79L73 97L21 97Z','#fff1cd'):
+        gear([704,885,1173,1184],46,88,52,19)
       if(action==='stamp'){
         const stamp=trim('M60 80L65 76L63 68Q68 62 74 68L71 76L77 80V84H60Z','#c44438')+line('M62 81H75',brass,2.5)
-        return arm(28,90)+sheet+line('M21 79L44 90L64 79',board,1.5)+hand(28,90)+dot(62,89,4,'#c13530')+
+        return arm(28,90)+sheet+hand(28,90)+dot(62,89,4,'#c13530')+
           group('postmark',arm(72,73)+stamp+hand(72,73))
       }
       return arm(26,91)+sheet+path('M28 93L39 82L47 89L53 85L62 94Z',teal)+dot(54,84,2,'#d33c37')+hand(26,91)+
@@ -22,23 +26,14 @@
           path('M56 86L62 86Q61 93 51 95Z',ink)+hand(70,76))
     }
     if(action==='scope'){
-      const scope=trim('M59 42L67 41L67 49L59 48Z',brass)+
-        trim('M66 40L87 36L87 54L66 50Z',teal)+
-        trim('M80 37L88 35V55L80 53Z',gold)+
-        trim('M89 34Q98 34 98 45Q98 56 89 56Q83 53 83 45Q83 37 89 34Z',brass)+
-        dot(91,45,5.3,ink,8.6)+dot(92,45,4.1,'#62bacb',7.4)+dot(92,42,2,'#ecffff',3)+
-        line('M68 42L79 40M85 39L88 36',gold,1.5)+line('M70 49L79 50','#143e54',1.3)
-      return arm(31,90)+trim('M20 78L40 75L44 97L23 100Z',paper)+line('M25 84L36 82M27 88L35 87',teal,1.1)+
-        hand(29,91)+group('telescope',arm(76,54)+scope+hand(76,54))
+      const scope=gear([55,538,588,708],78.5,46,44,11)
+      return arm(31,90)+book(35,90,32,14)+hand(28,91)+
+        group('telescope',arm(76,51)+scope+hand(76,51,29))
     }
     if(action==='light'){
-      const lamp=line('M73 78Q74 58 84 63Q92 64 91 78',ink,2.4)+
-        group('wick',dot(82,92,18,'#ffbd3561')+dot(82,92,14,'#ffe672aa'))+
-        trim('M69 80L82 74L95 80L94 101L82 107L70 101Z','#c26e30')+
-        trim('M71 82L82 79L93 82L92 100L82 103L72 100Z','#613153')+
-        path('M74 83L82 81L90 83L89 99L82 101L75 99Z',brass)+star(82,91,9.6,gold)+
-        group('wick',star(82,91,7.3,'#fffdec'))+line('M70 81H94M72 101H92',gold,1.6)
-      return arm(22,89)+hand(22,89)+arm(80,63)+group('lantern',lamp)+hand(80,63)
+      const lamp=group('wick',dot(81,91,18,'#ffbd355e')+dot(81,91,14,'#ffe67283'))+
+        gear([211,838,423,1215],81,83,29,42)+group('wick',dot(81,90,6,'#ffefafa6'))
+      return arm(22,89)+hand(22,89)+arm(81,64)+group('lantern',lamp)+hand(81,64)
     }
     const plank=trim('M17 82L79 82L90 92L87 98H14L11 92Z',board)+path('M17 84H79L86 91H15Z','#efae62')+
       line('M14 93H88',gold,1.9)

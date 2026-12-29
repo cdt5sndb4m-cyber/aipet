@@ -104,9 +104,25 @@
       }
       return offer
     }
+    function port(s,a){
+      if(!onDuty(a,'pier'))return
+      if(!s.floor?.supply)return {spot:'pierGoods',task:'write',label:'核对码头的出入库单'}
+      const shipment=X.pier(s.floor.supply,s.now)
+      const {phase,stock,pending,road}=shipment
+      const label={
+        market:'对照银沙鱼市的轮供单，码头这期不出货',
+        load:'和陆行装车，交接 '+pending+' 包海产',
+        pack:'核对 '+pending+' 包海产的封签，等陆行来取',
+        count:'对着鱼箱清点库存，还剩 '+stock+' 包海产',
+        sent:'核对出库单，陆行车上还有 '+road+' 包海产',
+        closed:'趁休渔清点空鱼箱，核对冷库清单',
+        empty:'登记空鱼箱，等下一批渔船靠岸'
+      }[phase]
+      return {spot:'pierGoods',task:phase==='load'?'fetch':'write',label,shipment}
+    }
     function activity(s,a){
-      if(a.mode!=='work')return
-      if(a.id==='shen')return {spot:'pierGoods',task:'fetch',label:'搬起鱼箱，清点渔船带回的物资'}
+      if(a.mode!=='work'||a.travel)return
+      if(a.id==='shen')return port(s,a)
       if(a.id==='gpt')return {spot:'accounts',task:'write',label:'在钟楼旁核对街区的账本'}
       if(a.id==='wenxin')return {spot:'ink',task:'brush',label:a.batch?'给 '+a.batch.cards.length+' 张明信片画封面':'用毛笔描绘图书馆藏书票'}
       if(a.id==='yuanbao')return {spot:'mail',task:'stamp',label:a.batch?'核对收件人，给 '+a.batch.cards.length+' 张卡片盖戳':'在钟楼分拣街坊的信件'}

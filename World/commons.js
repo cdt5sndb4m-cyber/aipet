@@ -69,14 +69,15 @@
     const dirty=[0,1,2,3].filter(i=>shop?.tables?.[i]==='dirty')
     const locals=BayMotion.groups((r.town?.people||[]).filter(p=>p.site===me.site)).flat()
     const cast=[...locals,...neighbors(b.zone,r.now,r.town).filter(p=>p.site===me.site),...BayMarket.crew(r.town?.supply?.workers,true).filter(p=>p.site===me.site),...guests.filter(p=>p.site===me.site)]
-    const key=JSON.stringify([me.site,minute,stock,cast,dirty,shop?.rack,r.town?.sky])
+    const shipment=me.site==='chaoxi21'?BaySupply.readPier(r.town?.supply?.pier):null
+    const key=JSON.stringify([me.site,minute,stock,cast,dirty,shop?.rack,r.town?.sky,shipment])
     if(stage.dataset.snapshot===key)return
     stage.dataset.snapshot=key
     const scroll=stage.querySelector('.present')?.scrollLeft||0
     door.querySelector('summary').textContent='近看 · '+b.title
     stage.innerHTML=BayVenue.render(b,minute,r.town?.sky==='雨',Number.isInteger(stock)?stock:null,
       cast.map(p=>({state:p,name:p.id===me.id?'我':p.name,
-        link:p.id===me.id?'type="button" data-zoom-art aria-label="查看我的全身造型"':'',art:st=>'<span class="clerk">'+BayMotion.draw(p,st)+'</span>'})),r.now,false,dirty,shop?.rack)
+        link:p.id===me.id?'type="button" data-zoom-art aria-label="查看我的全身造型"':'',art:st=>'<span class="clerk">'+BayMotion.draw(p,st)+'</span>'})),r.now,false,dirty,shop?.rack,shipment)
     stage.querySelector('.present').scrollLeft=scroll
   }
   function mount(send,clock,esc,route){

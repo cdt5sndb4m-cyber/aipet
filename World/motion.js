@@ -71,12 +71,12 @@
   // 桌面、手腕与餐具用同一套局部坐标。上菜和撤盘各取同一只碗的满、空两帧。
   const dish=(art,full)=>art.cutout('wear-tableware',full?[62,108,573,550]:[668,711,1185,1161],50,87,34,25)
   // 原有像素居民的立绘自带手臂和进餐姿势。让道具沿用同一套定位，避免多画肢体。
-  function tools(action,art,atStove=false,shared=false,sprite=false){
+  function tools(action,art,atStove=false,shared=false,sprite=false,fish=false){
     const {ink,paper,dot,line,path,prop}=art
     const arm=(x,y)=>sprite?'':art.reach(x,y)
     const hand=(x,y,twist=0)=>sprite?'':'<g transform="translate('+x+' '+y+') rotate('+twist+') scale('+(x>50?-1:1)+' 1) translate(-22 -93)">'+art.hand()+'</g>'
     const steam=group('bay-steam',line('M44 76q-5-4 0-9t0-8M54 76q-4-5 1-9','#fffce6b3',1.1))
-    if(['brush','stamp','scope','light','knead','oven','plate'].includes(action))return shiftTools(action,art,arm,hand)
+    if(['write','brush','stamp','scope','light','knead','oven','plate'].includes(action))return shiftTools(action,art,arm,hand)
     if(action==='tray'||action==='clear'){
       const full=action==='tray'
       const bowl=()=>dish(art,full)+(full?steam:'')
@@ -119,18 +119,12 @@
         l('M28 90H72M30 97H70','#ffcb63',2.45)
         l('M24 82H76M31 102H69','#ffda80',2.9)
         l('M26 85H74M32 100H68','#8c4034',1.72)
-      }):prop('parcel',({p,l,lin})=>{
-        p('M27 75L33 70H67L73 75V104L27 104Z',lin(30,74,64,102,'#ffce80','#e8a760','#c57c49'),'#583341',1.6)
-        p('M27 75L33 70H67L73 75Z','#ffe3a5')
-        p('M28 76H38V103H28Z','#a65c42')
-        l('M28 75H72M38 75V103M38 75L42 70','#6c3a38',1.15)
-        p('M49 71H57L60 76V88L57 86L55 88L53 86L51 88V76Z',paper)
-        l('M47 94H65M47 99H57','#854031',1.86)
-      })
-      const x=basket?27:29,y=basket?88:91
-      return arm(x,y)+arm(100-x,y)+group(basket?'bay-crate bay-basket':'bay-crate',goods)+hand(x,y)+hand(100-x,y)
+      }):fish?puppet.move('translate(50 88) scale(.088 .067) translate(-750 -846)',
+        puppet.clip('M510 692H990V1000H510Z','<image href="scene-freight.png" width="1536" height="1024"/>')):
+        art.cutout('wear-nautical',[765,488,1107,735],50,87,40,24)
+      const x=basket?27:32,y=basket?88:91
+      return arm(x,y)+arm(100-x,y)+group(basket?'bay-crate bay-basket':'bay-crate',goods+hand(x,y)+hand(100-x,y))
     }
-
     if(action==='pan'){
       const food=prop('food',({p,o})=>{
         for(let i=0;i<6;i++){
@@ -174,16 +168,6 @@
           l('M56 103Q63 107 74 103','#429599',1.88)
         })+hand(79,102)
     }
-    if(action==='write')return arm(30,93)+arm(72,81)+prop('journal',({p,l,lin})=>{
-      p('M28 74L69 71L72 103L30 105Z',lin(31,75,70,105,'#873c36','#3e2435'),ink,1.4)
-      p('M31 76L66 74L68 100L33 102Z',paper)
-      l('M36 81L60 80M36 87L53 86M36 93L57 92','#ba8466',1.68)
-      l('M41 74L41 102','#e18f80',.85)
-    })+hand(30,93)+group('bay-pencil',prop('pencil',({p,l})=>{
-      l('M55 96L81 69',ink,5.62)
-      l('M57 94L80 70','#ffa437',3.3)
-      p('M77 71L79 68L83 71L81 74Z','#f26263')
-    })+hand(70,83))
     return ''
   }
   // 以屏幕下方为正面。路向以 45° 为单位，计算转身时用 24 个整数格，避免 1/3 累积误差。
@@ -389,11 +373,70 @@
     return `<g data-motion="walk" data-task="${p.task||''}" style="${phase(p)}">`+
       css+puppet.clip('M0 0H100V122H0Z',body)+'</g>'
   }
+  // A truck stops for two minutes. Give each reserved package one lift,
+  // distributed over thirty four-second slots. In the gaps she signs the
+  // manifest. The event ends even if the next world snapshot arrives late.
+  function loadingSlots(order){
+    const n=order?.pending
+    if(order?.phase!=='load'||![1,2].includes(order.minutesLeft)||!Number.isInteger(n)||n<1||n>14)return []
+    return Array.from({length:n},(_,i)=>Math.floor(30*i/n))
+  }
+  function cargoAge(order,ms){
+    return (2-order.minutesLeft)*60000+Math.floor(ms%60000)
+  }
+  function cargoWindow(slots,from,to,active,idle){
+    const start=from?'0%{'+idle+'}':''
+    return start+slots.map(i=>((i*4+from)/1.2)+'%{'+active+'}'+((i*4+to)/1.2)+'%{'+idle+'}').join('')+'100%{'+idle+'}'
+  }
+  function onPier(p,art){
+    const slots=loadingSlots(p.shipment)
+    let timing=phase(p),css=''
+    if(slots.length){
+      const age=cargoAge(p.shipment,p.subminute)
+      const key='shen-load-'+slots.length
+      // Four columns per action. Two more bridge the instant her hands
+      // leave the ledger, without changing any of the intervening loops.
+      const stops=slots.map(i=>{
+        const at=(dt,x)=>(i*4+dt)/1.2+'%{transform:translateX('+x+'px)}'
+        return (i?at(-1,-480):'')+at(0,-320)+at(4,-640)+at(5,0)
+      }).join('')
+      // Match the two knee bends in dutyAt, retimed from 3.2s to 4s.
+      // The foot stays on the floor even with the tallest pair of boots.
+      const brace=art.original?'':slots.map(i=>[[0,1],[.5,.973],[.575,.973],[1.2,1],
+        [2.925,1],[3.525,.984],[3.575,.984],[4,1]].map(([t,y])=>
+          (i*4+t)/1.2+'%{transform:scaleY('+y+')}').join('')).join('')
+      css='<style>@keyframes '+key+'{'+stops+'}'+(brace?'@keyframes '+key+'-knees{'+brace+'}':'')+'</style>'
+      timing='--beat:-'+age+'ms;--cargo:'+key+';--entry:4000ms'
+      if(brace)timing+=';--brace:'+key+'-knees'
+    }
+    const lower=art.original?'':puppet.group('class="shen-stance"',
+      puppet.move('translate(50 117) scale(.76 1.12) translate(-50 -119)',art.planted()))
+    const sheet=lower?'shen_dockwear':'shen_pier',height=lower?80:120
+    const body='<g class="shen-cargo"><g class="shen-entries"><g class="shen-lines" style="--rows:-'+12*height+'px">'+
+        '<image href="'+sheet+'.png" x="5" y="2.5" width="800" height="'+12*height+'"/></g></g></g>'
+    return `<g data-motion="${p.action}" data-task="${p.task}" data-pier="${slots.length}" style="${timing}">`+
+      css+lower+puppet.clip('M5 2.5H85V'+(height+2)+'H5Z',body)+'</g>'
+  }
+  // The receiver takes a parcel only after the sender has put it down.
+  // Both hands change jobs as a pair, including after an outfit change.
+  function exchange(p,art){
+    const slots=loadingSlots(p.shipment)
+    const ledger=tools('write',art)
+    if(!slots.length)return ledger
+    const receive=p.spot==='pierTruck'
+    const name='pier-'+(receive?'collect':'give')+'-'+slots.length
+    const on='opacity:1',off='opacity:0'
+    const keyframes=(key,a,b)=>'@keyframes '+key+'{'+cargoWindow(slots,receive?5:0,receive?7.8:4,a,b)+'}'
+    const layer=(key,body)=>'<g class="pier-shift" style="--activity:'+key+';--beat:-'+cargoAge(p.shipment,p.subminute)+'ms">'+body+'</g>'
+    return '<style>'+keyframes(name,on,off)+keyframes(name+'-log',off,on)+'</style>'+
+      layer(name+'-log',ledger)+layer(name,tools('lift',art,true,false,false,true))
+  }
   function rig(p,art){
     const {action}=p
     const prop=p.basket?'basket':p.task==='carry'?'lift':p.task==='serveDish'?'tray':p.task==='clear'?'clear':action
     const facing=body=>`<g data-motion="${action}" data-task="${p.task||''}" style="${phase(p)}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
     const seated=action==='eat'&&!p.spot||['idle','talk','eat'].includes(action)&&/^seat\d+$/.test(p.spot)
+    if(art.signatureTop&&p.stride&&p.shipment&&!p.basket)return onPier(p,art)
     if(prop==='idle'&&!seated)return facing(art.rest())
     if(prop==='walk'&&art.original&&p.stride)return stride(p)
     if(art.original&&!seated&&(prop==='walk'||prop==='talk'))
@@ -404,7 +447,8 @@
     const torso=art.originalLower?art.jacket:seated&&art.flared?'<g transform="translate(50 57) scale(1.04 .72) translate(-50 -57)">'+art.hem+'</g>'+art.jacket:
       action==='walk'&&art.flared?group('bay-hem',art.hem)+art.jacket:art.torso
     const hands=prop==='walk'||prop==='talk'||prop==='idle'?art.arms(prop):''
-    const body=group('bay-body',torso+eyes+hands+art.atChest(tools(prop,art,p.indoors,p.shared)))
+    const held=p.shipment?exchange(p,art):tools(prop,art,p.indoors,p.shared,false,p.fish)
+    const body=group('bay-body',torso+eyes+hands+art.atChest(held))
     const leg=i=>seated?art.sideLeg(i,i?3:-3,i?-5:5,true):art.sideLeg(i)
     const feet=art.originalLower?art.originalLower(seated):action==='talk'&&!seated?art.stanceLegs():group('bay-leg-a',leg(0))+group('bay-leg-b',leg(1))
     const hair=hairBack?group('bay-body',group('bay-head',hairBack)):''
@@ -418,6 +462,12 @@
       p.heading=isFacing(state.heading)?state.heading:(p.left?-2:2)
       p.course=state.course
     }
+    if((state.spot==='pierGoods'&&p.id==='shen'||state.spot==='pierTruck'&&p.id==='supply3')&&
+        state.shipment&&['fetch','write'].includes(state.task)){
+      p.shipment=state.shipment
+      p.subminute=Number.isFinite(state.subminute)?state.subminute:Date.now()%60000
+    }
+    p.fish=p.task==='fetch'&&(p.spot==='pierGoods'||person.id==='supply3'&&state.site==='chaoxi21')
     p.basket=!!state.basket
     p.shared=!!state.shared
     return faces.draw(person,false,art=>rig(p,art),detail)
@@ -495,7 +545,7 @@
     update()
     if(!timer&&paths.size)timer=setInterval(update,125)
   }
-  const api={pose,draw,local,overlay,follow,groups,slots,spread,angles,heading,headingAt,orient,turnPath,turnPlan,wave,helloFrame}
+  const api={pose,draw,local,overlay,follow,groups,slots,spread,angles,heading,headingAt,orient,turnPath,turnPlan,wave,helloFrame,loadingSlots,cargoAge,cargoWindow}
   if(node)module.exports=api
   else root.BayMotion=api
 })(globalThis)

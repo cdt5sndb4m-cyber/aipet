@@ -4,7 +4,18 @@
 
 你搬进了玻璃塔路 88 号的 2102 室。先给自己捏张脸，换件外套，出门看看。现实里是早上七点，栖澜市也刚到七点。有人去码头上班，有人在家睡懒觉。你能遇见谁，得看什么时候、走到哪条街。
 
-## 0.21.14 · 小鲸停下来，朝你挥了挥手
+## 0.21.15 · 陆行到码头了
+
+![小鲸把保温箱放上滚筒台，陆行接货，接着两人回到各自的单据上](docs/screenshots/bay-wharf.gif)
+
+在潮汐路 21 号等一等。陆行还没到的时候，小鲸用笔在账本上逐行核对。货车靠站，她才会放下账本，两手抬起保温箱。上面这笔订单是老陈鱼丸铺订的两包海产，动图截取了第一包。第二包要再等一会儿。
+
+打开渡轮码头看「可订、待装、在途」三栏。趁小鲸当班，也可以直接问她「货车到了吗」。遇到空仓或银沙鱼市供货的日子，她有别的活要做。
+
+[放大看手部动作](docs/screenshots/bay-shen-pier.gif) · [在雨天等货](docs/screenshots/bay-wharf-rain.png) · [制作过程](tools/shen/README.md) · [试玩说明](docs/海湾生活试用.md)
+
+<details>
+<summary>0.21.14 · 小鲸停下来，朝你挥了挥手</summary>
 
 ![小鲸走近，收步、点头、挥手，再接着走](docs/screenshots/bay-shen-hello.gif)
 
@@ -13,6 +24,8 @@
 想仔细看她怎样站稳，打开「近况 → 随身衣柜 → 试造型」，点「原装走路」，等她走到侧面再点「打招呼」。Windows 试玩包里的 `Windows/character_studio.html` 还能暂停，逐帧看她落脚、抬手和眨眼。
 
 [广场相遇](docs/screenshots/bay-shen-hello-plaza.png) · [游戏里的试衣镜](docs/screenshots/bay-shen-hello-mirror.png) · [海滨动作预览](tools/shen/README.md) · [两张补画图层](tools/shen/ART.md) · [试玩说明](docs/海湾生活试用.md)
+
+</details>
 
 <details>
 <summary>0.21.13 · 小鲸转过身来</summary>

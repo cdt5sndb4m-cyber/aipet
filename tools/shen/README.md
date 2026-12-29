@@ -1,6 +1,18 @@
-# 小鲸的行走、转身与挥手
+# 小鲸的步态、招手和码头工作
 
 游戏随包读取[主方向](../../World/art/shen_stride.png)、[转身](../../World/art/shen_turn.png)和[表情](../../World/art/shen_lids.png)三张透明图集。打招呼时再请求[挥手](../../World/art/shen_hello.png)图集。源稿和 WebGL 预览只在制作动作时使用，正常运行和三端打包都不依赖这个美术工具。
+
+## 装一车海产
+
+点「看码头」或在预览地址末尾加 `#pier`。十二秒特写把核单、抬起保温箱和松手交货集中在一个镜头。点「看手部」观察握笔和托箱的手指，按空格暂停，用左右方向键逐帧检查。[看动图](../../docs/screenshots/bay-shen-pier.gif)
+
+[码头动作](port.js)沿袖口分开左右上臂，笔绕落笔点转，账本随另一只手动。箱角被手指挡住的部分取自[货物原画](../../World/portraits/scene-freight.png)。夹稳后双手跟随同一只保温箱。抬箱靠屈膝、伸腿、屈肘完成，双脚落点不动。手指张开后，滚筒台才把箱子送到另一端。
+
+[工作图集](../../World/art/shen_pier.png)为 2240 × 4032，每列 12 帧。前四列核单，中间四列抬箱，最后两列是重新拿起和放下账本。平时每笔 4.8 秒。司机靠站后每笔 4 秒，交接一次最多用 7.8 秒，包含小鲸抬箱 4 秒、滚筒输送 1 秒、陆行接货 2.8 秒。两分钟最多 14 包。重进房间按这笔货的靠站时刻定位，已经结束的交接不会重播。系统减少动态效果时保留静态姿势。
+
+换下装或鞋子时，用[从腰带断开的上身](../../World/art/shen_dockwear.png)盖在当前衣柜的下装上。这张图集的帧序不变，每格缩短到 224 × 224，贴图裁切高 80。两只鞋都取着地姿势，起落箱时以鞋底为支点让膝盖跟着上身弯。换上衣、后发或饰物时保留分件工具和交接顺序。[游戏中的牛仔裤和原装上衣](../../docs/screenshots/bay-wharf.gif)
+
+游戏里只有原装小鲸使用这个图集。换装后仍用穿着当前衣物的分层人偶，同一个出库单决定她拿什么。社区服的装车画面由常驻司机和货物驱动，玩家自己的同伴不会被替换为小鲸。渡轮目前仅有停泊动画。
 
 ## 招手的时间和落脚
 
@@ -30,7 +42,7 @@
 node tools/shen/export.cjs
 ```
 
-命令生成 `build/Shen.html`、`build/shen_stride.png`、`build/shen_turn.png`、`build/shen_lids.png` 与 `build/shen_hello.png`，逐格检查步态图是否空白或触边，以及表情是否画出或触边。浏览器、显卡或调色板量化版本可能影响边缘像素。确认画面后将四张 PNG 一起复制到 `World/art/`，执行 `python tools/pack_world.py`，打开 [character_studio.html](../character_studio.html) 查看实际游戏效果。
+命令生成 `build/Shen.html`、`build/shen_stride.png`、`build/shen_turn.png`、`build/shen_lids.png`、`build/shen_hello.png`、`build/shen_pier.png` 和 `build/shen_dockwear.png`，逐格检查空白和触边。浏览器、显卡或调色板量化版本可能影响边缘像素。确认画面后将本次修改涉及的 PNG 复制到 `World/art/`，执行 `python tools/pack_world.py`。打开 [character_studio.html](../character_studio.html) 查看步态和招手，用 `node tools/shen/check.cjs` 在临时浏览器中验证试衣镜和码头交接。
 
 每个方向有两列，每列对应同一只脚承重的一步，从上到下有 12 帧。原始单格为 280 × 350，去掉透明边缘后取左上角 (14, 7) 开始的 224 × 336 区域。在 SVG 里从 (5, 2.5) 开始显示为 80 × 120。主方向图为 2240 × 4032，依次为正面、45°、90°、135° 和背面。转身图为 3584 × 4032，依次为 15°、30°、60°、75°、105°、120°、150° 和 165°。十一种向左的姿态镜像复用另一侧，同时交换承重脚。图集已经合成了裙装，只匹配小鲸的原装。
 

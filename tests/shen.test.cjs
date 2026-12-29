@@ -6,10 +6,10 @@ const path=require('node:path')
 
 const distance=([x,y],[u,v])=>Math.hypot(x-u,y-v)
 // Sample the same vertex functions as the offline renderer, without browser rasterization.
-const source=['render','front','rear','gait','profile','sleeves','greeting','costume','angles','stage'].map(name=>
+const source=['render','front','rear','gait','profile','sleeves','greeting','port','costume','angles','stage'].map(name=>
   fs.readFileSync(path.join(__dirname,'../tools/shen',name+'.js'),'utf8')).join('\n')
-const {directionCell:paint,routeCue,routePoint,strideAt,bodices,WALK_PERIOD,greetingAt}=vm.runInNewContext(
-  source+'\n;({directionCell,routeCue,routePoint,strideAt,bodices,WALK_PERIOD,greetingAt})')
+const {directionCell:paint,routeCue,routePoint,strideAt,bodices,WALK_PERIOD,greetingAt,dutyAt,ledgerChange,workPose}=vm.runInNewContext(
+  source+'\n;({directionCell,routeCue,routePoint,strideAt,bodices,WALK_PERIOD,greetingAt,dutyAt,ledgerChange,workPose})')
 
 test('海滨绕行切换朝向时支撑脚的落点固定，屈膝不拉长腿',()=>{
   const prev=[],angles=new Set()
@@ -59,6 +59,50 @@ function landmark(cue){
   return at(x,y)
 }
 const span=a=>Math.max(...a)-Math.min(...a)
+test('核单时笔尖随纸页移动，抬箱先握紧，放稳后松手，双脚全程踩地',()=>{
+  const xy=(x,y)=>[x,y]
+  const head=[],heights=[],nib=[]
+  for(const handling of [false,true])for(let k=0;k<480;k++){
+    const cue=dutyAt(k/480*(handling?3.2:4.8),handling),g=cue.gait
+    for(const f of g.feet){
+      assert.equal(f.lift,0)
+      assert.equal(f.pitch,0)
+      assert.equal(f.at[1],0)
+      assert.ok(Math.abs(distance(f.hip,f.knee)-313)<1e-5)
+    }
+    const item=workPose(g,xy)
+    if(handling){
+      const {lift,release}=g.work
+      if(lift>.01)assert.equal(release,0)
+      heights.push(item(627,718)[1])
+      for(const side of [-1,1]){
+        const hand=workPose(g,xy,false,side),x=627+side*270
+        const gap=distance(hand(x,738),item(x,738))
+        if(!release)assert.ok(gap<1e-6)
+        if(release>.98)assert.ok(gap>58)
+      }
+      assert.ok(Math.abs(distance(item(357,718),item(897,718))/540-(.47+.025*lift))<1e-6)
+    }else{
+      const pen=workPose(g,xy,true),n=pen(602,643)
+      const {nibX,nibY}=g.work
+      assert.ok(distance(n,item(nibX,nibY))<1e-6)
+      assert.ok(Math.abs(distance(pen(481,449),n)-.443*Math.hypot(121,194))<1e-6)
+      if(nibY>=640){assert.ok(nibY<=648);nib.push(nibX)}
+    }
+    let top
+    g.face=null
+    paint({quad(){},grid(name,b,n,m,fn){if(name==='top')top=fn}},cue.fraction,0,xy,cue)
+    const left=top(458,305),right=top(574,305)
+    assert.ok(Math.abs(right[1]-left[1])<1e-5)
+    head.push(top(515,305)[0])
+  }
+  assert.ok(span(head)<3.1)
+  assert.ok(span(nib)>65)
+  assert.ok(span(heights)>120)
+  assert.ok(ledgerChange(.1).gait.work.empty)
+  assert.ok(ledgerChange(3.9).gait.work.empty)
+  assert.ok(!ledgerChange(1.8).gait.work.empty)
+})
 test('直走时头部横移小于两个图集像素，保持落脚起伏和躯干承重',()=>{
   const scale=.574*280/768
   for(let k=0;k<skull.length;k++){

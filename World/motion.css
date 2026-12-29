@@ -4,7 +4,20 @@
 .shen-view{transform:translateX(calc(var(--shen-view)*-160px))}
 .shen-half{transform:translateX(calc(var(--near-foot)*-80px))}
 .shen-eyes{display:none}
+[data-pier]{--entry:4800ms}
+.pier-shift+.pier-shift,.pier-pass{opacity:0}
+@media(prefers-reduced-motion:reduce){
+  [data-pier]:not([data-pier="0"]) .shen-cargo{transform:translateX(-400px)}
+  .room:not(:has([data-pier])) .pier-pass{opacity:1}
+}
 @media(prefers-reduced-motion:no-preference){
+  .shen-cargo{animation:var(--cargo,none) 120s steps(1,end) both}
+  .shen-stance{animation:var(--brace,none) 120s ease-in-out both;transform-origin:50px 117px}
+  .pier-shift,.pier-pass{animation:var(--activity) 120s steps(1,end) var(--beat) both}
+  .pier-pass>g{animation:var(--roll) 120s ease-in-out var(--beat) both;will-change:contents}
+  .shen-entries{animation:shen-pages var(--entry) steps(4,end) infinite}
+  .shen-lines{animation:shen-stride calc(var(--entry) / 4) steps(12,end) infinite}
+  :is(.shen-cargo,.shen-entries,.shen-lines){will-change:contents}
   [data-stride=shen]{--shen-step:600ms}
   /* 大幅预览在裁切后按目标尺寸重绘，避免整张图集先缩小缓存再放大。 */
   :is(.lookStage,#stage) :is(.shen-view,.shen-half,.shen-strip,.shen-gaze,.shen-cheek,.shen-patches){will-change:contents}
@@ -24,7 +37,8 @@
   .shen-patches{animation:shen-expression var(--shen-step) steps(12,end) infinite}
   .room .crossing [data-stride=shen]{animation:var(--turns,none) 60s steps(1,end) both;animation-delay:var(--age)!important}
 }
-@keyframes shen-stride{to{transform:translateY(-1440px)}}
+@keyframes shen-stride{to{transform:translateY(var(--rows,-1440px))}}
+@keyframes shen-pages{to{transform:translateX(-320px)}}
 @keyframes shen-weight{
   0%,100%{transform:translateX(calc(var(--near-foot)*-80px))}
   50%{transform:translateX(calc((var(--near-foot) - 1)*80px))}
@@ -217,7 +231,7 @@
 .room .present :is(button,div){display:grid;justify-items:center;flex:none}
 .room .present .clerk{width:clamp(65px,20vw,96px);height:auto;aspect-ratio:100/122}
 .clerk svg,#districtMap svg:has(>[data-motion]){overflow:visible}
-.present .clerk svg{filter:drop-shadow(0 2px 1px #4c233966)}
+.present .clerk svg{filter:none}
 .present b{white-space:nowrap;color:#503443}
 #atDoor summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0}
 @media(prefers-reduced-motion:reduce){

@@ -12,6 +12,71 @@ function local(seed=1){
 const balance=s=>s.floor.fund+s.player.cash+Object.values(s.actors).reduce((a,p)=>a+p.cash,0)+
   Object.values(s.floor.wallets).reduce((a,b)=>a+b,0)+s.floor.supply.cash.reduce((a,b)=>a+b,0)
 
+test('码头的库存、订单、司机、当班和对话跟同一张出库单，重复进屋不改钱货',()=>{
+  const s=local(77),a=s.actors.shen,x=s.floor.supply,bank=balance(s)
+  for(const [minute,phase,stock,pending,road,left] of [
+    [540,'empty',0,0,0,0],[1980,'count',3,0,0,0],[2040,'pack',1,2,0,0],
+    [2064,'load',1,2,0,2],[2065,'load',1,2,0,1],[2066,'count',1,0,2,0],[2099,'count',1,0,0,0]
+  ]){
+    E.advance(s,minute)
+    const before=JSON.stringify(x)
+    const q=X.pier(x,minute),role=E.daily.actor(s,a)
+    const remote=X.report(x,minute,n=>n*60000)
+    assert.deepEqual([q.phase,q.stock,q.pending,q.road,q.minutesLeft],[phase,stock,pending,road,left])
+    assert.deepEqual(role.shipment,X.readPier(remote.pier))
+    assert.equal(role.spot,'pierGoods')
+    assert.equal(role.task,left?'fetch':'write')
+    assert.equal(remote.workers[3].site==='chaoxi21',!!left)
+    assert.equal(stock,remote.origin[1])
+    assert.equal(pending+road,remote.cargo.filter(l=>l.kind===1).reduce((n,l)=>n+l.units,0))
+    const facts=E.context(s,'shen').wharf
+    assert.deepEqual(facts.orders,pending+road?[{to:'老陈鱼丸铺',units:2}]:[])
+    const answer=E.reply(s,a,'货车到了没，库存怎么样')
+    assert.equal(answer.includes('老陈鱼丸铺'),!!(pending+road))
+    if(pending)assert.ok(answer.includes(left?left+' 分钟':'等陆行'))
+    if(road)assert.match(answer,/已经开走/)
+    assert.equal(JSON.stringify(x),before)
+    assert.equal(balance(s),bank)
+    assert.ok(X.valid(x,minute,true))
+  }
+})
+
+test('休渔仍可交接冷库存货，轮供不动封存货，下班和路上不报库存',()=>{
+  const s=local(77),a=s.actors.shen,x=s.floor.supply
+  E.advance(s,4626)
+  const q=X.pier(x,s.now)
+  assert.deepEqual([q.phase,q.closed,q.stock,q.pending],['load',true,9,3])
+  assert.ok(!E.daily.actor(s,a).shipment)
+  assert.match(E.reply(s,a,'海产几包？'),/没在码头/)
+  assert.equal(E.context(s,'shen').wharf,undefined)
+  assert.equal(E.daily.shifts.activity(s,{...a,mode:'work',place:'pier',travel:{}}),undefined)
+  assert.equal(E.daily.shifts.activity(s,{...a,mode:'work',place:'home',travel:null}),undefined)
+  const role=E.daily.shifts.activity(s,{...a,mode:'work',place:'pier',travel:null})
+  assert.equal(role.task,'fetch')
+  assert.deepEqual(role.shipment,q)
+  const dry={...x,truck:null,origin:[0,0]}
+  assert.equal(X.pier(dry,s.now).phase,'closed')
+  E.advance(s,6300)
+  assert.match(E.reply(s,a,'休渔还有鱼吗？'),/休渔.*3 包/)
+  E.advance(s,9180)
+  const alt=X.pier(x,s.now)
+  assert.deepEqual([alt.phase,alt.stock,alt.pending,alt.road],['market',0,0,0])
+  assert.match(E.reply(s,a,'现在库存多少？'),/银沙鱼市/)
+  assert.equal(E.daily.actor(s,a).task,'write')
+  assert.ok(X.valid(x,s.now,true))
+})
+
+test('旧社区服没有出库单时不报空仓，异常明细不能显示成出库单',()=>{
+  const s=local(77)
+  E.advance(s,2064)
+  const q=X.report(s.floor.supply,s.now).pier
+  assert.equal(X.readPier(q),q)
+  for(const wrong of [undefined,{},null,{...q,phase:'market'},{...q,minutesLeft:0},
+    {...q,minutesLeft:-1},{...q,stock:'1'},{...q,closed:0},{...q,orders:[]},
+    {...q,pending:1},{...q,road:2},{...q,orders:[{site:'<bad>',units:2}]}])
+    assert.equal(X.readPier(wrong),null)
+})
+
 test('先生产再采购，陆行按实际道路取货。未到店的付费货物不能变成饭',()=>{
   const s=local(),x=s.floor.supply,bank=balance(s)
   E.advance(s,244)

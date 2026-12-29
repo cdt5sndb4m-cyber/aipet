@@ -35,8 +35,38 @@
     if(money>0)x.paid+=money
     else x.returned-=money
   }
+  // Ordering moves fish from origin to a reserved lot, not onto the van.
+  // Source 1 is the fish market. Sealed reserves from the previous contract
+  // cannot be sold or loaded from the pier until the contract changes back.
+  const closedDay=(x,t)=>[3,4].includes((day(t)-day(x.start))%6)
+  const workAtPier=(stock,pending,road,loading,closed)=>
+    loading?'load':pending?'pack':stock?'count':road?'sent':closed?'closed':'empty'
+  function pier(x,t){
+    const r=x.truck,away=x.source!==0,closed=closedDay(x,t)
+    const stock=away?0:x.origin[1]
+    const lots=away||!r?[]:r.lots.filter(l=>l.kind===1)
+    const units=lots.reduce((total,l)=>total+l.units,0)
+    const loaded=!!r?.loaded[1]
+    const pending=loaded?0:units,road=loaded?units:0
+    const loading=!!pending&&r.to===sites[1]&&r.docked
+    const phase=away?'market':workAtPier(stock,pending,road,loading,closed)
+    return {phase,closed,stock,pending,road,minutesLeft:loading?r.until-t:0,
+      orders:lots.map(({site,units})=>({site,units}))}
+  }
+  // Optional in community snapshots. Omit an incomplete manifest rather
+  // than inventing an empty wharf when the server has not sent one.
+  function readPier(q){
+    const amount=n=>Number.isInteger(n)&&n>=0&&n<=14
+    if(!q||![q.stock,q.pending,q.road].every(amount)||typeof q.closed!=='boolean'||
+      ![0,1,2].includes(q.minutesLeft)||!Array.isArray(q.orders)||q.orders.length>food.length||
+      q.pending&&q.road||!q.orders.every(l=>l&&food.includes(l.site)&&amount(l.units)&&l.units>0)||
+      q.orders.reduce((n,l)=>n+l.units,0)!==q.pending+q.road)return null
+    if(q.phase==='market')return !q.stock&&!q.pending&&!q.road&&!q.minutesLeft?q:null
+    const phase=workAtPier(q.stock,q.pending,q.road,q.minutesLeft,q.closed)
+    return q.phase===phase&&(phase!=='load'||q.pending)?q:null
+  }
   function yieldAt(x,t,rain){
-    const d=day(t)-day(x.start),early=t%1440===245
+    const early=t%1440===245
     // 六日轮换产地。未售存货封存在原产地，已出发的运单始终按原地址送达。
     if(!x.truck&&x.source!==contract(x,t)){
       x.source=contract(x,t)
@@ -45,7 +75,7 @@
       x.reserve=prev
       record(x,t,'本期供货 · '+sources[x.source].map(id=>C.sites[id].title).join('、'))
     }
-    const fish=d%6===3||d%6===4?0:early?8:5
+    const fish=closedDay(x,t)?0:early?8:5
     const amount=[early?26:14,fish]
     for(let i=0;i<2;i++){
       const n=Math.min((i?14:35)-x.origin[i],rain?Math.floor(amount[i]*.75):amount[i])
@@ -183,7 +213,7 @@
       if(i<2)site=sources[m>=180&&!r?contract(x,t):x.source][i]
       let trip=null,task='serve',label='休息'
       if(i<2&&((m>=180&&m<245)||(m>=840&&m<905))){
-        const closed=i===1&&[3,4].includes((day(t)-day(x.start))%6)
+        const closed=i===1&&closedDay(x,t)
         label=closed?'休渔 · 补网':i?'靠岸理货':'收割谷蔬'
         task=closed?'write':'fetch'
       }
@@ -202,7 +232,7 @@
   }
   function report(x,t,time=v=>v){
     const r=x.truck
-    return {source:x.source,workers:people(x,t,time),origin:x.origin.slice(),depot:x.depot,held:x.held,paid:x.paid,returned:x.returned,
+    return {source:x.source,pier:pier(x,t),workers:people(x,t,time),origin:x.origin.slice(),depot:x.depot,held:x.held,paid:x.paid,returned:x.returned,
       used:x.used.slice(),harvested:x.harvested.slice(),runs:x.runs,
       cargo:r?r.lots.map(l=>({...l,loaded:r.loaded[l.kind]})):[],
       history:x.history.slice(-6).map(e=>({...e,at:time(e.at)}))}
@@ -237,7 +267,7 @@
       return x.harvested[i]+(i?0:3)===x.origin[i]+x.reserve[i]+shops+onRoad+x.used[i]+(i?0:x.depot+x.held)
     })
   }
-  const api={roles,sites,sources,raw,food,kitchen,fresh,next,tick,select,cook,quote,load,release,people,report,valid}
+  const api={roles,sites,sources,raw,food,kitchen,fresh,next,tick,select,cook,quote,load,release,people,pier,readPier,report,valid}
   if(typeof module==='object')module.exports=api
   else root.BaySupply=api
 })(globalThis)

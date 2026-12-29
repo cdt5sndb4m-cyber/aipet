@@ -498,7 +498,9 @@ test('全年无人在线，吃掉的每一份餐都有出处，供应商会消�
       return n+b.stock+b.sold+(b.job?.units||0)
     },0)
     assert.equal(count,x.opening+x.used[0]+x.used[1])
-    const q=T.snapshot(s,stranger).shops.filter(b=>b.supply&&b.stock)
+    const snapshot=T.snapshot(s,stranger)
+    assert.deepEqual(X.readPier(snapshot.supply.pier),X.pier(x,s.minute))
+    const q=snapshot.shops.filter(b=>b.supply&&b.stock)
     if(q.some(b=>b.supply.alt))replaced=true
     if(replaced&&q.length>=3&&q.every(b=>!b.supply.alt))returned=true
     assert.equal(x.cash.reduce((a,b)=>a+b,0),x.paid-x.returned)
