@@ -37,6 +37,17 @@
 
 ## 版本更新
 
+### 开发中 · 留饭，留画
+
+<p align="center">
+  <a href="docs/screenshots/bay-cook-together.gif"><img src="docs/screenshots/bay-cook-together.gif" width="43.5%" alt="小鲸在窗前掌勺，玩家倒茶。开饭后两人举起杯子"></a>
+  <a href="docs/screenshots/bay-three-seconds.gif"><img src="docs/screenshots/bay-three-seconds.gif" width="54.4%" alt="署名的渡轮速写在潮汐书屋的片尾动了起来，桅杆上的鱼旗迎风摆动"></a>
+</p>
+
+提两篮菜去小鲸家做饭，或者把码头速写送到潮汐书屋，等小豆问你能不能借去做片尾。路过咖啡馆时，拉近街景看看还有几张空椅子。
+
+这几段玩法还在[开发分支](https://github.com/cdt5sndb4m-cyber/aipet/tree/bay-life)试玩。[更新日志](CHANGELOG.md)里能查到存档兼容范围。
+
 ### 0.21.20 · 在钟楼广场试试新衣
 
 点开捏脸器里的自己，选 **跟着看**，在画面上轻点或滑动。试试换成笑眼，看角色怎样睁眼跟上你的手指，再笑着眯起眼睛。
