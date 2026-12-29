@@ -384,7 +384,7 @@ function person(s,p,fashion){
   let look=staffLook(i)
   if(fashion){
     const sky=T.skyAt(s.minute),what=p.mode==='home'?'home':p.mode==='work'||p.mode==='walk'&&p.plan==='work'&&sky!=='雨'?'work':
-      partner||p.mode==='meal'?'social':'out'
+      partner||p.mode==='meal'||p.mode==='queue'||p.mode==='walk'&&p.plan==='meal'?'social':'out'
     const w=s.clothes.dressers[p.id]
     look={...T.fit(look,T.wear(w,sky,what).suit,faces,p.mode==='work'),style:T.styles[w.style]}
   }

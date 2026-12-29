@@ -27,11 +27,13 @@
   const owned=(w,g)=>w.receipts.some(r=>r.id===g.id)
   // 每种偏好至少有两种出门搭配。基础款保留给没有买过衣服的住户。
   const casual=[[1,4,2],[3,1,1],[0,2,0],[2,3,1]]
+  // 海风、茶会、工装、学院各有聚餐搭配。已购买的单品仍按偏好和天气覆盖各个部位。
+  const dining=[[1,3,2],[3,5,1],[0,2,2],[2,3,0]]
   const outfit=(style,occasion,sky)=>{
     if(occasion==='home')return [0,style%2?1:0,2]
     if(occasion==='work')return [2,style%2?3:2,0]
     if(sky==='雨')return [1,2,0]
-    if(occasion==='social')return [3,style%2?5:3,1]
+    if(occasion==='social')return dining[style]
     return casual[style]
   }
   function score(w,g,sky,occasion){

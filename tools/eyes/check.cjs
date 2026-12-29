@@ -17,11 +17,13 @@ async function check(page){
   const result=await page.evaluate(async()=>{
     const {profiles}=BayCatalog,A=BayAttention,F=BayFaces,M=BayMotion
     const check=(ok,name)=>{if(!ok)throw Error(name)}
-    for(const [url,layout] of [['cast_eyes.png',A],['cast_lips.png',A.mouth]]){
+    const N=A.neighbors
+    for(const [url,layout,rows] of [['cast_eyes.png',A,A.roster.length],['cast_lips.png',A.mouth,A.roster.length],
+      ['folk-eyes.png',N,N.marks.length],['folk-lips.png',N.mouth,N.marks.length]]){
       const img=new Image()
       img.src=url
       await img.decode()
-      check(img.width===layout.width*layout.columns&&img.height===layout.height*A.roster.length,url)
+      check(img.width===layout.width*layout.columns&&img.height===layout.height*rows,url)
     }
     const stage=document.createElement('div')
     document.body.append(stage)
@@ -42,36 +44,38 @@ async function check(page){
       }
     }
     let count=0,max=0,faces=0
-    for(const id of A.roster){
-      const person=actor(id)
-      for(const variant of [person,BayTailor.fit(person,{coat:5,bottom:6,shoes:3},F)]){
-        const scene=animate(variant,{task:'chat',partner:'zy',left:false})
-        const eye=scene.el('[data-attention]'),film=scene.el('.eye-film'),lip=scene.el('.lip-film')
-        const art=eye.parentElement.querySelector('image[href$="_idle.png"]')
-        const [ox,oy]=A.roots[id]
-        const origin=()=>point(art,(ox+A.inset+166)*300/1254,(oy+A.inset+72)*300/1254)
-        const blink=scene.animations.find(a=>a.animationName==='eyes-blink')
-        check(!!blink,id+' blink')
-        for(const [ms,look,vowel] of [[0,2,0],[192,2,1],[428,2,2],[2090,3,0],[8610,9,0]]){
-          scene.seek(ms)
-          blink.currentTime=0
-          const column=new DOMMatrix(getComputedStyle(film).transform).e
-          const mouth=new DOMMatrix(getComputedStyle(lip).transform).e
-          check(dist(origin(),point(eye,166,72))<.01,id+' eyelid anchor')
-          check(frame(film)===look&&column===(1-look)*A.width,id+' gaze '+ms+' '+frame(film)+' '+column)
-          check(mouth===-vowel*A.mouth.width,id+' vowel '+ms+' '+mouth)
-        }
-        blink.currentTime=.196*blink.effect.getTiming().duration
-        check(frame(film)===7,id+' shut')
-        blink.currentTime=0
-        check(frame(film)===9,id+' open')
-        faces++
-      }
-    }
+    const locals=N.marks.map((_,i)=>({id:'city'+i,...F.staffLook(i)}))
     const people=A.roster.flatMap(id=>{
       const p=actor(id)
       return [p,BayTailor.fit(p,{coat:5,bottom:6,shoes:3},F)]
-    })
+    }).concat(locals)
+    for(const variant of people){
+      const id=variant.id
+      const scene=animate(variant,{task:'chat',partner:'zy',left:false})
+      const eye=scene.el('[data-attention]'),film=scene.el('.eye-film'),lip=scene.el('.lip-film')
+      const local=eye.dataset.attention.startsWith('folk')
+      const spec=local?N:A
+      const art=eye.parentElement.querySelector('image')
+      const [ox,oy]=local?N.marks[+eye.dataset.attention.slice(4)]:A.roots[id]
+      const cx=spec.width/2,cy=spec.height/2
+      const origin=()=>local?point(art,ox,oy):point(art,(ox+A.inset+cx)*300/1254,(oy+A.inset+cy)*300/1254)
+      const blink=scene.animations.find(a=>a.animationName==='eyes-blink')
+      check(!!blink,id+' blink')
+      for(const [ms,look,vowel] of [[0,2,0],[192,2,1],[428,2,2],[2090,3,0],[8610,9,0]]){
+        scene.seek(ms)
+        blink.currentTime=0
+        const column=new DOMMatrix(getComputedStyle(film).transform).e
+        const mouth=new DOMMatrix(getComputedStyle(lip).transform).e
+        check(dist(origin(),point(eye,cx,cy))<.01,id+' eyelid anchor')
+        check(frame(film)===look&&column===(1-look)*spec.width,id+' gaze '+ms+' '+frame(film)+' '+column)
+        check(mouth===-vowel*spec.mouth.width,id+' vowel '+ms+' '+mouth)
+      }
+      blink.currentTime=.196*blink.effect.getTiming().duration
+      check(frame(film)===7,id+' shut')
+      blink.currentTime=0
+      check(frame(film)===9,id+' open')
+      faces++
+    }
     for(let i=0;i<20;i++)people.push({id:'npc'+i,...F.staffLook(i)})
     for(const id of ['supply2','city17','city130'])people.push({id,...F.staffLook(0)})
     for(let i=0;i<18;i++)people.push({id:'player',look:{...F.wardrobe,frame:Math.floor(i/6),shape:i%3},coat:i%6})
@@ -91,8 +95,9 @@ async function check(page){
           max=Math.max(max,error)
           check(error<.18,p.id+' spoon '+t+' '+error)
           if(lip){
-            check(dist(point(lip,48,40),mouth)<.018,p.id+' mouth '+t)
-            check(new DOMMatrix(getComputedStyle(el('.lip-film')).transform).e===-A.mouth.width,p.id+' bite')
+            const strip=lip.dataset.speech.startsWith('folk')?N.mouth:A.mouth
+            check(dist(point(lip,strip.width/2,strip.height/2),mouth)<.018,p.id+' mouth '+t)
+            check(new DOMMatrix(getComputedStyle(el('.lip-film')).transform).e===-strip.width,p.id+' bite')
           }
           const food=()=>new DOMMatrix(getComputedStyle(rice).transform).a
           check(food()===1,p.id+' no food before eating')
@@ -100,6 +105,21 @@ async function check(page){
           check(food()===0,p.id+' food left after eating')
           count++
         }
+      }
+    }
+    const clerk={id:'npc5',...F.staffLook(5)}
+    for(const [task,spot,anim,sequence] of [
+      ['serveDish','seat0','eyes-carry',[[0,2],[1300,5],[1750,3],[3060,10]]],
+      ['serve','till','eyes-counter',[[0,10],[2010,2],[3320,5],[6100,3]]],
+      ['cook','stove','eyes-job',[[0,3],[1600,5],[3020,10]]]
+    ]){
+      const scene=animate(clerk,{task,spot})
+      check(scene.animations.some(a=>a.animationName===anim),anim)
+      const blink=scene.animations.find(a=>a.animationName==='eyes-blink')
+      for(const [t,look] of sequence){
+        scene.seek(t)
+        blink.currentTime=0
+        check(frame(scene.el('.eye-film'))===look,anim+' '+t)
       }
     }
     stage.remove()

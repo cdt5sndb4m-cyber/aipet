@@ -26,7 +26,8 @@
     const limbs=table&&art.reachSleeve?art.reachSleeve(74,74,wrist,part):
       '<g transform="translate(50 64) scale(-1.5625 1.219512) translate(-50 -39)">'+
         art.rightArm(wrist,table).map(layer=>part(...layer)).join('')+'</g>'
-    return limbs+part('wrist','<g class="bay-'+kind+'">'+cut+'</g>',tool)
+    const object=typeof cut==='function'?cut(part):cut
+    return limbs+part('wrist','<g class="bay-'+kind+'">'+object+'</g>',tool)
   }
   // Invert the chest placement to meet the lowered head.
   // The origin of the spoon is the food, not the end of the handle.
@@ -51,13 +52,16 @@
       '<ellipse cx=".12" cy=".85" rx="3.5" ry="1.02" fill="#b2aca3"/>'+
       '<path d="M-2.45 1.07Q-1.3 .2 .7 .39" fill="none" stroke="white" stroke-width=".47"/>'
     const metal=kind==='spoon'?bowl+(piece?'<g clip-path="url(#'+key+'-stem)">'+spoon+'</g>':''):piece.utensil
-    const ready=piece?piece.sample:spoon
+    // The food turns with the chopstick tips, but the part hanging
+    // underneath has its own pivot and settles in world vertical.
+    const ready=draw=>piece?piece.sample+(piece.strands?
+      draw('noodles',piece.strands,path.map(([t,,,angle])=>[t,'rotate('+-angle+'deg)'])):''):spoon
     const stem='<rect x="4" y="-5" width="32" height="12"/>'
-    const held='<defs>'+(piece&&kind==='spoon'?'<clipPath id="'+key+'-stem">'+stem+'</clipPath>':'')+
+    const held=draw=>'<defs>'+(piece&&kind==='spoon'?'<clipPath id="'+key+'-stem">'+stem+'</clipPath>':'')+
       '<clipPath id="'+key+'">'+(piece?'':stem)+'<rect class="bay-rice" x="-6" y="-7" width="'+(piece?22:10.15)+'" height="18"/></clipPath>'+
       '<clipPath id="'+key+'-grasp"><path d="M17 94L20 96L23 94L26 95V100H17Z"/></clipPath></defs>'+
       palm(art.hand())+'<g data-utensil="'+kind+'" transform="translate('+-grip[0]+' '+-grip[1]+')">'+
-      metal+'<g clip-path="url(#'+key+')">'+ready+'</g></g>'+
+      metal+'<g clip-path="url(#'+key+')">'+ready(draw)+'</g></g>'+
       palm('<g clip-path="url(#'+key+'-grasp)">'+art.hand()+'</g>')
     return '<g class="bay-bite" data-lips="'+lx+' '+ly+'">'+heldTool(art,kind,18,path,grip,held,2)+'</g>'
   }
@@ -147,10 +151,15 @@
   tools.scoop=scoop
   tools.rest=(art,bowl)=>{
     const reach=art.tableArm
-    const palm=(x,y,side,angle,pose='hand')=>'<g transform="translate('+x+' '+y+') rotate('+(-side*angle)+') scale('+
-      (side*1.4)+' .97) translate(-38.6 -73.5)">'+art.gesture(pose)+'</g>'
-    if(!bowl)return '<ellipse cx="50" cy="91.5" rx="15" ry="2.7" fill="#552c1928"/>'+
-      reach(46,87)+reach(54,89)+palm(54,89,-1,88,'palm')+palm(46,87,1,84,'palm')
+    const palm=(x,y,side,angle)=>'<g transform="translate('+x+' '+y+') rotate('+(-side*angle)+') scale('+
+      (side*1.23)+' .97) translate(-38.6 -72)">'+art.gesture('hand')+'</g>'
+    if(!bowl){
+      // Both wrists rest on the tabletop. Only the fingers fidget.
+      const rest=(x,y,side,angle)=>'<g transform="translate('+x+' '+y+') scale('+side+' 1) rotate('+angle+')">'+
+        '<g class="bay-fingers"><g transform="scale(1.25 1.08) translate(-38.6 -71.7)">'+art.gesture('hand')+'</g></g></g>'
+      return '<ellipse cx="50" cy="91.5" rx="15" ry="2.7" fill="#552c193a"/>'+
+        reach(42,87)+reach(58,89)+rest(58,89,-1,-67)+rest(42,87,1,-63)
+    }
     return reach(30,90)+palm(30,90,1,85)+
       '<g class="bay-answer">'+reach(70,88)+palm(70,88,-1,92)+'</g>'+bowl
   }

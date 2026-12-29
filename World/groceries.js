@@ -117,7 +117,9 @@
     const bits=typeof data.bits==='string'?glyphs.indexOf(data.bits[p.ix]):data.bits,T=tailor()
     if(!Number.isInteger(bits)||bits<0||bits>63||!T.labels.includes(data.sky))throw Error('街坊穿搭无效')
     const w=wardrobe(p.id,bits)
-    const occasion=p.mode==='work'?'work':p.visiting||p.mode==='visit'||p.partner?'social':p.mode==='home'||p.mode==='cook'?'home':'out'
+    const home=p.mode==='home'||p.mode==='cook'||p.mode==='meal'&&p.site===p.home&&!p.visiting
+    const occasion=p.mode==='work'?'work':home?'home':
+      p.visiting||p.visitRoom||p.mode==='visit'||p.partner?'social':'out'
     const f=typeof module==='object'?require('./faces.js'):root.BayFaces
     return T.fit(p,T.wear(w,data.sky,occasion).suit,f,p.mode==='work')
   }
@@ -305,6 +307,20 @@
       return q
     })
   }
+  // Origin rows preserve the household index when someone crosses a district.
+  // Read a present visitor's actual outfit and pose from the destination.
+  function resident(s,n,i,rain){
+    const home=local(s,n,rain)[i]
+    if(!home?.transit)return home
+    const line=B.near[n].find(l=>l.worker.id===home.id)
+    const where=line&&B.activity(line,s.now,rain,B.snapshot(s.groceries))
+    if(where?.site){
+      const here=local(s,line.to,rain).find(p=>p.id===home.id&&p.site===where.site)
+      if(here)return here
+    }
+    // While riding there is no workstation or meal at the home address.
+    return {...home,spot:null,partner:null,basket:false,task:home.mode==='walk'?'approach':'wait'}
+  }
   function valid(g,t,rainOnly){
     const nat=x=>Number.isSafeInteger(x)&&x>=0
     if(!g||g.at!==t||!nat(g.socialAt)||g.socialAt>t+1||!Array.isArray(g.rows)||g.rows.length!==64||g.rows[0]!==null||!B.valid(g,t))return false
@@ -336,7 +352,7 @@
         r.receipts>=r.exported&&r.receipts<=3*r.exported&&r.cooked===meals&&r.sold===sold&&r.sales===sales&&cash===opening+27*4
     })
   }
-  const api={enableClothes,clothesCost,styles,dress,wardrobe,fresh,advance,market,buy,price,report,people,local,flags,valid,item,supper:S,accepts,leave,transit:B}
+  const api={enableClothes,clothesCost,styles,dress,wardrobe,fresh,advance,market,buy,price,report,people,local,resident,flags,valid,item,supper:S,accepts,leave,transit:B}
   if(typeof module==='object')module.exports=api
   else root.BayGroceries=api
 })(globalThis)

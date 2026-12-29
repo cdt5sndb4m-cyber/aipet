@@ -117,7 +117,8 @@
       const freight=BayMarket.local(s).concat(E.groceries.local(s,b.zone,rain())).filter(p=>p.site===b.id&&(b.kind!=='home'||p.room===room.key))
       const there=s.player.site===b.id&&!s.player.busy
       const cast=crew.map(n=>({state:n,name:n.name,link:`data-npc="${n.id}"`,art:st=>V.citizen(n,st)}))
-      for(const p of freight)cast.push({state:p,name:p.name,art:st=>V.walker(p,st)})
+      for(const p of freight)cast.push({state:p,name:p.name,
+        link:'type="button" data-zoom-art="resident" aria-label="近看街坊动作"',art:st=>V.walker(p,st)})
       if(s.player.look&&s.player.room===room.key)cast.push({state:P.locate(s),name:'我',me:true,link:'type="button" data-zoom-art aria-label="查看我的全身造型"',art:st=>V.walker({...s.player,id:'player'},st)})
       for(const id of live){
         const known=P.known(s,id),a=s.actors[id],st={...BayMotion.local(s,a),...E.daily.actor(s,a)}
@@ -231,10 +232,18 @@
       const h=i>=0&&s.groceries?.rows[b.zone].homes[i]
       const today=h&&S.details(s.groceries.rows[z.n],z,s.now,i)[0]
       const link=h&&BayTransit.links.find(l=>l.worker.room===room.key)
-      const neighbor=h&&G.local(s,z.n,rain())[i]
+      const neighbor=h&&G.resident(s,z.n,i,rain())
+      const residentHere=h&&neighbor.site===ref&&neighbor.room===room.key
+      const visiting=h&&neighbor.visiting&&C.doors[neighbor.room]
+      const current=h&&(residentHere?'在家':visiting?C.sites[neighbor.site].title+' '+visiting.door+' 室':
+        neighbor.site?C.sites[neighbor.site].title:'在外')
+      const where=h&&(!residentHere&&visiting?'data-room="'+neighbor.room+'"':!residentHere&&neighbor.site?'data-site="'+neighbor.site+'"':'')
+      const whereabouts=where?'<button class="visitLocation" '+where+'>'+current+' · '+neighbor.label+' ›</button>':
+        h?'<small class="visitLocation">'+current+' · '+neighbor.label+'</small>':''
       const wardrobe=h&&G.wardrobe(z.locals[i].id,h.clothes||0)
-      const family=h?`${today?BayMarket.card(z,today,s.now):''}<section class="bayRecipe"><button type="button" class="hostArt" aria-label="查看住户全身立绘" data-zoom-art>${BayFaces.draw(neighbor)}</button>
+      const family=h?`${today?BayMarket.card(z,today,s.now):''}<section class="bayRecipe"><button type="button" class="hostArt" aria-label="近看住户当前动作" data-zoom-art>${BayVenue.portrait(neighbor,neighbor,s.now%1440)}</button>
         <b>${z.locals[i].name}家的厨房 · 余 ${h.pantry} 篮${h.carry?' · 在途 '+h.carry+' 篮':''}</b>
+        ${whereabouts}
         <small>下班 ${E.clock(z.locals[i].end)} · 已买 ${h.bought} 篮 · 已吃 ${h.meals} 餐</small>
         <small>现金 ${h.cash} 枚 · 工资 ${h.wages} 枚 · 菜钱 ${h.spent} 枚 · 房租 ${h.rent} 枚</small>
         ${neighbor.dressed?'<small>偏爱'+BayTailor.styles[wardrobe.style]+' · 今日穿搭 '+BayFitting.names({coat:neighbor.coat,...neighbor.look})+'</small><small>代售摊购入 '+(wardrobe.receipts.map(q=>BayTailor.find(q.id).item).join('、')||'暂无')+' · 共 '+G.clothesCost(h.clothes)+' 枚</small>':''}
@@ -388,9 +397,9 @@
         st.mode==='home'&&st.spot?'没等到位子，我回来自己做点吃的。':
         st.mode==='home'?'我下班了。想找我可以等到 '+E.clock(n.start)+' 再来店里。':'我在'+st.point.street+'，还在路上。'
       V.focus(st.point||C.sites[st.site],true)
-      const figure=BayFaces.draw(BayFitting.person(s,n.id)||{id:n.id,...BayFaces.staffLook(C.staff.indexOf(n))})
+      const figure=BayVenue.portrait(BayFitting.person(s,n.id)||{id:n.id,...BayFaces.staffLook(C.staff.indexOf(n))},st,s.now%1440)
       modal(n.name,`<section class="clerkPortrait">
-        <button type="button" data-zoom-art aria-label="查看店员全身立绘">${figure}</button>
+        <button type="button" data-zoom-art aria-label="近看店员动作">${figure}</button>
         <div><strong>${st.site?C.sites[st.site].title:st.point.street} · ${st.label}</strong>
           <small>${E.clock(n.start)}–${E.clock(n.end)} · ${b.title}</small>
           <p data-crew="${id}">“${line}”</p></div>

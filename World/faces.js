@@ -558,8 +558,9 @@
   const atChest=art=>place('chest','translate(50 39) scale(.64 .82) translate(-50 -64)',art)
   const lipHeight=f=>(f.shape===1?58.8:58.4)+.75
   function draw(player,portrait=false,rig=null,detail=false){
-    const f=dress(player.look,player.coat)
-    const resident=!rig&&player.companion&&!player.dressed?null:folk?.design(player)
+    const resident=!rig&&player.companion&&!player.dressed?null:folk?.design(player,!portrait)
+    const look=dress(player.look,player.coat)
+    const f=resident?.frame!=null&&look.frame==null?{...look,frame:resident.frame}:look
     const baseSet=shop.signature(resident?.index===player.id?player.id:'')
     const coat=player.dressed?player.coat:baseSet?.[0]??resident?.coat??player.coat
     if(!Number.isInteger(coat)||!options.coat[coat]||coat>=4&&player.look.bottom===undefined)throw Error('外套无效')

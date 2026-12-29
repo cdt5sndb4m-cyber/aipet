@@ -296,7 +296,7 @@
       last=r;here=me
       if(!r.members.some(m=>m.id===focusId))focusId=null
       showVisitor(r.members.find(m=>m.id===focusId))
-      commons(r.town,me,r.members)
+      commons(r.town,me,r.members,r.now)
       const walking=!!me.trip,site=me.site
       if(!walking&&select.value===site)select.value=site===D.start?'zhonglou9':D.start
       if(select.selectedOptions[0]?.hidden&&search.validity.valid){

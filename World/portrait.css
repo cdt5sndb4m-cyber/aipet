@@ -190,6 +190,14 @@
 .portraitViewer .actionViewer button{color:#214a50;background:#fff8e7}
 .portraitViewer .actionViewer button[aria-pressed=true]{background:#9be3d9}
 .portraitViewer.paused svg *{animation-play-state:paused!important}
+.bay-furniture{display:none}
+:is(.clerkPortrait,.portraitViewer,.citizenName,.bayRecipe) .bay-furniture{display:inline}
+:is(.windowSeat,.portraitViewer,.clerkPortrait) :is(.bay-head,.desk-joint,.eye-film,.lip-film){will-change:contents}
+/* A filtered palm can leave the full wrist and even the sleeve cached at
+   the small portrait resolution. Redraw the figure only in close-ups. */
+:is(.windowSeat,.portraitViewer,.clerkPortrait,#facePreview) svg:is([data-look],[data-wearing],[data-folk]){
+  will-change:contents
+}
 .portraitViewer:has(.actionViewer)>svg{padding:5vh 2vw max(84px,12vh)}
 @media(prefers-reduced-motion:reduce){.portraitViewer .actionViewer button+button{display:none}}
 .portraitViewer>button{position:absolute;top:max(15px,env(safe-area-inset-top));right:max(15px,env(safe-area-inset-right));padding:8px 14px;color:#22494f;background:#fff8e7}
@@ -336,7 +344,12 @@ dialog.lookStudio{box-sizing:border-box;width:min(608px,96vw);max-width:none;max
 .boothScene,.boothScene>svg{position:absolute;inset:0;pointer-events:none;width:100%;height:100%;display:block}
 .windowSeat[data-light=sunset] .boothScene{background:#ffb775}
 .windowSeat[data-light=sunset] .boothScene>svg{mix-blend-mode:multiply}
-.windowSeat[data-light=night] .tablePlace .clerk>svg{filter:sepia(.14) brightness(.94)}
+/* Tint the light in the room once. Filtering a whole moving SVG turns
+   its eyes, fingers and chopsticks into a low-resolution bitmap. */
+.windowSeat[data-light=night]:after{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:2;
+  background:linear-gradient(180deg,#ffae5210,#ed8a4009 62%,#692a140a)
+}
 .windowSeat[data-rain] .boothScene{filter:saturate(.66) brightness(.86)}
 @media(prefers-reduced-motion:no-preference){
   .boothScene .rainLayer0{animation:booth-rain .9s linear infinite}
@@ -353,11 +366,17 @@ dialog.lookStudio{box-sizing:border-box;width:min(608px,96vw);max-width:none;max
 .usedSeat.used1{left:65.5%}
 .windowSeat>svg.leftPlate.used1{left:39.8203125%}
 @media(prefers-reduced-motion:no-preference){
-  .windowSeat [data-motion=talk] .bay-answer{
+  [data-motion=talk] .bay-answer{
     transform-origin:67px 71px;animation:window-answer 10.8s ease-in-out var(--beat,0ms) infinite
   }
-  .windowSeat [data-motion=idle] [data-speech]{display:inline}
+  :is(.windowSeat [data-motion=idle],[data-task=wait]) [data-speech]{display:inline}
+  .bay-fingers{animation:waiting-fingers 13.4s ease-in-out var(--beat,0ms) infinite}
+  g:last-child>.bay-fingers{animation-delay:calc(var(--beat,0ms) - 5.8s)!important}
   .windowSeat [data-motion=idle] .lip-film{animation:none}
+}
+@keyframes waiting-fingers{
+  0%,37%,45%,76%,82%,100%{transform:none}
+  41%,80%{transform:rotate(-6deg)}
 }
 @keyframes window-answer{
   0%,16%,33.3%,46%,100%{transform:none}

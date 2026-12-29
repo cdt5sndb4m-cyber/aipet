@@ -76,7 +76,9 @@
     const scroll=stage.querySelector('.present')?.scrollLeft||0
     door.querySelector('summary').textContent='近看 · '+b.title
     const room=cast.map(p=>({state:p,name:p.id===me.id?'我':p.name,me:p.id===me.id,
-      link:p.id===me.id?'type="button" data-zoom-art aria-label="查看我的全身造型"':'',art:st=>'<span class="clerk">'+BayMotion.draw(p,st)+'</span>'}))
+      link:p.id===me.id?'type="button" data-zoom-art aria-label="查看我的全身造型"':
+        /^(npc|city|supply)\d+$/.test(p.id)?'type="button" data-zoom-art="resident" aria-label="近看街坊动作"':'',
+      art:st=>'<span class="clerk">'+BayMotion.draw(p,st)+'</span>'}))
     stage.innerHTML=BayVenue.render(b,minute,r.town?.sky==='雨',Number.isInteger(stock)?stock:null,
       room,r.now,false,dirty,shop?.rack,shipment,null,shop?.leftovers)
     tables.innerHTML=BayBooth.service(b.id,room,minute,r.town?.sky==='雨',dirty,tables,shop?.leftovers)
@@ -97,7 +99,7 @@
     tabs.onclick=e=>{if(e.target.dataset.section)choose(e.target.dataset.section)}
     function interact(e){
       const b=e.target.closest('button')
-      if(!b)return
+      if(!b||b.hasAttribute('data-zoom-art'))return
       e.stopPropagation()
       const {stopAt,npc,trade,showShops}=b.dataset
       if(stopAt)route(stopAt)
@@ -165,12 +167,12 @@
           !cargo?routeBtn('xingang70',me,'查看去仓库的路线'):''}
         <small>退出后零钱归还合作社，货物和购买记录清空。</small></article>`
     }
-    function bio(p,me){
+    function bio(p,me,minute){
       const at=me.site&&p.site===me.site
       const status=p.trip?p.label:p.label+' · '+siteName(p.site)
       const names=p.friends.map(id=>byId(id)?.name).filter(Boolean)
       return `<article class="townCard">
-        <div class="citizenName"><button type="button" data-zoom-art aria-label="查看街坊全身立绘">${BayFaces.draw(p)}</button><div><strong>${p.name}</strong>
+        <div class="citizenName"><button type="button" data-zoom-art aria-label="近看街坊动作">${BayVenue.portrait(p,p,minute)}</button><div><strong>${p.name}</strong>
         <small>${esc(status)}</small></div>${at?greet(p):routeBtn(p.site,me)}</div>
         ${p.dressed?'<small>'+esc(p.style)+' · '+BayFitting.names({coat:p.coat,...p.look})+'</small>':''}
         <small>喜欢${esc(p.interest)} · 已交班 ${esc(p.shifts)} 次</small>
@@ -190,10 +192,11 @@
         <b>街头见闻</b>
         ${town.news.slice().reverse().map(e=>`<div class="townStory"><small>${stamp(e.at)}　${siteName(e.site)}</small><p>${esc(e.text)}</p></div>`).join('')||'<small>今夜刚开镇，还没有新消息。</small>'}`
     }
-    function draw(town,me,members=[]){
+    function draw(town,me,members=[],at){
       if(!town)return
       validate(town)
-      current=[town,me,members]
+      const minute=Number.isFinite(at)?Math.floor(at/60000+480)%1440:undefined
+      current=[town,me,members,at]
       tabs.hidden=false
       const nearby=town.people.filter(p=>me.site&&p.site===me.site)
       const local=town.shops.find(s=>s.site===me.site)
@@ -202,13 +205,13 @@
         (fair||local||me.site==='xingang70'?'<button data-show-shops="yes">'+(fair?'逛便民集市':local?.tables?'堂食与商店':local?'逛店与交货':'去仓库领货')+'</button>':'')
       if($('streetNPC').innerHTML!==buttons)$('streetNPC').innerHTML=buttons
       if(section==='street')return
-      const key=JSON.stringify([town,me.site,members])
+      const key=JSON.stringify([town,me.site,members,minute])
       if(last===key)return
       last=key
       const before=panel.scrollTop
       const order=p=>me.site&&p.site===me.site?-1:p.mode==='home'?2:p.mode==='work'?1:0
       if(section==='people')panel.innerHTML=`<small>${town.people.length} 位常驻街坊 · 金色名字标在地图上</small>`+
-        town.people.slice().sort((a,b)=>order(a)-order(b)).map(p=>bio(p,me)).join('')
+        town.people.slice().sort((a,b)=>order(a)-order(b)).map(p=>bio(p,me,minute)).join('')
       if(section==='shops')panel.innerHTML=(town.bazaar?BayMarket.fair(town.bazaar,!!fair,town.purse.cash,true):'')+dock(me,town)+BayMarket.board(town.supply,town.fund,clock,true)+town.shops.slice().sort((a,b)=>
         Number(b.site===me.site)-Number(a.site===me.site)||Number(!!b.clerk)-Number(!!a.clerk)).map(b=>market(b,me,town,members)).join('')
       if(section==='paper')panel.innerHTML=paper(town)

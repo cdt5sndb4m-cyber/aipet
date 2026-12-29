@@ -115,6 +115,18 @@
       oval(x-5,183,6,4,'#89b655')+oval(x+4,182,5,6,'#568c58')+oval(x,179,4,4,'#ffbd52')
   }
   // 只有固定坐标表内的工位可进入 DOM。来宾和未分配工位的人保持可横向浏览。
+  // Match the room's facing even when the visitor opens a separate card.
+  function facing(state,x=marks[state.spot]?.[0]){
+    const {spot,from}=state
+    if(typeof spot!=='string'||!Object.hasOwn(marks,spot)||spot==='entry')return state.left
+    if(typeof from==='string'&&Object.hasOwn(marks,from))return marks[from][0]>x
+    if(spot.startsWith('stall')&&state.partner)return state.left
+    return ['seat1','seat3','tray0','tray2','stove','brew'].includes(spot)
+  }
+  function portrait(person,state,minute){
+    const motion=typeof module==='object'?require('./motion'):root.BayMotion
+    return motion.draw(person,{...state,minute,left:facing(state)},true)
+  }
   function render(b,t,rain,stock,cast,ms,local=true,dirty=[],rack=null,shipment=null,desk=null,leftovers={}){
     const home=b.kind==='home'||b.kind==='neighbor',shop=b.kind==='shop'||b.bazaar||b.orchard
     const seated=F.food.includes(b.id)||home
@@ -199,9 +211,8 @@
         continue
       }
       const [x,y]=exchange&&spot==='pierGoods'?[336,210]:marks[spot],walking=typeof from==='string'&&Object.hasOwn(marks,from)
-      const [u]=walking?marks[from]:marks[spot]
       const chair=spot.startsWith('seat')||spot.startsWith('stall')
-      const left=walking?u>x:spot.startsWith('stall')&&state.partner?state.left:chair?spot==='seat1'||spot==='seat3':spot==='stove'||spot==='brew'
+      const left=facing(state,x)
       let style=`--x:${x/4.8}%;--y:${y/2.56}%;--age:-${age}ms`
       if(b.id==='chaoxi21'&&spot==='rail'&&state.task==='scope'&&root.createBayShifts){
         const {level}=root.createBayShifts.gauge(Math.floor(ms/60000)+480,rain)
@@ -224,13 +235,13 @@
         }
       }
       const serving=spot.startsWith('tray')||walking&&from.startsWith('tray')
-      actors+=draw(`class="tenant ${chair?'diner':'staffer'} ${walking?'crossing':''} ${serving?'server':''}" data-spot="${spot}" style="${style}"`,{...state,site:b.id,minute:t,left:!walking&&serving?spot==='tray0'||spot==='tray2':left,indoors:true,course,subminute:age})
+      actors+=draw(`class="tenant ${chair?'diner':'staffer'} ${walking?'crossing':''} ${serving?'server':''}" data-spot="${spot}" style="${style}"`,{...state,site:b.id,minute:t,left,indoors:true,course,subminute:age})
     }
     const counter=shop||seated?svg('worktop',worktop(kitchen,shop)):''
     return (css?'<style>'+css+'</style>':'')+BayRoomArt(b,t,rain,stock,local,ms,rack)+svg('behind',back)+actors+counter+svg('infront',front)+
       `<div class="present ${home?'living':seated?'aisle':''}">${visitors}</div>`
   }
-  const api={render,marks,floor,path,clear}
+  const api={render,marks,floor,path,clear,portrait}
   if(typeof module==='object')module.exports=api
   else root.BayVenue=api
 })(globalThis)

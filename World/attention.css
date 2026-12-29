@@ -11,7 +11,13 @@
   }
   [data-motion=eat] .lip-film{animation:cast-bite var(--meal,18s) steps(1,end) var(--beat,0ms) infinite}
   :is([data-motion],[data-stance],[data-painting]) [data-attention]{display:inline}
-  :is([data-attention=qwen],[data-attention=claude],[data-attention=glm]){--front:10}
+  :is([data-attention=qwen],[data-attention=claude],[data-attention=glm],
+      [data-attention=folk5],[data-attention=folk11],[data-attention=folk18]){--front:10}
+  [data-motion]:not([data-motion=talk],[data-motion=eat],[data-motion=idle])
+    :is([data-speech=folk5],[data-speech=folk24],[data-speech=folk26]){
+    display:inline
+  }
+  [data-motion]:not([data-motion=talk],[data-motion=eat]) .lip-film{animation:none}
   .eye-film{
     --frame:var(--lid,var(--look,0));
     transform:translateX(calc((1 - var(--frame)) * var(--window)));
@@ -27,6 +33,8 @@
       [data-motion=knead],[data-motion=oven],[data-motion=lift],[data-motion=wipe],
       [data-motion=plate]) [data-attention]{--regard:eyes-job;--span:12.3s}
   [data-motion=scope] [data-attention]{--regard:eyes-road}
+  [data-regard=tray] [data-attention]{--regard:eyes-carry;--span:7.3s}
+  [data-regard=counter] [data-attention]{--regard:eyes-counter;--span:13.4s}
   [data-regard=check] [data-attention]{--regard:eyes-check;--span:5.7s}
   [data-regard=check] .eye-film{animation-delay:var(--desk-time),calc(var(--beat,0ms) + var(--stagger))}
   [data-regard=paint] .eye-film{
@@ -91,6 +99,22 @@
   11%,81%{--look:5}
   23%{--look:var(--front,0)}
   52%,90%{--look:4}
+}
+/* Look along the route, check the load, then pick up the route again.
+   The counter is stationary, with shorter glances at the till. */
+@keyframes eyes-carry{
+  0%,29%,53%,81%,100%{--look:2}
+  16%,67%{--look:5}
+  21%,71%{--look:3}
+  40%,94%{--look:var(--front,0)}
+}
+@keyframes eyes-counter{
+  0%,33%,51%,82%,100%{--look:var(--front,0)}
+  13%,74%{--look:2}
+  23%{--look:5}
+  45%,94%{--look:3}
+  64%{--look:1}
+  87%{--look:0}
 }
 @keyframes eyes-check{
   0%,46%,100%{--look:4}

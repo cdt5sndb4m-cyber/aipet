@@ -72,7 +72,8 @@ internal static class ResidentCheck
             $('#crewList [data-npc=npc5]').click()
             if(!$('.clerkPortrait [data-folk=npc5]'))throw Error('profile')
             $('.clerkPortrait [data-zoom-art]').click()
-            if(!$('.portraitViewer[open] [data-folk=npc5]'))throw Error('full portrait')
+            if(!$('.portraitViewer[open] [data-folk=npc5] [data-attention=folk5]'))throw Error('full portrait')
+            if(!$('.portraitViewer .actionViewer'))throw Error('resident focus')
             """);
         await Save(core,"chef");
         await Check(core,"$('.portraitViewer button').click();$('#dialog [data-action=close]').click()");
@@ -218,7 +219,35 @@ internal static class ResidentCheck
         await Save(core,"lunch-talk");
         await Check(core,"tableScene('left')");
         await Save(core,"lunch-left");
-        await Check(core,"delete window.tableScene;$('#dialog').close()");
+        await Check(core,"""
+            delete window.tableScene
+            window.clerkScene=(key,id)=>{
+              const s=BayWorld.load(castFixture.lunch[key]).state
+              const modal=(title,body)=>{$('#dialogInner').innerHTML=body}
+              BayView.render(s,null)
+              BayStreets({state:()=>s,esc:x=>String(x),modal}).click({npc:id})
+              $('.clerkPortrait button[data-zoom-art]').click()
+              if(!$('.portraitViewer [data-attention] .eye-film'))throw Error('no eyes '+key)
+            }
+            clerkScene('tray','npc5')
+            if(!$('.portraitViewer [data-regard=tray] [data-grasp=tray]'))throw Error('no tray')
+            """);
+        await Save(core,"chef-serving");
+        await Check(core,"$('.portraitViewer>button').click()");
+        await Task.Delay(140);
+        await Check(core,"""
+            clerkScene('noodles','npc3')
+            if(!$('.portraitViewer [data-grip=noodles]')||!$('.portraitViewer .bay-furniture'))throw Error('no noodles')
+            """);
+        await Save(core,"neighbor-noodles");
+        await Check(core,"""
+            $('.portraitViewer .actionViewer button').click()
+            $('.portraitViewer .actionViewer button+button').click()
+            if(!$('.portraitViewer.paused .bay-pinch'))throw Error('no fingers')
+            """);
+        await Save(core,"neighbor-face");
+        await Check(core,"delete window.clerkScene;$('.portraitViewer>button').click();$('#dialog').close()");
+
         await Task.Delay(180);
         await Check(core,"""
             window.origFetch=window.fetch
