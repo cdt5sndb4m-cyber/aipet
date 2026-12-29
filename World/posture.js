@@ -127,8 +127,10 @@
     const arm=i=>art.tailoredArm?art.tailoredArm(i,bends[pose][i]):i?mirror(sleeve(art,hands[1])):sleeve(art,hands[0])
     const body=waist+shoulders(art.jacket+head(art.atHead(art.head))+
       wrap('reach-a',arm(0))+wrap('reach-b',arm(1)))
+    const balance=layer=>move(art.trousers?hip*.16:hip,0,0,wrap('balance',layer))
+    const behind=art.fixedMantle?balance(shoulders(art.back)):wrap('mantle',art.back)
     return '<g data-stance="'+pose+'" style="--breath:'+breath+'s">'+
-      wrap('mantle',art.back)+move(art.trousers?hip*.16:hip,0,0,wrap('balance',hair))+(art.originalLower?art.originalLower(false):legs(art,pose))+(art.trousers?costume:'')+move(art.trousers?hip*.16:hip,0,0,wrap('balance',body))+'</g>'
+      behind+balance(hair)+(art.originalLower?art.originalLower(false):legs(art,pose))+(art.trousers?costume:'')+balance(body)+'</g>'
   }
   const api={choose,draw,legs,arms,reach,rightArm}
   if(typeof module==='object')module.exports=api

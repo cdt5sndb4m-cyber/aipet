@@ -75,7 +75,7 @@
     const custom=top?null:couture.jacket(number,natural?null:tailored?f.dye:color,tint,skinFilter,f.frame)
     const groupTone=part=>'<g style="filter:'+trim+'">'+part+'</g>'
     const leg=couture.trousers(bottom,f.frame)
-    const step=i=>couture.stride(foot,i,leather,trousers)
+    const step=i=>couture.stride(foot,i,leather,trousers,skinFilter)
     function pant(y,end,side=0){
       if(leg)return groupTone(leg(y,end,side))
       const half=side===1?.5:0
@@ -101,6 +101,9 @@
         const w=kind==='jackets'?[24,27,24,24,25,23,27,24,24][number]:[26,32,29,24,28,25,28,29,29,34,24,29][number]
         const h=kind==='jackets'?25:([0,4,5,6,7,8,11].includes(number)?31:28)
         return tile(kind,number,50-w/2,38,w,h,dye)
+      },
+      get train(){
+        return !hem&&bottom===5?couture.lower(bottom,tailored?f.hem:color,tint,staff,true):''
       },
       get hem(){
         if(leg)return groupTone(leg(59,71.75))

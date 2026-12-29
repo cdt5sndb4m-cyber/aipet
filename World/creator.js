@@ -186,7 +186,7 @@
     function preview(mode=frame.dataset.mode||'full',refresh=true){
       const avatar=read(form)
       frame.dataset.mode=mode
-      frame.setAttribute('aria-label',moving(mode)?'放大查看动作和表情':'放大全身立绘')
+      frame.setAttribute('aria-label','放大看动作、表情与视线跟随')
       for(const tab of views)tab.setAttribute('aria-pressed',String(tab.dataset.avatarView===mode))
       for(const button of choices){
         const s=sets[button.dataset.outfit]
@@ -198,8 +198,12 @@
         const matches=avatar.coat===s.coat&&Object.keys(s.look).every(k=>avatar.look[k]===s.look[k])
         button.setAttribute('aria-pressed',String(matches))
       }
-      frame.innerHTML=moving(mode)?BayMotion.draw({...avatar,id:'preview'},{mode},true):F.draw(avatar,mode==='face')
-      if(mode==='face')frame.querySelector('svg').setAttribute('viewBox','0 0 100 84')
+      frame.innerHTML=moving(mode)?BayMotion.draw({...avatar,id:'preview'},{mode},true):F.draw(avatar,mode==='face',null,true)
+      if(mode==='face'){
+        const face=frame.querySelector('svg')
+        face.setAttribute('viewBox','0 0 100 84')
+        face.setAttribute('data-portrait-face','')
+      }
       if(page===5)displayRack(avatar)
       if(page===6&&refresh){
         for(const i of form.querySelectorAll('.frameChoice i')){

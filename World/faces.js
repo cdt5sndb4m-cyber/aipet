@@ -6,6 +6,7 @@
   const atelier=typeof module==='object'?require('./atelier.js'):root.BayAtelier
   const puppet=typeof module==='object'?require('./puppet.js'):root.BayPuppet
   const posture=typeof module==='object'?require('./posture.js'):root.BayPosture
+  const playerEyes=typeof module==='object'?require('./gaze.js'):root.BayPlayerEyes
   const folk=typeof module==='object'?require('./folk.js'):root.BayFolk
 
   // 色卡按暗部、固有色、受光面、反光分别选色。保持存档中各个色号的顺序。
@@ -223,12 +224,12 @@
     const face=cutout('wear-complexion',area,50,68-h/2,71,h)
     return toneSkin(f.skin,face)
   }
-  function toneSkin(skin,face){
-    if(!skin)return face
+  function toneSkin(skin,face,source){
+    if(!skin&&!source)return face
     const id='bay-skin-'+(++tintId)
     const tint=['R','G','B'].map((channel,i)=>{
-      const value=k=>parseInt(skinTones[k].base.slice(1+i*2,3+i*2),16)
-      return '<feFunc'+channel+' type="linear" slope="'+value(skin)/value(0)+'"/>'
+      const value=hex=>parseInt(hex.slice(1+i*2,3+i*2),16)
+      return '<feFunc'+channel+' type="linear" slope="'+value(skinTones[skin].base)/value(source||skinTones[0].base)+'"/>'
     }).join('')
     return '<defs><filter id="'+id+'" color-interpolation-filters="sRGB"><feComponentTransfer>'+tint+
       '</feComponentTransfer></filter></defs>'+puppet.group('filter="url(#'+id+')"',face)
@@ -245,45 +246,37 @@
       return i>=3&&i<=5?img:puppet.group('style="filter:contrast(1.2) brightness('+(1-f.skin*.105)+')"',img)
     }
     const speech=action==='talk'||action==='eat'
-    const mouth=(name,i)=>puppet.group('data-mouth="'+name+'" data-lip="'+i+'"'+(name==='rest'?'':' opacity="0"'),
-      mark(i,lipHeight(f)-(i>=3?0:.75)))
+    const y=lipHeight(f)
+    const mouth=(name,i)=>{
+      // Keep the lip edge visible on every complexion without tinting the
+      // teeth. The highlight sits on the lower lip, under the painted line.
+      const edge=skinTones[f.skin],at=y+(i>=3?marks[i][5]*.346:i===1?-.13:.27)
+      const light='<ellipse cx="50" cy="'+at+'" rx="'+(i===5?1:1.64)+'" ry=".39" fill="'+edge.rose+'31"/>'+
+        '<path d="M49.2 '+(at+.27)+'q.78 .23 1.54 -.02" fill="none" stroke="#fff0d897" stroke-width=".25" stroke-linecap="round"/>'
+      return puppet.group('data-mouth="'+name+'" data-lip="'+i+'"'+(name==='rest'?'':' opacity="0"'),
+        light+mark(i,y-(i>=3?0:.75)))
+    }
     // 选了开怀大笑也要能在音节间闭嘴。
-    return mark([7,6,8][f.nose],53)+mouth('rest',speech&&f.mouth===2?0:[0,1,3,2][f.mouth])+
-      (speech?mouth('say',f.mouth===2?3:4)+mouth('round',5):'')
+    const rest=mouth('rest',speech&&f.mouth===2?0:[0,1,3,2][f.mouth])
+    return mark([7,6,8][f.nose],53)+(speech?
+      puppet.group('class="player-speech" style="--lip-line:'+y+'px"',rest+mouth('say',f.mouth===2?3:4)+mouth('round',5)):rest)
   }
 
-  // 刘海前留出一层淡眉，调高眼睛时也能看清眉形。
-  function brows({p,pair,at},f,h){
+  // 两端收尖，眉峰和发丝保留一点发色。眉型跟着眼距和镜框让出空间。
+  function brows({p,l,pair,at,lin},f,h){
     const weight=f.frame===1?1.08:.96
+    const [edge,strand]=[
+      ['M-7.5 -8.64Q-3 -11 4.84 -9.04Q5.43 -8.7 5.6 -8.04Q4.15 -8.5 2.9 -8.61Q-2.55 -9.76 -7.5 -8.64','M-5.84 -9.5Q-1.2 -10.56 3.6 -9.4'],
+      ['M-7.1 -7.5Q-3.6 -12.8 4.56 -9.9Q5.3 -9.51 5.04 -8.75Q-2.64 -11.44 -7.1 -7.5','M-5.46 -9.43Q-2.66 -11.87 2.32 -10.6'],
+      ['M-7.18 -11.52C-4.39 -12.77 .82 -9.78 4.78 -8.38Q5.19 -8.13 5.26 -7.21Q4 -7.29 2.27 -8.31Q-4.4 -11.74 -7.18 -11.52','M-5.66 -11.96Q-2.81 -12.33 1.25 -9.91'],
+      ['M-7.8 -9.3C-5.5 -10.69 -1.2 -11.76 5.04 -9.65L5.67 -9.36L5.08 -9.31Q5.64 -8.7 5.6 -7.69Q4.41 -7.78 2.92 -8.35C.7 -9.05 -3.82 -9.85 -7.8 -9.3','M-6.38 -10.23Q-3.68 -11.62 3 -10.24']
+    ][f.brow]
     pair(()=>at(50-eyeSpan(f),eyeLine(f)-(f.extra?1.1:0)+(weight-1)*10,weight,weight,()=>{
-      p(['M-7 -8.93Q-3 -10.88 5 -8.75L5.68 -7.65Q-.5 -9.54 -7 -8.93',
-         'M-6.1 -8Q-2.45 -12.49 4.8 -9.54L4.6 -8.55Q-1.9 -11 -6.1 -8',
-         'M-6.34 -11.8Q-2 -11.7 5.2 -8L4.68 -6.72Q-1 -10.4 -6.34 -11.8',
-         'M-7.2 -9.7Q-2 -12 5.7 -9.3L5 -7.3Q-1.5 -9.3 -7.2 -9.7'][f.brow],
-        h.ink+'ca',h.shine+'77',.24)
+      p(edge,lin(-7,-10,5.7,-10,h.deep+'b8',h.ink+'ed',h.ink+'e3',h.deep+'a9'))
+      l(strand,h.shade+'c0',.145)
     }))
   }
 
-  // 画稿上的眼睛各自对准瞳孔，保留不对称的高光。眼距、眼高和瞳色仍取自捏脸数据。
-  const eyeArt=[
-    [185,462,365,299,194],[784,1099,380,278,126],[185,449,921,285,223],[796,1078,928,303,166]
-  ]
-  const gaze=[
-    [184,458,364,296,124],[784,1082,366,280,84],[178,447,910,277,168],[788,1076,917,297,122]
-  ]
-  function expression(f){
-    const [lx,rx,y,w,h]=(f.frame?gaze:eyeArt)[f.eye],center=eyeLine(f),dx=eyeSpan(f)
-    const color=f.eye===1?'none':['hue-rotate(226deg)','none','hue-rotate(148deg)','hue-rotate(197deg)','hue-rotate(297deg)','hue-rotate(183deg)'][f.iris]
-    const factor=f.frame?(f.frame===1?.069:.075):[.066,.062,.068,.069][f.eye]
-    // 上下眼睑与瞳孔共用原画裁片，向上、下留出弧度，眼距仍由玩家单独控制。
-    const rise=f.frame?[.087,.079,.08,.091][f.eye]:[.071,.066,.069,.074][f.eye]
-    const eye=(x,target,i)=>{
-      const left=[5,632,14,631][f.eye]+(i?f.eye===1?310:307:0)
-      const body=puppet.clip('M'+left+' '+(y-h/2)+'h'+(w+5)+'v'+h+'h-'+(w+5)+'Z',puppet.image(f.frame?'wear-gaze':'wear-eyes',1254))
-      return puppet.move('translate('+target+' '+center+') scale('+factor+' '+rise+') translate(-'+x+' -'+y+')',body)
-    }
-    return puppet.group('data-eye-art="'+f.eye+'" style="filter:'+color+'"',eye(lx,50-dx,0)+eye(rx,50+dx,1))
-  }
   function backHair(b,f,h,c){
     const {p,l,o,pair,lin,sun,star}=b
     const {ink,deep,shade,base,light,shine,bounce,rim}=h
@@ -495,11 +488,6 @@
       lin(49,55,51,65,s.shadow,s.shadow,s.shade,s.base,s.light),s.shadow,.41)
     p('M45 55Q50 57 55 55L54.5 58Q50 60.7 45.5 58Z',s.ink+'41')
   }
-  // 领口原稿是为衣架绘制的。让颈侧高光渐隐在立领内侧，遮住空领口的上沿。
-  function collar({p,lin},s){
-    p('M45.8 55.2Q50 57 54.2 55.2L54.4 60.6Q50 63 45.6 60.6Z',
-      lin(49,55,50,62,s.shadow,s.shade,s.base,s.base+'00'))
-  }
   // 挎包跟躯干，放在手臂和动作道具后，坐下也不会留在原地。
   function carry(b,bag,c){
     const {o,p,l,lin}=b,ink='#432335'
@@ -582,7 +570,7 @@
     const trousers=bottom===2||bottom===6
     const uniform=(!player.dressed||player.uniform)&&typeof resident?.index==='number'?player.id:''
     const model=typeof resident?.index==='string'?resident.index:''
-    const outfit=atelier.wardrobe({id,model,set,coat,bottom,shoes,f,uniform,tailored,skinFilter:art=>toneSkin(skin,art),
+    const outfit=atelier.wardrobe({id,model,set,coat,bottom,shoes,f,uniform,tailored,skinFilter:(art,source)=>toneSkin(skin,art,source),
       color:player.companion?.color??(resident&&Number.isInteger(resident.index)?resident.tint:null),
       rearHair:player.rearHair,ornament:player.ornament})
     const signatureTop=set&&coat===set[0]&&!(player.rearHair>=0)
@@ -596,7 +584,7 @@
     const piece=(name,keys,fn)=>layer(name+':'+id+':'+keys.join(':')+(motif?.hair||'')+(cloth||''),fn,pixel)
     const hair=[f.hair,f.color]
     // 玩家画稿的横幅比居民宽。以下巴为支点校正，后发、镜框、表情和聊天口型沿同一条中线移动。
-    const headWidth=f.frame===1?.7:f.frame===2?.717:.738,chin=63
+    const headWidth=f.frame===1?.7:f.frame===2?.717:.738,chin=64.4
     const headLayer=resident?atHead:art=>atHead(place('profile',
       'translate(50 '+chin+') scale('+headWidth+' .89) translate(-50 -67)',art))
     const part={
@@ -606,7 +594,8 @@
         36+((resident?.mouth??(chin+(lipHeight(f)-67)*.89))-67)*.518],
       atHead:headLayer,atChest,ink,paper,dot,line,path,
       prop:(key,paint)=>layer('prop:'+key,paint,pixel),
-      get back(){return model?outfit.back:atChest(motif?.back)},
+      fixedMantle:!!outfit.custom,
+      get back(){return (model?outfit.back:atChest(motif?.back))+(outfit.custom?.lining||'')+outfit.train},
       get hairBack(){
         if(model||resident&&player.rearHair!=null)return outfit.hair
         if(resident)return ''
@@ -623,21 +612,20 @@
           return rig&&resident.tilt?puppet.move('rotate('+resident.tilt+' 50 67)',head):head
         }
         const face=foundation(f)+piece('face',[f.skin,f.cheek,f.gap,f.height],b=>complexion(b,f,s))
-        const open=expression(f)
-        const eyes=f.eye===1||portrait?open:puppet.group('data-lid="open"',open)+
-          puppet.group('data-lid="shut" opacity="0"',expression({...f,eye:1}))
+        const eyes=playerEyes.draw(f,eyeLine(f),eyeSpan(f),portrait&&!detail)
         const top=layered?locks.draw(f.hair,f.color):piece('front',hair,b=>frontHair(b,f,h))
-        const brow=piece('brow',[f.color,f.brow,f.gap,f.height,+!!f.extra,f.frame],b=>brows(b,f,h))
+        const brow=puppet.group('class="player-brows"',piece('brow',[f.color,f.brow,f.gap,f.height,+!!f.extra,f.frame],b=>brows(b,f,h)))
         const extra=f.extra||f.clip?piece('extra',[f.extra,f.clip,f.gap,f.height,coat],b=>ornaments(b,f,c)):''
         return face+features(f,action)+'<g class="bay-eyes">'+eyes+'</g>'+top+brow+extra+(motif?.top||'')
       },
+      get train(){return outfit.train},
       get lower(){return trousers?part.pants(0)+part.pants(1)+outfit.hem:outfit.hem},
       flared:bottom>0&&bottom%2===1||id==='doubao',
       get hem(){return outfit.hem},
       get jacket(){
         const straps=bag?atChest(piece('carry',[bag],b=>carry(b,bag,c))):''
-        const neckline=!resident&&outfit.custom?atChest(piece('collar',[skin],b=>collar(b,s))):''
-        return atChest(piece('neck',[skin],b=>neck(b,s)))+part.upper+neckline+(outfit.custom?.apron||'')+straps+
+        const nape=outfit.custom?'':atChest(piece('neck',[skin],b=>neck(b,s)))
+        return nape+part.upper+(outfit.custom?.apron||'')+straps+
           (bag&&bag<4?atChest(outfit.bag(bag)):'')
       },
       get torso(){return part.hem+part.jacket},
@@ -657,7 +645,7 @@
       rightArm:(path,table)=>posture.rightArm(part,path,table),
       arms:action=>posture.arms(part,action,stance),
       stanceLegs:()=>posture.legs(part,stance),
-      get upper(){return outfit.upper+(!player.dressed&&!localActor?atChest(motif?.front):'')},
+      get upper(){return (outfit.custom?atChest(outfit.upper):outfit.upper)+(!player.dressed&&!localActor?atChest(motif?.front):'')},
       get sleeve(){return outfit.sleeve},
       tailoredArm:outfit.custom?.arm,
       reachSleeve:outfit.custom?.reach,
@@ -669,8 +657,8 @@
       // the support shoe on both sides and keep the two trouser seams.
       planted:()=>part.sideLeg(0,0,0,false,true)+part.sideLeg(1,0,0,false,true)+part.hem,
       sideLeg:(side,knee=0,toe=0,seated=false,planted=false)=>{
-        const leg=outfit.step(planted?0:side),cx=side?56:44
-        const stand=body=>planted?puppet.move('translate('+cx+' 0) scale('+(side?1.21:-1.21)+' 1) translate(-45 0)',body):body
+        const leg=outfit.step(planted?0:side),cx=planted||trousers?side?56:44:leg.origin
+        const stand=body=>planted?puppet.move('translate('+cx+' 0) scale('+(side?1.21:-1.21)+' 1) translate(-43 0)',body):body
         const hip=trousers?outfit.thigh(side):stand(leg.thigh)
         const shin=trousers?outfit.calf(side):stand(leg.calf)
         const y=trousers?91:leg.joint
@@ -679,7 +667,7 @@
         const foot='<g class="bay-ankle">'+hinge(toe,trousers?108:leg.bend,ankle)+'</g>'
         const lap=seated?'<g transform="translate('+cx+' '+y+') scale(1.04 .34) translate(-'+cx+' -'+y+')">'+hip+'</g>':hip
         return '<g data-leg="'+side+'" style="--knee:'+cx+'px '+y+'px;--shoe:'+cx+'px '+(trousers?108:leg.bend)+'px">'+lap+
-          '<g class="bay-shin">'+hinge(knee,y,planted&&trousers?foot+shin:shin+foot)+'</g></g>'
+          '<g class="bay-shin">'+hinge(knee,y,trousers?foot+shin:shin+foot)+'</g></g>'
       },
     }
     const twins=key=>part[key]+'<g transform="translate(100 0) scale(-1 1)">'+part[key]+'</g>'
@@ -708,7 +696,7 @@
   function sample(person,key){
     const art=draw({...person,look:{...person.look,bag:0}},true,p=>{
       const pair=k=>p[k]+'<g transform="translate(100 0) scale(-1 1)">'+p[k]+'</g>'
-      return key==='coat'?p.upper+(p.tailoredArm?p.tailoredArm(0)+p.tailoredArm(1):pair('sleeve')):key==='bottom'?p.lower:p.footwear
+      return key==='coat'?p.upper+(p.tailoredArm?p.tailoredArm(0)+p.tailoredArm(1):pair('sleeve')):key==='bottom'?p.train+p.lower:p.footwear
     })
     const pants=[2,6].includes(person.look.bottom)
     return art.replace('0 0 100 92',({coat:'19 33 62 45',bottom:pants?'30 57 40 58':'20 55 60 59',shoes:'30 94 40 28'})[key])

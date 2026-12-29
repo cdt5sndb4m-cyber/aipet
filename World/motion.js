@@ -484,7 +484,7 @@
     const seat=seated?p.spot?furniture(chair()):chair():''
     // In a room the venue owns the table. In a detached portrait there
     // is no venue, so restore the tabletop between the body and the arms.
-    const tabletop=seated&&p.spot?furniture(
+    const tabletop=seated?furniture(
       art.cutout('wear-service',[7,338,1247,854],50,87.7,79,31.4)+
       art.cutout('wear-service',[7,90,1247,348],50,60.4,79,24.8)+
       art.dot(50,64.4,14,'#682d1d51',2.7)):''
@@ -497,8 +497,10 @@
     const leg=i=>seated?art.sideLeg(i,i?3:-3,i?-5:5,true):art.sideLeg(i)
     const feet=art.originalLower?art.originalLower(seated):action==='talk'&&!seated?art.stanceLegs():group('bay-leg-a',leg(0))+group('bay-leg-b',leg(1))
     const hair=hairBack?group('bay-body',group('bay-head',hairBack)):''
+    const back=art.back
+    const mantle=action==='walk'&&back&&art.fixedMantle?group('bay-body',back):back
     const lower=layer=>'<g class="bay-seated" transform="translate(0 16)">'+layer+'</g>'
-    return seated?facing(seat+lower(art.back+hair)+feet+lower(body)):facing(art.back+hair+feet+body)
+    return seated?facing(seat+lower(mantle+hair)+feet+lower(body)):facing(mantle+hair+feet+body)
   }
   function draw(person,state,detail=false){
     const p=pose(state,person.id)

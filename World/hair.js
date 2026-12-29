@@ -27,21 +27,23 @@
   const curves=ramps.map(ramp=>['R','G','B'].map((ch,k)=>
     '<feFunc'+ch+' type="table" tableValues="'+ramp.map(c=>(parseInt(c.slice(k*2,k*2+2),16)/255).toFixed(3)).join(' ')+'"/>').join(''))
   let serial=0
-  function crop(file,color,[x,y,r,b],placement,meta){
+  function crop(file,color,[x,y,r,b],placement,meta,edge){
     const id='bay-lock-'+(++serial)
     const bounds='x="'+x+'" y="'+y+'" width="'+(r-x)+'" height="'+(b-y)+'"'
     const filter=color===1?'':'<filter id="'+id+'-tone" filterUnits="userSpaceOnUse" '+bounds+' color-interpolation-filters="sRGB">'+
       '<feColorMatrix type="saturate" values="0"/><feComponentTransfer>'+curves[color]+'</feComponentTransfer></filter>'
+    const shape=edge?'<path d="'+edge+'"/>':'<rect '+bounds+'/>'
     return '<g '+meta+' transform="'+placement+'">'+
-      '<defs><clipPath id="'+id+'"><rect '+bounds+'/></clipPath>'+filter+'</defs>'+
+      '<defs><clipPath id="'+id+'">'+shape+'</clipPath>'+filter+'</defs>'+
       '<g clip-path="url(#'+id+')"'+(filter?' filter="url(#'+id+'-tone)"':'')+'><image href="'+file+'.png" width="1254" height="1254"/></g></g>'
   }
   function draw(hair,color){
     const [x,y,r,b,center,top,w,h]=locks[hair]
-    // 双辫的短辫梢留给后发接续，避免同一根辫子出现两次收尾。
-    return crop('look-hair',color,hair===7?[x,y,r,b-95]:locks[hair],
+    // 沿左右发辫交错的暗线收口，短辫梢由耳后的长辫接续。
+    const edge=hair===7?'M420 831H823V1129H781Q777 1145 765 1152Q754 1159 746 1175Q738 1164 724 1157Q712 1151 705 1139H541Q533 1153 519 1160Q505 1167 500 1178Q492 1161 480 1155Q469 1148 461 1135H420Z':''
+    return crop('look-hair',color,locks[hair],
       'translate(50 '+top+') scale('+w/(r-x)+' '+h/(b-y)+') translate(-'+center+' -'+y+')',
-      'data-hair="'+hair+'" data-tone="'+color+'"')
+      'data-hair="'+hair+'" data-tone="'+color+'"',edge)
   }
 
   // 后发装在颈部与衣领之后。双辫的两个根分别藏在耳后，辫梢让开肩膀。
@@ -49,7 +51,7 @@
     1:[[38,56,604,563,50,15,103,78,0]],
     5:[[657,5,1218,620,50,12,137,141,0]],
     6:[[98,617,615,1247,99,7,101,133,0]],
-    7:[[706,631,875,1245,19,51,23,83,12],[992,631,1168,1245,81,51,23,83,-12]]
+    7:[[706,631,875,1245,20.65,51.3,22.6,83,12],[992,631,1168,1245,79.35,51.3,22.6,83,-12]]
   }
   function rear(hair,color){
     if(!Object.hasOwn(trails,hair))return ''

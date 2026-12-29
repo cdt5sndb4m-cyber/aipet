@@ -5,11 +5,26 @@
 :is(.asleep,.photoPair) :is([data-attention],[data-speech]){display:none!important}
 @media(prefers-reduced-motion:no-preference){
   :is([data-motion=talk],[data-motion=eat]) [data-speech]{display:inline}
-  .lip-film{
-    transform:translateX(calc(-1 * var(--vowel,0) * var(--strip)));
+  .lip-film,.player-speech{
     animation:cast-answer 10.8s steps(1,end) var(--beat,0ms) infinite
   }
-  [data-motion=eat] .lip-film{animation:cast-bite var(--meal,18s) steps(1,end) var(--beat,0ms) infinite}
+  [data-motion=eat] :is(.lip-film,.player-speech){animation:cast-bite var(--meal,18s) steps(1,end) var(--beat,0ms) infinite}
+  .lip-film{transform:translateX(calc(-1 * var(--vowel,0) * var(--strip)))}
+  .player-speech{
+    --sound:var(--vowel,0);
+    --say:clamp(0,2 - var(--sound),var(--sound));
+    --round:clamp(0,3 - var(--sound),var(--sound) - 1);
+    --bite:clamp(0,var(--sound) - 2,1)
+  }
+  .player-speech [data-mouth=rest]{
+    opacity:calc(1 - var(--say) - var(--round));
+    transform-origin:50px var(--lip-line);
+    transform:translateY(calc(var(--bite) * .32px)) scale(calc(1 - var(--bite)*.16),calc(1 - var(--bite)*.24))
+  }
+  .player-speech [data-mouth=say]{opacity:var(--say)}
+  .player-speech [data-mouth=round]{opacity:var(--round)}
+  [data-motion=talk] .player-brows{animation:brow-reply 10.8s ease-in-out infinite}
+  [data-motion=eat] .player-brows{animation:brow-taste var(--meal,18s) ease-in-out infinite}
   :is([data-motion],[data-stance],[data-painting]) [data-attention]{display:inline}
   :is([data-attention=qwen],[data-attention=claude],[data-attention=glm],
       [data-attention=folk5],[data-attention=folk11],[data-attention=folk18]){--front:10}
@@ -24,18 +39,18 @@
     animation:var(--regard,eyes-rest) var(--span,16.2s) steps(1,end) var(--beat,0ms) infinite,
       eyes-blink var(--pulse) steps(1,end) calc(var(--beat,0ms) + var(--stagger)) infinite
   }
-  [data-motion=walk] [data-attention]{--regard:eyes-road;--span:10.7s}
-  [data-motion=talk] [data-attention]{--regard:eyes-answer;--span:10.8s}
-  [data-motion=talk][data-regard=partner] [data-attention]{--listener:2}
-  [data-motion=eat] [data-attention]{--regard:eyes-bowl;--span:var(--meal,18s)}
-  [data-motion=eat][data-regard=partner] [data-attention]{--listener:2}
+  [data-motion=walk] :is([data-attention],.player-focus){--regard:eyes-road;--span:10.7s}
+  [data-motion=talk] :is([data-attention],.player-focus){--regard:eyes-answer;--span:10.8s}
+  [data-motion=talk][data-regard=partner] :is([data-attention],.player-focus){--listener:2}
+  [data-motion=eat] :is([data-attention],.player-focus){--regard:eyes-bowl;--span:var(--meal,18s)}
+  [data-motion=eat][data-regard=partner] :is([data-attention],.player-focus){--listener:2}
   :is([data-motion=write],[data-motion=pan],[data-motion=pour],[data-motion=brush],
       [data-motion=knead],[data-motion=oven],[data-motion=lift],[data-motion=wipe],
-      [data-motion=plate]) [data-attention]{--regard:eyes-job;--span:12.3s}
-  [data-motion=scope] [data-attention]{--regard:eyes-road}
-  [data-regard=tray] [data-attention]{--regard:eyes-carry;--span:7.3s}
-  [data-regard=counter] [data-attention]{--regard:eyes-counter;--span:13.4s}
-  [data-regard=check] [data-attention]{--regard:eyes-check;--span:5.7s}
+      [data-motion=plate]) :is([data-attention],.player-focus){--regard:eyes-job;--span:12.3s}
+  [data-motion=scope] :is([data-attention],.player-focus){--regard:eyes-road}
+  [data-regard=tray] :is([data-attention],.player-focus){--regard:eyes-carry;--span:7.3s}
+  [data-regard=counter] :is([data-attention],.player-focus){--regard:eyes-counter;--span:13.4s}
+  [data-regard=check] :is([data-attention],.player-focus){--regard:eyes-check;--span:5.7s}
   [data-regard=check] .eye-film{animation-delay:var(--desk-time),calc(var(--beat,0ms) + var(--stagger))}
   [data-regard=paint] .eye-film{
     animation:eyes-paint 360s steps(1,end) var(--desk-time) both,
@@ -47,6 +62,17 @@
 }
 /* 0 is a closed smile, 1 a vowel, 2 a smaller rounded shape, 3 a
    closed chew. The listener's clock runs half a turn ahead. */
+@keyframes brow-reply{
+  0%,12%,18%,28%,43%,56%,66%,76%,91%,100%{transform:translateY(0)}
+  4.3%,69%{transform:translateY(-.84px)}
+  22.5%,60%,81%{transform:translateY(-.56px)}
+  35.6%{transform:translateY(.55px)}
+}
+@keyframes brow-taste{
+  0%,9%,24%,42%,49%,65%,100%{transform:translateY(0)}
+  6.4%,46.4%{transform:translateY(-.6px)}
+  16%,58%{transform:translateY(-.36px)}
+}
 @keyframes cast-answer{
   0%,6%,12%,16%,33.3%,37%,41.5%,46%,66.7%,71.8%,78.4%,100%{--vowel:0}
   1.3%,7.2%,10.4%,13.3%,34.5%,38.7%,44%,68.8%,73.6%{--vowel:1}
@@ -154,4 +180,35 @@
   19.3%,51.28%,93.09%{--lid:6}
   19.58%,51.54%,93.36%{--lid:7}
   20.12%,52.1%,93.9%{--lid:8}
+}
+
+/* The face editor keeps both eyelids in source coordinates. The same
+   activity clock drives the six iris directions and all stages of a blink.
+   clamp(0, n+1 - frame, frame + 1-n) selects only column n. */
+.player-focus[data-rest=smile]{--front:10;--rest-closed:1}
+@media(prefers-reduced-motion:no-preference){
+  :is([data-motion],[data-stance],[data-portrait-face]) .player-focus{
+    --frame:var(--lid,var(--intent-frame,var(--look,0)));
+    --to-left:clamp(0,2 - var(--frame),var(--frame));
+    --to-right:clamp(0,3 - var(--frame),var(--frame) - 1);
+    --low:clamp(0,6 - var(--frame),var(--frame) - 2);
+    --low-left:clamp(0,5 - var(--frame),var(--frame) - 3);
+    --low-right:clamp(0,6 - var(--frame),var(--frame) - 4);
+    --blink-in:clamp(0,7 - var(--frame),var(--frame) - 5);
+    --blink-out:clamp(0,9 - var(--frame),var(--frame) - 7);
+    --eye-closed:calc(clamp(0,8 - var(--frame),var(--frame) - 6) + clamp(0,10 - var(--frame),var(--frame) - 8) + var(--rest-closed,0) * max(0,1 - var(--frame)));
+    --glance:calc(var(--to-right) - var(--to-left) + .76 * (var(--low-right) - var(--low-left)));
+    --vertical:var(--aim-y,var(--low));
+    --opening:calc(1 - max(0,var(--vertical)) * .095 - var(--blink-in) * .48 - var(--blink-out) * .64);
+    animation:var(--regard,eyes-rest) var(--span,16.2s) steps(1,end) infinite,eyes-blink var(--pulse) steps(1,end) infinite;
+    animation-delay:var(--beat,0ms),calc(var(--beat,0ms) + var(--stagger))!important
+  }
+  .player-focus .player-iris{transform:translate(calc(var(--across)*var(--aim-x,var(--glance))),calc(var(--down)*var(--vertical)))}
+  .portraitViewer.looking:not(.paused) .player-iris{transition:transform .10s ease-out}
+  .player-focus [data-lid=open]{
+    opacity:calc(1 - var(--eye-closed,0));transform-origin:50px var(--eye-baseline);
+    transform:translateY(calc((1 - var(--opening,1))*3.4px)) scaleY(var(--opening,1))
+  }
+  .player-focus :is([data-lid=shut],[data-lid=smile]){opacity:var(--eye-closed,var(--rest-closed,0))}
+  :is(.asleep,.photoPair) .player-focus{animation:none!important}
 }

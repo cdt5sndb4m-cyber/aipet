@@ -12,6 +12,12 @@
 
 [餐盘和桌沿](../../World/portraits/wear-service.png)来自 OpenAI 图像生成工具绘制的透明图集。椅背取自原有的 `wear-tableware.png`。试衣和独立特写会补画身边的家具，店内则由场景提供桌椅。
 
+## 玩家捏脸与步态
+
+[眼型坐标](../../World/gaze.js)按 `wear-eyes`、`wear-gaze` 两张原图记录。三种外形中有两种共用同一套眼型，在人物局部空间校正宽度。左眼和右眼各自裁剪下层虹膜，笑眼维持闭合的原稿，注视时借用同一行的杏眼。眼睛与[眉毛、嘴部](../../World/faces.js)共享颈节点。说话时用同桌的 `cast-answer` 时间表，进食时用 `cast-bite`。从捏脸镜放大后，只有手动打开「跟着看」才会替换自动视线。
+
+[玩家检查](player-check.cjs)逐个检查眨眼阶段、瞳孔方向、对话节奏和进食口型。运动检查保留左右脚的相位差，先应用朝向的逆变换，再读两脚的支撑点。测量的是骨架参考位置，落地效果仍要看鞋跟与裤脚的实际轮廓。打开「看表情」时应与捏脸镜同一帧，动效缩减模式下应保留所选的静态眼型。
+
 ## 从仓库根目录验证
 
 开发工具需要 Node.js、Python 3 和可用的 Playwright Chromium。已安装 Chrome 时可设置 `CHROME_PATH` 指向可执行文件。运行游戏无需安装这些开发工具。
@@ -22,6 +28,7 @@ node tools/eyes/export-residents.cjs
 python tools/pack_world.py
 node --test tests/attention.test.cjs tests/appearance.test.cjs tests/motion.test.cjs
 node tools/eyes/check.cjs
+node tools/eyes/player-check.cjs
 node tools/meal_check.cjs
 ```
 

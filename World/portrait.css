@@ -188,17 +188,57 @@
 .portraitViewer:has(.actionViewer button:first-child[aria-pressed=true]) .bay-say{display:none}
 .portraitViewer .actionViewer{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:8px;padding:5px;background:#102e3999;border-radius:16px}
 .portraitViewer .actionViewer button{color:#214a50;background:#fff8e7}
+.portraitViewer .actionViewer{max-width:96vw;flex-wrap:wrap;justify-content:center}
+.portraitViewer .actionViewer button{font-size:clamp(12px,3.8vw,15px);padding:10px clamp(6px,2.55vw,14px);white-space:nowrap}
+.portraitViewer .actionViewer button:disabled{opacity:.55}
+.gazeHint{display:none}
+.portraitViewer.looking:not(.paused) .gazeHint{
+  display:block;pointer-events:none;position:absolute;top:max(20px,env(safe-area-inset-top));
+  left:4%;max-width:calc(90% - 70px);font-size:clamp(11px,3.3vw,14px);line-height:1.45;color:#fcf5da;text-shadow:0 2px 4px #0f2833
+}
+.portraitViewer.looking>svg{cursor:crosshair;touch-action:pinch-zoom;pointer-events:auto}
 .portraitViewer .actionViewer button[aria-pressed=true]{background:#9be3d9}
 .portraitViewer.paused svg *{animation-play-state:paused!important}
 .bay-furniture{display:none}
-:is(.clerkPortrait,.portraitViewer,.citizenName,.bayRecipe) .bay-furniture{display:inline}
+:is(.clerkPortrait,.portraitViewer,.citizenName,.bayRecipe,#facePreview,.lookStage) .bay-furniture{display:inline}
 :is(.windowSeat,.portraitViewer,.clerkPortrait) :is(.bay-head,.desk-joint,.eye-film,.lip-film){will-change:contents}
 /* A filtered palm can leave the full wrist and even the sleeve cached at
    the small portrait resolution. Redraw the figure only in close-ups. */
 :is(.windowSeat,.portraitViewer,.clerkPortrait,#facePreview) svg:is([data-look],[data-wearing],[data-folk]){
   will-change:contents
 }
+:is(#facePreview,.lookStage,.portraitViewer)>svg[data-look]{filter:none}
 .portraitViewer:has(.actionViewer)>svg{padding:5vh 2vw max(84px,12vh)}
+.portraitViewer.fittingRoom{isolation:isolate;overflow:hidden;background:#15414b}
+.fittingRoom::before{
+  content:"";position:absolute;inset:-9px;
+  background:linear-gradient(#e9fcffe0,#fff8e955 25%,#e5ebcb13 65%,#d9ae8995),
+    url('scene-square.png') 36% 60%/cover no-repeat;
+  filter:blur(3.8px);pointer-events:none
+}
+.fittingRoom:after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 47%,transparent 48%,#29454c1a 68%,#0f263753)
+}
+.fittingRoom>*{z-index:1}
+.fittingRoom .gazeHint{color:#fff9db;background:#173e4cbd;border-radius:16px;padding:5px 10px}
+.portraitViewer.closeFace>svg{
+  inset:auto;position:relative;width:min(98vw,calc(110dvh - 171px));
+  height:auto;aspect-ratio:62/56;padding:0;overflow:hidden;margin-bottom:20px;
+  border-radius:0 0 46% 46%
+}
+.portraitViewer.fittingRoom.closeFace>svg{
+  width:min(91vw,calc(100dvh - 155px));aspect-ratio:1;filter:none;
+  will-change:contents
+}
+.fittingRoom.closeFace:before{filter:blur(8px);inset:-18px}
+.fittingRoom.closeFace>svg{
+  background:radial-gradient(circle at 46% 31%,#fffdf3 7%,#fff1d2 59%,#d0e3da 96%);
+  border-radius:50%;border:2px solid #fffdf4;
+  box-shadow:0 0 0 6px #fffbe475,0 0 0 7px #fffdf1df,0 10px 35px #13394938
+}
+.fittingRoom.looking{cursor:crosshair}
+.fittingRoom .bay-say{display:none}
 @media(prefers-reduced-motion:reduce){.portraitViewer .actionViewer button+button{display:none}}
 .portraitViewer>button{position:absolute;top:max(15px,env(safe-area-inset-top));right:max(15px,env(safe-area-inset-right));padding:8px 14px;color:#22494f;background:#fff8e7}
 

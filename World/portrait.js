@@ -41,11 +41,15 @@
       const key=a.animationName
       if(!key)continue
       if(!clock.has(key))clock.set(key,[])
-      clock.get(key).push(a.currentTime)
+      clock.get(key).push(a)
     }
     for(const a of copy.getAnimations({subtree:true})){
-      const t=clock.get(a.animationName)?.shift()
-      if(Number.isFinite(t))a.currentTime=t
+      const src=clock.get(a.animationName)?.shift()
+      if(!src)continue
+      // A pending CSS animation starts on a later frame. Copying only
+      // currentTime would lose the frames spent preparing the new view.
+      if(src.timeline===a.timeline&&Number.isFinite(src.startTime))a.startTime=src.startTime
+      else if(Number.isFinite(src.currentTime))a.currentTime=src.currentTime
     }
   }
   // 放大一份独立的动作快照。切换视角或停帧不会暂停房间时间。
@@ -59,9 +63,11 @@
     close.type='button'
     close.textContent='收起'
     const pose=figure?.querySelector('[data-motion]')
-    const live=!!pose&&trigger.id!=='facePreview'&&(!!figure.dataset.folk||!!trigger.closest('.room'))
-    const mode=trigger.id==='facePreview'?trigger.dataset.mode:pose?.dataset.motion
-    const preview=live||figure?.dataset.look&&['walk','talk','eat'].includes(mode)
+    const editing=trigger.id==='facePreview'
+    if(editing)dialog.classList.add('fittingRoom')
+    const live=!!pose&&(editing||!!figure.dataset.folk||!!trigger.closest('.room'))
+    const mode=editing?trigger.dataset.mode:pose?.dataset.motion
+    const preview=live||figure?.dataset.look&&(editing||['walk','talk','eat'].includes(mode))
     if(live||figure?.dataset.original||figure?.dataset.wearing){
       const copy=independent(figure)
       // A transient greeting belongs to the live view, not the still painting.
@@ -74,7 +80,7 @@
       const [coat,...parts]=figure.dataset.look.split(',').map(Number)
       const look=Object.fromEntries(Object.keys(root.BayFaces.wardrobe).map((key,i)=>[key,parts[i]]))
       if(figure.dataset.frame!==undefined)look.frame=Number(figure.dataset.frame)
-      dialog.innerHTML=preview?root.BayMotion.draw({look,coat,id:'preview'},{mode},true):root.BayFaces.draw({look,coat})
+      dialog.innerHTML=preview&&mode!=='full'&&mode!=='face'?root.BayMotion.draw({look,coat,id:'preview'},{mode},true):root.BayFaces.draw({look,coat})
     }else dialog.append(img.cloneNode(false))
     dialog.append(close)
     if(preview){
@@ -85,25 +91,35 @@
       focus.setAttribute('aria-pressed','false')
       pause.textContent='暂停动作'
       pause.setAttribute('aria-pressed','false')
+      let gaze
       focus.onclick=()=>{
+        gaze?.reset()
         const zoom=focus.getAttribute('aria-pressed')!=='true'
         const seated=mode==='eat'||!!body.querySelector('.bay-seated')
-        body.setAttribute('viewBox',zoom?(seated?'19 14 62 56':'19 0 62 56'):'0 0 100 122')
+        const face=editing?(seated?'27 15 46 46':'27 0 46 46'):(seated?'19 14 62 56':'19 0 62 56')
+        dialog.classList.toggle('closeFace',zoom)
+        body.setAttribute('viewBox',zoom?face:'0 0 100 122')
         focus.setAttribute('aria-pressed',String(zoom))
         focus.textContent=zoom?'看全身':'看表情'
       }
       pause.onclick=()=>{
         const stopped=dialog.classList.toggle('paused')
+        gaze?.pause(stopped)
         pause.setAttribute('aria-pressed',String(stopped))
         pause.textContent=stopped?'继续动作':'暂停动作'
       }
       controls.append(focus,pause)
       controls.onclick=e=>e.stopPropagation()
       dialog.append(controls)
+      const eyes=body.querySelector('.player-focus')
+      if(editing&&eyes)gaze=root.BayPlayerEyes.follow(body,eyes,controls)
+      if(editing&&mode==='face')focus.click()
     }
     document.body.append(dialog)
     dialog.addEventListener('close',()=>dialog.remove(),{once:true})
-    dialog.onclick=()=>dialog.close()
+    dialog.onclick=e=>{
+      if(!dialog.classList.contains('looking')||e.target===close)dialog.close()
+    }
     dialog.showModal()
     if(live)align(figure,dialog.querySelector('svg'))
   }
