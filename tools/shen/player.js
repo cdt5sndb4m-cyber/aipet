@@ -83,7 +83,7 @@ async function start(){
 start().catch(e=>{statusLabel.textContent=String(e.message);console.error(e.stack)})
 
 // Deterministic, background-free draw call for the town map atlas exporter.
-function drawWalkCell(fraction,i=2,face={},overlay=false){
+function drawWalkCell(fraction,i=90,face={},overlay=false){
   manual=true
   renderer.begin(1)
   const target=overlay?{

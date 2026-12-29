@@ -4,7 +4,19 @@
 
 你搬进了玻璃塔路 88 号的 2102 室。先给自己捏张脸，换件外套，出门看看。现实里是早上七点，栖澜市也刚到七点。有人去码头上班，有人在家睡懒觉。你能遇见谁，得看什么时候、走到哪条街。
 
-## 0.21.12 · 小鲸的走姿
+## 0.21.13 · 小鲸转过身来
+
+![同一条海滨路线，左边为原来的十六个方向，右边为二十四个方向](docs/screenshots/bay-shen-compass.gif)
+
+小鲸迎面走来，先看了你一眼，又转过肩膀沿海边走远。留意她的鼻尖、鞋尖和裙子后面的尾鳍。上图用[海滨预览](tools/shen/README.md)对照两版动作，右侧新增的过渡姿势也用在游戏里的街道、店铺和试衣镜。
+
+在「近况 → 随身衣柜 → 试造型」点「原装走路」，等小鲸走到侧面再点「打招呼」。也可以用 Windows 试玩包里的 `Windows/character_studio.html`，暂停后每次转 15°，或按「下一帧」看脚跟落地。小鲸换装或拿东西时继续用分件动作。
+
+[五张新姿势](tools/shen/ART.md) · [试衣镜](docs/screenshots/bay-shen-compass-room.png) · [试玩说明](docs/海湾生活试用.md)
+
+<details>
+<summary>0.21.12 · 小鲸的走姿</summary>
+
 
 ![固定机位和步频下的小鲸正面行走，左侧为上一版，右侧为调整后](docs/screenshots/bay-shen-steady.gif)
 
@@ -15,6 +27,8 @@
 上图由两版动作源码按相同步态帧绘制。这套动作目前只用于小鲸穿原装、空手行走。游戏里有[十六个行走朝向](docs/screenshots/bay-shen-stride.gif)。独立的[海滨样片](tools/shen/README.md)可以放大看她对视、点头和移开视线的过程。
 
 [表情特写](docs/screenshots/bay-shen-blink.png) · [海滨十六向定格](docs/screenshots/bay-shen-tour.png) · [试玩说明](docs/海湾生活试用.md)
+
+</details>
 
 ## 0.21.5 · 试着笑一下
 

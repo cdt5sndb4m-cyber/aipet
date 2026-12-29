@@ -186,41 +186,42 @@
     })+hand(70,83))
     return ''
   }
-  // 以屏幕下方为正面。八个路向之间各有一幅转身姿势，每幅共用两行 24 帧。
+  // 以屏幕下方为正面。路向以 45° 为单位，计算转身时用 24 个整数格，避免 1/3 累积误差。
   const angles=[[0,'↓','正面'],[1,'↘','右前'],[2,'→','右侧'],[3,'↗','右后'],[4,'↑','背面'],[-3,'↖','左后'],[-2,'←','左侧'],[-1,'↙','左前']]
   function heading(dx,dy){
     const sector=Math.round(Math.atan2(dx,dy)*4/Math.PI)
     return sector===-4?4:sector||0
   }
-  const rowFor=n=>Number.isInteger(n)?Math.abs(n):5+Math.floor(Math.abs(n))
-  const isFacing=n=>Number.isFinite(n)&&n> -4&&n<=4&&Number.isInteger(n*2)
-  function turn(n){
-    return `translate(${n<0?100:0}px,${-rowFor(n)*250}px) scaleX(${n<0?-1:1})`
+  const isFacing=n=>Number.isFinite(n)&&n> -4&&n<=4&&Number.isInteger(n*3)
+  const headingAt=i=>(((i+11)%24+24)%24-11)/3
+  const rowFor=n=>{
+    const slot=Math.abs(n*3)
+    return slot%3?4+slot-Math.floor(slot/3):slot/3
   }
-  // 按最短方向走，每小步 22.5°。穿过背面时 4 的下一帧是 -3.5。
+  function turn(n){
+    return n<0?'translateX(100px) scaleX(-1)':'translateX(0px) scaleX(1)'
+  }
+  // 按最短方向走，每小步 15°。穿过背面时，第 12 格的下一帧是 -11。
   function turnPath(from,to){
     if(!isFacing(from)||!isFacing(to))return []
-    let d=to-from
-    if(d>4)d-=8
-    if(d< -4)d+=8
+    let d=to*3-from*3
+    if(d>12)d-=24
+    if(d< -12)d+=24
     const path=[]
-    for(let i=1;i<=Math.abs(d)*2;i++){
-      const n=from+Math.sign(d)*i/2
-      path.push(n>4?n-8:n<=-4?n+8:n)
-    }
+    for(let i=1;i<=Math.abs(d);i++)path.push(headingAt(from*3+Math.sign(d)*i))
     return path
   }
-  // 镜像会交换近侧腿与远侧腿。同时交换上下半周期，仍由原来的脚承重。
-  const weight=n=>n<0?'-125px':'0px'
+  // 镜像会交换近侧腿与远侧腿。同时交换左右两列，仍由原来的脚承重。
+  const weight=n=>n<0?1:0
   // The 24 face patches for a given expression share one row. Keep the
-  // three back views outside the atlas, also when walking backwards through it.
-  const faceRow=n=>Math.abs(n)>2.5?-60:Math.abs(n)*2
+  // five back views outside the atlas, also when walking backwards through it.
+  const faceRow=n=>Math.abs(n*3)>7?-72:Math.abs(n*3)
   // First acquire the next path with the eyes. Use the same timing on the
   // street, at an indoor corner and in the mirror. Braking rounds off the turn.
   function turnPlan(from,to){
     const steps=turnPath(from,to)
     if(!steps.length)return []
-    const end=steps.length,span=Math.min(490,75+end*52)
+    const end=steps.length,span=75+end*34
     const positions=[from,...steps]
     return positions.map((n,i)=>{
       const d=positions[i+1]-n
@@ -243,7 +244,7 @@
     if(!isFacing(n))return
     const pending=turning.get(el)
     if(pending!==undefined){
-      root.clearTimeout(pending)
+      root.cancelAnimationFrame(pending)
       turning.delete(el)
     }
     const from=Number(el.dataset.facing)
@@ -260,13 +261,25 @@
       }
     }
     if(!plan.length)return arrive()
+    // Follow the existing stride clock. Pausing the mirror pauses the turn
+    // as well, and a single frame step advances both by the same amount.
+    const gait=el.querySelector('.shen-strip').getAnimations?.()[0]
+    const now=()=>gait?gait.currentTime??0:root.performance.now()
+    const start=now()
+    let index=-1
     function next(){
       turning.delete(el)
       if(!el.isConnected)return
-      const step=plan.shift()
-      if(!plan.length)return arrive()
-      showAngle(el,step.n,step.focus)
-      turning.set(el,root.setTimeout(next,plan[0].at-step.at))
+      const elapsed=now()-start
+      // A busy render may miss one deadline. Show that cel on the next
+      // paint instead of snapping over it. Do not replay a background tab.
+      if(elapsed>plan.at(-1).at+250)return arrive()
+      if(elapsed+.01>=plan[index+1].at){
+        index++
+        if(index===plan.length-1)return arrive()
+        showAngle(el,plan[index].n,plan[index].focus)
+      }
+      turning.set(el,root.requestAnimationFrame(next))
     }
     next()
   }
@@ -276,7 +289,7 @@
     if(p.course){
       const {line,length}=p.course
       const key='shen-turn-'+(++courseId)
-      // 与室内移动共用拐点和累计路长。只改变图集行，脚步动画连续播放。
+      // 与室内移动共用拐点和累计路长。只改变图集列，脚步动画连续播放。
       const frames=[]
       let previous,started
       const add=(t,n,end='',focus=null)=>frames.push(`${t}%${end}{transform:${turn(n)};--shen-view:${rowFor(n)};--near-foot:${weight(n)};--face-row:${faceRow(n)};--intent:${focus??'initial'}}`)
@@ -298,13 +311,15 @@
       route=';--turns:'+key
       css='<style>@keyframes '+key+'{'+frames.join('')+'}</style>'
     }
-    const eyes=puppet.clip('M35 15H70V35H35Z',
-      '<g transform="translate(35 15)"><g class="shen-gaze"><g class="shen-cheek"><g class="shen-patches">'+
-      '<image href="shen_lids.png" width="840" height="960"/></g></g></g></g>')
+    const eyes=puppet.clip('M40 22.5H65V35H40Z',
+      '<g transform="translate(40 22.5)"><g class="shen-gaze"><g class="shen-cheek"><g class="shen-patches">'+
+      '<image href="shen_lids.png" width="600" height="800"/></g></g></g></g>')
+    const poses=puppet.clip('M5 2.5H85V122H5Z',
+      '<g class="shen-view"><g class="shen-half"><g class="shen-strip">'+
+      '<image href="shen_stride.png" x="5" y="2.5" width="800" height="1440"/>'+
+      '<image href="shen_turn.png" x="805" y="2.5" width="1280" height="1440"/></g></g></g>')
     const body=`<g data-stride="shen" data-facing="${angle}" style="transform:${turn(angle)};--shen-view:${rowFor(angle)};--near-foot:${weight(angle)};--face-row:${faceRow(angle)}${route}">`+
-      '<g class="shen-half"><g class="shen-strip"><image href="shen_stride.png" width="1200" height="1250"/>'+
-      '<image href="shen_turn.png" y="1250" width="1200" height="1000"/></g></g>'+
-      '<g class="shen-eyes">'+eyes+'</g></g>'
+      poses+'<g class="shen-eyes">'+eyes+'</g></g>'
     return `<g data-motion="walk" data-task="${p.task||''}" style="${phase(p)}">`+
       css+puppet.clip('M0 0H100V122H0Z',body)+'</g>'
   }
@@ -414,7 +429,7 @@
     update()
     if(!timer&&paths.size)timer=setInterval(update,125)
   }
-  const api={pose,draw,local,overlay,follow,groups,slots,spread,angles,heading,orient,turnPath,turnPlan}
+  const api={pose,draw,local,overlay,follow,groups,slots,spread,angles,heading,headingAt,orient,turnPath,turnPlan}
   if(node)module.exports=api
   else root.BayMotion=api
 })(globalThis)

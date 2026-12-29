@@ -18,6 +18,7 @@ function buildWalk(r,img){
   const sheet=()=>layer(1024,1536)
   const dress=sheet(),sleeve=sheet(),leg=sheet()
   dress.drawImage(img,0,0)
+  splitFin(r,dress,90)
   const nearCut=new Path2D('M554 597Q570 582 599 591L624 599Q614 639 615 653Q603 720 589 775Q586 793 570 799L570 809L549 860L538 858Q533 872 532 895L522 933L517 946Q511 948 509 937L510 915L502 936L495 966L490 971L487 969L484 974L480 975L477 964L474 966L470 954L467 955L462 938L461 926L466 904L499 852L492 845L505 794L512 790Q503 774 506 764L521 746L547 673L552 640L553 621L558 614Z')
   sleeve.clip(nearCut);sleeve.drawImage(img,0,0)
   dress.globalCompositeOperation='destination-out'

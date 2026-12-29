@@ -32,12 +32,6 @@ function drawStride(r,g,map){
       X+=flow*(18*hair-18+12*g.sway+13*g.breeze)
       Y+=flow*(22*breeze-18+16*ans+13*hair)
     }
-    if(x<370&&y>610){
-      const f=smooth(613,714,y)*smooth(328,171,x)*smooth(975,700,y)
-      const a=rad*(7*breeze-3.7+6*g.drag)*f
-      const [dx,dy]=rot(x-290,y-899,a)
-      X+=dx-x+290;Y+=dy-y+899
-    }
     const hem=smooth(624,1050,y)
     const edge=clamp((x-607)/360,-1,1)
     X+=hem*(-26+13*breeze+13*g.drag)
@@ -65,10 +59,11 @@ function drawStride(r,g,map){
       return [point[0],point[1],light]
     }
   }
-  paintSleeve(r,g,false,PI/2,armAnchors[2][1],1,body)
+  paintSleeve(r,g,false,PI/2,armAnchors[90][1],1,body)
+  sideFin(r,g,90,body)
   for(const f of [feet[1],feet[0]])r.grid('leg',[370,941,622,1536],21,52,shin(f))
   r.grid('dress',[4,0,980,1163],83,99,cloth)
 
-  if(g.face)drawFace(r,2,g.face,cloth)
-  paintSleeve(r,g,true,PI/2,armAnchors[2][0],1,body)
+  if(g.face)drawFace(r,90,g.face,cloth)
+  paintSleeve(r,g,true,PI/2,armAnchors[90][0],1,body)
 }

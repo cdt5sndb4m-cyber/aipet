@@ -1,5 +1,41 @@
 # 小鲸海滨散步的原画与补充素材
 
+## 0.21.13 · 向右转身的五个姿势
+
+这四张透明素材用内置 ImageGen 参考图编辑生成。画稿提供静态姿势。[衣料分层](costume.js)、[视线](eyes.js)、[尾鳍](rear.js)和[行走](angles.js)在本地按骨骼与路线计算。保留以前的原画以便比较。下列提示词按参考图的实际次序记录。
+
+### [frontturn.png](poses/frontturn.png)
+
+参考图依次为[forward.png](poses/forward.png)和[turnright.png](poses/turnright.png)。
+
+```text
+Produce ONE new high fidelity hand-painted character rotation cel for our own anime game character 小鲸. Use our first reference as the primary character design. The new drawing is a subtle turn of that front view, EXACTLY HALFWAY from the first reference to the LEFT of the two figures in the second reference. A MOSTLY FRONTAL pose, just 18 to 22 degrees towards the viewer's RIGHT, still showing BOTH cheeks, BOTH blue eyes nearly equally wide, BOTH ear fins with bows, BOTH puff shoulders, BOTH hands and the FULL white apron. Her nose should sit just a little to the right of the center of her head. Keep a level eye-line, upright head with NO lean or twist separate from the body. Soft open smiling mouth and tiny lashes, same face and round head size, crisp fine metallic trim and professional painterly highlights. Classic animation model turntable. Same pose as the first, both arms hanging relaxed and straight down, BOTH hands brushing the two SIDE seams of the skirt, gloves absent, fingers point down. Stand evenly on both straight legs, feet apart facing slightly right, shoes flat and at the same height. Avoid a dramatic three-quarter angle or a stride. Identical dark navy dress, short ivory ruffled apron with the single tiny whale motif in gold, violet belt with four gold buttons, two gold bows on the hem, double ivory petticoat, white ankle ruffle socks and indigo Mary Janes. Slight breeze makes long wavy blue hair billow slightly more on screen left, right curls still visible behind the shoulder. The tail is ENTIRELY HIDDEN behind her skirt as in the first image, to be rigged separately. Full length from single curved hair tuft to bottom of shoes, upright centered, match first reference framing, almost fill a portrait 1024x1536 canvas vertically with small transparent margins, chin about 26 percent from top, hem around 70 percent. One figure only. Preserve the reference artwork style and proportions. Truly transparent background and clean cutout alpha. No cast shadow, no text, no labels or framing, no background objects.
+```
+
+### [sideturn.png](poses/sideturn.png)
+
+参考图依次为[midturn.png](poses/midturn.png)和[profile.png](poses/profile.png)。
+
+```text
+Paint ONE entirely detailed, matching anime game character rotation cel of our original character 小鲸 between two adjacent views. She is facing toward the RIGHT edge of the canvas, headed slightly towards the viewer. Angle of the nose, head and body about 60 degrees from head on to viewer's RIGHT, exactly between the LEFT girl of the FIRST reference and the side pose of SECOND reference. Critically: see ONE complete blue eye and ONLY A NARROW SLIVER of her second far blue eye visible right beside the nose; the far cheek nearly hidden; slightly see the nose bridge. Do not draw a pure profile and do not draw a front view. Head upright with absolutely level eyes. Small cheerful smile, same sparkling irises, single forelock, white frilled headband, blue bow and little ocean blue ear fin. Keep identical anime style, proportions, purple navy sailor maid dress, back bow, gold trim and two tiny bows, ruffled apron with embroidered gold whale tail, indigo whale tail at left, and wavy blue hair streaming behind her to screen left. Show her BOTH arms lowered, hands DOWN on her sides with fingertips pointing to ground (far arm is partly hidden by dress); puff shoulders and fitted sleeves with gold and white cuffs. Balanced neutral standing reference with two straight legs, feet just apart both pointing diagonally to screen right, white ankle ruffles, Mary Janes flat and close to level. Frame from single hair tuft to both shoes as in second reference, fills portrait frame with narrow transparent border. Chin at 26% of height, skirt end at 72%. Match the fine professional painted texture, exact colors, line weights, ruffles and small metallic details. One figure only, 1024x1536 portrait clear transparent cutout alpha. No props, no type, no ground, no shadows or surroundings.
+```
+
+### [quarterback.png](poses/quarterback.png)
+
+参考图依次为[back.png](poses/back.png)和[rearwind.png](poses/rearwind.png)。
+
+```text
+One very precise hand-painted turntable cel of our own anime game character 小鲸. Target a REAR THREE-QUARTER angle: Show her from BEHIND as she faces away and towards the RIGHT EDGE of the screen. Choose a rotation exactly HALFWAY between the rightmost figure of the first reference and the back pose in the second. Rotate her about 38 degrees to the RIGHT from the back pose. Mostly see her back, NO cheek, nose, or visible eye. Head, feet, shoulders and hips all face diagonally away toward the upper RIGHT. Show the bright blue bow above the nearer ear-fin clearly, the other behind the head. Her back waist bow is centered on her back, so in this angle should be offset to screen LEFT of the waist. Both arms hang relaxed downward along outside of skirt, pale fingers visible below cuffs, her RIGHT sleeve and hand most clearly visible. No extended or bent arms. The whale tail is a separate animation part so draw this cel WITHOUT THE TAIL AT ALL; uninterrupted dark skirt and white bow. Single relaxed neutral standing pose, weight balanced, legs straight, matching ruffle socks, small heels and sides of dark Mary Jane shoes pointed diagonally to screen right. Show her waist-length thick wavy indigo curls blowing to screen LEFT with a gentle breeze, halfway between the hair in the references, navy dress, sleeves, bows and gold embroidery exactly the same as references. Preserve the exact fine painterly soft anime rendering, rich highlights. Full body framed just like second reference on portrait canvas 1024x1536. Head not tilted, full hair tuft to tips of shoes filling frame with thin clear margin, skirt ends at 70 percent of height. Only ONE figure. No text, no labels, no border, no ground, no props, clear transparent alpha cutout, transparent background.
+```
+
+### [homeward.png](poses/homeward.png)
+
+参考图依次为[quarterback.png](poses/quarterback.png)和[rearwind.png](poses/rearwind.png)。
+
+```text
+A game turntable sheet for our original character 小鲸, TWO detailed separate full-body drawings in one transparent landscape 1536x1024 asset, side by side with a clear gap. Both seen from BEHIND, different rotation angles. Match the detailed anime style of both references, same hair curls and color, blue fin ears with blue bows, maid headband, two-tone puffed navy sleeves, crisp ivory back bow, two gold hem bows and scroll trim, double petticoat, white ruffled socks and small dark Mary Jane heels. As in the FIRST reference, leave OUT THE WHALE TAIL completely on both, to be animated separately. In both views her head, shoulders, hips and shoes are facing the same way, no cheek, no visible eye, head upright, relaxed arms low on her sides, straight legs a little apart. Top curl to shoes almost fills canvas height with a clear small margin, no clipping, skirt hems at 70 percent of canvas. LEFT drawing is perfectly centered STRAIGHT BACK VIEW, her hair falls SYMMETRICALLY in waves down her back, soft wavy ends reach the top of the back bow and spread out to the sides equally on the left and right. See the backs of both heels equally, white back bow vertical and frontal to us. RIGHT drawing is turned 25 degrees TOWARD THE RIGHT edge from a straight back view, her right shoulder more visible and back bow offset a little to screen LEFT, near the midpoint in rotation between the first and the second reference. Her blue hair blows to screen LEFT in this view, gently and a bit less than in the first reference. In both drawings keep same rich fine texture, coloring, scale, costume and detail density as reference images, no accessories added. Nothing else, transparent background true alpha, two well separated figures. No labels, text, ground or shadows.
+```
+
 ## 0.21.10 · 三张转身补稿
 
 使用内置 ImageGen 的参考图编辑模式，输出透明 PNG。下列链接指向保存的画稿，附每次使用的完整提示词。分层、关节定位、步态和尾鳍运动由[本地绘制程序](README.md)完成。导出九个角度，左侧七个角度镜像复用。

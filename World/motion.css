@@ -1,19 +1,21 @@
 /* SVG 关节坐标属于人偶自身，缩放镜头不会改变旋转中心。 */
 [data-motion]{pointer-events:none}
-/* 100 × 125 的单格落在 100 × 122 的人偶画框里。转向和迈步各用一层。 */
+/* 裁去四周透明区后每格为 80 × 120。横向选镜头和承重脚，纵向迈步。 */
+.shen-view{transform:translateX(calc(var(--shen-view)*-160px))}
+.shen-half{transform:translateX(calc(var(--near-foot)*-80px))}
 .shen-eyes{display:none}
 @media(prefers-reduced-motion:no-preference){
   [data-stride=shen]{--shen-step:600ms}
-  /* 大幅试衣预览单独保留图片的原始采样精度，街道上的小人共用普通图层。 */
-  .lookStage .shen-strip image,#stage .shen-strip image{will-change:transform}
+  /* 大幅预览在裁切后按目标尺寸重绘，避免整张图集先缩小缓存再放大。 */
+  :is(.lookStage,#stage) :is(.shen-view,.shen-half,.shen-strip,.shen-gaze,.shen-cheek,.shen-patches){will-change:contents}
   .shen-strip{animation:shen-stride var(--shen-step) steps(12,end) infinite}
   .shen-half{animation:shen-weight calc(2 * var(--shen-step)) steps(1,end) infinite}
-  .shen-eyes{display:inline;transform:translateY(calc(var(--shen-view)*250px))}
-  /* 6 visible angles × 20 units per expression. --intent temporarily
+  .shen-eyes{display:inline}
+  /* 8 visible angles × 12.5 units per expression. --intent temporarily
      overrides idle glances when the route turns. Zero exposes the base face. */
   .shen-gaze{
     animation:shen-attention 11.35s steps(1,end) infinite;
-    transform:translateY(calc((1 - var(--intent,var(--mood,0)))*120px - var(--face-row)*20px))
+    transform:translateY(calc((1 - var(--intent,var(--mood,0)))*100px - var(--face-row)*12.5px))
   }
   [data-motion] .shen-gaze[data-greet]{
     animation:shen-attention 11.35s steps(1,end) infinite,shen-greeting 1.72s steps(1,end) 1;
@@ -23,15 +25,15 @@
   .shen-patches{animation:shen-expression var(--shen-step) steps(12,end) infinite}
   .room .crossing [data-stride=shen]{animation:var(--turns,none) 60s steps(1,end) both;animation-delay:var(--age)!important}
 }
-@keyframes shen-stride{to{transform:translateX(-1200px)}}
+@keyframes shen-stride{to{transform:translateY(-1440px)}}
 @keyframes shen-weight{
-  0%,100%{transform:translateY(var(--near-foot))}
-  50%{transform:translateY(calc(-125px - var(--near-foot)))}
+  0%,100%{transform:translateX(calc(var(--near-foot)*-80px))}
+  50%{transform:translateX(calc((var(--near-foot) - 1)*80px))}
 }
-@keyframes shen-expression{to{transform:translateX(-420px)}}
+@keyframes shen-expression{to{transform:translateX(-300px)}}
 @keyframes shen-side{
-  0%,100%{transform:translateX(calc(var(--near-foot)*3.36))}
-  50%{transform:translateX(calc(-420px - var(--near-foot)*3.36))}
+  0%,100%{transform:translateX(calc(var(--near-foot)*-300px))}
+  50%{transform:translateX(calc((var(--near-foot) - 1)*300px))}
 }
 /* 1、2 左右看，3 低头看路，4、5 半闭和闭眼，6 到 8 从浅笑到弯眼笑。 */
 @keyframes shen-attention{

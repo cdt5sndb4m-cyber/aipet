@@ -15,15 +15,15 @@ on:
       runner:
         description: macOS 构建主机
         type: choice
-        options: [macos-15, macos-15-intel]
-        default: macos-15
+        options: [macos-26-intel, macos-26, macos-15, macos-15-intel]
+        default: macos-26-intel
 
 permissions:
   contents: write
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner == 'macos-15-intel' && 'macos-15-intel' || 'macos-15' }}
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4

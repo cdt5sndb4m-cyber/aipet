@@ -114,13 +114,13 @@ if(window.BayMotion&&window.BayCity){
   group('供货员',Array.from({length:4},(_,i)=>['supply'+i,'供货员 '+(i+1)]))
   who.value='shen'
   let task='approach',original=false,paused=false,heading=1
-  function point(n,greet=false){
+  function point(n,greet=false,animate=false){
     const sprite=stage.querySelector('[data-stride]')
     by('angles').hidden=!sprite
     by('greet').hidden=!sprite||by('pause').disabled
     if(!sprite)return
     heading=n
-    BayMotion.orient(sprite,n,greet,greet)
+    BayMotion.orient(sprite,n,greet||animate&&!paused,greet)
     for(const el of by('angles').querySelectorAll('button[value]'))el.setAttribute('aria-pressed',el.value===String(n))
     const label=BayMotion.angles.find(([v])=>v===n)?.[2]||((n>0?'右':'左')+Math.abs(n)*45+'°')
     by('label').textContent=profiles.shen.name+'　·　走路　/　'+label
@@ -131,16 +131,15 @@ if(window.BayMotion&&window.BayCity){
     b.value=n
     b.title=name
     b.setAttribute('aria-label',name)
-    b.onclick=()=>point(n)
+    b.onclick=()=>point(n,false,true)
     by('angles').append(b)
   }
-  for(const step of [-.5,.5]){
+  for(const step of [-1,1]){
     const b=document.createElement('button')
     b.className='fine'
-    b.textContent=step<0?'左转 22.5°':'右转 22.5°'
+    b.textContent=step<0?'左转 15°':'右转 15°'
     b.onclick=()=>{
-      const n=heading+step
-      point(n>4?n-8:n<=-4?n+8:n)
+      point(BayMotion.headingAt(heading*3+step))
     }
     by('angles').append(b)
   }
