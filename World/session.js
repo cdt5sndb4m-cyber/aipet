@@ -43,6 +43,7 @@
   function availability(s,id,place,at) {
     const p=s.roster[id], a=s.actors[id], t=at%DAY
     if (a.mode==='sleep') return '已经睡下了，醒来后再约吧。'
+    if (api.doorstep.conflict(s,id,place,at)) return '这会儿还在串门，算上路程赶不到。再晚一点吧。'
     if (potluck.overlaps(s,place,at)) return '算上饭后赶路的时间，来不及赴约。换个时间吧。'
     if (t<p.wake+25 || t+40>=p.sleep) return '这个点我想休息。换个时间？'
     if (a.visit && Math.abs(a.visit.at-at)<70) return '我和'+s.roster[a.visit.id].name+'约好 '+clock(a.visit.at)+' 看草稿了，换个时间？'
@@ -58,11 +59,12 @@
     const shift=(s.arrivals||id==='shen'&&s.floor?.supply)&&!s.roster[id].custom?api.daily.shifts.activity(s,a):null
     const q=shift?.shipment,meal=potluck.memory(s,id),film=api.film.memory(s,id)
     const introductions=api.friendship.memory(s,id),work=api.friendship.lastWork(s,id)
-    const bread=api.bread.memory(s,id)
+    const bread=api.bread.memory(s,id),frame=api.doorstep.memory(s,id)
     return {speaker:s.roster[id].name, player:s.player.name, playerAddress:P.callName(s.player), playerPronoun:P.pronoun(s.player),
       acquaintance:s.player.contacts[id]?.since??null, time:stamp(s.now), weather:weather(s), where:location(s,id),
       ...(meal?{homeMeal:meal}:{}),
       ...(bread?{breadCard:bread}:{}),
+      ...(frame?{hallPhoto:frame}:{}),
       ...(film?{shortFilm:film}:{}),
       ...(introductions.length?{introductions}:{}),
       ...(work?{lastWork:work}:{}),
@@ -120,6 +122,8 @@
     }
     const social=api.friendship.comment(s,a,text)||api.friendship.reply(s,a,text)
     if(social)return social
+    const frame=api.doorstep.reply(s,a.id,text)
+    if(frame)return frame
     const bread=api.bread.reply(s,a.id,text)
     if(bread)return bread
     const film=api.film.reply(s,a.id,text)
@@ -407,6 +411,7 @@
   }
   function apply(s,c,legacy) {
     if(H.actions.includes(c.type))return H.apply(api,s,c)
+    if(c.type==='door')return api.doorstep.apply(s,c)
     if(c.type==='bread')return api.bread.apply(s,c)
     if(c.type==='film')return api.film.apply(s,c)
     if(c.type==='sketch')return api.sketches.start(s,c.site,c.mark)
@@ -538,7 +543,7 @@
       if(['name','go','clock'].includes(input.type))throw Error('实时小镇不支持这项操作')
       if(!s.player.look&&input.type!=='avatar')throw Error('请先创建你的角色')
     }else if(input.type==='avatar')throw Error('此存档尚未切换到实时模式')
-    const town=H.actions.includes(input.type)||['bread','film','heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
+    const town=H.actions.includes(input.type)||['door','bread','film','heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
     if(!town && !s.ids.includes(input.id)) throw Error('角色或操作无效')
     const c={time:s.now,id:town?'player':input.id,type:input.type}
     if(c.type==='moveIn'){
@@ -552,6 +557,12 @@
         if(input.identity!==undefined)c.identity=input.identity
         if(input.closet!==undefined)c.closet=input.closet
       }
+    }
+    else if(c.type==='door'){
+      c.step=input.step;c.rev=input.rev
+      if(c.step==='pin'){c.peer=input.peer;c.photo=input.photo}
+      if(c.step==='inscribe')c.topic=input.topic
+      if(['pin','open','inscribe','bye'].includes(c.step)&&input.ms!==undefined)c.ms=input.ms
     }
     else if(c.type==='bread'){
       c.step=input.step
@@ -618,7 +629,8 @@
   }
   const command=(s,input)=>{
     if(s.timeline)api.real.sync(s)
-    return record(s,['raiseCup','acquaint'].includes(input?.type)?{...input,ms:Date.now()%60000}:input)
+    const gesture=['raiseCup','acquaint'].includes(input?.type)||input?.type==='door'&&['pin','open','inscribe','bye'].includes(input.step)
+    return record(s,gesture?{...input,ms:Date.now()%60000}:input)
   }
   Object.assign(api,{context,reply,command,counter,quote,upcoming,availability,slots,safePlace,lessonConflict,lessonMinutes})
   api.agents=(node?require('./agents.js'):root.createBayAgents)(api,base)

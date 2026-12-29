@@ -5,6 +5,7 @@
   const node=typeof module==='object'
   const {clip,group,move}=node?require('./puppet'):root.BayPuppet
   const acting=node?require('./peer-acting'):root.BayPeerActing
+  const hall=node?require('./hall-acting'):root.BayHallActing
   const pages=node?require('./work-pages'):root.BayWorkPages
   const {gripArt}=node?require('./hands'):root.BayHands
   const {rig}=node?require('./cookware'):root.BayCookware
@@ -185,7 +186,9 @@
   }
   function wave(art,q){
     const t=Math.max(0,q.speakAt-.92),d=t+7,{hand}=duet(art,d,q)
-    const rest=hand(true,[[0,31,107,76],[t+1,33,106,68],[t+2.5,36,104,59],[t+4.6,34,105,70],[d,33,106,67]],'','hang')
+    const back=q.door&&t===0
+    const rest=hand(true,[[0,31,107,76],[t+1,33,106,68],[t+2.5,36,104,59],
+      [t+4.6,back?28:34,105,70],[d,back?28:33,106,67]],'','hang')
     const greet=q.kind==='hello'
     const drop=greet?64:19
     const path=greet?[[1.2+t,76,71,-14],[1.65+t,74,69,-36],[2+t,78,70,-4],[2.52+t,75,70,-25]]:
@@ -196,7 +199,7 @@
     }
     const shape=hand(false,q.reduced?still(77,greet?75:83,greet?-12:17,d):[
       [0,68,107,drop+105],[.34+t,71,98,drop+36],[.68+t,69,84,drop-24],...path,
-      [3.12+t,70,81,drop-31],[3.64+t,73,96,drop+44],[4.72+t,69,106,drop+95],[d,68,107,drop+103]],'',greet?'wave':'explain',q.reduced?null:change)
+      [3.12+t,70,81,drop-31],[3.64+t,73,96,drop+44],[4.72+t,back?72:69,106,drop+95],[d,back?72:68,107,drop+103]],'',greet?'wave':'explain',q.reduced?null:change)
     return armPair(rest,shape)
   }
   // The reader comments on the other person's page, which is mirrored
@@ -292,11 +295,14 @@
   }
   function draw(art,p){
     const q=p.encounter
-    const ink=q.kind==='play'?throwHand(art,q):q.kind==='steps'?steps(art,q,p.id):
+    if(q.door&&p.stride&&art.original)art=hall.sleeves(art)
+    const ink=q.kind==='identify'?hall.show(art,q,sequence):q.kind==='inscribe'?hall.sign(art,q):
+      q.kind==='play'?throwHand(art,q):q.kind==='steps'?steps(art,q,p.id):
       q.kind==='review'?review(art,q,p.id):wave(art,q)
     return group('data-duet="'+q.kind+'" data-member="'+q.side+'" style="--beat:-'+q.age+'ms"',ink)
   }
-  const api={current,part,read,draw,object,book,cues,remark,greeting}
+  const entry=(id,h)=>hall.prepare(id,h,voice,acting)
+  const api={current,part,read,draw,object,book,cues,remark,greeting,entry,landing:hall.landing}
   if(node)module.exports=api
   else root.BayPeerMotion=api
 })(globalThis)

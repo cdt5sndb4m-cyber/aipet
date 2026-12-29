@@ -320,6 +320,7 @@
     let angle=p.heading,css='',route=''
     if(p.course){
       const {line,length}=p.course
+      const seconds=Number.isFinite(p.course.seconds)&&p.course.seconds>0?p.course.seconds:60
       const key='shen-turn-'+(++courseId)
       // 与室内移动共用拐点和累计路长。只改变图集列，脚步动画连续播放。
       const frames=[]
@@ -332,8 +333,9 @@
         const t=length[i-1]/length.at(-1)*100
         if(previous!==undefined&&previous!==direction){
           const plan=turnPlan(previous,direction),end=plan.at(-1).at
-          // Each crossing occupies one minute. Reserve at most half a short leg.
-          const scale=Math.min(1/600,(t-started)/(2*end))
+          // A floor crossing lasts a minute. A doorstep is much shorter.
+          // Preserve the same turn duration when the leg permits it.
+          const scale=Math.min(1/(seconds*10),(t-started)/(2*end))
           for(const p of plan.slice(0,-1))add(t-(end-p.at)*scale,p.n,'',p.focus)
         }
         add(t,direction,length[i]===length.at(-1)?',100%':'')
@@ -352,8 +354,14 @@
       '<image href="shen_turn.png" x="805" y="2.5" width="1280" height="1440"/></g></g></g>')
     const body=`<g data-stride="shen" data-facing="${angle}" style="transform:${turn(angle)};--shen-view:${rowFor(angle)};--near-foot:${weight(angle)};--face-row:${faceRow(angle)}${route}">`+
       poses+'<g class="shen-eyes">'+eyes+'</g></g>'
+    // First / last column of the greeting carries the planted foot over
+    // the change from a full stride to an upright stance. Face forward
+    // and land on an even heel strike before switching to this half-step.
+    const bridge=p.course?.halfStep
+    const half=bridge==='stop'||bridge==='start'?puppet.clip('M5 2.5H85V122H5Z',
+      '<g class="hallHalf"><image href="shen_hello.png" x="'+(bridge==='stop'?5:-395)+'" y="2.5" width="640" height="1440" preserveAspectRatio="none"/></g>'):''
     return `<g data-motion="walk" data-task="${p.task||''}" style="${phase(p)}">`+
-      css+puppet.clip('M0 0H100V122H0Z',body)+'</g>'
+      css+puppet.clip('M0 0H100V122H0Z',body)+half+'</g>'
   }
   // A truck stops for two minutes. Give each reserved package one lift,
   // distributed over thirty four-second slots. In the gaps she signs the
@@ -504,6 +512,7 @@
         art.atChest(held)+'</g></svg>')
       held=''
     }
+    if(p.encounter?.door&&p.stride&&art.original)return facing(peers.landing(art,held))
     if(p.encounter?.close){
       const review=p.encounter.kind==='review'
       const back=art.back+(hairBack?group('bay-head',hairBack):'')
@@ -562,6 +571,7 @@
         if(peer.close&&typeof foreground==='function')p.foreground=foreground
       }
     }
+    if(state.hall&&p.action==='talk'&&!p.partner)p.encounter=peers.entry(person.id,state.hall)
     if(greeting){
       p.greeting=greeting
       if(greeting.wave){

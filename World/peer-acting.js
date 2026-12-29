@@ -34,6 +34,7 @@
     return keys
   }
   function beats(q){
+    if(q.kind==='identify'||q.kind==='inscribe')return q.keys
     if(q.kind==='review')return review(q)
     if(q.kind==='steps')return q.side?[
       rest(0),[1,.24,-.1,-.09],[2.24,.82,.12,.12],[3.82,1.55,.17,.43],

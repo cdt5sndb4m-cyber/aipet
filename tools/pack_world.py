@@ -34,6 +34,9 @@ def resources():
     page.close()
     files = [WORLD / name for name in page.files]
     files.extend(sorted((WORLD / "art").glob("*.png")))
+    # The foyer uses the exact same unoccluded forward painting as the
+    # walk generator. Keep just one source of truth for its shoulder pins.
+    files.append(ROOT / "tools/shen/poses/bodice.png")
     for character in ("chengxi", "tangli", "wandeng", "yuanbao", "wenxin"):
         files.append(WORLD / "portraits" / (character + "_idle.png"))
     files.append(WORLD / "portraits" / "look-hair.png")

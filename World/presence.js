@@ -52,7 +52,7 @@
       const a=s.actors[id]
       if(a){
         const door=a.travel?null:C.roomFor(s,id,a.place)
-        return {mode:a.mode,site:door?.site||null,room:door?.key||null,point:C.position(s,a),...api.daily.actor(s,a)}
+        return {mode:a.mode,site:door?.site||null,room:a.mode==='ring'?null:door?.key||null,point:C.position(s,a),...api.daily.actor(s,a)}
       }
       const n=C.staff.find(n=>n.id===id)
       if(!n)throw Error('没有这位居民')
@@ -72,7 +72,7 @@
       if(p.busy.kind==='dine')return here+' · '+(p.busy.seat<2?'一':'二')+'桌 · '+api.daily.diner(s,p.busy).label+
         (s.now<p.busy.served?'，'+clock(p.busy.served)+' 上菜':'，'+clock(p.busy.until)+' 吃完')
       if(p.busy.kind==='sketch')return here+' · 正在画《'+api.sketches.views[p.site][0]+'》，'+clock(p.busy.until)+' 完成'
-      return here+' · 和'+s.roster[p.busy.id].name+({coach:'练习',share:'吃饭',attend:'见面'})[p.busy.kind]+'到 '+clock(p.busy.until)
+      return here+' · 和'+s.roster[p.busy.id].name+({coach:'练习',share:'吃饭',attend:'见面',host:'看合照'})[p.busy.kind]+'到 '+clock(p.busy.until)
     }
     function ensureFree(s){
       if(s.player.trip||s.player.busy)throw Error(describe(s))
@@ -127,7 +127,8 @@
         if(potluck)api.potluck.start(s,potluck)
       }
       if(p.busy?.until===s.now){
-        if(p.busy.kind==='sketch')api.sketches.finish(s,p.busy)
+        if(p.busy.kind==='host')api.doorstep.finish(s)
+        else if(p.busy.kind==='sketch')api.sketches.finish(s,p.busy)
         else if(p.busy.kind==='potluck')api.potluck.finish(s,p.busy)
         else if(p.busy.kind==='supper'){
           if(p.busy.note)api.potluck.practiced(s,p.busy)

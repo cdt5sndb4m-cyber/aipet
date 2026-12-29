@@ -173,6 +173,7 @@
   venues.boutique='zhonglou9'
   venues.bookshop='chaoxi11'
   function roomFor(s,id,place) {
+    if(place==='foyer')return doors.boli88_2102
     return place==='home'?doors[s.roster[id].home || homes[id]]:sites[venues[place]].rooms[0]
   }
   function occupied(s,key) {return s.ids.find(id=>(s.roster[id].home||homes[id])===key)}

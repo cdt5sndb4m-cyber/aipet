@@ -25,7 +25,7 @@
   }
   function open(place,t) {
     const p = places[place]
-    return p && (p.open == null || t%DAY >= p.open && t%DAY < p.close)
+    return p && !p.private && (p.open == null || t%DAY >= p.open && t%DAY < p.close)
   }
   function log(s,kind,who,text,extra={}) {
     const event = { id: ++s.serial, time:s.now, kind, who, text, ...extra }
@@ -81,7 +81,7 @@
   function location(s,id) {
     const a=s.actors[id]
     if (s.now>=s.cityAt) {
-      if (a.travel) return city.position(s,a).street+' · 前往'+places[a.travel.dest].name+'，预计 '+clock(a.next)+' 到'
+      if (a.travel) return (city.position(s,a).street||'电梯间')+' · 前往'+places[a.travel.dest].name+'，预计 '+clock(a.next)+' 到'
       const room=city.roomFor(s,id,a.place)
       return places[a.place].name+' · '+city.sites[room.site].address+' · '+a.reason
     }
@@ -329,6 +329,7 @@
   function finish(s,a) {
     const p=s.roster[a.id], t=s.now
     if(a.mode==='queue')return enter(s,a,'meal')
+    if(a.travel?.task==='doorbell'||a.mode==='ring'||a.mode==='signWall')return api.doorstep.tick(s,a)
     delete a.dining
     if (a.mode==='sleep') return wake(s,a)
     if (a.mode==='walk') {
@@ -489,6 +490,7 @@
   api.daily=(node?require('./daily.js'):root.createBayDaily)({...api,roll,places,off:(s,id,d)=>week.isOff(s,id,d)})
   api.social=(node?require('./social.js'):root.createBaySocial)({...api,roll},catalog)
   api.presence=(node?require('./presence.js'):root.createBayPresence)(api)
+  api.doorstep=(node?require('./doorstep.js'):root.createDoorstep)(api)
   api.sketches=(node?require('./sketches.js'):root.createBaySketches)(api)
   api.film=(node?require('./short-film.js'):root.createShortFilm)(api)
   const week=(node?require('./week.js'):root.createBayWeek)({...api,roll},catalog)

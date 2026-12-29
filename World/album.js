@@ -17,17 +17,23 @@
     return `<div class="photoLinks"><button type="button" data-photos="${id}">${camera} 合照 · ${n}</button>
       ${why?'<small>'+hint+'</small>':'<button class="primary" type="button" data-shutter="'+id+'">一起拍照</button>'}</div>`
   }
+  function print(s,pic){
+    const {id,site,player,sky,time,stock,wall,rack}=pic
+    const b=C.sites[site],other=s.roster[id]
+    const scene=BayRoomArt(b,time%1440,sky==='雨',stock,false,wall,rack)
+    const body=BayFitting.person(s,id,pic)
+    const friend=body?F.draw(body):'<img alt="" src="'+other.picture+'">'
+    return {body,html:`<span class="photoScene">${scene}</span>
+          <span class="photoPair"><span>${F.draw(player)}</span><span>${friend}</span></span>`}
+  }
   function view(s,filter,index=0){
     const pics=(s.player.photos||[]).filter(p=>!filter||p.id===filter).reverse()
     const pic=pics[index],all=filter?'<button data-photos="">全部照片</button>':''
     if(!pic)return `<div class="emptyRoll">${camera}<h3>还没一起拍过照</h3>
       <p>当面打过招呼后，在同一个公共场所打开对方的近况，点「一起拍照」。赴约的时候也能拍。</p>
       <small>忙着吃饭、试衣或赶路时，等一会儿再问吧。值班时只能趁刚认识的空隙拍照。</small>${all}</div>`
-    const {id,site,player,sky,time,stock,wall,rack}=pic
-    const b=C.sites[site],other=s.roster[id]
-    const scene=BayRoomArt(b,time%1440,sky==='雨',stock,false,wall,rack)
-    const body=BayFitting.person(s,id,pic)
-    const friend=body?F.draw(body):'<img alt="" src="'+other.picture+'">'
+    const {id,site,player,sky}=pic
+    const b=C.sites[site],other=s.roster[id],{body,html}=print(s,pic)
     const label=player.name+'和'+other.name+'在'+b.title+'的合照'
     const outfit=E.encounters.style(player).wearing.join(' · ')
     const theirs=body?T.names(pic.suit,F,id).join(' · '):'自带立绘'
@@ -38,15 +44,15 @@
     return `<article class="photoSheet" data-close="false">
       <figure class="photoPrint">
         <button class="photoWindow" type="button" data-photo-crop aria-label="${label}，切换全身和近景" aria-pressed="false">
-          <span class="photoScene">${scene}</span>
-          <span class="photoPair"><span>${F.draw(player)}</span><span>${friend}</span></span>
+          ${html}
           <span class="photoCrop">看近景　⤢</span>
         </button>
         <figcaption><div><h3>${b.title}</h3><small>${b.address}　·　${pic.date}　${sky}</small></div>${seal}</figcaption>
       </figure>
       <div class="photoClothes"><div><b>${player.name}</b><small>${outfit}</small></div><div><b>${other.name}</b><small>${theirs}</small></div></div>
+      ${root.BayEntry?.album(s,pic)||''}
       <nav class="photoNav" aria-label="翻看合照"><div>${flip(index+1,'‹ 上一张')}<small aria-live="polite">${index+1} / ${pics.length}</small>${flip(index-1,'下一张 ›')}</div><div>${switcher}${ask}</div></nav>
     </article>`
   }
-  root.BayAlbum={view,link}
+  root.BayAlbum={view,link,print}
 })(globalThis)

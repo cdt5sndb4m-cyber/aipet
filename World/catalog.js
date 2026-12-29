@@ -3,6 +3,7 @@
   'use strict'
   const places = {
     home:   { name: '家里' },
+    foyer:  { name: '海湾公寓', private:true },
     bookshop:{name:'潮汐书屋',open:600,close:1200},
     boutique:{name:'织岸服装店',open:570,close:1170},
     pier:   { name: '码头', x: .705, y: .438 },

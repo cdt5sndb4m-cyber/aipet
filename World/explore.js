@@ -129,7 +129,7 @@
       <section class="outings"><h3>出门逛逛</h3>${going?'':limit}${outlook}
       </section>
       ${BayFilm.link(s)}
-      ${BayAlbum.link(s)}
+      ${BayAlbum.link(s)}${root.BayEntry?.link(s)||''}
       <button class="story-link" data-action="sketchbook"><span>我的街景手账 · ${p.pages.length} / ${Object.keys(E.sketches.views).length}<small>每幅 ${E.sketches.minutes(s)} 分钟 · 攒够三张给潮汐书屋投稿</small></span><b>翻开 ›</b></button>
       <section class="outings"><h3>通讯录</h3>${known.map(id=>{
         const k=p.contacts[id],a=s.actors[id]

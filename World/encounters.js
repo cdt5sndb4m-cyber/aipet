@@ -9,6 +9,7 @@
         ['sleep','walk','shop'].includes(a.mode))return false
       const room=C.roomFor(s,id,a.place)
       if(!room||room.site!==p.site||room.key!==p.room)return false
+      if(a.place==='foyer')return p.busy?.kind==='host'&&p.busy.id===id
       return a.place==='home'?p.busy?.id===id:E.open(a.place,s.now)||p.busy?.id===id
     }
     const colors=['朱红','松绿','靛蓝','莓果','葡萄紫','蜜橘','夜灰','湖蓝']

@@ -272,7 +272,7 @@
       const mail=ref===C.venues.plaza?E.daily.shifts.mail(s).filter(c=>c.posted!=null&&c.claimed==null):[]
       const mailbox=mail.length&&!minutes?`<button class="primary" data-collect-mail>从钟楼取信格取出 ${mail.length} 张明信片</button>`:''
       modal(b.title,`<small>${C.roads[b.road].block} · ${b.address}</small>
-        <select id="door" ${fair||outside?'hidden':''} aria-label="楼层和房号">${list}</select>${mailbox}${kitchen}${blue}${films}${guidance}${inside(b,room.key)}${fitting}
+        <select id="door" ${fair||outside?'hidden':''} aria-label="楼层和房号">${list}</select>${mailbox}${room.key===P.home?BayEntry.link(s,true):''}${kitchen}${blue}${films}${guidance}${inside(b,room.key)}${fitting}
         <p ${fair||h||atMeal?'hidden':''}>${person&&!P.known(s,person)?'这里住着一位邻居。08:00 到 22:00 可以来敲门。':person && room.kind==='vacant'?esc(s.roster[person].bio)||'新搬来的邻居。':ref==='boli66'?'全天营业，三班店员轮流照看货架。':room.detail}</p>
         ${!minutes&&s.player.look&&offer?.staff&&!fitting&&!receipt?'<small data-greeting>'+offer.staff.name+'说「'+P.callName(s.player)+'，'+(!offer.stock?'今天这份卖完了，等补货再来吧。':seats.length?'坐下吃，还是带走？':'要来一份'+offer.item+'吗？')+'」</small>':''}
         ${receipt&&!fitting?'<strong>'+receipt+'</strong>':''}${family}${BayBusView.option(s,ref)}${fair}${fair&&b.bazaar&&!busy&&s.player.greens>=2?BayKitchen.join:''}${fair&&b.bazaar&&!busy?nextDoor(s,z):''}${fair&&b.bazaar&&!busy&&minutes?'<small>'+route+' · 约 '+path.meters+' 米</small>':travel}${!atMeal?BayKitchen.noteLink(s,room.key):''}${social}${draw}${submit}${warning(shipping)}${request}${depot}${checkout}${personInfo}${!request?task(s.player):""}
@@ -508,7 +508,7 @@
     }
     function bag(){
       const p=state().player
-      modal('我的口袋',`<h2>${p.cash} 金币</h2>${BayKitchen.journey(state())}<button data-room="${P.home}">我的厨房 · 时蔬 ${p.greens||0} 篮</button>${BayKitchen.noteLink(state())}${BayCafe.link(state(),'book')}${task(p)}<small>当前位置 · ${P.describe(state())}。从地图点进商店，步行到店后可以向当班店员买东西。</small>
+      modal('我的口袋',`<h2>${p.cash} 金币</h2>${BayKitchen.journey(state())}${BayEntry.link(state(),true)}<button data-room="${P.home}">我的厨房 · 时蔬 ${p.greens||0} 篮</button>${BayKitchen.noteLink(state())}${BayCafe.link(state(),'book')}${task(p)}<small>当前位置 · ${P.describe(state())}。从地图点进商店，步行到店后可以向当班店员买东西。</small>
         <button data-site="zhonglou9">逛织岸服装店</button><button data-action="fitting">打开我的衣柜</button>
         <div class="street-index">${p.items.slice().reverse().map(x=>`<button ${x.farm?'data-room="'+P.home+'"':'data-site="'+x.site+'"'} class="entry-row"><span>${x.item}${x.taste?' · '+E.bread.name[x.taste]:''} · ${x.price} 金币<small>${E.stamp(x.time)} · ${x.clerk}${x.clerk===C.sites[x.site].title?'':' · '+C.sites[x.site].title}</small></span></button>`).join('')||'还没有购物记录。'}</div><button data-action="directory">去逛街</button>`)
     }

@@ -79,7 +79,7 @@
     try{
       if(!E.real.sync(state))return street.finishSip()
       persist();render(document.activeElement?.id==='draft')
-      if(!friends.refresh())street.refresh()
+      if(!hall.refresh()&&!friends.refresh())street.refresh()
     }catch(err){
       if($('sync').textContent!=='请检查设备时间')notify(err.message)
       $('sync').textContent='请检查设备时间'
@@ -97,6 +97,7 @@
     return result
   }
   const friends=BayTogether.mount({state:()=>state,modal,act,render,gather})
+  const hall=BayEntry.mount({state:()=>state,modal,act,render,choose})
   const street=BayStreets({state:()=>state,modal,act,choose,notice:notify,esc,
     afterTravel:render,chatInfo:id=>({online:models.has(id),draft:mealDrafts.get(id)||'',waiting:pending.has(id)})})
   function fold(hide){
@@ -150,7 +151,7 @@
     $('sync').classList.remove('alert')
     $('weather').textContent=E.weather(state)+' · '+(rain?'雨天慢行':'栖澜市')
     BayView.render(state,selected)
-    $('people').innerHTML='<button data-action="outside" class="myself">我 · 出门</button>'+Object.keys(state.player.contacts).map(id=>`<button class="${state.actors[id].date?'booked':''}" aria-pressed="${id===selected}" data-person="${id}">${card(state.roster[id],'px_head')}<span>${state.roster[id].name}</span></button>`).join('')
+    $('people').innerHTML='<button data-action="outside" class="myself">我 · 出门</button>'+BayEntry.bell(state)+Object.keys(state.player.contacts).map(id=>`<button class="${state.actors[id].date?'booked':''}" aria-pressed="${id===selected}" data-person="${id}">${card(state.roster[id],'px_head')}<span>${state.roster[id].name}</span></button>`).join('')
     const dates=state.ids.filter(id=>state.actors[id].date).sort((a,b)=>state.actors[a].date.at-state.actors[b].date.at)
     const next=dates.length?state.actors[dates[0]]:null
     $('forecast').textContent=next?state.roster[next.id].name+' · '+E.stamp(next.date.at)+' · '+places[next.date.place].name+(next.date.needsConfirmation?' · 待确认':''):P.describe(state)
@@ -317,8 +318,8 @@
       (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':
         $('saveAlert').hidden?'':'<p class="warn">最新进度未写入，请先导出存档。</p>')+
       '<label class="check"><input type="checkbox" id="history"> 同时导出私聊和私人记忆</label>'+
-      '<small>可读 v1 至 v20。身份和新版外形用 v18，合照用 v19。下厨、翻箱签、借画、口感卡或介绍朋友等新操作使用 v20，换机前请确认接收端支持 v20。</small>'+
-      '<small>导出文件为明文，包含自定义立绘与设定、身份、约定、合照、厨房手记、速写、借画、口感卡和介绍朋友的经历。模型密钥不会导出。</small>'+
+      '<small>可读 v1 至 v20。身份和新版外形用 v18，合照用 v19。下厨、翻箱签、借画、口感卡、介绍朋友或挂合照等新操作使用 v20，换机前请确认接收端支持 v20。</small>'+
+      '<small>导出文件为明文，包含自定义立绘与设定、身份、约定、合照与背面留言、来访、厨房手记、速写、借画、口感卡和介绍朋友的经历。模型密钥不会导出。</small>'+
       '<div class="actions">'+button('export','导出存档',true)+button('import','导入存档')+'</div><hr>'+
       '<div class="actions">'+(selected?button('model','智能体设置'):'')+button('new','另开新档')+'</div>'+
       (localStorage.getItem(key+'.previous')?button('restore','查看上次替换前的备份'):''))
@@ -515,7 +516,7 @@
       if(!state.player.look&&el.closest('main')&&el.id!=='settings'&&!d.map&&d.action!=='gather'){
         actions.rename();return
       }
-      if(friends.click(el))return
+      if(hall.click(el)||friends.click(el))return
       if(d.firstStop){
         tick()
         const target=BayExplore.action(state,d.firstStop)
