@@ -217,7 +217,7 @@
       }
       const dish=menu(s,a.place).item,before=a.ate,ok=buy(s,a,a.id)
       if(!ok)delete a.dining
-      else if(a.dining)api.daily.book(s,a.dining,s.now+activityMinutes.meal)
+      else if(a.dining)api.daily.book(s,a.dining,s.now+activityMinutes.meal,true,dish)
       if(a.dining?.served)a.ate=before
       set(a,ok?'eat':'empty',a.place,s.now+(ok?activityMinutes.meal:5),a.dining?.served?'正在等餐':ok?'在吃'+dish:'没买到，准备回家')
       a.missedFood=!ok

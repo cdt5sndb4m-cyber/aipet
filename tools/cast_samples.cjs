@@ -90,7 +90,9 @@ async function sample(){
     const portrait=await post(session,{action:'portrait',id:custom.id})
     assert.equal(snapshot.members.length,4)
     assert.notEqual(snapshot.members[1].companion.color,snapshot.members[2].companion.color)
-    const file=JSON.stringify({snapshot,portrait,shifts:shifts(),mailbox:mailbox()})
+    const meal=require('./meal_samples.cjs').lunch()
+    const lunch={wait:meal.at(824),both:meal.at(826),talk:meal.at(834),left:meal.at(834,true,true)}
+    const file=JSON.stringify({snapshot,portrait,shifts:shifts(),mailbox:mailbox(),lunch})
     for(const token of [session,agents,players,'"session"'])assert.ok(!file.includes(token))
     fs.mkdirSync('build',{recursive:true})
     fs.writeFileSync('build/bay-check-cast.json',file)

@@ -65,9 +65,14 @@
     function reach(px,py,wrist,animate){
       const rightSide=px>50,mirror=a=>rightSide?2*x-a:a
       const tx=x+(px-50)*.64/scale,ty=y+(39+(py-64)*.82-34.3)/factor
-      const u=mirror(ex),ax=mirror(q.wx)-u,ay=wy-ey
+      // The walking hinge is on the seam. For a deep bend, rotate
+      // through the painted sleeve centre instead of its outside edge.
+      const [elbowOffset,cuffOffset]=({flyer:[6,5],ranger:[13,6],captain:[14,6],formal:[9,0],
+        tea:[7,9],wool:[10,7],chef:[-4,6],cargo:[5,2],cafe:[0,8],marina:[4,14],
+        rain:[9,13],blazer:[14,8]})[key]||[0,0]
+      const u=mirror(ex+elbowOffset),ax=mirror(q.wx+cuffOffset)-u,ay=wy-ey
       // 抬勺的一侧向外展肘，前臂仍朝向手心，袖子不会在肘点折成薄片。
-      const lift=rightSide?-12:6,r=lift*Math.PI/180
+      const lift=key==='rain'?0:rightSide?-12:6,r=lift*Math.PI/180
       const ax0=u-mirror(sx),ay0=ey-sy
       const a=mirror(sx)+ax0*Math.cos(r)-ay0*Math.sin(r),b=sy+ax0*Math.sin(r)+ay0*Math.cos(r)
       const dx=tx-a,dy=ty-b
@@ -77,14 +82,13 @@
       const seam=key==='cape'?'M853 742L874 731L899 731L878 805L846 852L806 842L822 827L832 802L826 802L835 779Z':left
       const pattern=rightSide?seam.replace(/(M|L|H)(\d+)/g,(_,c,n)=>c+(2*x-n)):seam
       const part=(a,b)=>clip(pattern,clip(windowAt(a,b),cell()))
-      // 两段的接头分别收圆，弯肘时不会露出原图的横切边。
-      const round=(part,dir)=>{
-        const w=key==='cape'?42:32
-        const path='M'+(u-w)+' '+(ey-14*dir)+'q0 '+(33*dir)+' '+w+' '+(33*dir)+
-          't'+w+' '+(-33*dir)+'l150 '+(-190*dir)+'h-370Z'
-        return clip(path,part)
-      }
-      const cuff=round(part(ey-20,wy),-1)
+      // Cut across the painted forearm, perpendicular to its own grain.
+      // A horizontal cut stretches into a spike behind a folded elbow.
+      // Leave only a short, rounded overlap on the shoulder piece.
+      const along=angle(ax,ay)
+      const elbowCap='M35 -38C12 -29 -12 -20 -12 0S10 29 35 38H183V-38Z'
+      const cuff=move('translate('+u+' '+ey+') rotate('+along+')',
+        clip(elbowCap,move('rotate('+-along+') translate('+-u+' '+-ey+')',part(ey-20,wy))))
       const plain='translate('+a+' '+b+') rotate('+angle(dx,dy)+') scale('+length+' '+(rightSide?.8:1)+') rotate('+
         -angle(ax,ay)+') translate('+-u+' '+-ey+')'
       // Keep this coat's actual sleeve. The elbow stays planted while the
@@ -98,7 +102,11 @@
         return [t,'translate('+a+'px,'+b+'px) rotate('+prior+'deg) scale('+k+',.8) rotate('+
           -angle(ax,ay)+'deg) translate('+-u+'px,'+-ey+'px)']
       })):move(plain,cuff)
-      const upper=move('rotate('+lift+' '+mirror(sx)+' '+sy+')',round(part(y,ey+20),1))
+      const upperAxis=angle(ax0,ay0)
+      const cap='M-45 -39C-20 -32 -10 -22 0 -20C20 -16 20 17 4 21C-10 24 -26 32 -45 39H-180V-39Z'
+      const shoulder=move('translate('+u+' '+ey+') rotate('+upperAxis+')',
+        clip(cap,move('rotate('+-upperAxis+') translate('+-u+' '+-ey+')',part(y,ey+20))))
+      const upper=move('rotate('+lift+' '+mirror(sx)+' '+sy+')',shoulder)
       const sleeve=dyed(dye,upper+elbow)
       return move('translate(50 64) scale(1.5625 1.219512) translate(-50 -39)',place(sleeve))
     }
@@ -112,7 +120,7 @@
           const cut=({
             flyer:'M245 5H402V225L349 229L342 218H306L298 229L241 225Z',
             ranger:'M791 0H1013V130L992 258L932 261L923 222H883L875 261L805 258V135Z',
-            captain:'M215 628H441V857L369 864L319 866L301 866L297 842L288 863L215 856Z',
+            captain:'M215 628H441V783H394L406 857L369 864L319 866L301 866L297 842L288 863L248 856L260 783H215Z',
             formal:'M812 623H993V836L927 861L901 836L878 862L812 832Z'
           })[key]
           return cut?clip(cut,q.without()):clip(windowAt(y-3,hem),q.without())

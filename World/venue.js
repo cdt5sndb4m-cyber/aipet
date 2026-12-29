@@ -115,7 +115,7 @@
       oval(x-5,183,6,4,'#89b655')+oval(x+4,182,5,6,'#568c58')+oval(x,179,4,4,'#ffbd52')
   }
   // 只有固定坐标表内的工位可进入 DOM。来宾和未分配工位的人保持可横向浏览。
-  function render(b,t,rain,stock,cast,ms,local=true,dirty=[],rack=null,shipment=null,desk=null){
+  function render(b,t,rain,stock,cast,ms,local=true,dirty=[],rack=null,shipment=null,desk=null,leftovers={}){
     const home=b.kind==='home'||b.kind==='neighbor',shop=b.kind==='shop'||b.bazaar||b.orchard
     const seated=F.food.includes(b.id)||home
     const kitchen=home?'stove':F.takes(b.id)
@@ -175,6 +175,13 @@
             oval(x-5,187,5,3,'#74a745')+oval(x+4,186,5,3,'#ffcf59')+'</g>'
         }
         if(dirty.includes(i)){
+          const food=typeof module==='object'?require('./meals'):root.BayMeals
+          const rest=leftovers?.[i],item=food?.ticket(rest?.dish,rest?.portions)
+          if(rest===null||item){
+            front+='<g data-dirty="'+i+'">'+(item?'<g transform="translate('+(x-50)+' 102)">'+food.plate(item)+'</g>':'')+
+              oval(x+21,200,2,2,wood)+oval(x+25,204,2,1,wood)+'</g>'
+            continue
+          }
           front+=`<g data-dirty="${i}">`+oval(x,202,21,4,'#673a36')+
             oval(x,199,18,4,cream)+box(x-12,190,24,10,slate,5)+oval(x,190,13,4,cream)+
             oval(x,190,10,2,'#b59675')+oval(x+21,200,2,2,wood)+oval(x+25,204,2,1,wood)+'</g>'
@@ -217,7 +224,7 @@
         }
       }
       const serving=spot.startsWith('tray')||walking&&from.startsWith('tray')
-      actors+=draw(`class="tenant ${chair?'diner':'staffer'} ${walking?'crossing':''} ${serving?'server':''}" data-spot="${spot}" style="${style}"`,{...state,left:!walking&&serving?spot==='tray0'||spot==='tray2':left,indoors:true,course,subminute:age})
+      actors+=draw(`class="tenant ${chair?'diner':'staffer'} ${walking?'crossing':''} ${serving?'server':''}" data-spot="${spot}" style="${style}"`,{...state,site:b.id,minute:t,left:!walking&&serving?spot==='tray0'||spot==='tray2':left,indoors:true,course,subminute:age})
     }
     const counter=shop||seated?svg('worktop',worktop(kitchen,shop)):''
     return (css?'<style>'+css+'</style>':'')+BayRoomArt(b,t,rain,stock,local,ms,rack)+svg('behind',back)+actors+counter+svg('infront',front)+

@@ -118,7 +118,7 @@
       const there=s.player.site===b.id&&!s.player.busy
       const cast=crew.map(n=>({state:n,name:n.name,link:`data-npc="${n.id}"`,art:st=>V.citizen(n,st)}))
       for(const p of freight)cast.push({state:p,name:p.name,art:st=>V.walker(p,st)})
-      if(s.player.look&&s.player.room===room.key)cast.push({state:P.locate(s),name:'我',link:'type="button" data-zoom-art aria-label="查看我的全身造型"',art:st=>V.walker({...s.player,id:'player'},st)})
+      if(s.player.look&&s.player.room===room.key)cast.push({state:P.locate(s),name:'我',me:true,link:'type="button" data-zoom-art aria-label="查看我的全身造型"',art:st=>V.walker({...s.player,id:'player'},st)})
       for(const id of live){
         const known=P.known(s,id),a=s.actors[id],st={...BayMotion.local(s,a),...E.daily.actor(s,a)}
         const link=known?'data-person="'+id+'"':there?'data-meet="'+id+'"':'disabled'
@@ -129,8 +129,11 @@
       const shipment=b.id==='chaoxi21'&&s.floor?.supply?BaySupply.pier(s.floor.supply,s.now):null
       const spot=b.id===C.venues.plaza?'mail':b.id===C.venues.books?'ink':null
       const desk=spot?E.daily.shifts.desk(s,spot):null
+      const used=BayFixtures.dirty(s.floor?.orders||[],b.id,s.now)
+      const leftovers=BayFixtures.leftovers(s.floor?.orders||[],b.id,s.now)
       const scene=BayVenue.render(b,s.now%1440,rain(),stock,cast,s.timeline?E.real.wall(s)+Date.now()%60000:Date.now(),
-        true,BayFixtures.dirty(s.floor?.orders||[],b.id,s.now),s.floor?.retail[b.id]?.rack,shipment,desk)
+        true,used,s.floor?.retail[b.id]?.rack,shipment,desk,leftovers)
+      const tables=BayBooth.service(b.id,cast,s.now%1440,rain(),used,$('dialog'),leftovers)
       const desc=live.map(id=>{
         const p=s.roster[id],hero=B.star(p),known=P.known(s,id)
         const who=known?p.name:hero?.motif
@@ -148,7 +151,7 @@
       const wave=canWave(s,room.key)?'<button data-wave="'+room.key+'">向小鲸挥手</button>':''
       const photos=live.filter(id=>!E.encounters.reason(s,id)).map(id=>
         `<button data-shutter="${id}">和${s.roster[id].name}拍照</button>`).join('')
-      return `<div class="room ${b.kind}">${scene}${pickup}</div>
+      return `<div class="room ${b.kind}">${scene}${pickup}</div>${tables}
         <small>${desc.join('　')||'这里看起来很安静。'}</small>${greet}${wave}${photos}`
     }
     function task(p){

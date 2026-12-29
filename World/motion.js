@@ -6,6 +6,7 @@
   const puppet=node?require('./puppet.js'):root.BayPuppet
   const kitchen=['tushu20','chaoxi3','zhonglou17','beike26','xingang55']
   const shiftTools=node?require('./shift-art.js'):root.bayShiftArt
+  const meals=node?require('./meals.js'):root.BayMeals
   const actions={brush:'brush',stamp:'stamp',knead:'knead',scope:'scope',oven:'oven',light:'light',plate:'plate',serve:'idle',wait:'idle',write:'write',approach:'walk',cook:'pan',pour:'pour',fetch:'lift',carry:'walk',place:'lift',
     dine:'eat',chat:'talk',serveDish:'walk',clear:'walk',wipe:'wipe'}
   function pose({mode,site,point,partner,trip,task,left,spot,indoors},id=''){
@@ -67,8 +68,11 @@
       // A shared table clock keeps partners from lifting both spoons at once.
       // Hash only stable ids, never interpolate a visitor's text into CSS.
       const pair=p.partner&&p.partner!==p.id?[p.id,p.partner].sort():[p.id]
-      const seed=hash(pair.join('/')),interval=16700+(seed*613)%3201
-      const offset=(seed*937)%interval+(pair[1]===p.id?Math.round(interval*.245):0)
+      // Real seats have a stable clock, even if the other diner leaves.
+      const seat=p.table?Number(p.spot[4]):null
+      const seed=hash(p.table?p.table+'/'+(seat>>1):pair.join('/')),interval=16700+(seed*613)%3201
+      const late=p.table?seat%2:pair[1]===p.id
+      const offset=(seed*937)%interval+(late?Math.round(interval*.245):0)
       return `--beat:-${Math.round(t)+offset}ms;--meal:${interval}ms`
     }
     const seed=hash(p.id)
@@ -78,9 +82,10 @@
   const box=(x,y,w,h,c,r=1)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`
 
   // 桌面、手腕与餐具用同一套局部坐标。上菜和撤盘各取同一只碗的满、空两帧。
-  const dish=(art,full)=>art.cutout('wear-tableware',full?[62,108,573,550]:[668,711,1185,1161],50,87,34,25)
+  const dish=(art,full,meal)=>meal?meals.plate(full?meal:{...meal,portions:0}):
+    art.cutout('wear-tableware',full?[62,108,573,550]:[668,711,1185,1161],50,87,34,25)
   // 原有像素居民的立绘自带手臂和进餐姿势。让道具沿用同一套定位，避免多画肢体。
-  function tools(action,art,atStove=false,shared=false,sprite=false,fish=false,post=null){
+  function tools(action,art,atStove=false,shared=false,sprite=false,fish=false,post=null,meal=null){
     const {ink,paper,dot,line,path,prop}=art
     const arm=(x,y)=>sprite?'':art.reach(x,y)
     const hand=(x,y,twist=0)=>sprite?'':'<g transform="translate('+x+' '+y+') rotate('+twist+') scale('+(x>50?-1:1)+' 1) translate(-22 -93)">'+art.hand()+'</g>'
@@ -88,7 +93,7 @@
     if(['write','brush','stamp','scope','light','knead','oven','plate'].includes(action))return shiftTools(action,art,arm,hand,post)
     if(action==='tray'||action==='clear'){
       const full=action==='tray'
-      const bowl=()=>dish(art,full)+(full?steam:'')
+      const bowl=()=>dish(art,full||!!meal,meal)+(full?steam:'')
       const plates=shared?'<g data-portions="2"><g transform="translate(-7 24) scale(.72)">'+bowl()+
         '</g><g transform="translate(35 24) scale(.72)">'+bowl()+'</g>':'<g transform="translate(0 -5)">'+bowl()+'</g>'
       return arm(21,97)+arm(79,97)+plates+prop('tray',({p,l,lin})=>{
@@ -104,7 +109,8 @@
     if(action==='eat'){
       if(sprite)return steam
       const steady='<g transform="translate(35.5 89) rotate(-61) translate(-22.4 -90.4)">'+art.hand()+'</g>'
-      return art.tableArm(35.5,89)+dish(art,true)+steam+steady+shiftTools.scoop(art)
+      const warm=!meal||!['bread','fork'].includes(meal.tool)&&meal.index!==17
+      return art.tableArm(35.5,89)+dish(art,true,meal)+(warm?steam:'')+steady+shiftTools.scoop(art,meal)
     }
     if(action==='talk'){
       const bubble=path('M66 8Q66 2 73 2H92Q99 2 99 10V16Q99 22 92 22H82L73 29L75 22Q66 22 66 15Z',ink)+
@@ -440,7 +446,7 @@
   }
   function rig(p,art){
     const {action}=p
-    const prop=p.basket?'basket':p.task==='carry'?'lift':p.task==='serveDish'?'tray':p.task==='clear'?'clear':action
+    const prop=p.basket?'basket':p.task==='carry'?'lift':p.task==='serveDish'||p.carryMeal?'tray':p.task==='clear'?'clear':action
     // Both eyes and the held tool read the same clock. Mirroring the actor
     // mirrors the two eyes as well, including when facing a table partner.
     const work=p.post?.stage,painting=work==='paint'
@@ -463,11 +469,15 @@
       const shadow=art.dot(50,67.25,13,'#48252625',2.1)+art.dot(50,67,8.2,'#48252643',1.5)
       // Clip at the back edge, before placing the sleeves, dishes and
       // cutlery. Talking at the table leaves the bowls where they were.
-      const arms=action==='eat'?tools(action,art,true):shiftTools.rest(art,dish(art,true))
-      return facing(under+shadow+art.atChest(arms))
+      const wait=p.task==='wait'
+      const arms=action==='eat'?tools(action,art,true,false,false,false,null,p.meal):
+        shiftTools.rest(art,wait?'':dish(art,true,p.meal))
+      return facing(under+(wait?'':shadow)+art.atChest(arms))
     }
-    const hands=prop==='walk'||prop==='talk'||prop==='idle'?art.arms(prop):''
-    const held=p.shipment?exchange(p,art):tools(prop,art,p.indoors,p.shared,false,p.fish,p.post)
+    const pause=seated&&p.meal&&p.task!=='wait'&&action!=='eat'
+    const hands=!pause&&(prop==='walk'||prop==='talk'||prop==='idle')?art.arms(prop):''
+    const held=p.shipment?exchange(p,art):pause?shiftTools.rest(art,dish(art,true,p.meal)):
+      tools(prop,art,p.indoors,p.shared,false,p.fish,p.post,p.meal)
     const body=group('bay-body',torso+eyes+hands+art.atChest(held))
     const leg=i=>seated?art.sideLeg(i,i?3:-3,i?-5:5,true):art.sideLeg(i)
     const feet=art.originalLower?art.originalLower(seated):action==='talk'&&!seated?art.stanceLegs():group('bay-leg-a',leg(0))+group('bay-leg-b',leg(1))
@@ -479,6 +489,13 @@
     const p=pose(state,person.id)
     p.partner=typeof state.partner==='string'?state.partner:''
     p.windowSeat=!!state.windowSeat
+    p.table=typeof state.site==='string'&&/^seat[0-3]$/.test(p.spot)?state.site:''
+    p.meal=meals.ticket(state.dish,state.portions)
+    p.carryMeal=p.task==='approach'&&state.carryMeal===true&&!!p.meal
+    // During a long conversation only one side pauses for a bite.
+    // Keep the social task and partner for both views of the same table.
+    if(p.task==='chat'&&p.table&&p.meal?.portions&&state.minute%4===(Number(p.spot[4])&1))p.action='eat'
+    if(p.action==='eat'&&p.meal?.portions===0)p.action='idle'
     if(p.id==='shen'&&!person.companion&&!person.custom&&!person.picture&&!person.ornament){
       p.stride=true
       p.heading=isFacing(state.heading)?state.heading:(p.left?-2:2)
@@ -494,7 +511,7 @@
       p.post={...state.post,subminute:Number.isFinite(state.subminute)?state.subminute:Date.now()%60000}
     p.basket=!!state.basket
     p.shared=!!state.shared
-    return faces.draw(person,false,art=>rig(p,art),detail)
+    return faces.draw(person,false,art=>rig(p,art),detail||p.windowSeat)
   }
   // 像素居民保留原画与六帧步态。把活动道具绘在相同动作坐标上。
   function overlay(p){

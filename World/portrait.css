@@ -307,19 +307,64 @@ dialog.lookStudio{box-sizing:border-box;width:min(608px,96vw);max-width:none;max
   background:#c6c6aa url("scene-windowseat.png") center/100% 100% no-repeat
 }
 .windowSeat:before{display:none}
-.windowSeat>svg{
+.windowSeat>svg,.windowSeat .tablePlace .clerk>svg{
   position:absolute;inset:12.598% auto auto -8.1796875%;width:68.359375%;height:125.097656%;
   filter:none;overflow:visible;pointer-events:none
 }
-.windowSeat>svg+svg{left:39.8203125%}
+.windowSeat>svg+svg,.windowSeat .side1 .clerk>svg{left:39.8203125%}
+.liveBooth{background:#f9f8ed;border:1px solid #c6d9cf;overflow:hidden;border-radius:16px}
+.liveBooth summary,#atDoor .liveBooth summary{
+  display:flex;gap:8px;align-items:center;padding:11px 12px;cursor:pointer;
+  color:#224f52;font-size:14px;letter-spacing:.02em
+}
+.liveBooth summary::-webkit-details-marker{display:none}
+.liveBooth summary:after{content:'＋';font-size:17px}
+.liveBooth[open] summary:after{content:'−'}
+.liveBooth summary:focus-visible{outline:2px solid #a56020;outline-offset:-4px}
+.liveBooth summary span{margin-inline-start:auto;color:#48756c;font-size:12px}
+.liveBooth[data-my-table] summary{background:#e4efe2}
+.tablePlace,.windowSeat .tablePlace .clerk{display:contents}
+.windowSeat .tablePlace .body-sprite{position:absolute;top:15%;left:7%;width:38%;height:53%;overflow:hidden}
+.windowSeat .side1 .body-sprite{left:55%}
+.windowSeat .body-sprite img{width:100%;height:auto;object-fit:contain;object-position:top}
+.windowSeat .body-sprite svg{display:none}
+.placeNames{display:grid;grid-template-columns:1fr 1fr;font-size:14px;text-align:center;padding:9px 0}
+.placeNames>div{min-width:0;padding-inline:4px;overflow-wrap:anywhere}
+.placeNames>div+div{border-left:1px solid #d9dfd4}
+.placeNames span{display:block;font-size:12px;color:#4a7068;margin-top:2px}
+.windowSeat[data-restaurant]{background:#cabda8}
+.boothScene,.boothScene>svg{position:absolute;inset:0;pointer-events:none;width:100%;height:100%;display:block}
+.windowSeat[data-light=sunset] .boothScene{background:#ffb775}
+.windowSeat[data-light=sunset] .boothScene>svg{mix-blend-mode:multiply}
+.windowSeat[data-light=night] .tablePlace .clerk>svg{filter:sepia(.14) brightness(.94)}
+.windowSeat[data-rain] .boothScene{filter:saturate(.66) brightness(.86)}
 @media(prefers-reduced-motion:no-preference){
-  .windowSeat .bay-answer{transform-origin:67px 71px;animation:window-answer 7.2s ease-in-out infinite}
+  .boothScene .rainLayer0{animation:booth-rain .9s linear infinite}
+  .boothScene .rainLayer1{animation:booth-rain 1.3s -.78s linear infinite}
+}
+@keyframes booth-rain{
+  0%{opacity:0;transform:translate(0,-4px)}
+  26%,72%{opacity:.9}
+  100%{opacity:0;transform:translate(-14px,42px)}
+}
+.windowSeat .tablePlace .clerk>svg{z-index:1}
+.usedSeat{position:absolute;top:68%;width:17%;left:17.5%;aspect-ratio:1.41;
+  background:url('scene-dishes.png') 73% 99.5%/550% auto no-repeat}
+.usedSeat.used1{left:65.5%}
+.windowSeat>svg.leftPlate.used1{left:39.8203125%}
+@media(prefers-reduced-motion:no-preference){
+  .windowSeat [data-motion=talk] .bay-answer{
+    transform-origin:67px 71px;animation:window-answer 10.8s ease-in-out var(--beat,0ms) infinite
+  }
+  .windowSeat [data-motion=idle] [data-speech]{display:inline}
+  .windowSeat [data-motion=idle] .lip-film{animation:none}
 }
 @keyframes window-answer{
-  0%,15%,46%,100%{transform:none}
-  24%{transform:rotate(-11deg)}
-  31%{transform:rotate(-6deg)}
-  36%{transform:rotate(-8deg)}
+  0%,16%,33.3%,46%,100%{transform:none}
+  5%{transform:rotate(-15deg)}
+  8%{transform:rotate(-7deg)}
+  11%{transform:rotate(-10deg)}
+  39%{transform:rotate(-8deg)}
 }
 .studioNote{margin-top:14px;padding-top:12px;border-top:1px solid #dee5dc}
 .studioNote button{flex-shrink:0}

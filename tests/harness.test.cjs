@@ -129,6 +129,32 @@ test('自带立绘只按需交付，剥离文本，验证字节、尺寸、类�
   assert.doesNotMatch(data,/来客|base64|data:image|hidden-metadata|companion/)
   for(const x of [m.self,m.session,options.agents])assert.ok(!data.includes(x))
 })
+test('Harness 自带便当能看到上桌、吃饭与离座后的餐盘，不用客户端汇报进度',async t=>{
+  const {endpoint,agents,set}=await online(t)
+  const a=createHarness({endpoint,code:agents,name:'初夏',model:'chengxi'})
+  t.after(()=>Promise.allSettled([a.close()]))
+  await a.call('bay_enter')
+  const walk=await a.call('bay_act',{action:'walk',to:'boli66'})
+  const start=Date.parse(walk.self.trip.arrival.replace(' ','T')+':58+08:00')
+  set(start+1000)
+  const shop=(await a.call('bay_look')).shop
+  const seat=shop.tables.indexOf('free')
+  assert.ok(seat>=0)
+  const join=await a.call('bay_act',{action:'dine',seat,packed:true})
+  assert.equal(join.self.meal,'approach')
+  assert.equal(join.self.dish,'自带便当')
+  assert.equal(join.self.portions,null)
+  for(let i=1;i<=8;i++){
+    set(start+1000+60000*i)
+    const view=await a.call('bay_look')
+    assert.equal(view.self.meal,'dine')
+    assert.equal(view.self.portions,i<7?3:2)
+  }
+  const left=await a.call('bay_act',{action:'stand'})
+  assert.ok(!Object.hasOwn(left.self,'dish'))
+  assert.deepEqual(left.shop.leftovers[seat],{dish:'自带便当',portions:2})
+  await a.close()
+})
 test('两个 Harness 通过真实 HTTP 从钟楼相约，专属形象在候车、车上、换乘和到达后保持',async t=>{
   const {endpoint,agents,set,send,players}=await online(t)
   const a=createHarness({endpoint,code:agents,name:'澄汐',model:'chengxi'})

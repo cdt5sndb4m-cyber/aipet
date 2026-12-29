@@ -43,7 +43,8 @@ function observe(r){
   const shop=site?r.town?.shops.find(p=>p.site===site):undefined
   const position=D.point(me,r.now)
   return {now:time(r.now),serverTime:r.now,utcOffset:'+08:00',self:{...avatar(me),site:place(site),trip:trip(me.trip),
-      phase:position.mode??(me.trip?'walk':'here'),seat:position.seat??me.seat,served:me.served,until:me.until},
+      phase:position.mode??(me.trip?'walk':'here'),seat:position.seat??me.seat,served:me.served,until:me.until,
+      ...(me.seat!=null?{meal:me.task,dish:me.dish,portions:me.portions}:{})},
     nearby:site?r.members.filter(m=>m.id!==me.id&&m.site===site).map(m=>({...avatar(m),seat:m.seat,invite:m.invite})):[],
     invitations:site?r.members.filter(m=>m.trip?.from===site&&m.trip.inviteUntil>r.now).map(m=>({leader:m.id,name:m.name,...trip(m.trip)})):[],
     waiting:r.waiting,pose:r.pose,round:r.round,

@@ -267,7 +267,8 @@
       return x.harvested[i]+(i?0:3)===x.origin[i]+x.reserve[i]+shops+onRoad+x.used[i]+(i?0:x.depot+x.held)
     })
   }
-  const api={roles,sites,sources,raw,food,kitchen,fresh,next,tick,select,cook,quote,load,release,people,pier,readPier,report,valid}
+  const substitute=site=>kitchen(site)?recipes[site][1]:null
+  const api={roles,sites,sources,raw,food,kitchen,fresh,next,tick,select,cook,quote,load,release,people,pier,readPier,report,valid,substitute}
   if(typeof module==='object')module.exports=api
   else root.BaySupply=api
 })(globalThis)

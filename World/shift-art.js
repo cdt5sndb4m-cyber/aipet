@@ -2,6 +2,7 @@
 (function(root){
   'use strict'
   const cards=typeof module==='object'?require('./postcards.js'):root.BayCards
+  const meals=typeof module==='object'?require('./meals.js'):root.BayMeals
   let brushId=0
   // A contact track is in the card's coordinates (x,y at the tip of
   // the brush or centre of the rubber sole). Solve the other end of
@@ -21,17 +22,19 @@
         '" style="--pose:'+id+';--interval:'+ms+'ms;transform:'+track[rest][1]+'">'+pixels+'</g>'
     }
     const tool=wrist.map(([t,x,y,a])=>[t,'translate('+x.toFixed(3)+'px,'+y.toFixed(3)+'px) rotate('+a+'deg)'])
-    const limbs=kind==='spoon'&&art.reachSleeve?art.reachSleeve(74,74,wrist,part):
+    const table=['spoon','sticks','fork','bread'].includes(kind)
+    const limbs=table&&art.reachSleeve?art.reachSleeve(74,74,wrist,part):
       '<g transform="translate(50 64) scale(-1.5625 1.219512) translate(-50 -39)">'+
-        art.rightArm(wrist,kind==='spoon').map(layer=>part(...layer)).join('')+'</g>'
+        art.rightArm(wrist,table).map(layer=>part(...layer)).join('')+'</g>'
     return limbs+part('wrist','<g class="bay-'+kind+'">'+cut+'</g>',tool)
   }
   // Invert the chest placement to meet the lowered head.
   // The origin of the spoon is the food, not the end of the handle.
-  function scoop(art){
+  function scoop(art,meal){
     const [lx,ly]=art.lips
     const x=50+(lx-50)/.64,y=64+(ly+1.4-39)/.82
-    const bite=[[0,47,79,-8],[.24,45,81,-10],[.5,51,79,-16],[.8,56,73,-7],
+    const [sx,sy]=meals.pickup(meal)
+    const bite=[[0,47,79,-8],[.24,sx,sy,-10],meal?[.5,sx+1,sy-1,-16]:[.5,51,79,-16],[.8,56,73,-7],
       [1.1,x+5,y+5,10],[1.37,x,y,20],[1.66,x,y,18],[1.92,x+6,y+5,14],
       [2.18,58,70,3],[2.65,57,74,-6],[3.1,53,77,-8],[3.6,47,79,-8]]
     // Two different pauses, with the hand settling on the rim in between.
@@ -39,19 +42,24 @@
       ...bite.map(([t,...p])=>[t+7.2,...p]),[12,52,78,-5],[16,50,77,-5],[18,47,79,-8]]
     const spoon=art.cutout('wear-tableware',[649,242,1218,367],12.8,.68,35.4,6.8)
     const palm=pixels=>'<g transform="rotate(105) scale(-1 1) translate(-22.35 -90.4)">'+pixels+'</g>'
-    const grip=[24,.8],key='bay-bite-'+(++brushId)
+    const piece=meal&&meals.bite(meal),kind=meal?.tool||'spoon'
+    const grip=piece?.grip||[24,.8],key='bay-bite-'+(++brushId)
     // Expose the glazed spoon under the rice after a bite. Keep a single
     // handle and one wrist, including at the instant the food disappears.
     const bowl='<ellipse cx=".1" cy="1.24" rx="4.36" ry="1.76" fill="#685e61"/>'+
       '<ellipse cx=".1" cy=".94" rx="4.23" ry="1.52" fill="#efe5d7"/>'+
       '<ellipse cx=".12" cy=".85" rx="3.5" ry="1.02" fill="#b2aca3"/>'+
       '<path d="M-2.45 1.07Q-1.3 .2 .7 .39" fill="none" stroke="white" stroke-width=".47"/>'
-    const held='<defs><clipPath id="'+key+'"><rect x="4" y="-5" width="32" height="12"/>'+
-      '<rect class="bay-rice" x="-6" y="-5" width="10.15" height="12"/></clipPath>'+
+    const metal=kind==='spoon'?bowl+(piece?'<g clip-path="url(#'+key+'-stem)">'+spoon+'</g>':''):piece.utensil
+    const ready=piece?piece.sample:spoon
+    const stem='<rect x="4" y="-5" width="32" height="12"/>'
+    const held='<defs>'+(piece&&kind==='spoon'?'<clipPath id="'+key+'-stem">'+stem+'</clipPath>':'')+
+      '<clipPath id="'+key+'">'+(piece?'':stem)+'<rect class="bay-rice" x="-6" y="-7" width="'+(piece?22:10.15)+'" height="18"/></clipPath>'+
       '<clipPath id="'+key+'-grasp"><path d="M17 94L20 96L23 94L26 95V100H17Z"/></clipPath></defs>'+
-      palm(art.hand())+'<g transform="translate(-24 -.8)">'+bowl+'<g clip-path="url(#'+key+')">'+spoon+'</g></g>'+
+      palm(art.hand())+'<g data-utensil="'+kind+'" transform="translate('+-grip[0]+' '+-grip[1]+')">'+
+      metal+'<g clip-path="url(#'+key+')">'+ready+'</g></g>'+
       palm('<g clip-path="url(#'+key+'-grasp)">'+art.hand()+'</g>')
-    return '<g class="bay-bite" data-lips="'+lx+' '+ly+'">'+heldTool(art,'spoon',18,path,grip,held,2)+'</g>'
+    return '<g class="bay-bite" data-lips="'+lx+' '+ly+'">'+heldTool(art,kind,18,path,grip,held,2)+'</g>'
   }
   // Contact is at 3.48 s, once, on the second minute of this card.
   const press=[[0,94,92],[.72,94,84,4],[1.04,94,92],[1.34,94,92],
@@ -139,10 +147,12 @@
   tools.scoop=scoop
   tools.rest=(art,bowl)=>{
     const reach=art.tableArm
-    const palm=(x,y,side)=>'<g transform="translate('+x+' '+y+') rotate('+(-side*43)+') scale('+
-      (side*1.35)+' .97) translate(-38.6 -73.5)">'+art.gesture('hand')+'</g>'
-    return reach(28,94)+palm(28,94,1)+
-      '<g class="bay-answer">'+reach(73,91)+palm(73,91,-1)+'</g>'+bowl
+    const palm=(x,y,side,angle,pose='hand')=>'<g transform="translate('+x+' '+y+') rotate('+(-side*angle)+') scale('+
+      (side*1.4)+' .97) translate(-38.6 -73.5)">'+art.gesture(pose)+'</g>'
+    if(!bowl)return '<ellipse cx="50" cy="91.5" rx="15" ry="2.7" fill="#552c1928"/>'+
+      reach(46,87)+reach(54,89)+palm(54,89,-1,88,'palm')+palm(46,87,1,84,'palm')
+    return reach(30,90)+palm(30,90,1,85)+
+      '<g class="bay-answer">'+reach(70,88)+palm(70,88,-1,92)+'</g>'+bowl
   }
   if(typeof module==='object')module.exports=tools
   else root.bayShiftArt=tools
