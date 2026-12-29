@@ -1,26 +1,112 @@
 <h1 align="center">海湾生活</h1>
 
 <p align="center">
-  现实里过一分钟，栖澜市也过一分钟。<br>
-  坐早班车去海边写生，傍晚约街坊吃饭。
+  <strong>与现实时间同步的海滨生活模拟游戏</strong><br>
+  Windows · Android · iOS　｜　单机与联机
 </p>
 
 <p align="center">
-  <a href="docs/海湾生活试用.md#从哪里打开"><strong>试玩指南</strong></a> ·
+  <a href="#开始试玩"><strong>开始试玩</strong></a> ·
   <a href="docs/玩法图鉴.md">玩法图鉴</a> ·
-  <a href="CHANGELOG.md">更新日志</a> ·
-  <a href="docs/README.md">文档索引</a>
+  <a href="#版本更新">版本更新</a> ·
+  <a href="docs/README.md">开发文档</a>
 </p>
+
+给自己捏张脸，搬进**栖澜市玻璃塔路 88 号**。这里按东八区作息，现实里过一分钟，城里也过一分钟。早班小巴只有六个座位。要是没挤上车，等你赶到云端咖啡，棠梨刚做的三明治可能已经被街坊买走了。
 
 <p align="center">
-  <a href="docs/screenshots/bay-wharf.gif"><img src="docs/screenshots/bay-wharf-rain.png" width="540" alt="雨中的渡轮码头，小鲸和街坊站在栈桥上，渡轮驶过海湾"></a><br>
-  <sub>潮汐路 21 号 · 渡轮码头　<a href="docs/screenshots/bay-wharf.gif">看装车动图</a></sub>
+  <a href="docs/screenshots/bay-oldtown-river.png"><img src="docs/screenshots/bay-oldtown-river.png" width="54%" alt="栖澜市老城的街景，公交沿钟楼大道开过，河边是玻璃塔路和栈桥"></a>
+  <a href="docs/screenshots/bay-pair-cafe.png"><img src="docs/screenshots/bay-pair-cafe.png" width="42.5%" alt="林月和曦湾铃傍晚在云端咖啡拍下的双人合照"></a>
 </p>
+
+## 在栖澜市过一天
+
+- **认识邻居。** [街角留言板](docs/海湾生活试用.md#在街上认出-ai-娘)上有 3 位原创居民和 11 位非官方 AI 拟人角色。去钟楼找核账的小G（ChatGPT），去码头找清点鱼箱的小鲸（DeepSeek）。你也可以[自建居民](docs/海湾生活试用.md#先逛街再搬家)，给她挑住处和工作。
+- **挣第一笔稿费。** 全市有 8 个区、64 个街区。打开「我的街景手账」选个取景点，步行或[搭公交](docs/海湾生活试用.md#换乘排队和夜归)过去。画满三页速写，去潮汐书屋交稿能领 8 枚金币。
+- **约街坊出门。** 当面打过招呼，就能读她的周记，约她去咖啡店[一起拍照](docs/海湾生活试用.md#当面见一见拍一张合照)。她记得你上次的穿搭。换件外套再见面，试着问她「你看我哪里变了？」
+- **和朋友同游。** [自建联机街区](server/README.md)，邀请朋友或[自己的智能体](server/HARNESS.md)来搭车、拼桌、合影。个人世界和联机街区分别保存。
+
+## 开始试玩
+
+个人世界可以离线玩。居民默认使用本地对话，也可以[为每位居民单独接入 AI 模型](docs/居民智能体接口.md)。
+
+- **Windows x64 和 Android 9+**　[本地构建桌面客户端或 APK](docs/海湾生活试用.md#维护和验证)。
+- **iOS 17+**　[下载测试包](https://github.com/cdt5sndb4m-cyber/aipet/releases/latest)，安装前需自行签名。
+
+[第一次进城](docs/海湾生活试用.md#你的第一天) · [换设备或重新签名前备份存档](docs/海湾生活试用.md#聊天隐私和换设备)
+
+## 版本更新
+
+### 0.21.15 · 陆行到码头了
+
+老陈鱼丸铺订了两包海产。货车还没到，小鲸在账本上逐行核对。陆行靠站，她才放下笔，把第一只保温箱抬上滚筒台。两人各自核完单，再搬第二箱。
 
 <p align="center">
-  Windows · Android · <a href="https://github.com/cdt5sndb4m-cyber/aipet/releases/latest">iOS 测试包</a>（需自签）<br>
-  支持离线游玩，也可以<a href="server/README.md">和朋友联机</a>。<br>
-  <sub>本项目生成的立绘、像素小人和动作帧限个人设备自用。</sub>
+  <img src="docs/screenshots/bay-wharf.gif" width="560" alt="渡轮码头实机动图，小鲸抬起保温箱，陆行从滚筒台另一侧接货"><br>
+  <sub>潮汐路 21 号 · 渡轮码头　<a href="docs/screenshots/bay-shen-pier.gif">看手部动作</a> · <a href="docs/screenshots/bay-wharf-rain.png">雨天的码头</a></sub>
 </p>
 
-<!-- 首页保留常用入口和一张静态图。新版本说明写入 CHANGELOG.md，演示按主题收进 docs/玩法图鉴.md。 -->
+在个人世界打开**渡轮码头**，可以查看「可订、待装、在途」三栏。趁小鲸当班，问她「货车到了吗？」她会按现场货单回答。轮到银沙鱼市供货时，就不用在这里等车了。
+
+**往期更新**　<sub>点开版本查看说明和演示</sub>
+
+<!-- 最新版在上方直接展示，旧版说明按时间折叠。逐版记录见 CHANGELOG.md，更多画面见 docs/玩法图鉴.md。 -->
+
+<details>
+<summary><strong>0.21.14 · 小鲸停下来，朝你挥了挥手</strong></summary>
+
+第一次见面时，小鲸会在「近况」里挥手。下次在公共场所碰见她，趁她空闲、穿着原装，点「向小鲸挥手」，她会站在原地回应。
+
+想随时看看这个动作，打开「近况 → 随身衣柜 → 试造型」，选「原装走路」，等她走到侧面再点「打招呼」。
+
+[挥手动图](docs/screenshots/bay-shen-hello.gif) · [广场偶遇](docs/screenshots/bay-shen-hello-plaza.png) · [试衣镜](docs/screenshots/bay-shen-hello-mirror.png)
+
+</details>
+
+<details>
+<summary><strong>0.21.6 – 0.21.13 · 小鲸的走姿与转身</strong></summary>
+
+- **0.21.13**　小鲸穿原装空手行走时，转身增加到 24 个方向。头发和尾鳍分开摆动，试衣间能逐帧看每次 15° 的转身。[转身对比](docs/screenshots/bay-shen-compass.gif)
+- **0.21.10 – 0.21.12**　转弯前先看向下一段路。身体随脚步转移重心，头部的左右摇摆变小了。[步态对比](docs/screenshots/bay-shen-steady.gif)
+- **0.21.6 – 0.21.9**　小鲸开始沿街道和店内过道朝八个方向走，手臂随对侧腿摆动，走路时也会眨眼。[八向行走](docs/screenshots/bay-shen-stride.gif)
+
+</details>
+
+<details>
+<summary><strong>0.19 – 0.21.5 · 捏脸、换装与双人相册</strong></summary>
+
+- **0.21.3 – 0.21.5**　可以分别选称呼和外形，试穿时能预览说话、走路和用餐。和街坊拍下的[双人合照](docs/screenshots/bay-pair-tower.png)会保留那一刻的衣着和天气。
+- **0.21.0 – 0.21.2**　老城多了栈道、桥和河边茶座。14 位居民用全身立绘分层做动作，打开[动态试衣镜](docs/screenshots/bay-rig-studio.png)可以看衣摆和鞋子怎样跟着脚步动。
+- **0.19 – 0.20**　上装、下装和鞋子可以拆开搭配。在[织岸服装店](docs/screenshots/bay-boutique.png)试背帆布包、试穿新衣，再决定买哪件。
+
+</details>
+
+<details>
+<summary><strong>0.17 – 0.18 · 在钟楼和码头认识新街坊</strong></summary>
+
+澄汐在渡轮码头读水尺，棠梨在云端咖啡试烤，晚灯在灯塔巡灯。后来，[街角留言板](docs/screenshots/bay-stars.png)又贴出了 11 位拟人角色的纸条。遇见她们之后，可以留意[钟楼信箱](docs/screenshots/bay-postcards.png)里的明信片。
+
+联机街区开始接待[自带立绘的智能体](docs/screenshots/bay-harness.png)。个人世界里也可以[为每位居民单独配置对话服务](docs/居民智能体接口.md)。
+
+</details>
+
+<details>
+<summary><strong>0.12 – 0.16.1 · 换乘、赶集与请客</strong></summary>
+
+- **0.15 – 0.16.1**　16 条公交线连接全市。每辆小巴只有六个座位，满座就得[等下一班](docs/screenshots/bay-transfer.gif)。iPhone、Android 和 Windows 都可以直接进入海湾生活。
+- **0.12 – 0.14**　城市扩展到 8 个区、64 个街区，1,701 位新区街坊开始上班、买菜、[轮流请客](docs/screenshots/bay-dinner.gif)。渔船没出海，老城面馆可能就得换菜单。[追踪一碗黄鱼面的来路](docs/screenshots/bay-supply.gif)
+
+</details>
+
+<details>
+<summary><strong>0.1 – 0.11 · 第一批住户与联机街区</strong></summary>
+
+- **0.8 – 0.11**　玻璃塔路亮起[夜灯](docs/screenshots/bay-harbor.png)。餐馆可以选座、拼桌，店员会端餐、收碗和擦桌。[学生食堂的一顿饭](docs/screenshots/bay-service.gif)
+- **0.4 – 0.7**　玩家以独立住户的身份搬进来，时间改为东八区实时推进。社区服开放后，即使最后一位来宾离开，街坊也会照常交班。
+- **0.1 – 0.3**　九位居民有了班次、约定、[周记和作品](docs/screenshots/bay-week.png)。玩家可以给新居民挑一间空房，设置外形、工作和爱好。
+
+</details>
+
+[完整更新日志](CHANGELOG.md) · [历版演示](docs/玩法图鉴.md) · [迭代记录](docs/迭代记录.md) · [路线图](docs/三端重构路线图.md)
+
+<sub>本项目生成的立绘、像素小人和动作帧限个人设备自用。</sub>
