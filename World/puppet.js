@@ -4,6 +4,7 @@
   'use strict'
   const node=typeof module==='object'
   const {plates}=node?require('./plates.js'):root.BayPlates
+  const attention=node?require('./attention.js'):root.BayAttention
   let serial=0
   const group=(tag,body)=>'<g '+tag+'>'+body+'</g>'
   const move=(transform,body)=>group('transform="'+transform+'"',body)
@@ -51,7 +52,7 @@
     const seam=windowAt(-1,y+1)
     const upper=clip(seam,omit(src,cuts))
     const lower=lowerBody(id,false)
-    const head=pin('neck',p.neck,group('class="figure-head"',clip(p.head,src)+ornament))
+    const head=pin('neck',p.neck,group('class="figure-head"',clip(p.head,src+attention.eyes(id)+attention.speech(id))+ornament))
     const arms=p.arms.map(a=>arm(src,a))
     const bodice=group('class="figure-chest"',upper+head+arms.join(''))
     const figure=lower+pin('spine',p.waist,bodice)

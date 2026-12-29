@@ -43,40 +43,43 @@
   const turn=(angle,x,y,body)=>'<g transform="rotate('+angle+' '+x+' '+y+')">'+body+'</g>'
   const wrap=(name,body)=>body?'<g class="bay-'+name+'">'+body+'</g>':''
   // 肩 → 肘 → 腕。袖子沿上臂和前臂的局部纵轴绘制，手饰继承手腕的角度。
-  function sleeve(art,hand,pose=gesture[hand]){
+  function sleeve(art,hand,pose=gesture[hand],table=false){
     const [x,y,angle,wrist,length=13.75]=pose,dx=39-x,dy=y-45
     const upper=move(39,45,(Math.atan2(dx,dy)*180/Math.PI).toFixed(2),
-      '<g transform="scale(.78 '+(Math.hypot(dx,dy)/13).toFixed(3)+') translate(-38 -60)">'+art.gesture('shoulder')+'</g>')
+      '<g transform="scale(.78 '+(Math.hypot(dx,dy)/13).toFixed(3)+') translate(-38 -60)">'+art.gesture('shoulder',table)+'</g>')
     const palm=hand==='hold'?'':turn(wrist,0,0,'<g transform="scale(.81 .92) translate(-38 -71)">'+
       art.gesture(hand==='wave'?'palm':hand==='cheek'?'cup':'hand')+'</g>')
-    const forearm=move(0,0,angle,move(0,length,0,wrap('wrist',palm))+'<g transform="scale(.77 '+(length/11).toFixed(3)+') translate(-38 -60)">'+art.gesture('cuff')+'</g>')
+    const forearm=move(0,0,angle,move(0,length,0,wrap('wrist',palm))+'<g transform="scale(.77 '+(length/11).toFixed(3)+') translate(-38 -60)">'+art.gesture('cuff',table)+'</g>')
     return '<g data-gesture="'+hand+'">'+upper+move(x,y,0,wrap('elbow',forearm))+'</g>'
   }
   // 工具定义的是手心位置。两段骨骼解出肘点，近身时向镜头弯肘，掌心由道具层绘制。
-  function elbow(x,y,grip=false){
+  function elbow(x,y,grip=false,table=false){
     const tx=50+(x-50)*.64,ty=39+(y-64)*.82,dx=tx-39,dy=ty-45
     const span=Math.hypot(dx,dy)||1
     const offset=Math.sqrt(Math.max(0,15*15-span*span/4))
     const ex=39+dx/2-Math.max(0,dy/span)*offset
     const ey=45+dy/2+dx/span*offset
-    const u=ty<58?Math.min(37,tx+3):ex,v=ty<58?Math.max(52,ty+7):Math.max(51,ey)
+    // At a table the forearm projects towards the viewer. Tuck the elbow
+    // close to the ribs instead of solving a planar, sideways reach.
+    const u=table?31+(tx-36)*.28:ty<58?Math.min(37,tx+3):ex
+    const v=table?55.5+(ty-59)*(ty>59?.35:.16):ty<58?Math.max(52,ty+7):Math.max(51,ey)
     const angle=Math.atan2(u-tx,ty-v)*180/Math.PI
     const length=Math.max(3,Math.hypot(tx-u,ty-v)-(grip?0:1.75))
     return [u,v,angle,0,length]
   }
-  function reach(art,x,y){
-    if(x>50)return mirror(reach(art,100-x,y))
+  function reach(art,x,y,contact=false){
+    if(x>50)return mirror(reach(art,100-x,y,contact))
     // 撤销道具层变换，保持肩点与空手行走一致。
     return '<g transform="translate(50 64) scale(1.5625 1.219512) translate(-50 -39)">'+
-      sleeve(art,'hold',elbow(x,y))+'</g>'
+      sleeve(art,'hold',elbow(x,y,contact,contact),contact)+'</g>'
   }
   // Solve the elbow from the animated grip. Put both pieces in the same
   // space as a static reach, without ever translating the shoulder.
-  function rightArm(art,track){
+  function rightArm(art,track,table){
     const round=n=>Math.round(1000*n)/1000
     let last=null
     const poses=track.map(([time,x,y])=>{
-      const [u,v,a,,size]=elbow(100-x,y,true)
+      const [u,v,a,,size]=elbow(100-x,y,true,table)
       let twist=a
       if(last!=null)twist+=360*Math.round((last-a)/360)
       last=twist
@@ -85,7 +88,7 @@
       const upper=bone(39,45,Math.atan2(39-u,v-45)*180/Math.PI,.78,Math.hypot(39-u,v-45)/13)
       return [time,upper,bone(u,v,twist,.77,size/11)]
     })
-    const layer=(name,j)=>[name,art.gesture(name),poses.map(p=>[p[0],p[j]])]
+    const layer=(name,j)=>[name,art.gesture(name,table),poses.map(p=>[p[0],p[j]])]
     return [layer('shoulder',1),layer('cuff',2)]
   }
   // 行走时每条手臂单独逆着腿摆，交谈时改用向同伴摊开的手。

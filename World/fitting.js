@@ -54,7 +54,8 @@
       return field(['上衣','下装','鞋履'][i],key,items)
     }).join('')
     const hair=['原有发型','银白长卷','海蓝波浪','星云双尾','蜜金双尾','鸢尾侧辫','橘红长卷','墨色双辫','紫色高马尾','海青单辫']
-    dialog.innerHTML='<div class="studioTitle"><strong></strong><button type="button" data-exit>收起</button></div>'+
+    const pair=s.player.look?'<button type="button" data-pair-preview aria-pressed="false">和我对坐</button>':''
+    dialog.innerHTML='<div class="studioTitle"><strong></strong>'+pair+'<button type="button" data-exit>收起</button></div>'+
       '<div class="lookRoom"><div class="lookStage"></div><div class="lookChoices">'+clothes+
       field('后发','rearHair',hair.map((v,i)=>[i-1,v]))+
       field('发饰','ornament',['无','缎带','星星','花朵'].map((v,i)=>[i,v]))+
@@ -65,9 +66,11 @@
       '<button type="button" data-reset>恢复原样</button></div>'
     dialog.querySelector('strong').textContent=(staff||s.roster[id]).name+' · 动态试衣镜'
     const stage=dialog.querySelector('.lookStage')
+    const together=dialog.querySelector('[data-pair-preview]')
+    const note=dialog.querySelector('.studioNote small'),hint=note.textContent
     const picks=Object.fromEntries(Array.from(dialog.querySelectorAll('select'),el=>[el.name,el]))
     const spin=dialog.querySelector('[data-spin]')
-    let task,heading=2,timer
+    let task,heading=2,timer,paired=false
     function stop(){
       if(!timer)return
       clearInterval(timer)
@@ -75,6 +78,7 @@
       spin.textContent='原装走路'
     }
     function walk(n,animate=false){
+      paired=false
       heading=n
       const stride=stage.querySelector('[data-stride]')
       if(stride){
@@ -101,7 +105,20 @@
       const p=T.fit(actor,suit,F,actor.uniform&&suit.coat===original.coat)
       p.rearHair=Number(picks.rearHair.value)
       p.ornament=Number(picks.ornament.value)
-      stage.innerHTML=root.BayMotion.draw(p,{task,heading})
+      dialog.classList.toggle('together',paired)
+      stage.classList.toggle('windowSeat',paired)
+      if(together){
+        together.setAttribute('aria-pressed',String(paired))
+        together.textContent=paired?'回到单人':'和我对坐'
+      }
+      if(paired){
+        const self={...s.player,id:'player'}
+        stage.innerHTML=root.BayMotion.windowSeat(p,self,task)
+        note.textContent=(staff||s.roster[id]).name+'和'+s.player.name+'的同桌预览，不扣金币。'
+      }else{
+        stage.innerHTML=root.BayMotion.draw(p,{task,heading})
+        note.textContent=hint
+      }
       if(spin){
         const walking=!!stage.querySelector('[data-stride]')
         mark(walking)
@@ -110,6 +127,7 @@
       for(const el of dialog.querySelectorAll('[data-pose]'))el.setAttribute('aria-pressed',el.dataset.pose===task)
     }
     function reset(){
+      paired=false
       for(const key of T.slots)picks[key].value=original[key]
       picks.rearHair.value=-1
       picks.ornament.value=0
@@ -126,6 +144,11 @@
       stop()
       if(d.exit!==undefined)dialog.close()
       else if(d.reset!==undefined)reset()
+      else if(d.pairPreview!==undefined){
+        paired=!paired
+        if(paired&&task!=='chat')task='dine'
+        update()
+      }
       else if(d.greet!==undefined){
         const sprite=stage.querySelector('[data-stride]')
         if(sprite){
@@ -146,7 +169,11 @@
           if(index===0)stop()
         },1250)
       }
-      else if(d.pose){task=d.pose;update()}
+      else if(d.pose){
+        task=d.pose
+        if(task!=='dine'&&task!=='chat')paired=false
+        update()
+      }
     })
     dialog.addEventListener('close',()=>{stop();dialog.remove()},{once:true})
     reset()

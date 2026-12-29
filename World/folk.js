@@ -18,40 +18,48 @@
     '#a9692e','#39547b','#a65476','#438078','#793e52','#936847','#444069']
   const uniforms=[0,1,2,3,1,0,1,2,1,0,3,2,3,0,2,1,2,3,2,0,1,3,1,0]
   const tint=[0,1,2,4,6,0,11,8,1,4,5,2,11,7,6,0,1,5,8,0,1,6,11,7]
-  // 原立绘统一放入 300×300 取景框，等比缩放、顶端对齐。记录脸中线、嘴、头像宽度、外套和主色。
+  // 原立绘统一放入 300×300 取景框。脸中线、头像宽度、外套和主色。
   // 头像裁片和全身动作共用 plates.js 的下颌轮廓与颈根。
   const actors={
-    gpt:[151,85,125,3,'#ded6ef'],
-    shen:[154,72,123,3,'#28365d'],
-    gemini:[151,79,127,3,'#41437a'],
-    grok:[158,63,117,3,'#702637'],
-    qwen:[151,58,106,3,'#515994'],
-    claude:[148,54,97,3,'#ab643c'],
-    kimi:[149,63,106,3,'#343356'],
-    glm:[152,75,146,3,'#3d3546'],
-    doubao:[145,63,100,0,'#977bdf'],
-    yuanbao:[151,99,158,1,'#296247'],
-    wenxin:[165,99,159,3,'#b33235'],
-    chengxi:[149,82,124,2,'#2a5673'],
-    tangli:[155,91,149,1,'#b9482c'],
-    wandeng:[152,79,116,3,'#543556']
+    gpt:[151,125,3,'#ded6ef'],
+    shen:[154,123,3,'#28365d'],
+    gemini:[151,127,3,'#41437a'],
+    grok:[158,117,3,'#702637'],
+    qwen:[151,106,3,'#515994'],
+    claude:[148,97,3,'#ab643c'],
+    kimi:[149,106,3,'#343356'],
+    glm:[152,146,3,'#3d3546'],
+    doubao:[145,100,0,'#977bdf'],
+    yuanbao:[151,158,1,'#296247'],
+    wenxin:[165,159,3,'#b33235'],
+    chengxi:[149,124,2,'#2a5673'],
+    tangli:[155,149,1,'#b9482c'],
+    wandeng:[152,116,3,'#543556']
   }
+  // A detached head no longer has the original contrapposto beneath it.
+  // Leave a few degrees of expression, and rotate around the neck attachment.
+  const level={shen:18,gpt:12,gemini:16,grok:14,qwen:16,claude:15,kimi:12,
+    glm:15,doubao:10,yuanbao:9,wenxin:14,chengxi:12,tangli:14,wandeng:9}
   const plates=typeof module==='object'?require('./plates.js').plates:root.BayPlates.plates
+  const attention=typeof module==='object'?require('./attention.js'):root.BayAttention
   const original=id=>'<image width="300" height="300" preserveAspectRatio="xMidYMin meet" href="'+id+'_idle.png"/>'
   function illustration(id,bust=false){
     if(!Object.hasOwn(actors,id))return ''
-    const [x,,width]=actors[id]
+    const [x,width]=actors[id]
     const box=bust?[x-width/2,0,width,width].join(' '):'0 0 300 300'
     return '<svg class="originalArt" data-original="'+id+'" viewBox="'+box+'" aria-hidden="true">'+original(id)+'</svg>'
   }
   let serial=0
   function actor(model){
-    const [,mouth,width,coat,color]=actors[model]
+    const [,width,coat,color]=actors[model]
     const {neck:[x,y],head:path}=plates[model]
     const clip='bay-art-'+(++serial),k=Math.min(63/y,86/width)
     const head='<g transform="translate(50 67) scale('+k+') translate(-'+x+' -'+y+')">'+
-      '<defs><clipPath id="'+clip+'"><path d="'+path+'"/></clipPath></defs><g clip-path="url(#'+clip+')">'+original(model)+'</g></g>'
-    return {index:model,coat,color,skin:0,head,mouth:67+(mouth-y)*k}
+      '<defs><clipPath id="'+clip+'"><path d="'+path+'"/></clipPath></defs><g clip-path="url(#'+clip+')">'+original(model)+attention.eyes(model)+attention.speech(model)+'</g></g>'
+    const [lx,ly]=attention.lips[model]
+    const tilt=level[model],rad=tilt*Math.PI/180,dx=(lx*300/1254-x)*k,dy=(ly*300/1254-y)*k
+    return {index:model,coat,color,skin:0,head,tilt,
+      mouth:67+dy*Math.cos(rad)+dx*Math.sin(rad),mouthX:50+dx*Math.cos(rad)-dy*Math.sin(rad)}
   }
   function design(p){
     const model=p.companion?.model||p.id

@@ -23,6 +23,7 @@ test('三端共用的立绘、头像和像素动作完整，小豆使用原地�
     if (id === 'shen') poses.push('stride', 'turn', 'lids', 'hello', 'pier', 'dockwear')
     return poses.map(pose => id + '_' + pose + '.png')
   })
+  expected.push('cast_eyes.png','cast_lips.png')
   const art = path.join(__dirname, '../World/art')
   const actual = fs.readdirSync(art).filter(name => name.endsWith('.png'))
   assert.deepEqual(actual.sort(), expected.sort())
