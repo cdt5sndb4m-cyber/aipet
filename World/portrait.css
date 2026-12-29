@@ -187,7 +187,7 @@
 .portraitViewer>svg,.portraitViewer>img{width:100%;height:100%;position:absolute;inset:0;padding:3vh 2vw;object-fit:contain;filter:drop-shadow(0 9px 14px #060f1c55)}
 .portraitViewer:has(.actionViewer button:first-child[aria-pressed=true]) .bay-say{display:none}
 .portraitViewer .actionViewer{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:8px;padding:5px;background:#102e3999;border-radius:16px}
-.portraitViewer .actionViewer button{color:#214a50;background:#fff8e7}
+.portraitViewer .actionViewer button{color:#214a50;background:#fff8e7;transition:none}
 .portraitViewer .actionViewer{max-width:96vw;flex-wrap:wrap;justify-content:center}
 .portraitViewer .actionViewer button{font-size:clamp(12px,3.8vw,15px);padding:10px clamp(6px,2.55vw,14px);white-space:nowrap}
 .portraitViewer .actionViewer button:disabled{opacity:.55}

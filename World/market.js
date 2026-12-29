@@ -81,7 +81,7 @@
     const tag=online?'div':'button'
     const live=dinner?t>=leave&&t<back:t<at+3
     const note=!dinner?t<at+3?'在集市聊天':'在集市碰了面':
-      t<leave?'约好晚饭':t<fire?'正在赴约':t<fire+9?'在炒菜':t<fire+10?'上菜了':
+      t<leave?'约好晚饭':t<fire?'正在赴约':t<fire+9?'在下厨':t<fire+10?'上菜了':
       t<end?'同桌吃饭':t<back?'饭后回家':'吃过晚饭'
     const why=dinner?(v.gift?h.name+'请客':'各带一篮')+' · 同桌 '+meals+' 次':'见面 '+talks+' 次'
     const link=!dinner&&live?'data-site="'+z.market+'"':'data-room="'+h.room+'"'

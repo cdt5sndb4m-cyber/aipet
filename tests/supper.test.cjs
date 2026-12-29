@@ -131,8 +131,23 @@ test('逐分钟核对全区饭桌和门牌，雨天行程、同楼上下楼、�
             assert.equal(p.room,b.room)
             assert.notEqual(p.room,a.room)
             assert.equal(p.site,h.site)
-            assert.equal(p.spot,'seat1')
+            const age=t-fire
+            assert.equal(p.spot,age<8?'kettle':'seat1')
+            assert.equal(h.spot,age<9?'stove':'seat0')
             assert.notEqual(p.spot,h.spot)
+            assert.equal(p.task,age===0||age===8?'approach':age<8?'pour':
+              age===9?'wait':age>=15&&age<19?'chat':'dine')
+            if(age===0)assert.equal(p.from,'entry')
+            if(age===8)assert.equal(p.from,'kettle')
+            if(age===9)assert.ok(h.shared&&h.from==='stove')
+            if(age<9)assert.equal(h.prep.kind,rain?'soup':'wok')
+            if(age>=10){
+              assert.equal(p.dish,rain?'时蔬汤':'清炒时蔬')
+              assert.equal(p.dish,h.dish)
+              assert.equal(p.portions,h.portions)
+              assert.equal(p.partner,h.id)
+              assert.equal(h.partner,p.id)
+            }
           }else if(t<back)assert.ok(p.trip)
           else assert.equal(p.room,a.room)
         }

@@ -141,14 +141,15 @@ async function touch(page){
     const stage=document.createElement('div'),A=BayMeals
     document.body.append(stage)
     stage.style='position:fixed;top:0;left:0;width:500px;display:block;overflow:visible'
-    for(const sheet of ['dishes','halves','last','windowseat','rooms','evening','coast','baylights']){
+    for(const sheet of ['dishes','halves','last','windowseat','rooms','evening','coast','baylights','greens','braise','prep']){
       const img=new Image()
       img.src='scene-'+sheet+'.png'
       await img.decode()
       if(img.naturalWidth!==1536||img.naturalHeight!==1024)throw Error(sheet)
     }
     const meals=['番茄面','热三明治','关东煮','鱼丸汤','黄鱼面','烤虾','盒饭','鱼丸串','鲜虾沙拉',
-      '清蒸鱼','萝卜汤','阳春面','烤玉米','海鲜拼盘','饭团','牛角包','盖饭','自带便当']
+      '清蒸鱼','萝卜汤','阳春面','烤玉米','海鲜拼盘','饭团','牛角包','盖饭','自带便当',
+      '清炒时蔬','时蔬汤','萝卜焖时蔬','胡萝卜浓汤']
     const actors=['shen','gpt'].map(id=>BayIdentity.local(BayCatalog.profiles[id]))
     actors.push({id:'player',coat:3,look:{...BayFaces.wardrobe,frame:1}},{id:'npc3',...BayFaces.staffLook(3)})
     const point=(q,x,y)=>new DOMPoint(x,y).matrixTransform(q.getScreenCTM())
@@ -208,7 +209,8 @@ async function touch(page){
     stage.remove()
     return {dishes:meals.length,bites:count,noodles,worstPixelError:+max.toFixed(4)}
   })
-  assert.equal(result.bites,216)
+  assert.equal(result.dishes,22)
+  assert.equal(result.bites,264)
   assert.equal(result.noodles,36)
   return result
 }

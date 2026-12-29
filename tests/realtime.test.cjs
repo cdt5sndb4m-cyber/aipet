@@ -10,7 +10,7 @@ function worldAt(utc){
   const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path')
   const machine=vm.createContext({Date:class extends Date{static now(){return millis}},
     performance:{now:()=>monotonic},URL,atob})
-  for(const file of ['catalog','addresses','geography','city','fixtures','routes','transit','supper','groceries','supply','shifts','daily','week','presence','archive','agents','sketches','time','identity','tailor','plates','puppet','couture','atelier','posture','faces','social','wardrobe','engine','encounters','session']){
+  for(const file of ['catalog','addresses','geography','city','fixtures','routes','transit','supper','groceries','supply','shifts','daily','week','presence','archive','agents','sketches','time','identity','tailor','plates','puppet','couture','atelier','posture','faces','social','wardrobe','engine','encounters','potluck','session']){
     vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../World/'+file+'.js'),'utf8'),machine)
   }
   return {api:machine.BayWorld,wait:m=>{millis+=m*60000;monotonic+=m*60000},moveSystem:m=>{millis+=m*60000}}
@@ -1166,4 +1166,30 @@ test('翻到另一位居民的照片还原当时的钟面、潮水和穿搭，�
   assert.match(pier,/data-ask-look="shen"/)
   assert.match(ui.BayAlbum.view(s,'gpt'),/1 \/ 1/)
   assert.equal(e.save(s,true,0),before)
+})
+
+test('相遇推荐只报走得到的公共场所，同地居民轮换、关门与玩家在途时重新计算',()=>{
+  const K=require('../tools/kitchen_samples.cjs')
+  const E=require('../World/session'),P=E.presence,C=E.city
+  const at=(t,actions=[])=>E.load(K.take(t,[K.avatar,...actions])).state
+  const morning=at(480),before=E.save(morning)
+  const leaving=P.chance(morning,'shen')
+  assert.deepEqual(leaving,{site:'zhonglou1',arrival:487,until:482,minutes:7,likely:false})
+  const plaza=P.outings(morning).filter(q=>q.site==='zhonglou1')
+  assert.equal(plaza.length,1)
+  assert.equal(plaza[0].id,'gpt')
+  assert.equal(E.save(morning),before)
+  const onRoute=at(555,[K.walk(550,'chaoxi21')])
+  assert.deepEqual(P.outings(onRoute).map(q=>q.site),['chaoxi21'])
+  assert.equal(P.chance(onRoute,'shen').minutes,onRoute.player.trip.until-555)
+  const home=at(937)
+  assert.equal(home.actors.shen.place,'home')
+  assert.equal(P.chance(home,'shen'),null)
+  assert.ok(P.outings(home).every(q=>q.likely&&q.arrival<q.until&&C.sites[q.site].kind!=='home'))
+  const night=at(1319)
+  Object.assign(night.actors.shen,{place:'cafe',mode:'rest',next:1330,travel:null})
+  const closing=P.chance(night,'shen')
+  assert.equal(closing.until,1320)
+  assert.equal(closing.likely,false)
+  assert.deepEqual(P.outings(E.load(K.pair(1086)).state),[])
 })

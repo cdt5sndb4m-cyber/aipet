@@ -2,12 +2,13 @@
 (function(root){
   'use strict'
   const cards=typeof module==='object'?require('./postcards.js'):root.BayCards
+  const hands=typeof module==='object'?require('./hands.js'):root.BayHands
   const meals=typeof module==='object'?require('./meals.js'):root.BayMeals
   let brushId=0
   // A contact track is in the card's coordinates (x,y at the tip of
   // the brush or centre of the rubber sole). Solve the other end of
   // that same rigid grip before projecting the two sleeve bones.
-  function heldTool(art,kind,seconds,keys,grip,cut,rest=0){
+  function heldTool(art,kind,seconds,keys,grip,cut,rest=0,hold=null){
     const name='desk-'+kind+'-'+(++brushId)
     const ms=seconds*1000
     const [wristX,wristY]=grip
@@ -17,15 +18,18 @@
     })
     const part=(bone,pixels,track)=>{
       const id=name+'-'+bone
+      const arm=hold&&(bone==='shoulder'||bone==='cuff')
+      const at=arm?track.findIndex(([t])=>t===keys[rest][0]):rest
       const frames=track.map(([t,pose])=>(t*100/seconds).toFixed(5)+'%{transform:'+pose+'}').join('')
       return '<style>@keyframes '+id+'{'+frames+'}</style><g class="desk-joint" data-grip="'+bone+
-        '" style="--pose:'+id+';--interval:'+ms+'ms;transform:'+track[rest][1]+'">'+pixels+'</g>'
+        '" style="--pose:'+id+';--interval:'+ms+'ms;'+(arm?'animation-timing-function:linear;':'')+
+        'transform:'+track[at][1]+'">'+pixels+'</g>'
     }
     const tool=wrist.map(([t,x,y,a])=>[t,'translate('+x.toFixed(3)+'px,'+y.toFixed(3)+'px) rotate('+a+'deg)'])
-    const table=['spoon','sticks','fork','bread'].includes(kind)
-    const limbs=table&&art.reachSleeve?art.reachSleeve(74,74,wrist,part):
+    const joints=hold?hands.forearm(wrist,hold.wrist):wrist
+    const limbs=hold&&art.reachSleeve?art.reachSleeve(74,74,joints,part,true):
       '<g transform="translate(50 64) scale(-1.5625 1.219512) translate(-50 -39)">'+
-        art.rightArm(wrist,table).map(layer=>part(...layer)).join('')+'</g>'
+        art.rightArm(joints,!!hold,!!hold).map(layer=>part(...layer)).join('')+'</g>'
     const object=typeof cut==='function'?cut(part):cut
     return limbs+part('wrist','<g class="bay-'+kind+'">'+object+'</g>',tool)
   }
@@ -42,16 +46,12 @@
     const path=[...bite,[5.1,50,78,-6],
       ...bite.map(([t,...p])=>[t+7.2,...p]),[12,52,78,-5],[16,50,77,-5],[18,47,79,-8]]
     const spoon=art.cutout('wear-tableware',[649,242,1218,367],12.8,.68,35.4,6.8)
-    const palm=pixels=>'<g transform="rotate(105) scale(-1 1) translate(-22.35 -90.4)">'+pixels+'</g>'
     const piece=meal&&meals.bite(meal),kind=meal?.tool||'spoon'
+    const hold=hands.gripArt(art,false,kind)
     const grip=piece?.grip||[24,.8],key='bay-bite-'+(++brushId)
     // Expose the glazed spoon under the rice after a bite. Keep a single
     // handle and one wrist, including at the instant the food disappears.
-    const bowl='<ellipse cx=".1" cy="1.24" rx="4.36" ry="1.76" fill="#685e61"/>'+
-      '<ellipse cx=".1" cy=".94" rx="4.23" ry="1.52" fill="#efe5d7"/>'+
-      '<ellipse cx=".12" cy=".85" rx="3.5" ry="1.02" fill="#b2aca3"/>'+
-      '<path d="M-2.45 1.07Q-1.3 .2 .7 .39" fill="none" stroke="white" stroke-width=".47"/>'
-    const metal=kind==='spoon'?bowl+(piece?'<g clip-path="url(#'+key+'-stem)">'+spoon+'</g>':''):piece.utensil
+    const metal=kind==='spoon'?meals.spoonBowl()+(piece?'<g clip-path="url(#'+key+'-stem)">'+spoon+'</g>':''):piece.utensil
     // The food turns with the chopstick tips, but the part hanging
     // underneath has its own pivot and settles in world vertical.
     const ready=draw=>piece?piece.sample+(piece.strands?
@@ -59,11 +59,9 @@
     const stem='<rect x="4" y="-5" width="32" height="12"/>'
     const held=draw=>'<defs>'+(piece&&kind==='spoon'?'<clipPath id="'+key+'-stem">'+stem+'</clipPath>':'')+
       '<clipPath id="'+key+'">'+(piece?'':stem)+'<rect class="bay-rice" x="-6" y="-7" width="'+(piece?22:10.15)+'" height="18"/></clipPath>'+
-      '<clipPath id="'+key+'-grasp"><path d="M17 94L20 96L23 94L26 95V100H17Z"/></clipPath></defs>'+
-      palm(art.hand())+'<g data-utensil="'+kind+'" transform="translate('+-grip[0]+' '+-grip[1]+')">'+
-      metal+'<g clip-path="url(#'+key+')">'+ready(draw)+'</g></g>'+
-      palm('<g clip-path="url(#'+key+'-grasp)">'+art.hand()+'</g>')
-    return '<g class="bay-bite" data-lips="'+lx+' '+ly+'">'+heldTool(art,kind,18,path,grip,held,2)+'</g>'
+      '</defs><g data-utensil="'+kind+'" transform="translate('+-grip[0]+' '+-grip[1]+')">'+
+      metal+'<g clip-path="url(#'+key+')">'+ready(draw)+'</g></g>'+hold.palm
+    return '<g class="bay-bite" data-lips="'+lx+' '+ly+'">'+heldTool(art,kind,18,path,grip,held,2,hold)+'</g>'
   }
   // Contact is at 3.48 s, once, on the second minute of this card.
   const press=[[0,94,92],[.72,94,84,4],[1.04,94,92],[1.34,94,92],

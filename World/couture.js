@@ -152,7 +152,7 @@
     }
     // 握餐具时不再借另一件外套的袖子。用原稿的肘与袖口确定前臂方向，
     // 在袖子局部纵轴上缩短透视长度，掌心与勺柄仍由道具层控制。
-    function reach(px,py,wrist,animate){
+    function reach(px,py,wrist,animate,mobile=false){
       const rightSide=px>50,mirror=a=>rightSide?2*x-a:a
       const tx=x+(px-50)*.64/scale,ty=y+(39+(py-64)*.82-34.3)/factor
       // The walking hinge is on the seam. For a deep bend, rotate
@@ -184,23 +184,36 @@
         clip(elbowCap,move('rotate('+-along+') translate('+-u+' '+-ey+')',part(ey-20,wy))))
       const plain='translate('+a+' '+b+') rotate('+angle(dx,dy)+') scale('+length+' '+(rightSide?.8:1)+') rotate('+
         -angle(ax,ay)+') translate('+-u+' '+-ey+')'
-      // Keep this coat's actual sleeve. The elbow stays planted while the
-      // forearm follows the same wrist keys as the utensil in chest space.
-      let prior
-      const elbow=wrist?animate('cuff',cuff,wrist.map(([t,X,Y])=>{
-        const dx=x+(X-50)*.64/scale-a,dy=y+(39+(Y-64)*.82-34.3)/factor-b
-        const k=Math.max(.25,(Math.hypot(dx,dy)-2)/Math.hypot(ax,ay))
-        const raw=angle(dx,dy)
-        prior=prior==null?raw:raw+360*Math.round((prior-raw)/360)
-        return [t,'translate('+a+'px,'+b+'px) rotate('+prior+'deg) scale('+k+',.8) rotate('+
-          -angle(ax,ay)+'deg) translate('+-u+'px,'+-ey+'px)']
-      })):move(plain,cuff)
       const upperAxis=angle(ax0,ay0)
       const cap='M-45 -39C-20 -32 -10 -22 0 -20C20 -16 20 17 4 21C-10 24 -26 32 -45 39H-180V-39Z'
       const shoulder=move('translate('+u+' '+ey+') rotate('+upperAxis+')',
         clip(cap,move('rotate('+-upperAxis+') translate('+-u+' '+-ey+')',part(y,ey+20))))
-      const upper=move('rotate('+lift+' '+mirror(sx)+' '+sy+')',shoulder)
-      const sleeve=dyed(dye,upper+elbow)
+      let upper=move('rotate('+lift+' '+mirror(sx)+' '+sy+')',shoulder)
+      if(!wrist)return chestSpace(dyed(dye,upper+move(plain,cuff)))
+      // In the kitchen the reach is much wider than a bite. Let the elbow
+      // follow part of the reach, keeping the shoulder seam on the jacket.
+      let prior
+      const shoulderTrack=[],cuffTrack=[]
+      const anchor=mirror(sx),radius=Math.hypot(ax0,ay0)
+      for(const [t,X,Y] of wrist){
+        const wx=x+(X-50)*.64/scale,wy=y+(39+(Y-64)*.82-34.3)/factor
+        let ex=a,ey2=b
+        if(mobile){
+          ex+=.32*(wx-a)+(rightSide?1:-1)*radius*.1
+          ey2+=Math.max(-.2*radius,Math.min(.38*radius,(wy-b)*.34))
+          const dx=ex-anchor,dy=ey2-sy,stretch=Math.hypot(dx,dy)/radius
+          shoulderTrack.push([t,'translate('+anchor+'px,'+sy+'px) rotate('+angle(dx,dy)+'deg) scale('+
+            stretch+',1) rotate('+-upperAxis+'deg) translate('+-anchor+'px,'+-sy+'px)'])
+        }
+        const dx=wx-ex,dy=wy-ey2
+        const k=Math.max(mobile?.04:.25,(Math.hypot(dx,dy)-(mobile?0:2))/Math.hypot(ax,ay))
+        const raw=angle(dx,dy)
+        prior=prior==null?raw:raw+360*Math.round((prior-raw)/360)
+        cuffTrack.push([t,'translate('+ex+'px,'+ey2+'px) rotate('+prior+'deg) scale('+k+',.8) rotate('+
+          -angle(ax,ay)+'deg) translate('+-u+'px,'+-ey+'px)'])
+      }
+      if(mobile)upper=animate('shoulder',shoulder,shoulderTrack)
+      const sleeve=dyed(dye,upper+animate('cuff',cuff,cuffTrack,[u+ax,ey+ay]))
       return chestSpace(sleeve)
     }
     return {

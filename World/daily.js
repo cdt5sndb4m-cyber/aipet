@@ -136,10 +136,13 @@
       f.fund+=price
       low(s,id)
     }
-    function offer(s,id){
+    // A special on the shelf (e.g. the braided loaf) can be sold
+    // while the next ordinary batch is being prepared in the back.
+    function batchOffer(s,id){
       const b=C.sites[id]
-      return shifts.label(s,id,X.quote(s.floor?.supply,id,b.goods||places[b.place],s.floor?stock(s,id).stock:0,false,s.floor?pending(s,id):0))
+      return X.quote(s.floor?.supply,id,b.goods||places[b.place],s.floor?stock(s,id).stock:0,false,s.floor?pending(s,id):0)
     }
+    const offer=(s,id)=>shifts.label(s,id,batchOffer(s,id))
     function provision(s){
       const f=s.floor,x=f.supply
       X.tick(x,f,s.now,{
@@ -289,6 +292,14 @@
           f.wallets[id]+=paid-dues
           schedule(s,s.now+1440,'wage',id)
         }
+        if(kind==='homeFood'){
+          const me=s.player.busy,a=s.actors[id]
+          if(me?.kind==='potluck'&&me.id===id&&me.since+F.course(me).served===s.now){
+            a.ate=s.now
+            a.missedFood=false
+            a.reason='和你一起吃'+F.course(me).dish
+          }
+        }
         if(kind==='served'){
           const a=s.actors[id]
           if(a.mode==='eat'&&a.dining?.served===s.now){a.ate=s.now;a.reason='正在吃饭'}
@@ -298,6 +309,7 @@
           if(me?.kind!=='dine'||me.until<=s.now||!a.dining||a.next<=s.now||!F.sameTable(me,a.dining)||
               Math.max(me.served,a.dining.served??a.dining.sat+1)+8!==s.now||me.chat)continue
           me.chat=id
+          if(s.player.contacts[id])s.player.contacts[id].tableAt=s.now
           log(s,'table',[id],s.roster[id].name+'和你在'+C.sites[me.site].title+'同桌吃饭，聊了会儿天',{place:a.place})
         }
         if(kind==='seat')sit(s,id)
@@ -332,7 +344,7 @@
         if(serving)return {...st,...serving}
         const job=f.jobs[n.site]?.[0]
         if(f.returns[n.id]===Math.floor(t)&&(!job||job.at>t))return {...st,...F.returning}
-        return {...st,...F.work(job?.worker===n.id?job:null,t)}
+        return {...st,...F.work(job?.worker===n.id?job:null,t,job&&batchOffer(s,n.site).item)}
       }
       const p=f.plans[n.id]
       if(p?.missed&&t>=p.leave+p.travel&&t<p.leave+p.travel+15)
@@ -348,6 +360,8 @@
     }
     function actor(s,a){
       if(!s.floor||a.travel)return {}
+      const meal=s.player.busy
+      if(meal?.kind==='potluck'&&meal.id===a.id)return F.atHome(s.now-meal.since,meal,a.id)
       const shift=shifts.activity(s,a)
       if(shift)return shift
       if(a.mode==='work'&&['home','books','plaza'].includes(a.place))return {task:'write'}

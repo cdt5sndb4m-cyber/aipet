@@ -2,6 +2,7 @@
 (function(root){
   'use strict'
   const catalog=typeof module==='object'?require('./catalog.js'):root.BayCatalog
+  const F=typeof module==='object'?require('./fixtures'):root.BayFixtures
   function createPresence(api){
     const {city:C,clock,weather,log,message}=api
     const home='boli88_2102'
@@ -41,13 +42,11 @@
         }
         if(trip){
           const path=C.route(trip.from,trip.to)
-          return {mode:'walk',site:null,room:null,point:C.point(path,(s.now-trip.since)/(trip.until-trip.since))}
+          return {mode:'walk',site:null,room:null,point:C.point(path,(s.now-trip.since)/(trip.until-trip.since)),
+            ...(trip.potluck?{basket:true}:{})}
         }
-        if(busy?.kind==='supper'){
-          const dt=s.now-busy.since
-          const state=dt<9?{mode:'cook',task:'cook',spot:'stove'}:dt===9?{mode:'meal',task:'serveDish',from:'stove',spot:'seat0'}:{mode:'meal',task:'dine',spot:'seat0'}
-          return {...state,site,room,point:C.sites[site]}
-        }
+        if(busy?.kind==='supper'||busy?.kind==='potluck')
+          return {...F.atHome(s.now-busy.since,busy),site,room,point:C.sites[site]}
         return {mode:busy?.kind||'free',site,room,point:C.sites[site],...(busy?.kind==='dine'?api.daily.diner(s,busy):busy?.kind==='share'?{spot:'seat0',task:'dine'}:{})}
       }
       const a=s.actors[id]
@@ -63,11 +62,12 @@
     }
     function describe(s){
       const p=s.player
+      if(p.trip?.potluck)return '带菜去'+s.roster[p.trip.potluck.id].name+'家 · '+locate(s).point.street+'，'+clock(p.trip.until)+' 到'
       if(p.trip?.run)return api.groceries.transit.label(p.trip,s.now)+' · '+clock(p.trip.until)+' 到'+C.sites[p.trip.to].title
       if(p.trip)return locate(s).point.street+' · 前往'+C.sites[p.trip.to].title+'，'+clock(p.trip.until)+' 到'
       const here=p.room?C.address(C.doors[p.room]):C.sites[p.site].address+' · 楼下'
       if(!p.busy)return here
-      if(p.busy.kind==='supper')return here+(s.now<p.busy.since+10?' · 正在炒时蔬':' · 正在吃饭')+'，'+clock(p.busy.until)+' 吃完'
+      if(p.busy.kind==='supper'||p.busy.kind==='potluck')return here+' · '+locate(s).label+'，'+clock(p.busy.until)+' 吃完'
       if(p.busy.kind==='dine')return here+' · '+(p.busy.seat<2?'一':'二')+'桌 · '+api.daily.diner(s,p.busy).label+
         (s.now<p.busy.served?'，'+clock(p.busy.served)+' 上菜':'，'+clock(p.busy.until)+' 吃完')
       if(p.busy.kind==='sketch')return here+' · 正在画《'+api.sketches.views[p.site][0]+'》，'+clock(p.busy.until)+' 完成'
@@ -110,12 +110,18 @@
     }
     function settle(s){
       const p=s.player
-      if(p.trip?.until===s.now)arrive(p,p.trip.to)
+      if(p.trip?.until===s.now){
+        const {to,potluck}=p.trip
+        arrive(p,to)
+        if(potluck)api.potluck.start(s,potluck)
+      }
       if(p.busy?.until===s.now){
         if(p.busy.kind==='sketch')api.sketches.finish(s,p.busy)
+        else if(p.busy.kind==='potluck')api.potluck.finish(s,p.busy)
         else if(p.busy.kind==='supper'){
+          if(p.busy.note)api.potluck.practiced(s,p.busy)
           p.suppers=(p.suppers||0)+1
-          log(s,'supper',[],p.name+'在 2102 室做了一份清炒时蔬，吃完收好了碗筷。',{site:p.site})
+          log(s,'supper',[],p.name+'在 2102 室做了一份'+F.course(p.busy).dish+'，吃完收好了碗筷。',{site:p.site})
         }
         else if(C.sites[p.site].kind==='home')p.room=null
         p.busy=null
@@ -127,6 +133,29 @@
       const p=s.roster[id],a=s.actors[id],usual=p.work!=='home'
       const publicNow=!!(!a.travel&&a.place!=='home'&&['rest','practice','work','eat'].includes(a.mode)&&api.open(a.place,s.now))
       return {site:C.venues[publicNow?a.place:usual?p.work:p.hobby],publicNow,usual}
+    }
+    // Only advertise an encounter at a public venue. It is an estimate,
+    // never a reservation: the resident and player keep their own plans.
+    function chance(s,id){
+      const {site,publicNow}=hint(s,id),p=s.player,a=s.actors[id]
+      if(!publicNow||p.busy||p.trip&&p.trip.to!==site)return null
+      const arrival=p.trip?.until??plan(s,site).arrival
+      const closes=catalog.places[a.place].close
+      const until=closes!=null&&closes<api.DAY?
+        Math.min(a.next,s.now-s.now%api.DAY+closes):a.next
+      return {site,arrival,until,minutes:arrival-s.now,likely:arrival<until&&!!api.open(a.place,arrival)}
+    }
+    function outings(s){
+      if(s.player.busy)return []
+      const rows=new Map()
+      for(const id of s.ids){
+        const r=chance(s,id)
+        if(!r?.likely)continue
+        const peer={...r,id,known:known(s,id)},other=rows.get(r.site)
+        if(!other||!peer.known&&other.known||peer.known===other.known&&peer.until>other.until)
+          rows.set(r.site,peer)
+      }
+      return [...rows.values()].sort((a,b)=>Number(a.known)-Number(b.known)||a.minutes-b.minutes||b.until-a.until)
     }
     function requireHere(s,id){
       ensureFree(s)
@@ -170,7 +199,7 @@
       const a=s.ids.map(id=>s.actors[id]).find(a=>a.mode==='coach'||a.mode==='together'||(a.mode==='empty'&&a.follow))
       if(a)engage(s,a,a.mode==='coach'?'coach':a.place==='home'?'share':'attend')
     }
-    return {player,genders,identity,callName,pronoun,locate,describe,ensureFree,plan,leaveBy,depart,settle,known,hint,requireHere,introduce,engage,migrate,home}
+    return {player,genders,identity,callName,pronoun,locate,describe,ensureFree,plan,leaveBy,depart,settle,known,hint,chance,outings,requireHere,introduce,engage,migrate,home}
   }
   if(typeof module==='object')module.exports=createPresence
   else root.createBayPresence=createPresence

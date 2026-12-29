@@ -81,8 +81,73 @@
       art:st=>'<span class="clerk">'+BayMotion.draw(p,st)+'</span>'}))
     stage.innerHTML=BayVenue.render(b,minute,r.town?.sky==='雨',Number.isInteger(stock)?stock:null,
       room,r.now,false,dirty,shop?.rack,shipment,null,shop?.leftovers)
-    tables.innerHTML=BayBooth.service(b.id,room,minute,r.town?.sky==='雨',dirty,tables,shop?.leftovers)
+    tables.innerHTML=BayBooth.service(b.id,room,minute,r.town?.sky==='雨',dirty,tables,shop?.leftovers,r.now)
     stage.querySelector('.present').scrollLeft=scroll
+  }
+  function household(panel,town,at){
+    const holder=panel.querySelector('.townSuppers')
+    if(!holder||!Number.isFinite(at))return
+    const time=Math.floor(at/60000)+480,ms=Math.floor(at%60000)
+    const rain=(town.sky||BayTailor.skyAt(time))==='雨'
+    // The community server routes its walkers with its own fixed travel
+    // schedule. Weather can change the menu, never the arrival timestamp.
+    const choices=BaySupper.serving(town.baskets,time)
+    if(!choices.length&&!holder.querySelector('[data-hearth][open]')&&!holder.dataset.finished){
+      holder.hidden=true
+      holder.replaceChildren()
+      return
+    }
+    holder.hidden=false
+    if(!holder.firstElementChild)holder.innerHTML='<label for="supperDoor"></label>'+
+      '<select id="supperDoor"></select><small></small><div class="publicDinner"></div>'
+    const menu=holder.querySelector('select'),stage=holder.querySelector('.publicDinner')
+    holder.querySelector('label').textContent=choices.length?'街坊在家吃饭 · '+choices.length+' 桌':'街坊饭桌'
+    const list=choices.map(q=>q.room).join(' ')
+    if(menu.dataset.rooms!==list){
+      const old=menu.value
+      menu.replaceChildren(...choices.map(q=>{
+        const label=C.zones[q.zone].name+' · '+q.host.name+'和'+q.guest.name
+        return new Option(label,q.room)
+      }))
+      if(choices.some(q=>q.room===old))menu.value=old
+      else if(holder.dataset.finished||old&&stage.querySelector('[data-hearth][open]')){
+        holder.dataset.finished='yes'
+        menu.prepend(new Option(choices.length?'已散场 · 另选一桌':'这桌已经散场',''))
+        menu.value=''
+      }
+      menu.disabled=!choices.length
+      menu.dataset.rooms=list
+    }
+    const show=()=>{
+      const q=choices.find(q=>q.room===menu.value)
+      if(!q){
+        stage.replaceChildren()
+        delete stage.dataset.frame
+        holder.querySelector('small').textContent='碗筷收好了，客人也动身回家了。'
+        return
+      }
+      delete holder.dataset.finished
+      menu.querySelector('option[value=""]')?.remove()
+      const sip=time===q.fire+BayFixtures.servedAt+4&&ms<BayCookware.sipDuration
+      const key=[time,q.room,rain,sip].join('/')
+      if(stage.dataset.frame===key)return
+      const people=BayGroceries.people(q.zone,time,false,town.baskets[q.zone],town.transit,rain)
+      const pair=[q.host,q.guest].map(n=>people.find(p=>p.id===n.id&&p.room===q.room&&p.site===q.host.home))
+      if(!pair[0]||!pair[1]?.visiting){stage.replaceChildren();delete stage.dataset.frame;holder.hidden=true;return}
+      const room=C.doors[q.room],cast=pair.map(p=>({state:p,name:p.name,
+        art:st=>'<span class="clerk">'+BayMotion.draw(p,st)+'</span>'}))
+      const address=C.address(room),last=BayWorld.clock(q.end)
+      holder.querySelector('small').textContent=address+' · '+(q.gift?q.host.name+'请客':'各带一篮')+' · '+last+' 收桌'
+      const minute=time%1440
+      const floor=BayVenue.render(C.sites[room.site],minute,rain,null,cast,at,false)
+      const close=BayBooth.kitchen(q.room,cast,minute,rain,stage,at)
+      const focused=stage.querySelector('summary')===document.activeElement
+      stage.innerHTML=close+'<div class="room home">'+floor+'</div>'
+      if(focused)stage.querySelector('summary')?.focus({preventScroll:true})
+      stage.dataset.frame=key
+    }
+    menu.onchange=show
+    show()
   }
   function mount(send,clock,esc,route){
     const tabs=$('townTabs'),panel=$('townPanel')
@@ -205,13 +270,22 @@
         (fair||local||me.site==='xingang70'?'<button data-show-shops="yes">'+(fair?'逛便民集市':local?.tables?'堂食与商店':local?'逛店与交货':'去仓库领货')+'</button>':'')
       if($('streetNPC').innerHTML!==buttons)$('streetNPC').innerHTML=buttons
       if(section==='street')return
+      if(section==='people'){
+        if(!panel.querySelector('.townSuppers'))panel.innerHTML='<section class="townSuppers" hidden></section>'+
+          '<div class="townRoll"></div>'
+        household(panel,town,at)
+        const key=JSON.stringify([town.people,me.site,minute])
+        if(last===key)return
+        last=key
+        const order=p=>me.site&&p.site===me.site?-1:p.mode==='home'?2:p.mode==='work'?1:0
+        panel.querySelector('.townRoll').innerHTML='<small>'+town.people.length+' 位常驻街坊 · 金色名字标在地图上</small>'+
+          town.people.slice().sort((a,b)=>order(a)-order(b)).map(p=>bio(p,me,minute)).join('')
+        return
+      }
       const key=JSON.stringify([town,me.site,members,minute])
       if(last===key)return
       last=key
       const before=panel.scrollTop
-      const order=p=>me.site&&p.site===me.site?-1:p.mode==='home'?2:p.mode==='work'?1:0
-      if(section==='people')panel.innerHTML=`<small>${town.people.length} 位常驻街坊 · 金色名字标在地图上</small>`+
-        town.people.slice().sort((a,b)=>order(a)-order(b)).map(p=>bio(p,me,minute)).join('')
       if(section==='shops')panel.innerHTML=(town.bazaar?BayMarket.fair(town.bazaar,!!fair,town.purse.cash,true):'')+dock(me,town)+BayMarket.board(town.supply,town.fund,clock,true)+town.shops.slice().sort((a,b)=>
         Number(b.site===me.site)-Number(a.site===me.site)||Number(!!b.clerk)-Number(!!a.clerk)).map(b=>market(b,me,town,members)).join('')
       if(section==='paper')panel.innerHTML=paper(town)

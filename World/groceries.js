@@ -2,6 +2,7 @@
 (function(root){
   'use strict'
   const C=typeof module==='object'?require('./city'):root.BayCity
+  const F=typeof module==='object'?require('./fixtures'):root.BayFixtures
   const S=typeof module==='object'?require('./supper'):root.BaySupper
   const B=typeof module==='object'?require('./transit'):root.BayTransit
   let clothes
@@ -117,7 +118,9 @@
     const bits=typeof data.bits==='string'?glyphs.indexOf(data.bits[p.ix]):data.bits,T=tailor()
     if(!Number.isInteger(bits)||bits<0||bits>63||!T.labels.includes(data.sky))throw Error('街坊穿搭无效')
     const w=wardrobe(p.id,bits)
-    const home=p.mode==='home'||p.mode==='cook'||p.mode==='meal'&&p.site===p.home&&!p.visiting
+    // A guest is still visiting while they help cook. The kitchen task
+    // must not make them change into their at-home outfit mid-visit.
+    const home=p.site===p.home&&!p.visiting&&['home','cook','meal'].includes(p.mode)
     const occasion=p.mode==='work'?'work':home?'home':
       p.visiting||p.visitRoom||p.mode==='visit'||p.partner?'social':'out'
     const f=typeof module==='object'?require('./faces.js'):root.BayFaces
@@ -250,7 +253,7 @@
     }
     return [bags,empty,cooking,r.run?.units||0,r.returned>=base?r.returned-base:-1,S.flags(r,t)]
   }
-  function people(n,t,rain,mask,transit){
+  function people(n,t,rain,mask,transit,soup=rain){
     const late=B.delays(transit,rain)?.[n]
     const cast=C.locals(n,t,rain,late)
     if(!n||!mask)return cast
@@ -286,12 +289,10 @@
         const since=m-p.end-34-time(z.market,p.home,rain)-2
         if(since<0)Object.assign(p,{basket:bag,label:bag?'把菜收进厨房':'刚刚到家',task:bag?'place':'wait'})
         else if(!(meals&bit))p.label='没有余粮，今晚没能开火'
-        else if(since<9)Object.assign(p,{mode:'cook',task:'cook',spot:'stove',label:bag?'在家炒时蔬':'用家中余粮炒菜'})
-        else if(since===9)Object.assign(p,{mode:'meal',task:'serveDish',spot:'seat0',from:'stove',label:'端菜上桌'})
-        else if(since<22)Object.assign(p,{mode:'meal',task:'dine',spot:'seat0',label:'坐下吃晚饭'})
+        else if(since<F.homeDuration)Object.assign(p,F.atHome(since,{recipe:rain?'soup':'wok'}))
       }
     }
-    S.pose(cast,z,t,rain,mask[5])
+    S.pose(cast,z,t,rain,mask[5],soup)
     const people=B.populate(cast,n,t,rain,transit)
     return transit?.outfits?people.map(p=>dress(p,transit.outfits)):people
   }

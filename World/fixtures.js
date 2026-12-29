@@ -101,12 +101,22 @@
     const job=batch(site,worker,at,units,delivered)
     return C.onDuty(site,at)?.id===worker&&C.onDuty(site,job.end-1)?.id===worker?job:null
   }
-  function work(job,now){
+  function work(job,now,item){
     if(!job||now<job.at||now>=job.end)return {spot:'till',task:'serve',label:'照看柜台'}
     const {origin,at,ready,units}=job
-    if(now<at+1)return {spot:origin,from:'till',task:'approach',label:origin==='stove'?'走向灶台':origin==='brew'?'走向茶台':'去收货区'}
-    if(now<ready)return {spot:origin,task:origin==='stove'?'cook':origin==='brew'?'pour':'fetch',
-      label:origin==='stove'?'灶台备餐':origin==='brew'?'调制饮品':'拆箱取货',units}
+    const counter=origin==='brew'&&job.site==='boli92'
+    if(now<at+1)return {spot:origin,from:'till',task:'approach',label:origin==='stove'?'走向灶台':counter?'走向备餐台':origin==='brew'?'走向茶台':'去收货区'}
+    if(now<ready){
+      if(origin==='dock')return {spot:origin,task:'fetch',label:'拆箱取货',units}
+      const tea=origin==='brew'&&!counter
+      const kind=counter?'counter':tea?'tea':item==='清蒸鱼'||item==='海鲜拼盘'?'steamer':
+        item==='烤虾'||item==='烤玉米'?'grill':/面$|汤$/.test(item)?'soup':'wok'
+      const prep=prepare(kind,now-at-1,ready-at-1,counter||tea?1:undefined)
+      const label=tea?['摆好茶具','沏茶','端起茶盘'][prep.minute]:
+        counter?'分装'+(item||'餐点'):!item?'灶台备餐':
+        (prep.step==='finish'?'装盘':prep.step==='prep'?'备料':kind==='soup'?'煮':kind==='steamer'?'蒸笼 · ':kind==='grill'?'烤架 · ':'烹制')+item
+      return {spot:origin,task:tea?'pour':'cook',units,label,prep,...(item&&!tea?{dish:item}:{})}
+    }
     if(now<ready+1)return {spot:'shelf',from:origin,task:'carry',label:'搬到货架',units}
     return {spot:'shelf',task:'place',label:'正在上架',units}
   }
@@ -137,14 +147,68 @@
       return {spot,task:'chat',mode:'talk',partner:other.id,label:'饭后聊天',...meal}
     return {spot,task:'dine',label:meal.portions===0?'已经吃完':'坐下吃饭',...meal}
   }
+  const dishes={wok:'清炒时蔬',soup:'时蔬汤'}
+  const slow={wok:'萝卜焖时蔬',soup:'胡萝卜浓汤'}
+  const servedAt=10,homeDuration=22,adjustBefore=5
+  function course({recipe='wok',fast=false,heat}={}){
+    const served=fast?9:heat==='high'?8:heat==='low'?14:servedAt
+    const end=fast?15:served+homeDuration-servedAt
+    return {dish:(heat==='low'?slow:dishes)[recipe],served,end}
+  }
+  // Each camera observes the same kitchen. No animation callback advances
+  // a meal or consumes ingredients. The walk to the table takes one minute.
+  function prepare(kind,elapsed,length,board=Math.floor(length/4)){
+    const minute=Math.max(0,Math.min(length-1,Math.floor(elapsed)))
+    const step=minute<board?'prep':minute>=length-1?'finish':'heat'
+    return {kind,step,minute,length}
+  }
+  function atHome(age,meal={},id='player'){
+    const {recipe='wok',lead='player',guest='player'}=meal
+    const together=meal.kind==='potluck',assistant=together&&id!==lead
+    const seat=assistant?'seat1':'seat0'
+    const setting=recipe==='soup'?'spoon':'sticks'
+    const {dish,served,end}=course(meal)
+    if(age<0||age>=end)return {}
+    if(age<served-1){
+      const spot=assistant?'kettle':'stove'
+      if(age<1&&(meal.fast||together&&id===guest))
+        return {mode:'cook',spot,from:'entry',task:'approach',basket:!meal.fast&&!meal.gift,label:meal.gift?'进门帮准备':'把菜提进厨房'}
+      if(assistant){
+        if(age>=served-2)return {mode:'meal',spot:seat,from:spot,task:'approach',teaTray:true,setting,label:'端两杯茶去餐桌'}
+        const prep=prepare('tea',Math.max(0,age-1),served-3,1)
+        const label=prep.step==='prep'?'摆好茶具':prep.minute===1?'给两人倒茶':prep.step==='finish'?'端起茶盘':
+          prep.minute===2?(recipe==='soup'?'配好两把汤匙':'摆好两双筷子'):'等菜出锅'
+        return {mode:'cook',spot,task:'pour',prep,setting,label}
+      }
+      const prep=prepare(recipe,age,served-1,2)
+      if(meal.heat)prep.heat=meal.heat
+      const braise=meal.heat==='low'
+      const label=prep.step==='prep'?'备菜':prep.step==='finish'?'把'+dish+'装盘':
+        braise&&age===5?(recipe==='soup'?'盖上锅盖慢煮':'盖上锅盖慢焖'):braise&&age===7?'揭盖看火候':braise&&age===9?'开盖收尾':
+        braise?(recipe==='soup'?'慢煮浓汤':'小火焖萝卜'):recipe==='soup'?'煮时蔬汤':'翻炒时蔬'
+      return {mode:'cook',spot,task:'cook',dish,prep,shared:together,label}
+    }
+    if(age<served)return assistant?{mode:'meal',spot:seat,task:'wait',teaSet:true,setting,label:'茶摆好了，等上菜'}:
+      {mode:'meal',spot:seat,from:'stove',task:'serveDish',dish,shared:together,label:'端'+dish+'上桌'}
+    const chat=together&&age<end-1&&(meal.talkAt!=null?
+      age>=meal.talkAt&&age<meal.talkAt+4:age>=served+5&&age<served+9)
+    // Neighbors raise a cup by themselves. At a player's table it only
+    // follows a deliberate shared toast, once per visit.
+    const toast=meal.toastAt??(together&&guest!=='player'?(served+4)*60000:null)
+    const sipMs=toast==null?null:age*60000-toast
+    return {mode:'meal',spot:seat,task:chat?'chat':'dine',dish,
+      portions:remaining({sat:served-1,until:end},age),
+      ...(together?{partner:id===guest?meal.id:guest,teaSet:true,sipMs}:{}),
+      label:chat?'边吃边聊':age===end-1?'收好碗筷':'坐下吃'+dish}
+  }
   function kitchen(start,now){
-    if(now<start+1)return {spot:'stove',from:'entry',task:'approach'}
-    if(now<start+8)return {spot:'stove',task:'cook'}
-    if(now<start+9)return {spot:'seat0',from:'stove',task:'serveDish'}
-    return {spot:'seat0',task:'dine'}
+    // A missed staff meal keeps the resident's home mode. Only restaurant
+    // patrons occupy a numbered public seat or require an on-duty clerk.
+    const {mode,...activity}=atHome(now-start,{fast:true})
+    return activity
   }
   const returning={spot:'till',from:'shelf',task:'approach',label:'回到柜台'}
-  const api={active,vacate,blocked,dirty,leftovers,windows,slot,order,service,food,takes,seat,tables,opposite,sameTable,batch,shift,work,dining,kitchen,returning,packedLunch}
+  const api={active,vacate,blocked,dirty,leftovers,windows,slot,order,service,food,takes,seat,tables,opposite,sameTable,batch,shift,work,dining,kitchen,atHome,prepare,dishes,course,adjustBefore,servedAt,homeDuration,returning,packedLunch}
   if(typeof module==='object')module.exports=api
   else root.BayFixtures=api
 })(globalThis)

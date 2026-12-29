@@ -87,8 +87,9 @@
       '<ellipse cx="50" cy="67" rx="12" ry="2.1" fill="#48252632"/>'+
       '<g transform="'+(i?'translate(100 0) scale(-1 1)':'')+'">'+faces.atChest(food.plate(item))+'</g></svg>'
   }
-  function service(site,cast,minute,rain,used=[],host,leftovers={}){
-    const light=minute<360||minute>=1140?'night':minute<450||minute>=1020?'sunset':'day'
+  const lighting=minute=>minute<360||minute>=1140?'night':minute<450||minute>=1020?'sunset':'day'
+  function service(site,cast,minute,rain,used=[],host,leftovers={},ms=Date.now()){
+    const light=lighting(minute)
     return arrange(site,cast).map(({index,places})=>{
       const key=site+'-'+index
       const mine=places.some(p=>seated(p)&&p.me)
@@ -109,9 +110,82 @@
         '<summary><strong>'+name+' · '+(mine?'我的座位':'看餐桌')+'</strong><span>'+busy+' 人入座</span></summary>'+
         '<div class="windowSeat" data-restaurant="'+site+'" data-light="'+light+'"'+(rain?' data-rain':'')+'>'+
         scene(site,minute,light==='night',rain)+people+'</div><div class="placeNames">'+legend+'</div></details>'
-    }).join('')
+    }).join('')+preparation(site,cast,minute,rain,host,ms)
   }
-  const api={arrange,service,label}
+  function preparation(site,cast,minute,rain,host,ms){
+    const spot=F.takes(site)
+    if(spot!=='brew'&&spot!=='stove')return ''
+    const clerk=cast.find(({state:s})=>s.spot===spot&&s.prep&&(s.task==='pour'||s.task==='cook'))
+    if(!clerk)return ''
+    const q=clerk.state,drink=q.task==='pour'
+    const dish=drink?(site==='dengshou5'?'岩茶':'云雾茶'):food.ticket(q.dish)?.name
+    if(!dish)return ''
+    const label=drink?'沏茶':q.prep.kind==='counter'?'分装':q.prep.step==='finish'?'装盘':
+      q.prep.step==='prep'?'备料':q.prep.kind==='steamer'?'蒸制':q.prep.kind==='grill'?'烧烤':q.prep.kind==='soup'?dish.endsWith('面')?'煮面':'煮汤':'烹制'
+    const title=drink?'茶台':spot==='brew'?'备餐台':'灶台'
+    const light=lighting(minute)
+    const old=host?.querySelector('[data-preparing="'+site+'"]')
+    const sceneArt=Object.hasOwn(rooms,site)?scene(site,minute,light==='night',rain):apartment(light==='night',rain)
+    const left=Number.isInteger(q.prep.length)&&Number.isInteger(q.prep.minute)?q.prep.length-q.prep.minute:0
+    const when=left>0&&left<=6?' · '+left+' 分钟后送往货架':''
+    const actor=clerk.art({...q,site,minute,left:false,indoors:true,subminute:ms%60000})
+    return '<details class="liveBooth" data-preparing="'+site+'"'+(old?.open?' open':'')+'>'+
+      '<summary><strong>近看'+title+'</strong><span>'+esc(clerk.name)+' · '+dish+'</span></summary>'+
+      '<div class="windowSeat counterScene soloScene" data-light="'+light+'"'+(rain?' data-rain':'')+'>'+
+      sceneArt+'<div class="tablePlace">'+actor+'</div></div>'+
+      '<div class="placeNames soloScene"><div><b>'+esc(clerk.name)+'</b><span>'+label+when+'</span></div></div></details>'
+  }
+  function apartment(night,rain){
+    const y=night?724:0
+    const src='<image width="1086" height="1448" href="scene-kitchen.png"/>'
+    const part=(t,h,b,d)=>'<svg y="'+t+'" width="768" height="'+h+'" viewBox="1 '+(y+b)+' 1084 '+d+
+      '" preserveAspectRatio="none" overflow="hidden">'+src+'</svg>'
+    return '<span class="boothScene" aria-hidden="true"><svg viewBox="0 0 768 512">'+
+      part(0,349,1,516)+part(348,164,516,206)+(rain?showers([205,32,357,264]):'')+'</svg></span>'
+  }
+  // A second angle on the same actors, without a second stove or chair in
+  // the simulation. A tray in transit is seen only along its actual route.
+  function kitchen(key,cast,minute,rain,host,ms){
+    if(!/^[a-zA-Z0-9_]+$/.test(key))return ''
+    const stove=cast.find(({state:q})=>q.spot==='stove'&&q.task==='cook'||q.spot==='brew'&&q.task==='pour')
+    const helper=cast.find(({state:q})=>q.spot==='kettle'&&q.task==='pour')
+    const active=stove||helper
+    const serving=cast.find(({state:q})=>q.from==='stove'&&q.task==='serveDish')
+    const shift=cast.find(({state:q})=>q.from==='entry'&&['kettle','stove'].includes(q.spot)||q.from==='kettle')
+    const diners=[0,1].map(i=>cast.find(p=>p.state.spot==='seat'+i&&seated(p)))
+    const places=active?[stove,helper]:diners
+    if(!places.some(Boolean)&&!serving)return ''
+    const solo=!(places[1]||stove?.state.shared||serving?.state.shared)
+    if(solo)places.pop()
+    const mine=cast.some(p=>p.me&&p.state.spot)
+    const old=host?.querySelector('[data-hearth="'+key+'"]')
+    const open=old&&mine===old.hasAttribute('data-own-meal')?old.open:mine
+    const light=lighting(minute)
+    const people=places.map((p,i)=>{
+      if(!p){
+        if(active||!diners[1]?.state.teaSet)return ''
+        const kitchen=node?require('./cookware'):root.BayCookware
+        return '<svg class="leftPlate" aria-hidden="true" viewBox="0 0 100 122">'+faces.atChest(kitchen.tableCup()+kitchen.setting({tool:diners[1].state.setting}))+'</svg>'
+      }
+      const pos={...p.state,indoors:true,minute,site:key,left:!!i,
+        subminute:ms%60000,windowSeat:!active}
+      return '<div class="tablePlace side'+i+'" data-side="'+i+'" data-speaker="'+(p.me?'user':'assistant')+'">'+p.art(pos)+'</div>'
+    }).join('')
+    const labels=places.map(p=>{
+      const actor=p||serving||shift
+      if(!actor)return '<div></div>'
+      const status=active||!p||p.state.task==='wait'?actor.state.label:label(p,false)
+      return '<div><b>'+esc(actor.name)+'</b><span>'+esc(status)+'</span></div>'
+    }).join('')
+    const title=active?(stove?.state.task==='pour'?'茶台':'灶台'):'餐桌'
+    const dish=food.ticket((stove||serving||diners[0])?.state.dish)?.name
+    return '<details class="liveBooth" data-hearth="'+key+'"'+(mine?' data-own-meal':'')+(open?' open':'')+'>'+
+      '<summary><strong>近看'+title+'</strong><span>'+(serving?'正在上菜':dish||'泡茶')+'</span></summary>'+
+      '<div class="windowSeat homeScene'+(solo?' soloScene':'')+'" data-light="'+light+'"'+(rain?' data-rain':'')+'>'+
+      apartment(light==='night',rain)+people+'</div>'+
+      '<div class="placeNames'+(solo?' soloScene':'')+'">'+labels+'</div></details>'
+  }
+  const api={arrange,service,label,kitchen}
   if(node)module.exports=api
   else root.BayBooth=api
 })(globalThis)

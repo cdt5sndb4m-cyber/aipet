@@ -53,7 +53,7 @@
     return '<g data-gesture="'+hand+'">'+upper+move(x,y,0,wrap('elbow',forearm))+'</g>'
   }
   // 工具定义的是手心位置。两段骨骼解出肘点，近身时向镜头弯肘，掌心由道具层绘制。
-  function elbow(x,y,grip=false,table=false){
+  function elbow(x,y,grip=false,table=false,close=false){
     const tx=50+(x-50)*.64,ty=39+(y-64)*.82,dx=tx-39,dy=ty-45
     const span=Math.hypot(dx,dy)||1
     const offset=Math.sqrt(Math.max(0,15*15-span*span/4))
@@ -64,7 +64,7 @@
     const u=table?31+(tx-36)*.28:ty<58?Math.min(37,tx+3):ex
     const v=table?55.5+(ty-59)*(ty>59?.35:.16):ty<58?Math.max(52,ty+7):Math.max(51,ey)
     const angle=Math.atan2(u-tx,ty-v)*180/Math.PI
-    const length=Math.max(3,Math.hypot(tx-u,ty-v)-(grip?0:1.75))
+    const length=Math.max(close?.42:3,Math.hypot(tx-u,ty-v)-(grip?0:1.75))
     return [u,v,angle,0,length]
   }
   function reach(art,x,y,contact=false){
@@ -75,11 +75,11 @@
   }
   // Solve the elbow from the animated grip. Put both pieces in the same
   // space as a static reach, without ever translating the shoulder.
-  function rightArm(art,track,table){
+  function rightArm(art,track,table,close){
     const round=n=>Math.round(1000*n)/1000
     let last=null
     const poses=track.map(([time,x,y])=>{
-      const [u,v,a,,size]=elbow(100-x,y,true,table)
+      const [u,v,a,,size]=elbow(100-x,y,true,table,close)
       let twist=a
       if(last!=null)twist+=360*Math.round((last-a)/360)
       last=twist

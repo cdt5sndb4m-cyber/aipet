@@ -18,7 +18,7 @@
     }
     return rows.join('')||'<small>没有找到门牌。</small>'
   }
-  function streets({state,modal,act,choose,notice,esc,afterTravel}){
+  function streets({state,modal,act,choose,notice,esc,afterTravel,chatInfo}){
     const rain=()=>E.weather(state())==='雨'
     function dinners(){
       const s=state(),all=[]
@@ -132,9 +132,12 @@
       const desk=spot?E.daily.shifts.desk(s,spot):null
       const used=BayFixtures.dirty(s.floor?.orders||[],b.id,s.now)
       const leftovers=BayFixtures.leftovers(s.floor?.orders||[],b.id,s.now)
-      const scene=BayVenue.render(b,s.now%1440,rain(),stock,cast,s.timeline?E.real.wall(s)+Date.now()%60000:Date.now(),
+      const ms=s.timeline?E.real.wall(s)+Date.now()%60000:Date.now()
+      const scene=BayVenue.render(b,s.now%1440,rain(),stock,cast,ms,
         true,used,s.floor?.retail[b.id]?.rack,shipment,desk,leftovers)
-      const tables=BayBooth.service(b.id,cast,s.now%1440,rain(),used,$('dialog'),leftovers)
+      const tables=b.kind==='home'||b.kind==='neighbor'?
+        BayBooth.kitchen(room.key,cast,s.now%1440,rain(),$('dialog'),ms):
+        BayBooth.service(b.id,cast,s.now%1440,rain(),used,$('dialog'),leftovers,ms)
       const desc=live.map(id=>{
         const p=s.roster[id],hero=B.star(p),known=P.known(s,id)
         const who=known?p.name:hero?.motif
@@ -152,7 +155,11 @@
       const wave=canWave(s,room.key)?'<button data-wave="'+room.key+'">向小鲸挥手</button>':''
       const photos=live.filter(id=>!E.encounters.reason(s,id)).map(id=>
         `<button data-shutter="${id}">和${s.roster[id].name}拍照</button>`).join('')
-      return `<div class="room ${b.kind}">${scene}${pickup}</div>${tables}
+      const floor=`<div class="room ${b.kind}">${scene}${pickup}</div>`
+      const moment=BayKitchen.moment(s,room)
+      if(moment)return '<div class="liveKitchen">'+tables+'<div class="mealSide">'+moment+
+        BayKitchen.conversation(s,chatInfo(s.player.busy.id),esc)+floor+'</div></div>'
+      return `${floor}${tables}
         <small>${desc.join('　')||'这里看起来很安静。'}</small>${greet}${wave}${photos}`
     }
     function task(p){
@@ -224,7 +231,8 @@
         job && ref==='xingang70' && !job.loaded?['collect','领取店铺货物']:
         job?.loaded && ref===job.site?['deliver','交给店员 · 领取 5 金币']:null
       const request=action&&!minutes?`<button data-job="${action[0]}" data-ref="${ref}" class="primary">${action[1]}</button>`:''
-      const travel=busy?'<small>'+P.describe(s)+' · 还需 '+(busy.until-s.now)+' 分钟</small>':minutes?`<small>${route} · 约 ${path.meters} 米</small><button data-depart="${ref}" class="primary">步行出发 · ${minutes} 分钟</button>`:b.kind==='home'&&room.key!==s.player.room?'<small>你就在这栋楼，可以换房号拜访邻居。</small>':'<small>你现在就在这里。</small>'
+      const atMeal=room.key===s.player.room&&['potluck','supper'].includes(busy?.kind)
+      const travel=atMeal?'':busy?'<small>'+P.describe(s)+' · 还需 '+(busy.until-s.now)+' 分钟</small>':minutes?`<small>${route} · 约 ${path.meters} 米</small><button data-depart="${ref}" class="primary">步行出发 · ${minutes} 分钟</button>`:b.kind==='home'&&room.key!==s.player.room?'<small>你就在这栋楼，可以换房号拜访邻居。</small>':'<small>你现在就在这里。</small>'
       const depot=s.floor?.supply&&['xingang70',...BaySupply.sources.flat()].includes(ref)?
         BayMarket.board(BaySupply.report(s.floor.supply,s.now),s.floor.fund,E.clock):''
       const fair=s.groceries&&(b.bazaar||b.orchard)?BayMarket.fair(E.groceries.report(s.groceries,b.zone),!minutes&&b.bazaar,s.player.cash,false,s.player.greens||0,b.bazaar&&!busy?minutes:null):''
@@ -251,10 +259,11 @@
         ${link?`<button data-commuter="${link.id}">查看跨区通勤表</button>`:''}
         ${friends(s,z,i,minutes)}
         <button data-site="${z.market}">看看附近的集市</button> <button data-dinners>街坊晚饭</button></section>`:''
-      const kitchen=room.key===P.home&&s.groceries?`<div class="bayRecipe"><b>我的厨房 · 时蔬 ${s.player.greens||0} 篮</b>
-        <small>已做 ${s.player.suppers||0} 餐 · 炒菜和吃饭需要 22 分钟</small>
-        ${!s.player.greens?'<button data-site="'+C.zones[1].market+'">去银沙买菜</button>':!minutes?'<button class="primary" data-supper="'+ref+'">清炒时蔬 · 用一篮菜</button>':''}</div>`:''
-      const personInfo=person&&!P.known(s,person)?(!minutes?`<button data-meet="${person}" class="primary">敲门 · ${room.door} 室</button>`:''):person?`<button data-person="${person}">找${s.roster[person].name} · ${E.location(s,person)}</button>`:
+      const kitchen=BayKitchen.home(s,room)
+      const social=person&&P.known(s,person)&&!busy?
+        '<button data-plan-meal="'+person+'">带菜来'+s.roster[person].name+'家做饭</button>':
+        busy?.potluck?.id===person&&person?BayKitchen.journey(s):''
+      const personInfo=atMeal?'':person&&!P.known(s,person)?(!minutes?`<button data-meet="${person}" class="primary">敲门 · ${room.door} 室</button>`:''):person?`<button data-person="${person}">找${s.roster[person].name} · ${E.location(s,person)}</button>`:
         room.kind==='vacant'?`<button data-vacant="${room.key}">安排一位新居民入住</button>`:''
       const page=E.sketches.views[ref]
       const draw=!minutes&&page&&!s.player.pages.some(x=>x.site===ref)?
@@ -263,10 +272,10 @@
       const mail=ref===C.venues.plaza?E.daily.shifts.mail(s).filter(c=>c.posted!=null&&c.claimed==null):[]
       const mailbox=mail.length&&!minutes?`<button class="primary" data-collect-mail>从钟楼取信格取出 ${mail.length} 张明信片</button>`:''
       modal(b.title,`<small>${C.roads[b.road].block} · ${b.address}</small>
-        <select id="door" ${fair?'hidden':''} aria-label="楼层和房号">${list}</select>${mailbox}${inside(b,room.key)}${fitting}
-        <p ${fair||h?'hidden':''}>${person&&!P.known(s,person)?'这里住着一位邻居。08:00 到 22:00 可以来敲门。':person && room.kind==='vacant'?esc(s.roster[person].bio)||'新搬来的邻居。':ref==='boli66'?'全天营业，三班店员轮流照看货架。':room.detail}</p>
+        <select id="door" ${fair?'hidden':''} aria-label="楼层和房号">${list}</select>${mailbox}${kitchen}${inside(b,room.key)}${fitting}
+        <p ${fair||h||atMeal?'hidden':''}>${person&&!P.known(s,person)?'这里住着一位邻居。08:00 到 22:00 可以来敲门。':person && room.kind==='vacant'?esc(s.roster[person].bio)||'新搬来的邻居。':ref==='boli66'?'全天营业，三班店员轮流照看货架。':room.detail}</p>
         ${!minutes&&s.player.look&&offer?.staff&&!fitting&&!receipt?'<small data-greeting>'+offer.staff.name+'说「'+P.callName(s.player)+'，'+(!offer.stock?'今天这份卖完了，等补货再来吧。':seats.length?'坐下吃，还是带走？':'要来一份'+offer.item+'吗？')+'」</small>':''}
-        ${receipt&&!fitting?'<strong>'+receipt+'</strong>':''}${family}${BayBusView.option(s,ref)}${fair}${fair&&b.bazaar&&!busy?nextDoor(s,z):''}${fair&&b.bazaar&&!busy&&minutes?'<small>'+route+' · 约 '+path.meters+' 米</small>':travel}${kitchen}${draw}${submit}${request}${depot}${checkout}${personInfo}${!request?task(s.player):""}
+        ${receipt&&!fitting?'<strong>'+receipt+'</strong>':''}${family}${BayBusView.option(s,ref)}${fair}${fair&&b.bazaar&&!busy&&s.player.greens>=2?BayKitchen.join:''}${fair&&b.bazaar&&!busy?nextDoor(s,z):''}${fair&&b.bazaar&&!busy&&minutes?'<small>'+route+' · 约 '+path.meters+' 米</small>':travel}${!atMeal?BayKitchen.noteLink(s,room.key):''}${social}${draw}${submit}${request}${depot}${checkout}${personInfo}${!request?task(s.player):""}
         <div class="actions"><button data-action="directory">其他街道</button><button data-action="bag">我的口袋</button></div>`)
       $('door').onchange=e=>visit(ref,e.target.value)
     }
@@ -287,7 +296,9 @@
         const {site,publicNow,usual}=hint,b=C.sites[site]
         const known=P.known(s,id),off=E.week.isOff(s,id,E.day(s.now))
         const title=hero?.label||copy[id][0],note=hero?.note||copy[id][1]
-        const status=publicNow?'此刻在场':!usual?'常去':off?'今日轮休':'通常值班'
+        const chance=P.chance(s,id)
+        const status=chance?(chance.minutes===0?'就在这里':chance.likely?'预计在场至 '+E.clock(chance.until):'此刻在场，步行可能赶不上'):
+          publicNow?'此刻在场':!usual?'常去':off?'今日轮休':'通常值班'
         const schedule=usual?E.clock(p.start)+' – '+E.clock(p.end):'在家办公'
         const caption=known?p.name+' · '+(hero?.motif||'已相识'):hero?.motif||'尚未认识'
         return `<button class="letterCard" data-letter="${id}" data-site="${site}">
@@ -413,11 +424,27 @@
         <button data-room="${n.homeRoom.key}">住处 · ${C.address(n.homeRoom)}</button>
         <button data-action="neighbors">全部街坊</button>`)
     }
+    function openPage(key,refreshing=false){
+      const box=$('dialog'),top=box.scrollTop
+      const current=refreshing&&$('recipeBook')?.contains(document.activeElement)?document.activeElement:null
+      const field=current?.tagName==='BUTTON'?Object.keys(current.dataset)[0]:null
+      modal('厨房手记',BayKitchen.cookbook(state(),key))
+      if(field){
+        const target=Array.from($('recipeBook')?.querySelectorAll('button')||[]).find(el=>el.dataset[field]===current.dataset[field])
+        target?.focus({preventScroll:true})
+      }else if(!refreshing)$('recipeBook')?.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
+      box.scrollTop=refreshing?top:0
+    }
+    function planMeal(id){
+      const s=state()
+      if(!id)return modal('带菜去朋友家',BayKitchen.friends(s))
+      if(P.known(s,id))modal('和'+s.roster[id].name+'一起下厨',BayKitchen.offer(s,id))
+    }
     function bag(){
       const p=state().player
-      modal('我的口袋',`<h2>${p.cash} 金币</h2><button data-room="${P.home}">我的厨房 · 时蔬 ${p.greens||0} 篮</button>${task(p)}<small>当前位置 · ${P.describe(state())}。从地图点进商店，步行到店后可以向当班店员买东西。</small>
+      modal('我的口袋',`<h2>${p.cash} 金币</h2>${BayKitchen.journey(state())}<button data-room="${P.home}">我的厨房 · 时蔬 ${p.greens||0} 篮</button>${BayKitchen.noteLink(state())}${task(p)}<small>当前位置 · ${P.describe(state())}。从地图点进商店，步行到店后可以向当班店员买东西。</small>
         <button data-site="zhonglou9">逛织岸服装店</button><button data-action="fitting">打开我的衣柜</button>
-        <div class="street-index">${p.items.slice().reverse().map(x=>`<button data-site="${x.site}" class="entry-row"><span>${x.item} · ${x.price} 金币<small>${E.stamp(x.time)} · ${x.clerk} · ${C.sites[x.site].title}</small></span></button>`).join('')||'还没有购物记录。'}</div><button data-action="directory">去逛街</button>`)
+        <div class="street-index">${p.items.slice().reverse().map(x=>`<button ${x.farm?'data-room="'+P.home+'"':'data-site="'+x.site+'"'} class="entry-row"><span>${x.item} · ${x.price} 金币<small>${E.stamp(x.time)} · ${x.clerk}${x.clerk===C.sites[x.site].title?'':' · '+C.sites[x.site].title}</small></span></button>`).join('')||'还没有购物记录。'}</div><button data-action="directory">去逛街</button>`)
     }
     function newcomer(key){
       const s=state(),zone=k=>C.sites[C.doors[k].site].zone
@@ -550,10 +577,53 @@
         const line=act('dine',{site:d.ref,seat:Number(d.dine),expected:d.expected})
         afterTravel();visit(d.ref,null,line)
       }
+      else if(d.cookPage!==undefined)openPage(d.cookPage)
+      else if(d.practice){
+        const site=C.doors[P.home].site
+        const line=act('cookNote',{site,key:d.practice})
+        afterTravel();visit(site,P.home,line)
+        $('dialog').scrollTop=0
+      }
+      else if(d.planMeal!==undefined)planMeal(d.planMeal)
+      else if(d.heat||d.mealTopic||d.raiseCup){
+        const p=state().player,top=$('dialog').scrollTop
+        if(d.heat)act('heat',{heat:d.heat})
+        else if(d.raiseCup)act('raiseCup',{},d.raiseCup)
+        else act('mealTalk',{topic:d.mealTopic},p.busy?.id)
+        afterTravel()
+        refresh()
+        if(!d.raiseCup&&p.busy?.id){
+          const lines=state().actors[p.busy.id].messages
+          BayKitchen.respond($('dialog').querySelector('[data-own-meal][open]'),lines.slice(d.heat?-1:-2))
+        }
+        $('dialog').querySelector('.mealMoment')?.focus({preventScroll:true})
+        $('dialog').scrollTop=top
+      }
+      else if(d.potluck){
+        const line=act('potluck',{recipe:d.recipe,repeat:d.repeat!==undefined?true:undefined},d.potluck)
+        afterTravel()
+        if(state().player.trip){bag();notice(line)}
+        else visit(state().player.site,state().player.room,line)
+      }
+      else if(d.cancelMeal){
+        const line=act('cancelPotluck',{},d.cancelMeal)
+        afterTravel();bag();notice(line)
+      }
+      else if(d.pickup){
+        const page=$('recipeBook')?.dataset.page
+        const partner=$('dialog').querySelector('[data-meal-offer]')?.dataset.mealOffer
+        const line=act('pickup',{site:d.pickup,expected:d.expected})
+        afterTravel()
+        if(page)openPage(page)
+        else if(partner||$('mealFriends'))planMeal(partner)
+        else visit(d.pickup,P.home)
+        notice(line)
+      }
       else if(d.greens||d.supper){
         const site=d.greens||d.supper,key=$('door')?.value
-        const line=act(d.greens?'greens':'supper',{site,expected:d.expected})
+        const line=act(d.greens?'greens':'supper',{site,expected:d.expected,recipe:d.recipe==='wok'?undefined:d.recipe})
         afterTravel();visit(site,key,line)
+        if(d.supper)$('dialog').scrollTop=0
       }
       else if(d.showRail!==undefined)$('dialog').querySelector('.tailorShop').scrollIntoView({block:'center'})
       else if(d.tryPiece||d.dressPiece||d.purchasePiece){
@@ -579,24 +649,83 @@
       } else return false
       return true
     }
+    function finishSip(){
+      if(!$('dialog').open)return
+      const sip=$('dialog').querySelector('.room [data-raising]')
+      if(sip&&Number(sip.dataset.raising)+Date.now()%60000>=BayCookware.sipDuration)refresh()
+    }
+    function transcript(event){
+      const s=state(),b=s.player.busy,form=$('mealCompose')
+      if(!form||b?.kind!=='potluck'||form.dataset.peer!==b.id)return
+      const template=document.createElement('template')
+      template.innerHTML=BayKitchen.conversation(s,chatInfo(b.id),esc)
+      const source=template.content.querySelector('form')
+      const lines=form.querySelector('.mealLines'),next=source.querySelector('.mealLines')
+      if(lines.innerHTML!==next.innerHTML){
+        lines.replaceChildren(...next.childNodes)
+        lines.scrollTop=lines.scrollHeight
+      }
+      form.querySelector('button').replaceWith(source.querySelector('button'))
+      $('mealDraft').placeholder=source.querySelector('input').placeholder
+      if(event){
+        const recent=s.actors[b.id].messages.filter(m=>m.table&&m.time>=b.since)
+        BayKitchen.respond($('dialog').querySelector('[data-own-meal][open]'),recent.slice(event==='pair'?-2:-1))
+      }
+    }
     function refresh(){
       const r=C.doors[$('door')?.value]
       if(!$('dialog').open)return
       const stationPage=$('dialog').querySelector('[data-station]'),roster=$('dialog').querySelector('[data-roster]')
       const board=$('dialog').querySelector('.letterBoard')
-      if(board)letters(board.dataset.page,board.scrollTop)
+      const meal=$('dialog').querySelector('[data-meal-offer]')
+      if($('recipeBook'))openPage($('recipeBook').dataset.page,true)
+      else if(meal||$('mealFriends'))planMeal(meal?.dataset.mealOffer)
+      else if(board)letters(board.dataset.page,board.scrollTop)
       else if(stationPage)station(Number(stationPage.dataset.station))
       else if(roster)modal('通勤与串门',BayBusView.detail(state(),BayTransit.riders[Number(roster.dataset.roster)]))
       else if(r){
         const selected=$('dialog').querySelector('.tailorShop')?.dataset.selection
         const scroll=$('dialog').scrollTop
-        visit(r.site,r.key)
+        const kitchen=$('dialog').querySelector('.liveKitchen')
+        const focus=kitchen?.contains(document.activeElement)?document.activeElement.dataset:null
+        const fold=kitchen?.querySelector('summary')===document.activeElement
+        const here=state().player
+        if(kitchen&&here.room===r.key&&['supper','potluck'].includes(here.busy?.kind)){
+          // Leave the actual input in place through minute changes. This
+          // preserves IME composition, selection and the mobile keyboard.
+          const next=document.createElement('template')
+          next.innerHTML=inside(C.sites[r.site],r.key)
+          for(const key of ['.liveBooth','.mealMoment','.room']){
+            const src=next.content.querySelector(key)
+            const prior=kitchen.querySelector(key)
+            if(!src)prior?.remove()
+            else if(prior)prior.replaceWith(src)
+            else kitchen.prepend(src)
+          }
+          transcript()
+        }else visit(r.site,r.key)
+        if(kitchen){
+          const play=$('dialog').querySelector('.liveKitchen')
+          if(focus&&play&&!play.contains(document.activeElement)){
+            const match=fold?'summary':focus.heat?'[data-heat="'+focus.heat+'"]':
+              focus.mealTopic?'[data-meal-topic="'+focus.mealTopic+'"]':focus.raiseCup?'[data-raise-cup]':''
+            const target=match&&play.querySelector(match)
+            const lead=target&&!target.disabled?target:play.querySelector('.mealMoment')
+            lead?.focus({preventScroll:true})
+          }
+          $('dialog').scrollTop=scroll
+        }
         if(selected){
           const el=$('dialog').querySelector('.tailorShop')
           if(el?.querySelector('[data-try-piece]'))el.outerHTML=BayFitting.store(state(),E.counter(state(),r.site),state().player.site===r.site&&!state().player.busy,'',selected)
           $('dialog').scrollTop=scroll
         }
       }
+      else if($('dialog').querySelector('[data-cooking-trip]')&&state().player.busy?.kind==='potluck'){
+        visit(state().player.site,state().player.room)
+        $('dialog').scrollTop=0
+      }
+      else if($('dialog').querySelector('[data-cooking-trip],[data-cooking-now]'))bag()
       else if($('visitList')){
         const top=$('visitList').scrollTop
         dinners()
@@ -609,7 +738,7 @@
       }
       else if($('dialog').querySelector('[data-crew]'))npc($('dialog').querySelector('[data-crew]').dataset.crew)
     }
-    return {directory,newcomer,neighbors,bag,click,settle,refresh}
+    return {directory,newcomer,neighbors,bag,click,settle,refresh,transcript,finishSip}
   }
   root.BayStreets=streets
 })(globalThis)

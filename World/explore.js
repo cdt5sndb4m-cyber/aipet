@@ -21,9 +21,11 @@
       const time=going?'':p.site===ref?'就在这里':P.plan(s,ref).minutes+' 分钟'
       return `<button class="entry-row" data-site="${ref}">${thumb(ref)}<span><b>${title}</b><small>${b.address} · ${sub}</small></span><i>${time} ›</i></button>`
     }
-    const publicSites=[...new Set(s.ids.map(id=>s.actors[id]).filter(a=>a.place!=='home'&&!a.travel&&
-      ['work','practice','eat','rest'].includes(a.mode)&&E.open(a.place,s.now)).map(a=>C.venues[a.place]))]
-    const nearby=publicSites.map(ref=>spot(ref,C.sites[ref].title,'有人在这里')).join('')
+    const nearby=P.outings(s).map(r=>{
+      const at=C.sites[r.site],person=r.known?s.roster[r.id].name:'还没认识的居民'
+      const label=r.minutes===0?'就在你身边':p.trip?'你正前往':'预计在场至 '+E.clock(r.until)
+      return spot(r.site,at.title,person+' · '+label)
+    }).join('')
     const errand=p.errand
     const store=E.counter(s,'boli66')
     const job=errand?spot(errand.loaded?errand.site:'xingang70',errand.loaded?'把货送回店里':'去仓库领货','补货委托 · 5 金币'):
@@ -33,11 +35,12 @@
       <h2>${p.name}</h2><button data-action="rename">${p.look?'调整形象':'创建角色'}</button>${p.closet?.length?' <button data-action="outfits">常穿 · '+p.closet.length+'</button>':''}</div>${p.look?'<button type="button" class="portrait-mini" data-zoom-art aria-label="查看我的全身立绘">'+BayFaces.draw(p)+'</button>':skyline}</section>
       <div class="where"><strong>${P.describe(s)}</strong><small>${p.cash} 金币　·　认识了 ${known.length} 位居民</small>
       ${going?'<small>还需 '+(going.until-s.now)+' 分钟 · 离线期间继续</small>':''}</div>
+      ${BayKitchen.doorstep(s)}
       ${s.arrivals?`<button class="letterLink" data-letters>
         <span><b>街角留言板 · AI 娘</b><small>去城里遇见 DS、GPT 和她们的朋友</small></span>
-        <span class="letterPeek">${['shen','gpt','yuanbao'].map(id=>'<img src="'+id+'_idle.png" alt="">').join('')}</span>›</button>`:''}
+        <span class="letterPeek">${['shen','gpt','yuanbao'].map(id=>BayFolk.illustration(id,true)).join('')}</span>›</button>`:''}
       ${mail?'<button class="mailPickup" data-letters="mail">钟楼有 '+mail+' 张明信片等你来取　›</button>':''}
-      <section class="outings"><h3>出门逛逛</h3><small>点门牌查看步行、直达和换乘路线。</small>
+      <section class="outings"><h3>出门逛逛</h3><small>${nearby?'按眼下的行程推荐。点门牌看路线。':'点门牌查看步行、直达和换乘路线。'}</small>
       ${nearby||spot('zhonglou1','老城钟楼','到广场散步')}
       ${job}<button class="entry-row" data-room="${home.key}">${thumb(home.site)}<span><b>海湾公寓 · 我家</b><small>${C.sites[home.site].address} · ${home.door} 室，换房号拜访邻居</small></span><i>›</i></button>
       </section>

@@ -187,10 +187,6 @@
 .bay-say{transform-origin:78px 26px;animation:bay-say 3.6s ease-out infinite}
 [data-motion=talk] .bay-head{animation:bay-nod 10.8s ease-in-out infinite}
 .bay-crate{transform-origin:50px 88px;animation:bay-crate-lift 3.6s ease-in-out infinite}
-.bay-wok{transform-origin:28px 89px;animation:bay-flip 1.8s ease-in-out infinite}
-.bay-toss{transform-origin:63px 83px;animation:bay-toss 1.8s ease-in-out infinite}
-.bay-pot{transform-origin:17px 85px;animation:bay-pour 3.6s ease-in-out infinite}
-.bay-flow{transform-origin:59px 82px;animation:bay-flow 3.6s linear infinite}
 .bay-pencil{animation:bay-write 1.8s ease-in-out infinite}
 @media(prefers-reduced-motion:no-preference){
   /* One impression in the second minute of this card. No loop or
@@ -323,10 +319,6 @@
 }
 @keyframes bay-say{0%,49%,100%{transform:scale(0)}7%,36%{transform:scale(1)}21%{transform:translateY(2px) scale(.94)}}
 @keyframes bay-crate-lift{0%,100%{transform:translate(-2px,3px) rotate(-4deg)}22%,44%{transform:translateY(-4px)}60%,78%{transform:translate(2px,3px) rotate(3deg)}92%{transform:translateY(-2px)}}
-@keyframes bay-flip{0%,100%{transform:rotate(5deg)}20%{transform:rotate(13deg)}34%{transform:rotate(-15deg)}66%{transform:rotate(6deg)}}
-@keyframes bay-toss{0%,27%,73%,100%{transform:translateY(5px)}49%{transform:translate(3px,-27px) rotate(24deg)}}
-@keyframes bay-pour{0%,15%,85%,100%{transform:translateY(0) rotate(-6deg)}33%,66%{transform:translate(0,-4px) rotate(12deg)}}
-@keyframes bay-flow{0%,31%,70%,100%{transform:scaleY(0)}37%,66%{transform:scaleY(1)}}
 @keyframes bay-write{0%,100%{transform:translate(-7px,-3px)}20%{transform:translate(-4px,-1px)}40%{transform:translate(-3px,-3px)}65%{transform:translate(-3px,-3px)}80%{transform:translate(4px,-4px)}}
 #pins [data-route]{transition:none}
 .body-sprite{position:relative}
@@ -347,7 +339,6 @@
   [data-motion],[data-motion] g,.body-sprite:has([data-motion])>img{animation:none!important}
   [data-motion=walk] .bay-leg-a{transform:rotate(12deg)}
   [data-motion=walk] .bay-leg-b{transform:rotate(-12deg)}
-  .bay-flow{opacity:0}
 }
 
 /* 原画的支点是各人在原稿上的真实关节。左右膝用相反相位，不在腰部做整体缩放。 */

@@ -200,9 +200,12 @@ dialog:has(.busSchedule) #dialogInner{padding:16px;gap:10px}
 .guestInfo button{font-size:12px;padding:7px 11px;margin-top:5px}
 .letterLink{display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%;padding:8px 10px 0 13px;text-align:left;background:#f5e8c7;color:#483222;border:1px solid #dac99e}
 .letterLink small{display:block;font-size:12px;margin-top:3px;color:#704924}
-.letterPeek{display:flex;align-self:end;overflow:hidden}
-.letterPeek img{width:49px;height:56px;object-fit:cover;object-position:50% 5%;margin-bottom:-3px;filter:drop-shadow(0 1px 1px #56392a2a)}
-.letterPeek img+img{margin-left:-16px}
+.letterPeek{display:flex;align-self:center;overflow:hidden;padding:1px 0 7px;flex:none}
+.letterPeek svg.originalArt{display:block;width:44px;height:44px;overflow:hidden;border-radius:50%;border:2px solid #fff8e8;background:#dfedf0}
+.letterPeek svg+svg{margin-left:-11px;background:#f0e1f5}
+.letterPeek svg:last-child{background:#ffe1c4}
+.letterLink>span:first-child{padding-bottom:7px}
+@media(max-width:305px){.letterPeek svg:last-child{display:none}}
 dialog:has(.letterBoard){width:min(860px,96vw);max-height:95vh}
 dialog:has(.letterBoard) #dialogInner{padding:16px;gap:10px}
 .letterTabs{display:flex;gap:5px;background:#eaece4;border-radius:14px;padding:4px}
@@ -218,7 +221,7 @@ dialog:has(.letterBoard) #dialogInner{padding:16px;gap:10px}
 .letterArt{display:block;position:relative;overflow:hidden;background:radial-gradient(ellipse at center,#ffffffdf 0%,transparent 76%),var(--wash)}
 .letterArt img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 2px #41263522)}
 .letterCard:is([data-letter=tangli],[data-letter=chengxi],[data-letter=wandeng]) img{transform:scale(1.22)}
-.letterCard[data-letter=shen] img,.letterPeek img:first-child{mix-blend-mode:multiply;filter:none}
+.letterCard[data-letter=shen] img{mix-blend-mode:multiply;filter:none}
 .letterCopy{display:grid;grid-template-rows:auto auto 1fr auto auto auto;gap:3px;padding:12px;font-size:13px;font-weight:450;line-height:1.44;white-space:normal;min-height:186px}
 .letterCopy b{font-size:20px;color:var(--tone);line-height:1.18}
 .letterCopy em{font-size:13px;font-style:normal;font-weight:600;color:var(--tone);margin-bottom:3px}
@@ -282,4 +285,4 @@ dialog:has(.postReader) #dialogInner{padding:clamp(10px,3vw,22px);gap:10px;overf
   .guestArt>.guestPin{width:30px;height:30px}
   .guestInfo{gap:3px;padding:9px}
 }
-@media(max-width:355px){.letterPeek img{width:40px}.letterLink small{font-size:11px}}
+@media(max-width:355px){.letterPeek svg.originalArt{width:37px;height:37px}.letterLink small{font-size:11px}}

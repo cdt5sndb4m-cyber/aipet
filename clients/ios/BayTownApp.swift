@@ -61,6 +61,7 @@ private struct LocalWorld: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.userContentController.add(context.coordinator, name: "bay")
+        config.userContentController.addScriptMessageHandler(context.coordinator, contentWorld: .page, name: "bayCommit")
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = context.coordinator
         web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
@@ -69,10 +70,11 @@ private struct LocalWorld: UIViewRepresentable {
     func updateUIView(_ web: WKWebView, context: Context) {}
     static func dismantleUIView(_ web: WKWebView, coordinator: Coordinator) {
         web.configuration.userContentController.removeScriptMessageHandler(forName: "bay")
+        web.configuration.userContentController.removeScriptMessageHandler(forName: "bayCommit", contentWorld: .page)
         web.navigationDelegate = nil
     }
 
-    final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKScriptMessageHandler, WKScriptMessageHandlerWithReply, WKNavigationDelegate {
         private let owner: LocalWorld
         init(_ owner: LocalWorld) { self.owner = owner }
         private var saveURL: URL {
@@ -82,6 +84,25 @@ private struct LocalWorld: UIViewRepresentable {
                 return directory.appendingPathComponent("BayWorld-v1.json")
             }
         }
+        // An explicit import or reset is not complete until the same file
+        // used by the next cold start has been replaced atomically.
+        func userContentController(_ userContentController: WKUserContentController,
+                                   didReceive message: WKScriptMessage,
+                                   replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
+            guard message.name == "bayCommit", message.frameInfo.isMainFrame,
+                  message.webView?.url?.standardizedFileURL == owner.url.standardizedFileURL,
+                  let text = message.body as? String, text.utf8.count <= 12_000_000 else {
+                replyHandler(nil, "存档无效")
+                return
+            }
+            do {
+                try Data(text.utf8).write(to: saveURL, options: .atomic)
+                replyHandler(true, nil)
+            } catch {
+                replyHandler(nil, "文件保存失败")
+            }
+        }
+
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             let allowed = action.request.url?.standardizedFileURL == owner.url.standardizedFileURL
