@@ -27,7 +27,7 @@
     const r=s.player.breadCard
     if(!r)return title.ask
     const b=r.batch
-    if(v.stage==='ready'&&v.shelf)return '刚好轮到你的那一份'
+    if(v.stage==='ready'&&v.shelf)return '柜台上还有你喜欢的'+B.name[r.taste]
     if(r.drawing)return title.drawing+' · '+E.clock(r.drawing.end)+' 画完'
     if(b&&!r.number)return title[v.stage]+' · '+E.clock(b.until)+' 出炉'
     return title[v.stage]
@@ -106,7 +106,7 @@
   function paper(s,r){
     const ink=r.ink
     const art=ink?svg('28 75 43 23',A.illustration(ink.model,r.taste)):piece(r.taste)
-    const source=ink?'<small>'+E.stamp(ink.at)+'　小月 · '+(ink.model==='loaf'?'照着柜台上的面包画':'照着配方画')+'</small>':''
+    const source=ink?'<small>'+E.stamp(ink.at)+'<br>小月 · '+(ink.model==='loaf'?'照着面包画':'照着配方画')+'</small>':''
     return '<div class="breadPaper" data-flavour="'+r.taste+'"><div><small>'+E.stamp(r.told)+'　你说</small>'+
       '<h3>「'+B.want[r.taste]+'」</h3><p>'+(r.number?B.note[r.taste]:'我想试试'+B.method[r.taste]+'。')+
       '</p><small>棠梨'+(r.number?' · '+E.stamp(r.batch.until)+' 出炉':'')+'</small></div>'+
@@ -124,7 +124,7 @@
     const offer=E.counter(s,B.shop)
     return '<div class="breadShelf">'+svg('0 0 100 60',A.bread('sandwich',r.taste,6,10,88,45))+
       '<span><b>'+B.name[r.taste]+' · '+offer.price+' 金币</b><small>柜台上只有这份是这个口感，谁来都可以买。</small></span>'+
-      (v.here?'<button data-bakery="seat">点这一份</button>':'')+'</div>'
+      (v.here?'<button data-bakery="seat" data-expected="'+E.quote(offer)+'">点这一份</button>':'')+'</div>'
   }
   function progress(s,v,r){
     if(!r)return ''
@@ -145,15 +145,17 @@
       (r.ink?'收进手账':'只收棠梨的字')+'</button>':''
     if(r.ink)return take||'<small>营业时到店取卡，夹进街景手账。</small>'
     const t=rota(s,true)
+    const early=take?'<details class="breadEarly"><summary>想先带走这张卡？</summary>'+
+      '<small>现在夹进手账就不再添画。想等等的话，把卡留在这里就好。</small>'+take+'</details>':''
     return '<div class="breadWait"><small>卡留在店里，等两人同班，画甜点的姑娘就能添上一幅画。'+
-      (t?'预计下次同班 '+t+'。':'')+'现在取走，就留棠梨一个人的字。</small>'+take+'</div>'
+      (t?'<strong>预计下次同班 '+t+'</strong>':'')+'</small>'+early+'</div>'
   }
   function page(s,lens,receipt=''){
     const r=s.player.breadCard,v=B.view(s)
     const table=scene(s,lens)
     const thanks=receipt?'<p class="breadThanks" role="status">'+receipt+'</p>':''
     const header=v&&r?'<b class="breadTitle">'+headline(s,v)+'</b>':''
-    const detail=v?header+thanks+(r?paper(s,r):'')+choices(s,v)+progress(s,v,r)+shelf(s,v,r):
+    const detail=v?header+thanks+(r?paper(s,r):'')+choices(s,v)+shelf(s,v,r)+progress(s,v,r):
       '<small>'+(P.known(s,B.baker)?'等能当面说话时，再和棠梨聊聊第一口。':'认识试烤面包的姑娘以后，可以聊聊你喜欢的口感。')+'</small>'
     const action='<button data-site="'+B.shop+'">'+(loc(s)?'回到店里':E.city.sites[B.shop].address+' · 看路线')+' ›</button>'
     return '<div class="breadPage" data-stage="'+(v?.stage||'counter')+'">'+table+

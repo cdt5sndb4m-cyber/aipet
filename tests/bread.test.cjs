@@ -178,6 +178,7 @@ test('编好才说会等到下一盘。柜台上还有实物就照着画，千�
   assert.equal(card(s).drawing,undefined)
   assert.equal(card(s).sale,undefined)
   assert.equal(B.onShelf(s),true)
+  assert.match(P.locate(s,'kimi').label,/柜台上的辫子面包/)
   advance(s,2284)
   assert.deepEqual(card(s).sale,{buyer:'qwen',at:2281})
   assert.equal(P.locate(s,'qwen').taste,'crumb')

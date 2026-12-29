@@ -446,7 +446,14 @@
       const s=state(),box=$('dialog'),old=box.querySelector('.breadPage')
       const focus=old?.contains(document.activeElement)?document.activeElement:null
       const top=updating||d.bakery==='counter'?box.scrollTop:0
+      const early=old?.querySelector('.breadEarly[open]')
+      let receipt=''
       if(d.bakery==='seat'){
+        const v=E.bread.view(s)
+        if(!v?.shelf||!v.here)receipt='柜台的情况变了，再看看这份面包吧。'
+        else if(d.expected!==E.quote(E.counter(s,E.bread.shop)))receipt='价签刚换过，请看过新价格再点餐。'
+      }
+      if(d.bakery==='seat'&&!receipt){
         visit(E.bread.shop,E.bread.room)
         const seat=box.querySelector('button[data-dine]:not(:disabled)')||box.querySelector('button[data-buy]')
         if(seat){
@@ -456,7 +463,6 @@
         return
       }
       const lens=d.bakery==='counter'||d.bakery==='open'?d.lens:old?.dataset.pinned
-      let receipt=''
       if(d.bakery==='choose'||d.bakery==='take'){
         receipt=act('bread',{step:d.bakery,taste:d.taste,room:d.at,rev:Number(d.rev)},'player')
         afterTravel()
@@ -465,8 +471,14 @@
       const page=box.querySelector('.breadPage')
       if(lens&&page.querySelector('.cafeCounter')?.dataset.who===lens)page.dataset.pinned=lens
       if(updating||d.bakery==='counter'){
+        // A public clock refresh may cross a shift boundary. Only keep
+        // the early-filing disclosure open for the same unfinished card.
+        const disclosure=page.querySelector('.breadEarly')
+        if(early&&disclosure&&early.querySelector('[data-rev]').dataset.rev===disclosure.querySelector('[data-rev]').dataset.rev)
+          disclosure.open=true
         const key=focus?.dataset
-        const match=key&&[...page.querySelectorAll('button')].find(el=>
+        const match=focus?.tagName==='SUMMARY'?disclosure?.querySelector('summary'):
+          key&&[...page.querySelectorAll('button')].find(el=>
           !el.disabled&&Object.keys(key).every(k=>el.dataset[k]===key[k]))
         match?.focus({preventScroll:true})
       }else if(receipt){

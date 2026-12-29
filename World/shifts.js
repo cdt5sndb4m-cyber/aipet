@@ -101,10 +101,13 @@
         if(s.player.breadCard)bread.cooked(s,store.braidedThrough)
       }
     }
+    function onCounter(s){
+      const store=stock(s,cafe)
+      return store.sold<store.braidedThrough&&store.stock>0
+    }
     function label(s,site,offer){
-      if(s.floor&&site===cafe){
-        const store=stock(s,cafe)
-        if(store.sold<store.braidedThrough&&store.stock>0)return {...offer,item:'辫子面包三明治',
+      if(s.floor&&site===cafe&&onCounter(s)){
+        return {...offer,item:'辫子面包三明治',
           ...(s.player.breadCard&&bread.onShelf(s)?{taste:s.player.breadCard.taste}:{})}
       }
       return offer
@@ -178,8 +181,9 @@
           minuteOnCard:s.now-r.drawing.start,model:r.drawing.model,
           label:'在口感卡上画'+(r.drawing.model==='loaf'?'辫子面包':'棠梨的配方')+'，给'+bread.name[r.taste]+'点一颗星'}
         const b=loaf(s),braid=b?.day===day(s.now)&&b.until<=s.now
-        return {task:'write',spot:'pastry',desk:braid?'braid':'crescent',
-          label:braid?'照着今天的辫子面包，给明天的点心描花样':'拿月牙模在纸上试排明天的点心'}
+        if(!braid)return {task:'write',spot:'pastry',desk:'crescent',label:'拿月牙模在纸上试排明天的点心'}
+        const source=onCounter(s)?'柜台上的辫子面包':'棠梨的配方'
+        return {task:'write',spot:'pastry',desk:'braid',label:'照着'+source+'，给明天的点心描花样'}
       }
     }
     function activity(s,a){

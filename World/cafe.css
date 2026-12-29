@@ -62,7 +62,12 @@
 .breadDrawing [data-sketch]{transform-origin:50px 86px}
 .breadDrawing small{font-size:13px;margin-top:7px}
 .breadWait,.breadShelf{align-items:center}
-.breadWait{grid-template-columns:minmax(0,1fr) auto}
+.breadWait{gap:6px}
+.breadWait strong{display:block;margin-top:3px;color:#24574a}
+.breadEarly{border-top:1px solid #dfcfb6;padding:0 2px}
+.breadEarly summary{cursor:pointer;font-size:15px;line-height:1.5;min-height:44px;padding:11px 0;color:#774322}
+.breadEarly summary:focus-visible{outline:2px solid #205b4d;outline-offset:1px}
+.breadPage .breadEarly .primary{width:100%;margin-top:8px;color:#6a3817;background:#f5e6ce}
 .breadShelf{grid-template-columns:82px minmax(0,1fr) auto;background:#f6ecda;padding:10px;border-radius:13px}
 .breadShelf svg{width:100%;height:auto}
 .breadShelf button,.breadPage .primary{background:#205b4d;color:#fff9ea}
@@ -80,7 +85,6 @@
   .breadPaper{grid-template-columns:minmax(0,1fr) minmax(76px,32%);padding:12px;gap:8px;font-size:14px}
   .breadPaper h3{font-size:18px}
   .breadPaper small,.breadPage .cafeHands button{font-size:13px}
-  .breadWait{grid-template-columns:minmax(0,1fr);gap:8px}
   .breadShelf{grid-template-columns:68px minmax(0,1fr);gap:8px}
   .breadShelf button{grid-column:1/-1}
   .cafeCaption{padding:9px 12px}
