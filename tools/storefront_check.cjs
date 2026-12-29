@@ -262,6 +262,41 @@ async function shared(browser){
   await p.close()
   console.log('community player and agent, same food and seats, stand and clear, overview and old world, private home excluded')
 }
+// Compare the live crop with the same region of an independently painted
+// full tile. Allow subpixel antialiasing, never a missing roof or lamp.
+async function edges(browser){
+  const {p}=await open(browser,active(937,2))
+  const errors=await p.evaluate(()=>{
+    const results=[]
+    const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})
+    const a=canvas(690,117),crop=canvas(690,117),base=canvas(1,1),full=canvas(1,1)
+    for(const [n,t,rain,sx,sy] of [[8,937,false,785,100],[8,1278,true,785,100],[0,21,false,730,855],[5,395,true,1340,344],[17,1060,false,170,530],[57,846,true,405,227]]){
+      const k=n===0?8:n-8<0?n+8:n-8
+      const x=BayCity.zones[n].x-BayCity.zones[k].x+sx,y=BayCity.zones[n].y-BayCity.zones[k].y+sy
+      base.dataset.zone=String(k)
+      const w=a.width,h=a.height
+      BayScenery.paint(full,t,rain,n)
+      BayScenery.view(a,full,sx,sy,w,h)
+      BayScenery.panorama(crop,base,x,y,w,h,t,rain)
+      const f=c=>c.getContext('2d').getImageData(0,0,w,h).data
+      const s=f(a),u=f(crop)
+      let diff=0,total=0,worst=0
+      for(let i=0;i<u.length;i++){
+        const d=Math.abs(s[i]-u[i])
+        if(d>8)diff++
+        total+=d
+        worst=Math.max(worst,d)
+      }
+      results.push({n,t,diff,average:total/(3*w*h),worst})
+    }
+    return results
+  })
+  console.log('district crops vs full tile',JSON.stringify(errors))
+  // Blending a translucent dusk wash against a translated path can
+  // round each channel differently. No outlier may exceed 8 out of 255.
+  for(const e of errors)assert.ok(e.diff===0&&e.average<.35,JSON.stringify(e))
+  await p.close()
+}
 async function main(){
   const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined})
   try{
@@ -271,6 +306,7 @@ async function main(){
     await service(browser)
     for(const w of [320,390])await touch(browser,w)
     await seam(browser)
+    await edges(browser)
     assert.deepEqual(failures,[])
   }finally{await browser.close()}
 }

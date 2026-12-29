@@ -16,10 +16,12 @@
     if(canvas.dataset.light===key(t,rain)&&Number(canvas.dataset.zone)===n)return
     canvas.dataset.zone=n
     canvas.width=W;canvas.height=H
-    draw(canvas.getContext('2d',{alpha:false}),t,rain,n)
+    // This canvas is a static source for street crops, tracking a bus and
+    // snapshots for the journal. Avoid a GPU readback on each new crop.
+    draw(canvas.getContext('2d',{alpha:false,willReadFrequently:true}),t,rain,n)
     canvas.dataset.light=key(t,rain)
   }
-  function draw(g,t,rain,n){
+  function draw(g,t,rain,n,clip=null){
     const C=BayCity.tile(n),ward=BayCity.zones[n].ward
     const period=phase(t),night=period==='night',sun=period==='day',dim=!sun||rain
     const ink=night?'#131d36':'#3e4859',gold='#ffce78',lamp='#fff3bc',sea=night?'#142f56':'#248dab'
@@ -53,7 +55,13 @@
       box(x-r,y-r,r*2,r*2,a);g.restore()
     }
     function flecks(x,y,w,h,n,colors,size=3){
-      for(let k=0;k<n;k++)box(x+rand()*w,y+rand()*h,1+rand()*size,1+rand()*size*.4,pick(colors))
+      const local=w===W&&h===H&&clip
+      for(let k=0;k<n;k++){
+        // Consume the same sequence in every crop. Never seed trees or
+        // buildings from the size or position of the viewport.
+        const a=x+rand()*w,b=y+rand()*h,c=1+rand()*size,d=1+rand()*size*.4,color=pick(colors)
+        if(!local||a+c>=local.x-2&&a<=local.x1+1&&b+d>=local.y-2&&b<=local.y1+1)box(a,b,c,d,color)
+      }
     }
     function crown(x,y,r,pal){
       oval(x,y,r,r*.88,pal[0])
@@ -571,6 +579,11 @@
     function block(r,i){
       r.sites.forEach((id,k)=>{
         const b=C.sites[id],w=span(b)
+        // Each lot has a separate seed. Rain continues from the final one.
+        if(clip&&!(rain&&i===C.streets.length-1&&k===r.sites.length-1)){
+          const reach=Math.max(164,w*.75+115)
+          if(b.x+reach<clip.x||b.x-reach>clip.x1||b.y+115<clip.y||b.y-Math.max(330,height(b)+96)>clip.y1)return
+        }
         g.save();g.translate(b.x,b.y)
         seed=1881+n*211+i*495+k*371
         const foot=Math.min(116,w-13)/2
@@ -595,7 +608,7 @@
       box(0,0,W,H,'#24456442')
       for(let i=0;i<8400;i++){
         const x=rand()*W,y=rand()*H
-        path('#b7e9fb4d',[x,y,x-3,y+9],1)
+        if(!clip||x>=clip.x-2&&x<clip.x1+6&&y>=clip.y-12&&y<=clip.y1+1)path('#b7e9fb4d',[x,y,x-3,y+9],1)
       }
     }
   }
@@ -612,7 +625,7 @@
       ctx.rect(a,b,Math.round(k*(p.u+p.w))-a,Math.round(j*(p.v+p.h))-b)
       ctx.clip()
       ctx.setTransform(k,0,0,j,(p.u-p.sx)*k,(p.v-p.sy)*j)
-      draw(ctx,t,rain,p.id)
+      draw(ctx,t,rain,p.id,{x:p.sx,y:p.sy,x1:p.sx+p.w,y1:p.sy+p.h})
       ctx.restore()
     }
   }
@@ -675,19 +688,38 @@
   }
   const adjoining=new Map()
   function releasePanels(){adjoining.clear()}
+  // The apartment is close to a district boundary. A slim strip of the
+  // next district should not allocate a second full 2320 × 1390 surface.
+  // Extend a crop on a small pan, keep its pixel grid aligned with the map.
+  function crop(p,previous,light){
+    const {sx,sy,w,h}=p,ex=sx+w,ey=sy+h
+    if(previous&&previous.light===light&&sx>=previous.x&&sy>=previous.y&&ex<=previous.x1&&ey<=previous.y1)return previous
+    const pad=224
+    const x=Math.max(0,Math.floor(sx)-pad),y=Math.max(0,Math.floor(sy)-pad)
+    const x1=Math.min(W,Math.ceil(ex)+pad),y1=Math.min(H,Math.ceil(ey)+pad)
+    return {x,y,x1,y1,light}
+  }
   function panorama(canvas,source,x,y,w,h,t,rain){
     const ctx=canvas.getContext('2d'),n=Number(source.dataset.zone)
     const tiles=panels(n,x,y,w,h)
     for(const [id] of adjoining)if(!tiles.some(p=>p.id===id))adjoining.delete(id)
+    const light=key(t,rain)
     for(const p of tiles){
-      let image=source
+      let image=source,sx=p.sx,sy=p.sy
       if(p.id!==n){
-        if(!adjoining.has(p.id))adjoining.set(p.id,document.createElement('canvas'))
-        image=adjoining.get(p.id)
-        paint(image,t,rain,p.id)
+        const last=adjoining.get(p.id),frame=crop(p,last,light)
+        if(frame!==last){
+          image=frame.image=last?.image||document.createElement('canvas')
+          image.width=frame.x1-frame.x;image.height=frame.y1-frame.y
+          const pen=image.getContext('2d',{alpha:false,willReadFrequently:true})
+          pen.setTransform(1,0,0,1,-frame.x,-frame.y)
+          draw(pen,t,rain,p.id,frame)
+          adjoining.set(p.id,frame)
+        }else image=frame.image
+        sx-=frame.x;sy-=frame.y
       }
       const a=Math.round(p.u*canvas.width/w),b=Math.round(p.v*canvas.height/h)
-      ctx.drawImage(image,p.sx,p.sy,p.w,p.h,a,b,Math.round((p.u+p.w)*canvas.width/w)-a,Math.round((p.v+p.h)*canvas.height/h)-b)
+      ctx.drawImage(image,sx,sy,p.w,p.h,a,b,Math.round((p.u+p.w)*canvas.width/w)-a,Math.round((p.v+p.h)*canvas.height/h)-b)
     }
   }
   // 照片截取门牌前的场景，不复用人物或本地地图的天气。
@@ -724,5 +756,5 @@
     prints.set(stamp,url)
     return url
   }
-  root.BayScenery={clock,paint,signs,water,view,print,phase,key,panels,panorama,detail,releasePanels}
+  root.BayScenery={clock,paint,signs,water,view,print,phase,key,panels,crop,panorama,detail,releasePanels}
 })(globalThis)

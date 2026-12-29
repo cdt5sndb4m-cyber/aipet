@@ -20,6 +20,28 @@ test('跟车裁图跨街区仍覆盖完整视野，横纵两条线路在接缝�
   }
 })
 
+test('跨区镜头取整外接矩形，天气和余量决定相邻画布是否复用',()=>{
+  const light=art.key(930,false)
+  for(const n of [0,9,25,36,54,63]){
+    for(const [x,y] of [[784.84,681.935],[-185.3,510],[1888.5,510],[500,-95],[500,1080.2],[1950,1050]]){
+      for(const p of art.panels(n,x,y,690.323,690.323)){
+        if(p.id===n)continue
+        const q=art.crop(p,null,light)
+        assert.ok([q.x,q.y,q.x1,q.y1].every(Number.isInteger))
+        assert.ok(0<=q.x&&q.x<=p.sx&&p.sx+p.w<=q.x1+1e-7&&q.x1<=C.width)
+        assert.ok(0<=q.y&&q.y<=p.sy&&p.sy+p.h<=q.y1+1e-7&&q.y1<=C.height)
+        assert.equal(art.crop(p,q,light),q)
+        assert.notEqual(art.crop(p,q,art.key(930,true)),q)
+        if(q.x1<C.width-50)assert.notEqual(art.crop({...p,w:q.x1-p.sx+5},q,light),q)
+      }
+    }
+  }
+  const p=art.panels(0,784.84,681.935,690.323,690.323).find(p=>p.id===8)
+  const q=art.crop(p,null,light)
+  assert.ok((q.x1-q.x)*(q.y1-q.y)<C.width*C.height/5)
+  assert.equal(art.crop({...p,sx:p.sx+112,sy:p.sy+112},q,light),q)
+})
+
 test('街景每处门牌仅有一个可点区域，坐标与寻路一致，九条街全都有路牌',()=>{
   for(const {n} of C.zones){
     const markup=art.signs(n),tile=C.tile(n)
