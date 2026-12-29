@@ -130,6 +130,44 @@ test('挥手只在请求时加载，收步与起步可换脚，站定后共用�
   for(const invalid of [-1,72,NaN,2.5])assert.equal(M.helloFrame(invalid,true),null)
 })
 
+test('一包只抬一次，靠站两分钟内的签收和装车窗口互不覆盖，自带服装外保留原穿搭',()=>{
+  const actor=require('../World/identity').local({id:'shen'})
+  const png=fs.readFileSync(path.join(__dirname,'../World/art/shen_pier.png'))
+  assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[10*224,12*336])
+  const shipment={phase:'load',pending:2,minutesLeft:1}
+  const state={spot:'pierGoods',task:'fetch',shipment,subminute:3485}
+  const art=M.draw(actor,state)
+  assert.match(art,/shen_pier.png/)
+  assert.match(art,/--beat:-63485ms/)
+  assert.doesNotMatch(M.draw(actor,{task:'fetch'}),/shen_pier/)
+  const T=require('../World/tailor')
+  const work=fs.readFileSync(path.join(__dirname,'../World/art/shen_dockwear.png'))
+  assert.deepEqual([work.readUInt32BE(16),work.readUInt32BE(20)],[10*224,12*224])
+  const dressed=parts=>T.fit(actor,{coat:3,bottom:1,shoes:1,...parts},F)
+  for(const parts of [{bottom:6},{bottom:7},{shoes:3},{shoes:4,bottom:2}]){
+    const outfit=M.draw(dressed(parts),state)
+    assert.match(outfit,/shen_dockwear\.png/)
+    assert.doesNotMatch(outfit,/shen_pier\.png/)
+    assert.match(outfit,/--rows:-960px/)
+    assert.match(outfit,/--beat:-63485ms/)
+    assert.equal((outfit.match(/data-leg=/g)||[]).length,2)
+    if(parts.bottom===6)assert.match(outfit,/wear-lower\.png/)
+    checkPaint(outfit)
+  }
+  for(const person of [dressed({coat:5}),{...actor,ornament:1},{...actor,rearHair:0}])
+    assert.doesNotMatch(M.draw(person,state),/shen_(pier|dockwear)/)
+  for(let i=1;i<=14;i++){
+    const slots=M.loadingSlots({...shipment,pending:i})
+    assert.equal(slots.length,i)
+    assert.equal(slots[0],0)
+    assert.ok(slots.at(-1)*4+7.8<=120)
+    assert.ok(slots.every((v,j)=>!j||v>=slots[j-1]+2))
+  }
+  for(const pending of [0,-1,2.5,15,'3',NaN])assert.deepEqual(M.loadingSlots({...shipment,pending}),[])
+  for(const phase of ['pack','empty','market','sent','closed','count'])
+    assert.deepEqual(M.loadingSlots({...shipment,phase}),[])
+})
+
 test('小鲸按路段朝向取五组步态，换装、道具和借用形象保留原动作',()=>{
   const W=require('../World/identity'),T=require('../World/tailor')
   const p=W.local({id:'shen'})

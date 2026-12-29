@@ -3,7 +3,7 @@
   'use strict'
   const F=typeof module==='object'?require('./fixtures'):BayFixtures
   const marks={pierGoods:[370,210],accounts:[370,204],ink:[364,153],mail:[110,153],bench:[54,133],rail:[117,210],lantern:[342,210],stall0:[126,209],stall1:[241,209],stall2:[356,209],till:[212,149],dock:[111,141],brew:[127,141],stove:[116,133],
-    shelf:[332,142],entry:[240,231],seat0:[62,222],seat1:[151,222],seat2:[329,222],seat3:[418,222],
+    pierTruck:[424,212],shelf:[332,142],entry:[240,231],seat0:[62,222],seat1:[151,222],seat2:[329,222],seat3:[418,222],
     tray0:[98,214],tray1:[115,214],tray2:[365,214],tray3:[382,214]}
   // 以脚底为锚点。柜台背面是操作区，椅背到柜台之间留过道，桌脚挡住前方。
   function floor(shop,seated,second){
@@ -115,13 +115,41 @@
       oval(x-5,183,6,4,'#89b655')+oval(x+4,182,5,6,'#568c58')+oval(x,179,4,4,'#ffbd52')
   }
   // 只有固定坐标表内的工位可进入 DOM。来宾和未分配工位的人保持可横向浏览。
-  function render(b,t,rain,stock,cast,ms,local=true,dirty=[],rack=null){
+  function render(b,t,rain,stock,cast,ms,local=true,dirty=[],rack=null,shipment=null){
     const home=b.kind==='home'||b.kind==='neighbor',shop=b.kind==='shop'||b.bazaar||b.orchard
     const seated=F.food.includes(b.id)||home
     const kitchen=home?'stove':F.takes(b.id)
     const age=Number.isFinite(ms)?Math.floor(ms%60000):0
     const blocks=floor(shop,seated,F.tables(b.id)>1)
     let back='',front='',actors='',visitors='',css=''
+    const exchange=b.id==='chaoxi21'&&shipment?.phase==='load'&&cast.some(p=>p.state.id==='supply3')
+    const sender=exchange&&cast.some(p=>p.state.spot==='pierGoods')
+    if(b.id==='chaoxi21'&&root.bayCoast?.prop){
+      const prop=root.bayCoast.prop
+      const fresh=shipment?.stock>0,packed=shipment?.pending>0
+      const slots=exchange&&root.BayMotion?.loadingSlots(shipment)
+      if(slots?.length){
+        // With the truck at the berth, roll the sealed package between
+        // two pairs of hands. Rollers and both grips meet at y=156.
+        front+='<g data-fixture="rollers">'+oval(380,210,91,7,'#432a4144')+
+          '<image x="288" y="136" width="184" height="84" preserveAspectRatio="none" href="scene-rollers.png"/>'
+        const key='pier-pass-'+slots.length+(sender?'-crew':'-solo')
+        const passed=root.BayMotion.cargoAge(shipment,age)
+        const frames=root.BayMotion.cargoWindow(slots,sender?4:0,5,'opacity:1','opacity:0')
+        const slide=slots.map(i=>((i*4+4)/1.2)+'%{transform:translateX(0)}'+
+          ((i*4+5)/1.2)+'%{transform:translateX(88px)}'+((i*4+5.3)/1.2)+'%{transform:translateX(0)}').join('')
+        css+='@keyframes '+key+'{'+frames+'}@keyframes '+key+'-roll{'+slide+'}'
+        front+='<g data-freight="packed" class="pier-pass" style="--activity:'+key+';--roll:'+key+'-roll;--beat:-'+passed+'ms"><g>'+
+          oval(336,156,15,1.3,'#291f3aaa')+prop('packed',336,156,26)+'</g></g>'
+        if(fresh)front+='<g data-freight="fresh">'+oval(445,241,27,4,'#3c26375c')+prop('fresh',445,242,51)+'</g>'
+      }else{
+        front+='<g data-fixture="cart">'+oval(429,221,38,4,'#3c26375c')+prop('cart',430,221,78)
+        if(packed)front+='<g data-freight="packed">'+prop('packed',425,199,53)+'</g>'
+        if(fresh)front+='<g data-freight="fresh">'+(packed?oval(428,241,29,4,'#3c26375c')+prop('fresh',428,242,57):
+          prop('fresh',425,199,53))+'</g>'
+      }
+      front+='</g>'
+    }
     if(local&&(b.id==='zhonglou1'||b.id==='tushu1')){
       const mail=b.id==='zhonglou1',x=marks[mail?'mail':'ink'][0]
       front+=box(x-53,138,106,23,wood,3)+box(x-55,135,110,7,'#bf7850',2)+box(x-54,135,109,2,gold)
@@ -160,7 +188,8 @@
         }
       }
     }
-    for(const {state,link,art,name} of cast){
+    for(const {state:base,link,art,name} of cast){
+      const state=exchange&&base.id==='supply3'?{...base,spot:'pierTruck',shipment}:base
       const {spot,from}=state
       const tag=link?'button':'div'
       const placed=typeof spot==='string'&&Object.hasOwn(marks,spot)&&spot!=='entry'
@@ -169,11 +198,18 @@
         visitors+=draw('',state)
         continue
       }
-      const [x,y]=marks[spot],walking=typeof from==='string'&&Object.hasOwn(marks,from)
+      const [x,y]=exchange&&spot==='pierGoods'?[336,210]:marks[spot],walking=typeof from==='string'&&Object.hasOwn(marks,from)
       const [u]=walking?marks[from]:marks[spot]
       const chair=spot.startsWith('seat')||spot.startsWith('stall')
       const left=walking?u>x:spot.startsWith('stall')&&state.partner?state.left:chair?spot==='seat1'||spot==='seat3':spot==='stove'||spot==='brew'
       let style=`--x:${x/4.8}%;--y:${y/2.56}%;--age:-${age}ms`
+      if(b.id==='chaoxi21'&&spot==='rail'&&state.task==='scope'&&root.createBayShifts){
+        const {level}=root.createBayShifts.gauge(Math.floor(ms/60000)+480,rain)
+        // The painted eye is at (122,111). Correct for the nonuniform
+        // projection of handheld tools on to the character's chest.
+        const sight=Math.atan2((154-8*level-111)*.64,45*.82)
+        style+=';--sight:'+sight+'rad'
+      }
       let course
       if(walking){
         const line=path(from,spot,blocks)
@@ -188,7 +224,7 @@
         }
       }
       const serving=spot.startsWith('tray')||walking&&from.startsWith('tray')
-      actors+=draw(`class="tenant ${chair?'diner':'staffer'} ${walking?'crossing':''} ${serving?'server':''}" data-spot="${spot}" style="${style}"`,{...state,left:!walking&&serving?spot==='tray0'||spot==='tray2':left,indoors:true,course})
+      actors+=draw(`class="tenant ${chair?'diner':'staffer'} ${walking?'crossing':''} ${serving?'server':''}" data-spot="${spot}" style="${style}"`,{...state,left:!walking&&serving?spot==='tray0'||spot==='tray2':left,indoors:true,course,subminute:age})
     }
     const counter=shop||seated?svg('worktop',worktop(kitchen,shop)):''
     return (css?'<style>'+css+'</style>':'')+BayRoomArt(b,t,rain,stock,local,ms,rack)+svg('behind',back)+actors+counter+svg('infront',front)+

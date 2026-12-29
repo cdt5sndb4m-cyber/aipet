@@ -12,6 +12,12 @@ function prepareFront(r,{forward,bodice}){
   c.restore()
   erase(c,'M349 1094L390 1047L425 1055L450 1050L484 1054L513 1060L539 1053L583 1053L607 1068L629 1068L657 1070L686 1110V1536H338Z')
   r.texture('top',c.canvas)
+  // A second registration at the belt lets the wardrobe own everything
+  // below it. Keep the side locks clear of the removed apron bows.
+  const tunic=layer(1024,1536)
+  tunic.drawImage(c.canvas,0,0)
+  erase(tunic,'M90 763L261 728L336 685Q310 618 317 608Q380 598 447 613L447 624Q512 632 582 624L582 613Q655 598 709 609L691 685L777 735L941 765V1123H90Z')
+  r.texture('workTop',tunic.canvas)
 }
 // Behind the skirt the fluke recedes edge first. It stays full width on
 // screen even while the waist moves between the two mirrored poses.
@@ -42,6 +48,10 @@ function walkFront(r,g,project,cue){
   frontFin(r,g,project,cue.tailSide??(.09*g.drag))
   r.grid('top',[90,0,930,1100],81,99,pose)
   if(g.face)drawFace(r,0,g.face,pose)
+  if(g.work){
+    cue.beforeHands?.()
+    return paintWork(r,g,trunk)
+  }
   paintSleeve(r,g,false,0,armAnchors[0][1],.96,trunk)
   if(g.wave?.palm)paintGreeting(r,g,trunk)
   else paintSleeve(r,g,true,0,g.wave?saluteMount(g):armAnchors[0][0],.96,trunk)

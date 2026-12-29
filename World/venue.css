@@ -18,7 +18,9 @@
 .room:has(.beacon) .present{left:1%;right:40%}
 .room .coast .optic{animation:coast-flash 3.6s ease-in-out infinite}
 .room .coast .swell{animation:coast-ripple 6.2s ease-in-out infinite}
-.room .coast .ferry{animation:coast-float 4s ease-in-out infinite;transform-origin:258px 132px}
+.room .coast .ferry{animation:coast-float 4s ease-in-out infinite;transform-origin:258px 132px;will-change:contents}
+.room .coast .dock-rain{animation:dock-rain .55s linear infinite}
+@keyframes dock-rain{to{transform:translate(-5px,15px)}}
 @keyframes coast-flash{0%,8%,18%,28%,100%{opacity:.62}4%,23%{opacity:1}}
 @keyframes coast-ripple{0%,100%{opacity:.95}50%{transform:translate(6px,2px);opacity:.55}}
 @keyframes coast-float{0%,100%{transform:translateY(0) rotate(-.4deg)}50%{transform:translateY(-1.7px) rotate(.6deg)}}
@@ -30,7 +32,13 @@
 .room .tenant .bay-pot-grip .bay-wok{transform-origin:28px 89px}
 .room .tenant [data-task=serveDish] .bay-spoon{animation:none}
 .room .tenant .clerk,.room .tenant .body-sprite,.room .tenant img,.room .tenant .walking{display:block;width:100%;height:100%;object-fit:contain;object-position:bottom}
-.room .tenant .clerk,.room .tenant .body-sprite{filter:drop-shadow(0 3px 1px #421e3244)}
+/* Keep the original texture through the nested head and clothing transforms.
+   A filter on the complete figure blurred the small face at room scale. */
+.room .clerk svg *{will-change:contents}
+.room .clerk svg,.room .clerk svg image{image-rendering:auto}
+.room .tenant.staffer[data-spot=pierTruck]{width:21%;z-index:3}
+.room .tenant.staffer:not(.crossing)[data-spot=pierTruck] :is(.bay-leg-a,.bay-leg-b){visibility:visible}
+.room .tenant .body-sprite{filter:drop-shadow(0 3px 1px #421e3244)}
 .room .tenant .body-sprite>svg{overflow:visible}
 .room .tenant:disabled{opacity:1;cursor:default}
 .room .tenant:focus-visible{outline:2px solid #ffdd85}
@@ -81,6 +89,7 @@
   font-size:clamp(10px,3cqw,13px);max-width:21cqw;text-overflow:ellipsis;overflow:hidden
 }
 .room [data-zoom-art] b:after{content:' ⤢';font-size:.94em}
+.room:has([data-spot=pierTruck]) .present:not(.aisle):not(.living){left:32%;right:39%;padding-inline:0}
 
 .tailorShop{display:grid;gap:9px;min-width:0}
 .railTitle{display:flex;align-items:center;justify-content:space-between;font-size:15px;color:#235756}

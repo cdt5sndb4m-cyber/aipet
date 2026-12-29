@@ -126,7 +126,9 @@
           art:p=>V.sprite(s.roster[id],p.mode,p.left??(st.partner?id>st.partner:!!s.player.busy),b.id,p)})
       }
       const stock=b.bazaar?s.groceries?.rows[b.zone].stock||0:b.kind==='shop'?E.counter(s,b.id).stock:null
-      const scene=BayVenue.render(b,s.now%1440,rain(),stock,cast,s.timeline?E.real.wall(s)+Date.now()%60000:Date.now(),true,BayFixtures.dirty(s.floor?.orders||[],b.id,s.now),s.floor?.retail[b.id]?.rack)
+      const shipment=b.id==='chaoxi21'&&s.floor?.supply?BaySupply.pier(s.floor.supply,s.now):null
+      const scene=BayVenue.render(b,s.now%1440,rain(),stock,cast,s.timeline?E.real.wall(s)+Date.now()%60000:Date.now(),
+        true,BayFixtures.dirty(s.floor?.orders||[],b.id,s.now),s.floor?.retail[b.id]?.rack,shipment)
       const desc=live.map(id=>{
         const p=s.roster[id],hero=B.star(p),known=P.known(s,id)
         const who=known?p.name:hero?.motif

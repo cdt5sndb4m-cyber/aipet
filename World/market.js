@@ -35,6 +35,17 @@
     const boat='<path d="M0 34H144V68H0" fill="#307b94"/><path d="M6 44H30M11 56H41M91 43H119M83 58H138" stroke="#8dd3c3" stroke-width="3"/><path d="M58 9V44" stroke="#563948" stroke-width="3"/><path d="M61 11L82 35H61Z" fill="#fff2cb"/><path d="M53 19V35H39Z" fill="#f1b250"/><path d="M28 38H89L77 49H39Z" fill="#b14a34"/><path d="M31 40H85" stroke="#ffe1a0" stroke-width="3"/>'
     return `<svg viewBox="0 0 144 66" aria-hidden="true"><path fill="${sea?'#9cd6d5':'#a9dacc'}" d="M0 0H144V66H0Z"/>${sky}${sea?boat:fields}</svg>`
   }
+  function manifest(pier){
+    const q=X.readPier(pier)
+    if(!q)return ''
+    const dock=q.phase==='market'?'银沙鱼市轮供':q.minutesLeft?'装车中 · 约 '+q.minutesLeft+' 分钟后发车':
+      q.pending?'等车来取':q.road?'送货途中':q.stock?'冷库在售':'暂无现货'
+    const lines=q.orders.map(l=>label(l.site)+' '+l.units+' 包').join('、')
+    return `<div class="wharfBill"><b>渡轮码头 · ${dock}</b>
+      ${q.closed?'<small>今天休渔，只送前期存货</small>':''}
+      ${q.phase==='market'?'':`<small>可订 ${q.stock} 包　待装 ${q.pending} 包　在途 ${q.road} 包</small>`}
+      ${lines?'<small>送往 '+esc(lines)+'</small>':''}</div>`
+  }
   function board(report,fund,clock,online=false){
     if(!report)return ''
     const {workers,origin,cargo,history}=report
@@ -48,6 +59,7 @@
     return `<section class="baySupply">
       <div class="supplyTitle"><b>海湾食材行</b><span>周转金 ${esc(fund)} 枚</span></div>
       <div class="origins">${farms}</div>
+        ${manifest(report.pier)}
       <div class="freight"><strong>${trip?'陆行 → '+label(trip.to):boxes?'陆行 · '+esc(driver.label):'陆行在新港仓库待命'}</strong>
       <small>${trip?clock(trip.until).slice(0,5)+' 到达 · ':''}${boxes?'已取 '+esc(loaded)+' / '+esc(boxes)+' 包':'采购员苏棠 · 累计 '+esc(report.runs)+' 趟'}</small></div>
       <button class="bayDepot" ${link('xingang70')}>新港仓库 · 可领谷蔬 ${esc(report.depot)} 包 <b>›</b></button>
@@ -115,5 +127,5 @@
       ${visits.length?card(z,visits[0],now,online):''}
     </section>`
   }
-  root.BayMarket={fair,board,tag,crew,local,card,recent}
+  root.BayMarket={fair,board,tag,crew,local,card,recent,manifest}
 })(globalThis)
