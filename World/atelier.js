@@ -1,6 +1,7 @@
 // 透明原画裁片。统一用 1254 方图的像素记边界，骨骼里的点和尺寸使用人偶的 100 × 122 坐标。
 (function(root){
   'use strict'
+  const tailor=typeof module==='object'?require('./tailor.js'):root.BayTailor
   const couture=typeof module==='object'?require('./couture.js'):root.BayCouture
   const puppet=typeof module==='object'?require('./puppet.js'):root.BayPuppet
   const plates=typeof module==='object'?require('./plates.js').plates:root.BayPlates.plates
@@ -26,12 +27,83 @@
   // 前八格是玩家调色盘，其后对应街坊的 14 种常用色。
   const hues=[356,151,220,331,277,34,0,186,6,164,221,334,20,268,195,29,216,335,172,340,26,246]
   const n=x=>+x.toFixed(3)
-  function tint(index,source){
+  function legacyTint(index,source){
     if(index==null)return ''
     if(index===6)return 'grayscale(.83) brightness(.8)'
     return 'hue-rotate('+n(hues[index]-source)+'deg)'
   }
+  // Hardware and cloth share the original painting. Build a coverage
+  // mask in the alpha channel before tinting. Warm metal on a cool
+  // jacket, ivory trim on red wool, and highlights on yellow oilcloth
+  // each need a different channel comparison.
+  const masks={
+    blue:[-5.4,-.43,4.6,1.34],olive:[-3,1.8,.38,1.34],
+    berry:[3.8,-6.1,1.9,.17],rust:[3.4,-4.85,1.3,.12],
+    amber:[.52,2.47,-3.25,.12],hide:[-.48,-3.62,3.32,1.29],
+    dark:[-1.55,-.13,.58,1.48],sage:[-4.35,2.5,.84,1.46]
+  }
+  // Midtone of the fabric, independent of the palette colour. Short
+  // boots, canvas trainers and a lacquered rain boot use different ramps.
+  const cloth={
+    captain:[64,'blue'],ranger:[88,'olive'],flyer:[84,'rust'],formal:[69,'berry'],
+    wool:[99,'rust'],cape:[123,'sage'],marina:[92,'sage'],tea:[106,'berry'],
+    rain:[179,'amber'],blazer:[78,'blue'],
+    skirt1:[141,'blue'],skirt3:[101,'blue'],skirt4:[82,'blue'],skirt5:[141,'blue'],
+    skirt7:[102,'berry'],skirtCafe:[92,'sage'],
+    pants0:[89,'hide'],pants2:[83,'dark'],pants6:[97,'blue'],
+    cargoP:[69,'hide'],denimP:[82,'blue'],
+    shoe0:[83,'hide'],shoe1:[71,'blue'],shoe2:[99,'blue'],shoe3:[177,'amber'],shoe4:[96,'berry']
+  }
+  // A paint ID stays unique on the page. The suffix remains a stable
+  // material and pigment key when comparing the same item in two views.
   let serial=0
+  const swatches=new Map()
+  function dyeFilter(key,index){
+    const hash=key+'/'+index
+    if(swatches.has(hash))return swatches.get(hash)
+    const [mid,mask]=cloth[key],channel=[.28,.6,.12,0,0]
+    const values=[...channel,...channel,...channel,...masks[mask].slice(0,3),0,masks[mask][3]]
+    const target=tailor.palette[index]
+    const transfer=['R','G','B'].map((c,i)=>{
+      const pigment=parseInt(target.slice(1+2*i,3+2*i),16)
+      const table=Array.from({length:25},(_,j)=>{
+        const y=255*j/24
+        const low=[10,9,24][i],high=[255,242,229][i]
+        const light=Math.max(0,(y-mid)/(255-mid))
+        const value=y<mid?low+(pigment-low)*(y/mid)**1.25:
+          pigment+(high-pigment)*light**.91
+        return n(value/255)
+      })
+      return '<feFunc'+c+' type="table" tableValues="'+table.join(' ')+'"/>'
+    }).join('')
+    // Atop keeps the original alpha exactly, including antialiased seams.
+    const body='<feColorMatrix type="matrix" values="'+values.join(' ')+'"/>'+
+      '<feComponentTransfer>'+transfer+'</feComponentTransfer><feComposite in2="SourceGraphic" operator="atop"/>'
+    swatches.set(hash,body)
+    return body
+  }
+  function fabric(tailored){
+    const dyes=new Map()
+    function tint(index,source,key){
+      if(index==null)return ''
+      if(!tailored||!cloth[key]||!Number.isInteger(index)||!tailor.palette[index])return legacyTint(index,source)
+      const ref=key+'-'+index
+      if(!dyes.has(ref))dyes.set(ref,{id:'bay-paint-'+(++serial)+'-dye-'+ref,key,index})
+      return 'url(#'+dyes.get(ref).id+')'
+    }
+    // Keep definitions inside the actor's SVG so that the dressing
+    // mirror, sample cards and the street can stand alone.
+    function definitions(body){
+      let markup=''
+      for(const {id,key,index} of dyes.values()){
+        if(!body.includes('url(#'+id+')'))continue
+        markup+='<filter id="'+id+'" data-fabric="'+key+'" data-dye="'+index+
+          '" color-interpolation-filters="sRGB">'+dyeFilter(key,index)+'</filter>'
+      }
+      return markup?'<defs>'+markup+'</defs>':''
+    }
+    return {tint,definitions}
+  }
   function tile(sheet,i,x,y,w,h,filter='',from=0,to=1,left=0,right=1){
     const [a,b,c,d]=sheets[sheet][i]
     const box=[a+(c-a)*left,b+(d-b)*from,(c-a)*(right-left),(d-b)*(to-from)].map(n)
@@ -111,6 +183,7 @@
   const dyes=[4,155,226,344,44,228,0,218,18,210,355,290]
   // 裙装在腰头缝合，裤腿沿中缝拆开，再按膝盖高度分成上下两节。
   function wardrobe({id,model=id,set,coat,bottom,shoes,f,uniform,tailored,color,skinFilter,rearHair,ornament}){
+    const {tint,definitions}=fabric(tailored)
     const row=designs[id],top=row&&coat===set[0],hem=row&&bottom===set[1],sole=row&&shoes===set[2]
     const staff=uniforms[uniform]
     const jacket=top?row[0]:-1-(staff??coat)
@@ -122,13 +195,23 @@
     const natural=!!top||staff!=null
     const dye=natural?'':tint(tailored?f.dye:color,dyes[number])
     const trim=hem?(id==='tangli'?'hue-rotate(23deg)':id==='yuanbao'?'hue-rotate(37deg)':''):
-      tint(tailored?f.hem:color,f.frame&&bottom===2?24:[23,345,69,231,137,239,215,346][Math.max(0,bottom)])
-    const leather=sole?'':tint(tailored?f.sole:color,[20,244,216,43,353][foot])
+      tint(tailored?f.hem:color,f.frame&&bottom===2?24:[23,345,69,231,137,239,215,346][Math.max(0,bottom)],
+        f.frame&&bottom===2?'cargoP':f.frame&&bottom===6?'denimP':'pants'+bottom)
+    const leather=sole?'':tint(tailored?f.sole:color,[20,244,216,43,353][foot],'shoe'+foot)
     const custom=top?null:couture.jacket(number,natural?null:tailored?f.dye:color,tint,skinFilter,f.frame)
     const collared=!!sockets[kind]?.[number]&&!!top
     const groupTone=part=>'<g style="filter:'+trim+'">'+part+'</g>'
     const leg=couture.trousers(bottom,f.frame)
     const step=i=>couture.stride(foot,i,leather,trousers,skinFilter)
+    // Blend the wide hip of the working trousers into the narrower
+    // waist of a fitted jacket. The legs start at 67 in every stride.
+    function fitWaist(pixels){
+      // Keep a single waist for each body, independent of the chosen top.
+      const half=f.frame===1?5.8:f.frame===2?5.6:5.4
+      const l=50-half,r=50+half
+      const rise=trousers?59:56
+      return puppet.clip('M'+l+' '+rise+'H'+r+'C'+(r+1)+' 60 61 63.4 66 67L90 80V123H10V80L34 67C39 63.4 '+(l-1)+' 60 '+l+' '+rise+'Z',pixels)
+    }
     function pant(y,end,side=0){
       if(leg)return groupTone(leg(y,end,side))
       const half=side===1?.5:0
@@ -136,7 +219,7 @@
     }
     return {
       // 借用原型只继承背饰和后发，专属衣裙与鞋履仍按本人衣柜处理。
-      back:back(model),custom,step,trousers,collared,
+      back:back(model),definitions,custom,step,trousers,collared,
       get hair(){
         const style=Number.isInteger(rearHair)&&rearHair>=0&&rearHair<=8?rearHair:designs[model]?.[4]
         if(style==null)return ''
@@ -167,19 +250,20 @@
         return !hem&&bottom===5?couture.lower(bottom,tailored?f.hem:color,tint,staff,true):''
       },
       get hem(){
-        if(leg)return groupTone(leg(59,71.75))
-        if(trousers)return tile('lower',bottom,35.4,59,29.2,12.75,trim,0,.25)
-        if(!hem&&bottom>0)return couture.lower(bottom,tailored?f.hem:color,tint,staff)
+        if(leg)return fitWaist(groupTone(leg(59,71.75)))
+        if(trousers)return fitWaist(tile('lower',bottom,35.4,59,29.2,12.75,trim,0,.25))
+        if(!hem&&bottom>0)return fitWaist(couture.lower(bottom,tailored?f.hem:color,tint,staff))
         const i=bottomId>=0?bottomId:-1-bottomId
         const [w,h]=bottomId>=0?
           [[60,51],[55,32],[53,30],[56,42],[55,40],[56,47],[59,45],[51,35],[45,26]][i]:
           [[31,20],[51,32],null,[43,25],[34,19],[51,42],null,[53,36],[52,50]][i]
-        return tile(bottomId>=0?'skirts':'lower',i,50-w/2,57,w,h,trim)
+        const cloth=tile(bottomId>=0?'skirts':'lower',i,50-w/2,57,w,h,trim)
+        return hem?cloth:fitWaist(cloth)
       },
       // 在接缝处多留两到三像素，肘膝弯曲时仍然相互覆盖。
       // When both feet are holding still there is no knee hinge to
       // cover. Retain pockets and folds as a single, unbroken painting.
-      standingPants:()=>leg?groupTone(leg(59,110)):tile('lower',bottom,35.4,59,29.2,51,trim),
+      standingPants:()=>fitWaist(leg?groupTone(leg(59,110)):tile('lower',bottom,35.4,59,29.2,51,trim)),
       thigh:side=>pant(67,93.2,side),
       calf:side=>pant(88.7,110,side),
       get sleeve(){return tile('sleeves',sleeve,32.8,40,10.8,32,dye)},

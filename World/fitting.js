@@ -27,7 +27,7 @@
       ${actor?'<button type="button" class="outfitToday" data-zoom-art aria-label="放大今日穿搭">'+F.draw(actor)+'<span>今日穿搭　⤢</span></button>':''}
       ${actor&&(T.signature(id)||C.staff.some(n=>n.id===id))?'<button type="button" class="lookTry" data-actor-fit="'+id+'">试造型</button>':''}
       <div class="tailorHistory">${pieces||'<small>还没有添置新衣，今天穿的是自带款。</small>'}</div>
-      <small>偏爱${T.styles[w.style]}和<span style="color:${F.palettes.dye[w.tint]}"> ● </span>${['朱红','松绿','靛蓝','莓果','葡萄','蜜橘','夜灰','湖蓝'][w.tint]}。 ${now.trial?'正在试穿，尚未结账。':last?'从织岸买回了 '+w.receipts.length+' 件。':'会留足饭钱再逛店。'}</small>
+      <small>偏爱${T.styles[w.style]}和<span style="color:${F.palettes.dye[w.tint]}"> ● </span>${T.dyeNames[w.tint]}。 ${now.trial?'正在试穿，尚未结账。':last?'从织岸买回了 '+w.receipts.length+' 件。':'会留足饭钱再逛店。'}</small>
     </details>`
   }
   // 只读人物当下的穿搭，试衣镜里换款、换发和切动作均不派发购买或换装指令。

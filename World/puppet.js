@@ -27,11 +27,20 @@
     const shin=pin('knee',[x,y],section(y-4*scale,v+3*scale)+ankle,'bay-shin')
     return pin('hip',origin,section(-1,y+4*scale)+shin,'bay-leg-'+side)
   }
-  function arm(src,[x,y,u,v,path],scale=1,[lift,curl]=[]){
+  function arm(src,[x,y,u,v,path],scale=1,[lift,curl]=[],round=false){
     const turn=(angle,cx,cy,part)=>angle?move('rotate('+angle+' '+cx+' '+cy+')',part):part
     const piece=(a,b)=>clip(path,clip(windowAt(a,b),typeof src==='function'?src():src))
-    const elbow=pin('elbow',[u,v],piece(v-3*scale,1255),'bay-elbow')
-    const upper=piece(-1,v+3*scale)+turn(curl,u,v,elbow)
+    // Wide diagonal sleeves meet on a rounded overlap. The corner of
+    // a horizontal cut would stick out beyond the elbow when it bends.
+    function cap(side,part){
+      if(!round)return part
+      const back=v-side*48,tip=v+side*16
+      return clip('M'+(u-88)+' '+back+'Q'+u+' '+(tip+48*side)+' '+(u+88)+' '+back+
+        'V'+(side>0?-1:1255)+'H'+(u-88)+'Z',part)
+    }
+    const overlap=(round?4:3)*scale
+    const elbow=pin('elbow',[u,v],cap(-1,piece(v-overlap,1255)),'bay-elbow')
+    const upper=cap(1,piece(-1,v+overlap))+turn(curl,u,v,elbow)
     return turn(lift,x,y,pin('shoulder',[x,y],upper))
   }
   // 正面与背面有不同的覆盖顺序。后腿穿过前腿的部分用同色衬片向膝后延长。

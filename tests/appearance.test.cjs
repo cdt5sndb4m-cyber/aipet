@@ -13,6 +13,45 @@ function checkPaint(html){
   for(const [,key] of html.matchAll(/url\(#([^)]+)\)/g))assert.ok(seen.has(key),key)
 }
 
+const pigments=svg=>[...svg.matchAll(/data-fabric="(\w+)" data-dye="(\d)"/g)].map(m=>m[1]+'-'+m[2]).sort()
+
+test('八种染料分别作用于上衣、下装和鞋，单品、挥手和见面记忆使用相同色号',()=>{
+  const T=require('../World/tailor'),E=require('../World/session')
+  assert.equal(T.dyeNames.length,8)
+  const gallery=[]
+  for(let i=0;i<8;i++){
+    const dye=i,hem=(i+1)%8,sole=(i+3)%8
+    const p={id:'player',coat:2,look:{...F.wardrobe,frame:1,bottom:2,shoes:0,dye,hem,sole}}
+    assert.deepEqual(E.encounters.style(p).colors,[dye,hem,sole].map(k=>T.dyeNames[k]))
+    const expected=['captain-'+dye,'cargoP-'+hem,'shoe0-'+sole]
+    for(const [j,key] of T.slots.entries()){
+      const sample=F.sample(p,key)
+      assert.deepEqual(pigments(sample),[expected[j]])
+      assert.match(sample,/<feComposite in2="SourceGraphic" operator="atop"/)
+      gallery.push(sample)
+    }
+    for(const svg of [F.draw(p),M.draw(p,{mode:'talk',teaAct:{part:'wave',age:1300}},true)]){
+      assert.deepEqual(pigments(svg),expected)
+      gallery.push(svg)
+    }
+  }
+  checkPaint(gallery.join(''))
+})
+
+test('雨天穿上买来的衣靴时只染对应款式，小鲸和晚灯保留自带裙装',()=>{
+  const T=require('../World/tailor'),I=require('../World/identity')
+  for(const id of ['shen','wandeng','npc5']){
+    const base=id==='npc5'?{id,...F.staffLook(5)}:I.local({id})
+    const w={...T.wardrobe(1,id),style:0,tint:4,receipts:[{id:'slicker'},{id:'wellies'}]}
+    const p=T.fit(base,T.wear(w,'雨','out',null,id).suit,F)
+    const expected=id==='npc5'?['cargoP-1','rain-4','shoe3-5']:['rain-4','shoe3-5']
+    const still=F.draw(p),walk=M.draw(p,{mode:'walk'})
+    assert.deepEqual(pigments(still),expected)
+    assert.deepEqual(pigments(walk),expected)
+    checkPaint(still+walk)
+  }
+})
+
 test('外观沿用旧存档色号，每个捏脸选项都影响原稿',()=>{
   const draw=look=>F.draw({look,coat:0},true).replace(/(bay-(?:paint|lock|skin|throat|drape)|cornea)-\d+/g,'$1')
   const base=draw(F.defaults)

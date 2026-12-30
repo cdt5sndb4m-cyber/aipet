@@ -55,7 +55,7 @@
     clip:['无','星星发夹','绢花','蝴蝶结','交叉发卡'],shoes:['短靴','蝴蝶结','帆布鞋'],bag:['无','邮差包','相机','猫咪包','帆布包'],
     coat:['羊羔外套','灯塔斗篷','领航制服','茶会披肩'],bottom:['翻边短裤','花边裙','工装裤','格纹裙','运动短裤','星河长裙']}
   for(const g of shop.goods)options[g.key][g.index]=g.item
-  const palette=['#bc4539','#27866d','#415d9f','#a54575','#794f9b','#de8c32','#364054','#56aabb']
+  const palette=shop.palette
   const palettes={skin:skinTones.map(c=>c.base),color:['#382d45','#914f36','#ca4f37','#efb853','#2c6775','#8261ab','#cbccd9','#f699ad'],
     iris:irisTones.map(c=>c[1]),dye:palette,hem:palette,sole:palette,coat:palette.slice(0,4)}
   const ranges=Object.fromEntries(Object.keys(wardrobe).map(k=>[k,(options[k]||palettes[k])?.length||7]))
@@ -680,7 +680,7 @@
     const frame=f.frame===undefined?'':' data-frame="'+f.frame+'"'
     const token=player.dressed?' data-wearing="1"'+identity:tailored?' data-look="'+[coat,...Object.keys(wardrobe).map(k=>f[k])].join(',')+'"':identity
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+(portrait?'0 0 100 92':'0 0 100 122')+'"'+token+frame+binding+' aria-hidden="true">'+
-      (portrait?'':dot(50,117.7,21,'#1e203540',3.15))+body+'</svg>'
+      outfit.definitions(body)+(portrait?'':dot(50,117.7,21,'#1e203540',3.15))+body+'</svg>'
   }
 
   // 老城店员的外套、装饰、眉形、嘴型。独立世界和社区服以同一份名册配装。

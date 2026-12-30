@@ -4,7 +4,7 @@
   const labels={shape:'脸型',skin:'肤色',hair:'发型',color:'发色',eye:'眼型',gap:'眼距',height:'眼高',brow:'眉形',mouth:'嘴型',
     extra:'眼镜',coat:'上装',bottom:'下装',hem:'下装色',sole:'鞋色',iris:'瞳色',nose:'鼻子',cheek:'脸颊',clip:'发饰',dye:'上装色',shoes:'鞋子',bag:'挎包'}
   const colors={skin:['杏仁','蜜桃','琥珀','棕榈','可可'],color:['墨黑','栗棕','红茶','亚麻','松青','雾紫','月白','樱粉'],
-    iris:['紫藤','琥珀','碧海','靛蓝','石榴','星空'],dye:['朱红','松绿','靛蓝','莓果','葡萄','蜜橘','夜灰','湖蓝']}
+    iris:['紫藤','琥珀','碧海','靛蓝','石榴','星空'],dye:BayTailor.dyeNames}
   colors.hem=colors.sole=colors.dye
   const drafts=new WeakMap()
   const pages=[

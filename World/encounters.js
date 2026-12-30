@@ -12,7 +12,7 @@
       if(a.place==='foyer')return p.busy?.kind==='host'&&p.busy.id===id
       return a.place==='home'?p.busy?.id===id:E.open(a.place,s.now)||p.busy?.id===id
     }
-    const colors=['朱红','松绿','靛蓝','莓果','葡萄紫','蜜橘','夜灰','湖蓝']
+    const colors=T.dyeNames
     const hairColors=['墨色','棕色','橘红','金色','青色','紫色','银白','粉色']
     function style(p){
       const f=F.dress(p.look,p.coat)
