@@ -39,7 +39,17 @@
 
 **第一次出门**　[从玻璃塔路 88 号走到云端咖啡](docs/第一次出门.md)。进店时有四个人，找找那位戴着月亮发夹、还没放下画笔的女孩。深夜入住，手账会给你另一个去处。
 
-### 开发中 · 路上见
+### 开发中 · 那扇窗的两边
+
+19:04，周姨朝灯塔一指。你看到了吗？有颗星星晃了两下。另找一晚[提前进值班室](docs/路上见.md#那扇窗的两边)，从那儿能看清周姨手里的壶。
+
+<p align="center">
+  <a href="docs/路上见.md#那扇窗的两边"><img src="docs/screenshots/bay-beacon-lamp.png" width="48%" alt="站在海堤上，透过望远镜看见晚灯提起星灯"></a>
+  <a href="docs/路上见.md#那扇窗的两边"><img src="docs/screenshots/bay-beacon-kettle.png" width="48%" alt="从值班室往下看，认出茶壶上那块写着收摊了的木牌"></a>
+</p>
+
+<details>
+<summary>再早几分钟，去茶摊的路上</summary>
 
 19:08，礁石茶摊收摊了。还有茶，茶壶呢？四分钟前，你在灯守路和一把黄伞擦肩而过。[下回经过，试试挥挥手](docs/路上见.md)。
 
@@ -47,6 +57,8 @@
   <a href="docs/路上见.md"><img src="docs/screenshots/bay-tea-sign.png" width="48%" alt="周姨提起茶壶，壶上的木牌翻到了明天见"></a>
   <a href="docs/路上见.md"><img src="docs/screenshots/bay-tea-service.png" width="48%" alt="次日早上，周姨在柜台前用同一把壶倒茶"></a>
 </p>
+
+</details>
 
 ### 开发中 · 进门第一眼
 
