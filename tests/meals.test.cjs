@@ -14,7 +14,12 @@ const shen=s=>E.presence.locate(s,'shen')
 const read=(now,early=false)=>E.load(at(now,true,early)).state
 
 test('本地与社区服的主菜、换菜单和便当都能在同一器皿里吃到见底',()=>{
-  const s=E.real.fresh(2),stamp=Date.parse('2026-12-27T04:00:00Z')
+  // Morning stock at the bakery is different from the lunch menu.
+  // Test both every time, independent of when the suite was launched.
+  const {save}=require('../tools/bread_samples.cjs')
+  const local=[540,720].map(t=>E.load(save(t,[])).state)
+  assert.deepEqual(local.map(s=>E.counter(s,E.bread.shop).item),[E.bread.special,'热三明治'])
+  const stamp=Date.parse('2026-12-27T04:00:00Z')
   const {shops}=T.snapshot(T.fresh(stamp),{cash:0,goods:[]})
   const items=new Set([F.packedLunch])
   for(const id of F.food){
@@ -22,7 +27,8 @@ test('本地与社区服的主菜、换菜单和便当都能在同一器皿里�
     for(const dish of [usual,X.substitute(id),F.packedLunch])assert.ok(T.onMenu(id,dish))
     assert.ok(!T.onMenu(id,'店外自编'))
     assert.ok(!T.onMenu(id,null))
-    items.add(usual).add(X.substitute(id)).add(E.counter(s,id).item)
+    items.add(usual).add(X.substitute(id))
+    for(const s of local)items.add(E.counter(s,id).item)
   }
   const indexes=new Set(),tools=new Set()
   for(const dish of items){
@@ -31,12 +37,20 @@ test('本地与社区服的主菜、换菜单和便当都能在同一器皿里�
       assert.ok(m,dish)
       indexes.add(m.index)
       tools.add(m.tool)
-      assert.match(A.plate(m),new RegExp('data-portions-left="'+portions+'"'))
-      assert.ok(A.plate(m).includes('scene-'+(portions===3?'dishes':portions===2?'halves':portions===1||m.vessel==='box'?'last':'dishes')+'.png'))
+      const plate=A.plate(m)
+      assert.match(plate,new RegExp('data-portions-left="'+portions+'"'))
+      if(dish===E.bread.special){
+        assert.match(plate,/scene-dishes\.png/)
+        assert.match(plate,/data-bread-first="crust"/)
+        assert.equal(plate.includes('scene-dough.png'),portions>0)
+      }else{
+        const sheet=portions===3?'dishes':portions===2?'halves':portions===1||m.vessel==='box'?'last':'dishes'
+        assert.ok(plate.includes('scene-'+sheet+'.png'),dish+' '+portions)
+      }
       if(portions)assert.ok(A.pickup(m).every(Number.isFinite))
     }
   }
-  assert.equal(indexes.size,18)
+  assert.deepEqual([...indexes].sort((a,b)=>a-b),[...Array.from({length:18},(_,i)=>i),22])
   assert.deepEqual([...tools].sort(),['bread','fork','spoon','sticks'])
   assert.equal(A.ticket('__proto__',2),null)
   assert.equal(A.ticket('番茄面','0').portions,3)
