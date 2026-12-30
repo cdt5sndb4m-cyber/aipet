@@ -38,17 +38,30 @@
   let next=0
   // Make two independent arm tracks, one per hand. A left hand uses the
   // same elbow solver mirrored about the sternum, including both cuffs.
-  function rig(art,duration=12,repeat=true,guide,body=null){
+  function rig(art,duration=12,repeat=true,guide,body=null,tail=0){
     const token='cook-'+(++next)+'-'
     let limb=0
     const layer=(role,pixels,track,end,side)=>{
       const cuff=role==='cuff'?' data-cuff-at="'+end.join(' ')+'" data-cuff-for="'+side+'"':''
       const name=token+(++limb)
       const num=v=>v.replace(/\d+\.\d{4,}/g,n=>String(round(Number(n))))
-      const frames=track.map(([t,pose])=>round(t*100/duration)+'%{transform:'+(side?num(pose):pose)+'}').join('')
-      return '<style>@keyframes '+name+'{'+frames+'}</style>'+
-        '<g data-kitchen-joint="'+role+'"'+cuff+' style="--k-name:'+name+';--k-total:'+duration+
+      const frames=(rows,start,span)=>rows.map(([t,pose])=>round((t-start)*100/span)+'%{transform:'+(side?num(pose):pose)+'}').join('')
+      // The last cycle can continue indefinitely after a one-off reach.
+      // Cut the solved bones at the same key as the tool, not between
+      // wrist samples. Both clips include that exact pose.
+      const joint=tail?track.findIndex(([t])=>Math.abs(t-duration)<1e-6):-1
+      if(tail&&joint<0)throw Error('Missing hand-off pose')
+      const first=frames(tail?track.slice(0,joint+1):track,0,duration)
+      const after=tail?'@keyframes '+name+'-step{'+frames(track.slice(joint),duration,tail)+'}':''
+      const walk=tail?' data-return-to-step=""':''
+      const nextBeat=tail?'--k-tail:'+name+'-step;--k-cycle:'+tail+'s;':''
+      return '<style>@keyframes '+name+'{'+first+'}'+after+'</style>'+
+        '<g data-kitchen-joint="'+role+'"'+cuff+walk+' style="'+nextBeat+'--k-name:'+name+';--k-total:'+duration+
         's;'+(side?'animation-timing-function:linear;':'')+'--k-loops:'+(repeat===true?'infinite':repeat||1)+';transform:'+track[0][1]+'">'+pixels+'</g>'
+    }
+    function follow(role,pixels,track){
+      return layer(role,pixels,track.map(([t,x,y,a=0])=>[t,
+        'translate('+round(x)+'px,'+round(y)+'px) rotate('+round(a)+'deg)']))
     }
     function hand(left,track,tool,pose,gesture,between=''){
       const {palm,wrist}=gripArt(art,left,pose)
@@ -81,11 +94,10 @@
         const bones=art.rightArm(local,true,true).map(([r,a,t])=>limb(r,a,t))
         arm=between?bones.map(wrap).join(between):wrap(bones.join(''))
       }
-      const grip=layer(side,tool+(gesture?gesture(palm):palm),track.map(([t,x,y,a=0])=>[t,
-        'translate('+round(x)+'px,'+round(y)+'px) rotate('+round(a)+'deg)']))
+      const grip=follow(side,tool+(gesture?gesture(palm):palm),track)
       return {arm,grip}
     }
-    return {layer,hand}
+    return {layer,hand,follow}
   }
   const still=(x,y)=>[[0,x,y],[12,x,y]]
   const produce=(cell,x,y,w,h)=>at(x,y,M.greens(cell,w,h))

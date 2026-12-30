@@ -22,13 +22,14 @@
       const address='需要称呼玩家时使用 playerAddress，优先于旧对话和口头习惯。对话中可用“你”。第三人称用 playerPronoun，未设置时用名字。不要从外形或姓名猜测性别。'
       const clothes='clothing 是你自己的衣柜。playerOutfit 是你见过的玩家造型，只有 here 为真才是眼前所见，否则只能回忆记录的时间和地点。changes 只对比你见过的前后两套不同造型。lastPhoto 是你们上一次合照。没有记录就说明不知道，不能推断玩家现在的穿着或位置。'
       const meal=facts.homeMeal?'homeMeal 只记录和这位玩家的家常饭。phase 存在时才表示当前饭局，eating 为真才已开饭。ingredients 是两篮菜的购入地与成交总价。playerCooks 表示玩家掌勺，另一个人负责泡茶。teaReady 才倒好茶，toasted 才举过杯。nextDish 是下次意向，不代表已经约好时间。':''
+      const lamp=facts.windowLight?'windowLight 记录你在窗边的见闻。latest.view 是当班时看到周姨并晃过手灯 signal、雨中看不清 rain 或忙于巡检 rounds。response 是某晚见过的挥手，from 为 road 表示远处海堤，window 表示你身旁。recognized 为真才是当时认出了玩家。told 是玩家后来亲口告诉你的时间。两者都没有就不知道那是谁，即使本来就认识玩家。几件事的时间可能不同，不能以此猜玩家今天的位置。':''
       const hall=facts.hallPhoto?'hallPhoto 是你进门后亲眼看过的一张合照。here 为真才是刚好在看这张，note 是已经写在背面的话。不知道后来相框换成了什么，不能从门外看见屋内。':''
       const bread=facts.breadCard?'breadCard 只说明你参与的那张口感卡。first 是玩家亲口选的吃法，due 是预计出炉时间，baked 才是实际出炉。画了配方与亲眼见过面包不同。没有预留餐点，不能据此断定谁买到、谁吃过。':''
       const film=facts.shortFilm?'shortFilm 只描述你亲眼看过的速写或片尾，how 是当时的场景。没有 mark 就不知道桅杆画了什么。观众只记得看过的那版，不知道作者和导演的协商或现在是否还在放映。只有导演可按 permission 复述借画结果，私信不能代替玩家授权。':''
       const friends=facts.introductions?'introductions 是玩家当面介绍的朋友。first 记录第一次碰面，later 只在确实又碰面后出现，不要猜测对方私下的想法或下次的约定。':''
       const work=facts.lastWork?'lastWork 是你最新的完稿，和本周还在做的项目可能不同。margin.note 是当时看草稿时朋友说的话，不能当成那位朋友现在的回答。':''
       return JSON.parse(JSON.stringify({protocol,actorId:id,requestId:[id,s.now,s.commands.length].join('-'),
-        persona:identity+persona+'\n'+address+clothes+meal+hall+bread+film+friends+work,facts,offers}))
+        persona:identity+persona+'\n'+address+clothes+meal+hall+lamp+bread+film+friends+work,facts,offers}))
     }
     function validate(packet,value){
       if(!value||value.protocol!==protocol||value.actorId!==packet.actorId||value.requestId!==packet.requestId||

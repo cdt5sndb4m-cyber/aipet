@@ -75,6 +75,7 @@
   }
   const cane='<path d="M0 -2L3 7Q5 12 9 7" fill="none" stroke="#623517" stroke-width="3.2" stroke-linecap="round"/>'+
     '<path d="M0 -2L3 7Q5 12 9 7" fill="none" stroke="#f4b644" stroke-width="1.9" stroke-linecap="round"/>'
+  const handle=()=>role('teaHandle',cane)
   function elbow(pose,x,y){
     if(pose==='lantern')return [28.4+(x-31)*.24,50.5+(y-38)*.32]
     if(pose==='ladle')return [33.8+(x-36)*.25,54.9+(y-59)*.19]
@@ -149,7 +150,7 @@
       [6.93,27,89,3.4],[7.34,27,94,-1.5],[8.06,28,93,.8],[9,28,94,0]
     ]
     const pot=hand(true,lift,kettle(q),'lantern')
-    const other=q.rain?hand(false,still(78,78),role('teaHandle',cane),'ladle'):step?
+    const other=q.rain?hand(false,still(78,78),handle(),'ladle'):step?
       hand(false,[[0,70,106,-63],[.23,67,104,-52],[.45,68,106,-65],[.68,73,105,-82],[.9,70,106,-63]],'','hang'):
       q.again?hand(false,still(72,106,-70),'','hang'):
       hand(false,q.reduced?still(54,91,-4):[
@@ -174,7 +175,7 @@
     const cup=move('translate(124 105) scale(.62 .796)',piece('china'))
     return group('data-tea-counter="'+(back?'tomorrow':'ready')+'"',shadow+pot+cup)
   }
-  const api={prepare,porter,umbrella,kettle,piece,restHands,counter}
+  const api={prepare,porter,umbrella,handle,kettle,piece,restHands,counter}
   if(node)module.exports=api
   else root.BayTeaActing=api
 })(globalThis)

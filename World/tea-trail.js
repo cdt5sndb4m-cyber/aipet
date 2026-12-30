@@ -45,7 +45,7 @@
     const enabled=s=>!!(s.timeline&&s.tailoring&&s.player.look)
     const cache=new WeakMap()
     function plan(s,trip){
-      if(!trip||trip.run)return null
+      if(!trip||trip.run||trip.stroll)return null
       if(cache.has(trip))return cache.get(trip)
       let answer=null
       const {since,until,from,to}=trip
@@ -85,7 +85,7 @@
     const stamp=(s,ms)=>s.now*minute+ms
     const since=(s,o,ms)=>stamp(s,ms)-o.at*minute-o.ms
     const last=r=>r?.again||r?.first
-    const known=s=>!!s.player.tea?.met||!!s.player.ledger[shop]?.sold
+    const known=s=>!!s.player.tea?.met||!!s.player.tea?.walked||!!s.player.ledger[shop]?.sold
     const title=s=>known(s)?keeper.name:'提着茶壶的阿姨'
     const held=p=>!!(p.trip?.potluck||p.errand?.loaded)
     // No input is simulated while the player is away. A passing detail

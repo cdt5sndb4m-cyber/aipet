@@ -383,6 +383,10 @@
       const meal=s.player.busy
       if(meal?.kind==='potluck'&&meal.id===a.id)return F.atHome(s.now-meal.since,meal,a.id)
       const shift=shifts.activity(s,a)
+      const light=s.floor.lantern
+      if(a.id==='wandeng'&&light?.at===s.now&&light.kind==='signal'&&shift?.task==='write'){
+        return {...shift,task:'light',beacon:true,label:'在窗边晃两下星灯，向海堤打招呼'}
+      }
       if(shift)return shift
       if(a.mode==='work'&&['home','books','plaza'].includes(a.place))return {task:'write'}
       if(a.mode==='cook')return F.kitchen(a.next-15,s.now)

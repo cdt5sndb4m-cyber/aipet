@@ -46,6 +46,12 @@
 .emptyPan{transform-origin:60px 74px}
 @media(prefers-reduced-motion:no-preference){
   [data-kitchen-joint]{animation:var(--k-name) var(--k-total) ease-in-out var(--k-loops) both}
+  [data-motion] [data-return-to-step]{
+    animation-name:var(--k-name),var(--k-tail);
+    animation-duration:var(--k-total),var(--k-cycle);
+    animation-delay:var(--beat),calc(var(--beat) + var(--k-total))!important;
+    animation-iteration-count:1,infinite;animation-fill-mode:both,none
+  }
   .kitchenFire{animation:blueHeat .37s ease-in-out alternate infinite}
   .kitchenSteam{animation:kitchenSteam 3.4s ease-out infinite}
   .kitchenSteam.steam1{animation-duration:2.72s}

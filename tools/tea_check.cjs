@@ -64,6 +64,15 @@ async function fit(p,scene){
               const pos=new DOMPoint(x,y).matrixTransform(cup.getScreenCTM())
               if(pos.y>v.bottom||pos.y<v.top||pos.x<v.left||pos.x>v.right)problem.push('cup clipped')
             }
+          }else if($('.seaScene')){
+            const actor=$('.wallMe')
+            if(actor){
+              const r=actor.getBoundingClientRect()
+              const head=r.left+r.width/2
+              if(head<v.left||head>v.right||r.top<v.top)problem.push('player clipped')
+            }
+            const lens=$('[data-zoom=true] .seaView')?.getBoundingClientRect()
+            if(lens&&(lens.left<v.left||lens.right>v.right||lens.top<v.top||lens.bottom>v.bottom))problem.push('telescope clipped')
           }else for(const key of ['.teaMe','.teaHost']){
             const a=box(key)
             if(a.top<v.top||a.bottom>v.bottom||a.left<v.left||a.right>v.right)problem.push(key)
@@ -225,7 +234,9 @@ async function threshold(browser){
   assert.ok(x.tea.first.counter)
   assert.equal(x.cash,60)
   assert.equal(x.trip,null)
-  await d.locator('.teaText button').tap()
+  assert.equal(await d.locator('.teaText [data-lantern=join]').count(),1)
+  await d.locator('.teaText [data-action=close]').tap()
+  assert.deepEqual((await read()).player,x)
   await open()
   assert.equal(await d.locator('[data-tea=wave],[data-buy]').count(),0)
   assert.match(await d.innerText(),/已打烊/)
@@ -336,4 +347,5 @@ async function main(){
     }
   }finally{await browser.close()}
 }
-main().catch(e=>{console.error(e,errors.slice(0,4));process.exitCode=1})
+module.exports={setup,fit,sizes,errors}
+if(require.main===module)main().catch(e=>{console.error(e,errors.slice(0,4));process.exitCode=1})

@@ -60,11 +60,13 @@
     const q=shift?.shipment,meal=potluck.memory(s,id),film=api.film.memory(s,id)
     const introductions=api.friendship.memory(s,id),work=api.friendship.lastWork(s,id)
     const bread=api.bread.memory(s,id),frame=api.doorstep.memory(s,id)
+    const lamp=api.lantern.witness(s,id)
     return {speaker:s.roster[id].name, player:s.player.name, playerAddress:P.callName(s.player), playerPronoun:P.pronoun(s.player),
       acquaintance:s.player.contacts[id]?.since??null, time:stamp(s.now), weather:weather(s), where:location(s,id),
       ...(meal?{homeMeal:meal}:{}),
       ...(bread?{breadCard:bread}:{}),
       ...(frame?{hallPhoto:frame}:{}),
+      ...(lamp?{windowLight:lamp}:{}),
       ...(film?{shortFilm:film}:{}),
       ...(introductions.length?{introductions}:{}),
       ...(work?{lastWork:work}:{}),
@@ -76,7 +78,7 @@
       ...(shift?.post?{mailDesk:{stage:shift.post.stage,batch:shift.post.count,done:shift.post.done||0,
         queued:shift.post.queued,ready:shift.post.ready.length,minutesLeft:shift.post.left||0,
         writer:shift.post.author?s.roster[shift.post.author].name:null}}:{}),
-      ...(s.arrivals&&!s.roster[id].custom?{onShift:shift?.label||null,
+      ...(s.arrivals&&!s.roster[id].custom?{onShift:shift&&id===api.lantern.watch?api.daily.actor(s,a).label||null:shift?.label||null,
         fieldNote:api.daily.shifts.note(s,a)}:{}),
       ...(s.tailoring?{clothing:clothing(s,id),...encounters.facts(s,id)}:{}),
       address:a.travel?C.position(s,a).street:C.address(C.roomFor(s,id,a.place)),
@@ -122,6 +124,8 @@
     }
     const social=api.friendship.comment(s,a,text)||api.friendship.reply(s,a,text)
     if(social)return social
+    const light=api.lantern.reply(s,a.id,text)
+    if(light)return light
     const frame=api.doorstep.reply(s,a.id,text)
     if(frame)return frame
     const bread=api.bread.reply(s,a.id,text)
@@ -411,6 +415,7 @@
   }
   function apply(s,c,legacy) {
     if(H.actions.includes(c.type))return H.apply(api,s,c)
+    if(c.type==='lantern')return api.lantern.apply(s,c)
     if(c.type==='teapot')return api.teaTrail.apply(s,c)
     if(c.type==='door')return api.doorstep.apply(s,c)
     if(c.type==='bread')return api.bread.apply(s,c)
@@ -515,6 +520,7 @@
       case 'chat':{
         const here=s.player.busy?.kind==='potluck'&&s.player.busy.id===a.id
         message(a,t,c.text,'user')
+        api.lantern.tell(s,a.id,c.text)
         if(here)a.messages.at(-1).table=true
         if (a.mode==='sleep') { a.inbox=[c.text]; return '她睡了，醒来再回复' }
         if(!c.online){
@@ -544,7 +550,7 @@
       if(['name','go','clock'].includes(input.type))throw Error('实时小镇不支持这项操作')
       if(!s.player.look&&input.type!=='avatar')throw Error('请先创建你的角色')
     }else if(input.type==='avatar')throw Error('此存档尚未切换到实时模式')
-    const town=H.actions.includes(input.type)||['teapot','door','bread','film','heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
+    const town=H.actions.includes(input.type)||['lantern','teapot','door','bread','film','heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
     if(!town && !s.ids.includes(input.id)) throw Error('角色或操作无效')
     const c={time:s.now,id:town?'player':input.id,type:input.type}
     if(c.type==='moveIn'){
@@ -559,7 +565,7 @@
         if(input.closet!==undefined)c.closet=input.closet
       }
     }
-    else if(c.type==='teapot'){
+    else if(c.type==='teapot'||c.type==='lantern'){
       c.step=input.step;c.close=input.close;c.ms=input.ms
     }
     else if(c.type==='door'){
@@ -633,7 +639,7 @@
   }
   const command=(s,input)=>{
     if(s.timeline)api.real.sync(s)
-    const gesture=['raiseCup','acquaint','teapot'].includes(input?.type)||input?.type==='door'&&['pin','open','inscribe','bye'].includes(input.step)
+    const gesture=['raiseCup','acquaint','teapot','lantern'].includes(input?.type)||input?.type==='door'&&['pin','open','inscribe','bye'].includes(input.step)
     return record(s,gesture?{...input,ms:Date.now()%60000}:input)
   }
   Object.assign(api,{context,reply,command,counter,quote,upcoming,availability,slots,safePlace,lessonConflict,lessonMinutes})

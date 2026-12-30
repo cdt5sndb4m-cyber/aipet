@@ -15,6 +15,7 @@
   const cookware=node?require('./cookware.js'):root.BayCookware
   const peers=node?require('./peer-motion.js'):root.BayPeerMotion
   const tea=node?require('./tea-acting.js'):root.BayTeaActing
+  const sea=node?require('./lantern-acting.js'):root.BayLanternActing
   const actions={brush:'brush',stamp:'stamp',knead:'knead',scope:'scope',oven:'oven',light:'light',plate:'plate',serve:'idle',wait:'idle',write:'write',approach:'walk',cook:'pan',pour:'pour',fetch:'lift',carry:'walk',place:'lift',
     dine:'eat',chat:'talk',serveDish:'walk',clear:'walk',wipe:'wipe'}
   function pose({mode,site,point,partner,trip,task,left,spot,indoors},id=''){
@@ -468,7 +469,7 @@
     if(prop==='walk'&&art.original&&p.stride)return stride(p)
     if(art.original&&!p.encounter&&!seated&&(prop==='walk'||prop==='talk'))
       return facing(art.original()+(prop==='talk'?art.atChest(tools(prop,art)):''))
-    const shade=p.kettle?.rain?art.atChest(tea.umbrella()):''
+    const shade=p.kettle?.rain?art.atChest(p.kettle.kind==='seawall'?sea.canopy(art,p.kettle):tea.umbrella()):''
     const {hairBack}=art
     const chair=()=>art.cutout('wear-tableware',[140,668,490,1220],50,83,49,76)
     const furniture=part=>group('bay-furniture',part)
@@ -498,7 +499,8 @@
     const waiting=seated&&p.task==='wait'
     const pause=seated&&(waiting||p.meal&&action!=='eat')
     const hands=!p.kettle&&!p.encounter&&!p.behind&&!pause&&(prop==='walk'||prop==='talk'||prop==='idle')?art.arms(prop):''
-    let held=p.kettle?tea.porter(art,p.kettle):p.encounter?.kind==='teafriend'?
+    let held=p.encounter?.kind==='seawall'||p.promenade!=null?sea.draw(art,p.encounter,p.promenade):
+      p.kettle?tea.porter(art,p.kettle):p.encounter?.kind==='teafriend'?
       (p.encounter.part==='nod'?tools(p.basket?'basket':'lift',art):tea.restHands(art,p.encounter)):
       p.encounter?peers.draw(art,p):p.behind&&prop==='idle'?shiftTools.rest(art,''):p.sip!=null?cookware.sip(art,p.sip,dish(art,true,p.meal)):
       p.prep?cookware.draw(art,p):p.shipment?exchange(p,art):pause?shiftTools.rest(art,waiting?'':dish(art,true,p.meal)):
@@ -521,6 +523,15 @@
       const review=p.encounter.kind==='review'
       const back=art.back+(hairBack?group('bay-head',hairBack):'')
       const spine=part=>stance?group('peerSpine',part):part
+      if(p.promenade!=null&&!art.originalLower&&!p.encounter.reduced){
+        // The feet stay on the route clock while the hands, gaze and
+        // spine react on their own clocks. Never tilt a head with a step.
+        const feet=group('bay-leg-a',art.sideLeg(0))+group('bay-leg-b',art.sideLeg(1))
+        const beat=' style="--beat:-'+p.promenade+'ms"'
+        const upper=pixels=>'<g class="paceUpper"'+beat+'>'+pixels+'</g>'
+        return facing(upper(shade+spine(back))+'<g data-motion="walk" class="paceFeet"'+beat+'>'+feet+'</g>'+
+          upper(spine(torso+eyes)+art.atChest(held)))
+      }
       const figure=review?puppet.clip('M-64 -60H164V54.5H-64Z',spine(back+torso+eyes)):
         spine(back)+(art.originalLower?art.originalLower(false):
           art.trousers&&p.teaScene?art.standingPants():art.stanceLegs())+spine(torso+eyes)
@@ -580,8 +591,20 @@
     if(state.teaAct&&p.action==='talk'&&!p.partner){
       p.teaScene=true
       p.encounter=tea.prepare(person.id,state.teaAct)
+      p.left=state.teaAct.left===true
       if(p.encounter?.kind==='kettle')p.kettle=p.encounter
     }
+    const sign=state.beacon?{part:'watch',age:Date.now()%60000}:state.seaAct
+    if(sign&&!p.partner&&(p.action==='talk'||p.id==='wandeng'&&p.action==='light')){
+      const q=sea.prepare(p.id,sign)
+      if(q){
+        p.teaScene=true
+        p.action='talk'
+        p.encounter=q
+        if(q.rain)p.kettle=q
+      }
+    }
+    if(p.teaScene&&p.encounter&&Number.isFinite(state.promenade))p.promenade=Math.max(0,Math.round(state.promenade))
     if(state.hall&&p.action==='talk'&&!p.partner)p.encounter=peers.entry(person.id,state.hall)
     if(greeting){
       p.greeting=greeting
@@ -662,6 +685,23 @@
     const offsets=points.map(()=>({x:0,y:0}))
     for(let i=0;i<points.length;i++)for(let j=0;j<i;j++){
       const a=points[i],b=points[j],dx=b.x-a.x,dy=b.y-a.y
+      // Two people walking together keep their places even where a curve
+      // changes the sign of a subpixel difference. Turn the line between
+      // their feet gradually, and let their own routes take over at the fork.
+      if(a.strolling*b.strolling===-1){
+        const side=a.strolling,dist=Math.hypot(dx,dy)
+        if(dist>=1.7*gap)continue
+        const angle=side>0?a.angle:b.angle
+        const t=Math.min(1,Math.max(0,(dist/gap-.26)/1.44))
+        const target=Math.atan2(-side*dy,-side*dx)-angle
+        const turn=Math.atan2(Math.sin(target),Math.cos(target))
+        const theta=angle+turn*t*t*(3-2*t),length=Math.max(gap,dist)
+        const x=(side*length*Math.cos(theta)+dx)/2
+        const y=(side*length*Math.sin(theta)+dy)/2
+        offsets[i].x+=x;offsets[j].x-=x
+        offsets[i].y+=y;offsets[j].y-=y
+        continue
+      }
       // Opposing walkers keep to their own right. Ease in before the
       // crossing and release afterwards, without switching sides at zero.
       // The normal of the two tangents follows bends in the painted road.

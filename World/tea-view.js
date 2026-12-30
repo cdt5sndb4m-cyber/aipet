@@ -20,7 +20,7 @@
       '那把壶还在','打个招呼',cup())}
     const missed=T.missed(s,ms)
     if(missed)return {id:'passed-'+missed,passed:true,html:()=>'<small class="teaPassed">'+missed+'上，刚有个提茶壶的人从身旁走过。</small>'}
-    return null
+    return BayLantern.prompt(s,ms)
   }
   // Leave a mounted button alone during pointer-down and focus. An
   // expired button is also checked by the engine against its own clock.
@@ -101,7 +101,7 @@
         (first?'<div class="teaTwo" aria-label="木牌从收摊了翻到明天见"><strong>收摊了</strong><strong>明天见</strong></div>':'')+
         (meet?'<small>柜台前打了个招呼 · 还没有点茶</small>':
           trip?'<small class="teaJourney">你还在去'+C.sites[trip.to].title+'的路上</small>':'')+
-        button+'</div></div>'
+        button+(x.counter?slot(s):'')+'</div></div>'
   }
   // This view follows a successful purchase. There is no separate
   // payment or event on the animation's last frame, or on dismissal.
@@ -124,7 +124,7 @@
     const dialog=document.getElementById('dialog'),map=document.getElementById('teaMoment')
     function tick(){
       const s=state(),p=s.player
-      if(!p?.look||(!p.trip&&!p.teapotPass&&p.site!==T.shop)){
+      if(!p?.look||(!p.trip&&!p.teapotPass&&p.site!==T.shop&&p.site!==E.lantern.tower)){
         if(!map.hidden)fill(map,null)
         return
       }
@@ -176,5 +176,5 @@
     }
     return {tick,click,refresh}
   }
-  root.BayTea={mount,pocket,slot,instant,memory,served}
+  root.BayTea={mount,pocket,slot,instant,memory,served,rain,host}
 })(globalThis)

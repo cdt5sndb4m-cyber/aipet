@@ -329,8 +329,13 @@
     }
     for(const {n,st} of workers){
       const pt=st.point||C.sites[st.site]
-      const aunt=n.id===E.teaTrail.keeper.id&&E.teaTrail.carrying(st)&&!E.teaTrail.known(s)
-      out+=`<button class="pin worker" ${st.point?track(()=>E.daily.status(s,n,now()).point):''} data-npc="${n.id}" style="${pos(pt,n.id)}" ${body(()=>citizen(n,st))}><b>${aunt?'阿姨':n.name}</b></button>`
+      const kettle=n.id===E.teaTrail.keeper.id&&E.teaTrail.carrying(st)
+      const aunt=kettle&&!E.teaTrail.known(s)
+      const workerPoint=()=>{
+        const pt=E.daily.status(s,n,now()).point
+        return trip?.stroll&&kettle?{...pt,strolling:-1}:pt
+      }
+      out+=`<button class="pin worker" ${st.point?track(workerPoint):''} data-npc="${n.id}" style="${pos(pt,n.id)}" ${body(()=>citizen(n,st))}><b>${aunt?'阿姨':n.name}</b></button>`
     }
     for(const p of freight){
       const t=p.trip
@@ -339,8 +344,11 @@
       const label=p.name+' · '+p.role
       out+=`<button class="pin worker" title="${label}" aria-label="${label}" ${t?track(position):''} ${p.visitRoom?`data-room="${p.visitRoom}"`:`data-site="${t?t.to:p.site}"`} style="${pos(position(),p.id)}" ${body(()=>walker(p,p))}><b>${p.ix===undefined?label:p.name}</b></button>`
     }
-    const playerTrack=trip?()=>C.point(C.route(trip.from,trip.to),(now()-trip.since)/(trip.until-trip.since)):null
-    if(s.player.look&&!trip?.run&&inStreet(me,trip)&&!here)out+=`<button ${trip?'data-action="outside"':'data-site="'+s.player.site+'"'} ${trip?track(playerTrack):''} class="pin walker ${trip?'traveling':''}" style="${pos(me,'player')}">${walker({...s.player,id:"player"},E.presence.locate(s))}<b>我${trip?' · 步行中':s.player.busy?.kind==='sketch'?' · 写生中':''}</b></button>`
+    const playerTrack=()=>{
+      const t=now(),pt=E.presence.walkPoint(trip,t)
+      return trip.stroll?{...pt,strolling:1,angle:E.lantern.angle(trip,t)}:pt
+    }
+    if(s.player.look&&!trip?.run&&inStreet(me,trip)&&!here)out+=`<button ${trip?'data-action="outside"':'data-site="'+s.player.site+'"'} ${trip?track(playerTrack):''} class="pin walker ${trip?'traveling':''}" style="${pos(me,'player')}">${walker({...s.player,id:"player"},E.presence.locate(s))}<b>我${trip?.stroll?'':trip?' · 步行中':s.player.busy?.kind==='sketch'?' · 写生中':''}</b></button>`
     // The overview hides cutaways. Keep both destinations usable even if
     // the player and the resident in focus are in different shops.
     const inside=a&&!a.travel&&E.presence.known(s,selected)&&cut(target.id,selected)

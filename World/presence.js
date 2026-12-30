@@ -41,8 +41,7 @@
           return {mode:point.mode,site:null,room:null,point}
         }
         if(trip){
-          const path=C.route(trip.from,trip.to)
-          return {mode:'walk',site:null,room:null,point:C.point(path,(s.now-trip.since)/(trip.until-trip.since)),
+          return {mode:'walk',site:null,room:null,point:walkPoint(trip,s.now),
             ...(trip.potluck?{basket:true}:{})}
         }
         if(busy?.kind==='supper'||busy?.kind==='potluck')
@@ -60,8 +59,18 @@
       const door=st.mode==='home'?n.homeRoom:st.site?C.sites[st.site].rooms[0]:null
       return {...st,site:door?.site||null,room:door?.key||null,point:st.point||C.sites[st.site]}
     }
-    function describe(s){
+    function walkPoint(trip,t){
+      if(trip.stroll)return api.lantern.point(trip,t)
+      return C.point(C.route(trip.from,trip.to),(t-trip.since)/(trip.until-trip.since))
+    }
+    function describe(s,t=s.now){
       const p=s.player
+      if(api.lantern.waiting(s))return '在礁石茶摊等周姨，'+clock(p.busy.until)+' 一起出发'
+      if(p.trip?.stroll){
+        const road=walkPoint(p.trip,t).street
+        return api.lantern.pair(s,t)?road+' · 和周姨走一段，'+clock(p.trip.until)+' 到渡轮码头':
+          road+' · 前往渡轮码头，'+clock(p.trip.until)+' 到'
+      }
       if(p.trip?.potluck)return '带菜去'+s.roster[p.trip.potluck.id].name+'家 · '+locate(s).point.street+'，'+clock(p.trip.until)+' 到'
       if(p.trip?.run)return api.groceries.transit.label(p.trip,s.now)+' · '+clock(p.trip.until)+' 到'+C.sites[p.trip.to].title
       if(p.trip)return locate(s).point.street+' · 前往'+C.sites[p.trip.to].title+'，'+clock(p.trip.until)+' 到'
@@ -128,7 +137,8 @@
         if(potluck)api.potluck.start(s,potluck)
       }
       if(p.busy?.until===s.now){
-        if(p.busy.kind==='host')api.doorstep.finish(s)
+        if(api.lantern.waiting(s))api.lantern.depart(s)
+        else if(p.busy.kind==='host')api.doorstep.finish(s)
         else if(p.busy.kind==='sketch')api.sketches.finish(s,p.busy)
         else if(p.busy.kind==='potluck')api.potluck.finish(s,p.busy)
         else if(p.busy.kind==='supper'){
@@ -196,7 +206,7 @@
       const greeting=page?'我看过你画《'+page.title+'》，还记得吗？':atHome?'原来你也住这附近。':
         mode==='folio'?'我想先把这本样册翻完，一会儿再聊。':mode==='cinema'?'等我把片尾看完呀。':
         mode==='work'?'我还在忙，收工后再聊。':'很高兴碰到你。'
-      const first=catalog.introduction(resident)
+      const first=api.lantern.hello(s,id)||catalog.introduction(resident)
       const name=callName(s.player)
       message(a,s.now,first?name+'，'+first+(page?' '+greeting:''):name+'，你好，我是'+resident.name+'。'+greeting)
       return '认识了'+resident.name
@@ -216,7 +226,7 @@
       const a=s.ids.map(id=>s.actors[id]).find(a=>a.mode==='coach'||a.mode==='together'||(a.mode==='empty'&&a.follow))
       if(a)engage(s,a,a.mode==='coach'?'coach':a.place==='home'?'share':'attend')
     }
-    return {player,genders,identity,callName,pronoun,locate,describe,ensureFree,plan,late,keeps,leaveBy,depart,settle,known,hint,chance,outings,requireHere,introduce,engage,migrate,home}
+    return {player,genders,identity,callName,pronoun,locate,walkPoint,describe,ensureFree,plan,late,keeps,leaveBy,depart,settle,known,hint,chance,outings,requireHere,introduce,engage,migrate,home}
   }
   if(typeof module==='object')module.exports=createPresence
   else root.createBayPresence=createPresence

@@ -401,8 +401,9 @@
         s.player.trip=B.resolve(g,B.plan(p.from,p.to,p.since,g.transit.rain),g.transit.tickets.at(-1))
       }
     }
+    let crossing=api.lantern.next(s)
     for (;;) {
-      const tick=Math.min(s.floor?.events[0]?.at??INF,s.delivery,s.player.trip?.until??INF,s.player.busy?.until??INF,...s.ids.map(id=>s.actors[id].next))
+      const tick=Math.min(crossing,s.floor?.events[0]?.at??INF,s.delivery,s.player.trip?.until??INF,s.player.busy?.until??INF,...s.ids.map(id=>s.actors[id].next))
       if (tick>until) break
       if (tick<=s.now) throw Error('日程未向前推进')
       s.now=tick
@@ -426,6 +427,10 @@
         finish(s,s.actors[id])
         if(id==='doubao'&&s.player.shortFilm)api.film.consider(s)
         if(!arriving&&s.player.room&&s.player.contacts[id])api.encounters?.remember(s,id)
+      }
+      if(tick===crossing){
+        api.lantern.pass(s)
+        crossing=api.lantern.next(s)
       }
       if(arriving)api.encounters?.notice(s)
     }
@@ -491,6 +496,7 @@
   api.social=(node?require('./social.js'):root.createBaySocial)({...api,roll},catalog)
   api.presence=(node?require('./presence.js'):root.createBayPresence)(api)
   api.teaTrail=(node?require('./tea-trail.js'):root.createTeaTrail)(api)
+  api.lantern=(node?require('./lantern.js'):root.createWindowLantern)(api)
   api.doorstep=(node?require('./doorstep.js'):root.createDoorstep)(api)
   api.sketches=(node?require('./sketches.js'):root.createBaySketches)(api)
   api.film=(node?require('./short-film.js'):root.createShortFilm)(api)
