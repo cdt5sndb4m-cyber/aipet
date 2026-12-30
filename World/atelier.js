@@ -177,6 +177,9 @@
         return tile(bottomId>=0?'skirts':'lower',i,50-w/2,57,w,h,trim)
       },
       // 在接缝处多留两到三像素，肘膝弯曲时仍然相互覆盖。
+      // When both feet are holding still there is no knee hinge to
+      // cover. Retain pockets and folds as a single, unbroken painting.
+      standingPants:()=>leg?groupTone(leg(59,110)):tile('lower',bottom,35.4,59,29.2,51,trim),
       thigh:side=>pant(67,93.2,side),
       calf:side=>pant(88.7,110,side),
       get sleeve(){return tile('sleeves',sleeve,32.8,40,10.8,32,dye)},

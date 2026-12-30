@@ -411,6 +411,7 @@
   }
   function apply(s,c,legacy) {
     if(H.actions.includes(c.type))return H.apply(api,s,c)
+    if(c.type==='teapot')return api.teaTrail.apply(s,c)
     if(c.type==='door')return api.doorstep.apply(s,c)
     if(c.type==='bread')return api.bread.apply(s,c)
     if(c.type==='film')return api.film.apply(s,c)
@@ -543,7 +544,7 @@
       if(['name','go','clock'].includes(input.type))throw Error('实时小镇不支持这项操作')
       if(!s.player.look&&input.type!=='avatar')throw Error('请先创建你的角色')
     }else if(input.type==='avatar')throw Error('此存档尚未切换到实时模式')
-    const town=H.actions.includes(input.type)||['door','bread','film','heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
+    const town=H.actions.includes(input.type)||['teapot','door','bread','film','heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
     if(!town && !s.ids.includes(input.id)) throw Error('角色或操作无效')
     const c={time:s.now,id:town?'player':input.id,type:input.type}
     if(c.type==='moveIn'){
@@ -557,6 +558,9 @@
         if(input.identity!==undefined)c.identity=input.identity
         if(input.closet!==undefined)c.closet=input.closet
       }
+    }
+    else if(c.type==='teapot'){
+      c.step=input.step;c.close=input.close;c.ms=input.ms
     }
     else if(c.type==='door'){
       c.step=input.step;c.rev=input.rev
@@ -629,7 +633,7 @@
   }
   const command=(s,input)=>{
     if(s.timeline)api.real.sync(s)
-    const gesture=['raiseCup','acquaint'].includes(input?.type)||input?.type==='door'&&['pin','open','inscribe','bye'].includes(input.step)
+    const gesture=['raiseCup','acquaint','teapot'].includes(input?.type)||input?.type==='door'&&['pin','open','inscribe','bye'].includes(input.step)
     return record(s,gesture?{...input,ms:Date.now()%60000}:input)
   }
   Object.assign(api,{context,reply,command,counter,quote,upcoming,availability,slots,safePlace,lessonConflict,lessonMinutes})

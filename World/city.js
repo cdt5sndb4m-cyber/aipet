@@ -237,7 +237,11 @@
     const idx=path.points.findIndex((p,i)=>i>0&&p.d>=d)
     if(idx<1)return path.points.at(-1)
     const a=path.points[idx-1],b=path.points[idx],t=(d-a.d)/(b.d-a.d)
-    return {x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y),street:b.street,left:b.x<a.x}
+    // Include the projected tangent, even on a vertical road. A display
+    // offset can then use the walker's own right independently of which
+    // side of the other traveller they happen to be on in this frame.
+    const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy)||1
+    return {x:a.x+t*dx,y:a.y+t*dy,street:b.street,left:dx<0,ux:dx/length,uy:dy/length}
   }
   function duration(path,rain){
     if(!path.distance)return 0

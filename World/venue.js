@@ -60,7 +60,7 @@
   const oval=(x,y,w,h,c)=>`<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${h}" fill="${c}"/>`
   const svg=(name,body)=>`<svg class="furniture ${name}" viewBox="0 0 480 256" aria-hidden="true">${body}</svg>`
   const wood='#70393a',gold='#ffc274',ink='#302638',cream='#ffeac0',slate='#35626b'
-  function equipment(kind,cooking,theme){
+  function equipment(kind,cooking,theme,tea){
     let art=''
     if(kind==='stove'||kind==='brew'){
       // The rear lip meets the cook's waist at y = 147 - 68 × .84.
@@ -69,7 +69,10 @@
         '<path d="M37 91H235L243 121H29Z" fill="#ebad69"/>'+
         '<path d="M36 99H237M34 110H240M87 92L81 121M177 92L184 121" stroke="#ba663b" opacity=".42"/>'+
         '<path d="M40 93H231M32 119H238" stroke="#ffe3a0" stroke-width="1.3"/>'
-      if(!cooking&&cook)art+='<g transform="translate(94 147) scale(.84) translate(-50 -122) translate(50 39) scale(.64 .82) translate(-50 -64)">'+
+      if(!cooking&&tea){
+        const kettle=typeof module==='object'?require('./tea-acting'):root.BayTeaActing
+        if(tea!=='away')art+=kettle.counter(tea==='shown')
+      }else if(!cooking&&cook)art+='<g transform="translate(94 147) scale(.84) translate(-50 -122) translate(50 39) scale(.64 .82) translate(-50 -64)">'+
         cook.idle(kind)+'</g>'
     }else{
       art=box(31,145,82,7,ink)+oval(42,156,5,5,ink)+oval(103,156,5,5,ink)+box(33,107,6,43,'#93beba')+
@@ -174,7 +177,7 @@
     }
     if(bookshop)back=books.stand(stock)
     else if(shop||seated){
-      if(!b.bazaar&&!b.orchard)back=equipment(kitchen,cast.some(({state:p})=>p.spot===kitchen&&(p.task==='cook'||p.task==='pour')),theme)
+      if(!b.bazaar&&!b.orchard)back=equipment(kitchen,cast.some(({state:p})=>p.spot===kitchen&&(p.task==='cook'||p.task==='pour')),theme,feature?.tea)
       if(shop&&!b.bazaar&&!b.orchard)back+=theme?arcade.cabinet(theme,stock):shelf(stock||0,b.id==='zhonglou9')
     }
     const testing=b.id==='boli92'&&cast.some(c=>c.state.spot==='pastry')

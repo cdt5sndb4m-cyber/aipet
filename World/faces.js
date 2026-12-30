@@ -645,6 +645,7 @@
       rightArm:(path,table,close)=>posture.rightArm(part,path,table,close),
       arms:action=>posture.arms(part,action,stance),
       stanceLegs:()=>posture.legs(part,stance),
+      standingPants:()=>[0,1].map(i=>place('foot','translate(0 0)',outfit.step(i).foot)).join('')+outfit.standingPants(),
       get upper(){return (outfit.custom||outfit.collared?atChest(outfit.upper):outfit.upper)+(!player.dressed&&!localActor?atChest(motif?.front):'')},
       get sleeve(){return outfit.sleeve},
       tailoredArm:outfit.custom?.arm,

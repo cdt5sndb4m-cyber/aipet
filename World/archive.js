@@ -4,7 +4,7 @@
     const format='aipet-bay'
     const supported=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]
     const H=typeof module==='object'?require('./handoff.js'):root.BayHandoff
-    const current=c=>c.type==='door'||c.type==='bread'||c.type==='acquaint'||c.type==='film'||c.type==='sketch'&&c.mark!==undefined||H.actions.includes(c.type)||['potluck','cancelPotluck','heat','mealTalk','raiseCup','cookNote','pickup'].includes(c.type)||c.type==='supper'&&c.recipe!==undefined
+    const current=c=>c.type==='teapot'||c.type==='door'||c.type==='bread'||c.type==='acquaint'||c.type==='film'||c.type==='sketch'&&c.mark!==undefined||H.actions.includes(c.type)||['potluck','cancelPotluck','heat','mealTalk','raiseCup','cookNote','pickup'].includes(c.type)||c.type==='supper'&&c.recipe!==undefined
     function save(s,personal=false,wallTime=Date.now()){
       let migration=s.migration,commands=s.commands,timeline=s.timeline
       const rooms=s.floor?{start:s.floor.start,count:s.floor.count}:undefined

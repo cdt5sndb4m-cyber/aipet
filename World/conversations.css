@@ -106,7 +106,10 @@
   [data-motion][data-leaning] :is(.peerSpine,.bay-head){
     animation-delay:var(--meeting-time)!important;will-change:contents
   }
-  .peerFigure [data-motion][data-scene]:not([data-speaking-turns]) :is([data-speech],.player-speech){display:none}
+  /* A painted portrait has a mouth underneath its speech patch. A
+     customised face owns the whole mouth inside the speech group. */
+  :is(.peerFigure,.teaActor) [data-motion][data-scene]:not([data-speaking-turns]) [data-speech]{display:none}
+  :is(.peerFigure,.teaActor) [data-motion][data-scene]:not([data-speaking-turns]) .player-speech{animation:none;--sound:0}
   [data-motion][data-scene=review] :is([data-attention],.player-focus){--regard:peerRead;--span:15s}
   [data-motion][data-scene=play] :is([data-attention],.player-focus){--regard:peerPlay;--span:10s}
   [data-motion][data-scene=steps] :is([data-attention],.player-focus){--regard:peerPoint;--span:17s}
@@ -231,7 +234,7 @@
     animation:var(--turns) var(--until) steps(1,end) 1,cast-answer 10.8s steps(1,end) infinite;
     animation-delay:var(--meeting-time),calc(var(--until) + var(--meeting-time) + var(--response))!important
   }
-  .peerFigure [data-motion][data-speaking-turns] :is(.lip-film,.player-speech){
+  :is(.peerFigure,.teaActor) [data-motion][data-speaking-turns] :is(.lip-film,.player-speech){
     animation:var(--turns) var(--until) steps(1,end) 1 both;
     animation-delay:var(--meeting-time)!important
   }

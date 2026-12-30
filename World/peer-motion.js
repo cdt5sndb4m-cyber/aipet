@@ -302,7 +302,7 @@
     return group('data-duet="'+q.kind+'" data-member="'+q.side+'" style="--beat:-'+q.age+'ms"',ink)
   }
   const entry=(id,h)=>hall.prepare(id,h,voice,acting)
-  const api={current,part,read,draw,object,book,cues,remark,greeting,entry,landing:hall.landing}
+  const api={current,part,read,draw,object,book,cues,remark,greeting,entry,voice,landing:hall.landing}
   if(node)module.exports=api
   else root.BayPeerMotion=api
 })(globalThis)

@@ -77,9 +77,9 @@
   function tick() {
     if(!state||locked||switching)return
     try{
-      if(!E.real.sync(state))return street.finishSip()
+      if(!E.real.sync(state)){tea.tick();return street.finishSip()}
       persist();render(document.activeElement?.id==='draft')
-      if(!hall.refresh()&&!friends.refresh())street.refresh()
+      if(!tea.refresh()&&!hall.refresh()&&!friends.refresh())street.refresh()
     }catch(err){
       if($('sync').textContent!=='请检查设备时间')notify(err.message)
       $('sync').textContent='请检查设备时间'
@@ -97,6 +97,7 @@
     return result
   }
   const friends=BayTogether.mount({state:()=>state,modal,act,render,gather})
+  const tea=BayTea.mount({state:()=>state,modal,act,render})
   const hall=BayEntry.mount({state:()=>state,modal,act,render,choose})
   const street=BayStreets({state:()=>state,modal,act,choose,notice:notify,esc,
     afterTravel:render,chatInfo:id=>({online:models.has(id),draft:mealDrafts.get(id)||'',waiting:pending.has(id)})})
@@ -291,6 +292,7 @@
   }
   function render(skipPanel=false) {
     drawMap()
+    tea.tick()
     if(skipPanel) return refreshChat()
     document.querySelectorAll('[data-tab]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.tab===tab)))
     const a=state.actors[selected],p=state.roster[selected]
@@ -298,7 +300,7 @@
       el.hidden=!a&&['week','chat'].includes(el.dataset.tab)
       if(el.dataset.tab==='life')el.textContent=a?'近况':'我的一天'
     }
-    $('panel').innerHTML=!state.player.look&&tab==='life'?'<div class="welcome"><h2>欢迎来到栖澜市</h2><p>先创建角色，再出门认识街坊。</p></div>'+button('rename','创建角色',true):tab==='life'?(a?details(a,p):BayTogether.hint(state,state.player.room)+BayExplore(state,outingLimit)):tab==='week'?journal(a,p):tab==='chat'?chat(a,p):tab==='market'?market():
+    $('panel').innerHTML=!state.player.look&&tab==='life'?'<div class="welcome"><h2>欢迎来到栖澜市</h2><p>先创建角色，再出门认识街坊。</p></div>'+button('rename','创建角色',true):tab==='life'?(a?details(a,p):BayTea.slot(state)+BayTogether.hint(state,state.player.room)+BayExplore(state,outingLimit)):tab==='week'?journal(a,p):tab==='chat'?chat(a,p):tab==='market'?market():
       '<div class="subhead"><h2>镇上见闻</h2><small>最近的相遇、工作与生活记录</small></div>'+
       events(state.events.filter(e=>['intro','photo','sketch','publish','meet','review','workpiece','pay','skill','empty','cook','offer','share','kept','supper','potluck','firstBite','bakeNote','breadInk'].includes(e.kind)&&e.who.every(id=>P.known(state,id))).slice(-45).reverse())
     if ($('messages')) $('messages').scrollTop=$('messages').scrollHeight
@@ -318,8 +320,8 @@
       (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':
         $('saveAlert').hidden?'':'<p class="warn">最新进度未写入，请先导出存档。</p>')+
       '<label class="check"><input type="checkbox" id="history"> 同时导出私聊和私人记忆</label>'+
-      '<small>可读 v1 至 v20。身份和新版外形用 v18，合照用 v19。下厨、翻箱签、借画、口感卡、介绍朋友或挂合照等新操作使用 v20，换机前请确认接收端支持 v20。</small>'+
-      '<small>导出文件为明文，包含自定义立绘与设定、身份、约定、合照与背面留言、来访、厨房手记、速写、借画、口感卡和介绍朋友的经历。模型密钥不会导出。</small>'+
+      '<small>可读 v1 至 v20。身份和新版外形用 v18，合照用 v19。下厨、翻箱签、借画、口感卡、介绍朋友、挂合照或路上挥手等新操作使用 v20，换机前请确认接收端支持 v20。</small>'+
+      '<small>导出文件为明文，包含自定义立绘与设定、身份、约定、合照与背面留言、来访、厨房手记、速写、借画、口感卡、路上挥手和介绍朋友的经历。模型密钥不会导出。</small>'+
       '<div class="actions">'+button('export','导出存档',true)+button('import','导入存档')+'</div><hr>'+
       '<div class="actions">'+(selected?button('model','智能体设置'):'')+button('new','另开新档')+'</div>'+
       (localStorage.getItem(key+'.previous')?button('restore','查看上次替换前的备份'):''))
@@ -516,7 +518,7 @@
       if(!state.player.look&&el.closest('main')&&el.id!=='settings'&&!d.map&&d.action!=='gather'){
         actions.rename();return
       }
-      if(hall.click(el)||friends.click(el))return
+      if(tea.click(el)||hall.click(el)||friends.click(el))return
       if(d.firstStop){
         tick()
         const target=BayExplore.action(state,d.firstStop)

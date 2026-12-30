@@ -9,6 +9,9 @@
   }
   function citizen(n,state){
     const i=Number(n.id.slice(3))
+    const trail=E.teaTrail
+    if(state&&n.id===trail.keeper.id&&sceneState?.timeline&&trail.carrying(state))
+      state={...state,kettle:{rain:E.weather(sceneState)==='雨'}}
     return walker(BayFitting.person(sceneState,n.id)||{id:n.id,...BayFaces.staffLook(i)},state)
   }
   const frameWidths={claude:136,gemini:172,glm:176,gpt:148,grok:196,kimi:180,qwen:176,shen:184}
@@ -170,7 +173,9 @@
     overview=false
     if(!z || zoom)z=Math.max(.84,Math.min(1.24,visible()/608))
     x=visible()/2-pt.x*z;y=view.clientHeight*.51-pt.y*z
-    camera()
+    // render() calls camera after painting adjacent streets. Clamping
+    // against a blank first tile here would put the player at its edge.
+    if(redraw)camera()
   }
   function zoom(by,mx=visible()/2,my=view.clientHeight/2){
     overview=by===0
@@ -284,6 +289,15 @@
     const tracks=[],minute=s.now,wall=E.real.wall(s)
     const now=()=>minute+Math.max(0,Math.min(.99999,(Date.now()-wall)/60000))
     const track=fn=>{tracks.push(fn);return 'data-route'}
+    // A curved road straddles two administrative tiles. A traveller can
+    // enter this tile before the next whole-minute mount. Draw once in
+    // city coordinates, with one walking minute of overscan on all sides.
+    const inStreet=(point,moving)=>{
+      if(C.area(point)===area)return true
+      if(!moving)return false
+      const {x,y}=C.project(point,area)
+      return x>=-160&&x<=C.width+160&&y>=-160&&y<=C.height+160
+    }
     const cut=(id,who)=>area===0&&BayStorefront.visible(s,id,who)
     const here=cut(me.id,'player')&&!trip
     const figures=[]
@@ -293,12 +307,12 @@
     const residents=[]
     for(const id of [selected,...s.ids.filter(id=>id!==selected)].filter(Boolean)){
       const actor=s.actors[id],pt=C.position(s,actor),known=E.presence.known(s,id)
-      if(C.area(pt)!==area||!actor.travel&&cut(pt.id,id)||!known&&actor.place==='home'&&!actor.travel)continue
+      if(!inStreet(pt,actor.travel)||!actor.travel&&cut(pt.id,id)||!known&&actor.place==='home'&&!actor.travel)continue
       const st={...BayMotion.local(s,actor),...E.daily.actor(s,actor),id,site:pt.id}
       residents.push({id,actor,pt,known,st})
       local.push(st)
     }
-    const workers=C.staff.map(n=>({n,st:{...E.daily.status(s,n,minute),id:n.id}})).filter(w=>w.st.mode!=='home'&&(!cut(w.st.site)||w.st.point)&&C.area(w.st.point||C.sites[w.st.site])===area)
+    const workers=C.staff.map(n=>({n,st:{...E.daily.status(s,n,minute),id:n.id}})).filter(w=>w.st.mode!=='home'&&(!cut(w.st.site)||w.st.point)&&inStreet(w.st.point||C.sites[w.st.site],w.st.point))
     const freight=BayMarket.local(s).concat(E.groceries.local(s,area,rain).filter(p=>!p.transit&&p.site!==p.home&&!p.visiting))
     const seats=BayMotion.slots([...local,...workers.map(w=>w.st),...freight.filter(p=>p.trip||!cut(p.site))],new Map(),55)
     const pos=(pt,id)=>{
@@ -315,17 +329,18 @@
     }
     for(const {n,st} of workers){
       const pt=st.point||C.sites[st.site]
-      out+=`<button class="pin worker" ${st.point?track(()=>E.daily.status(s,n,now()).point):''} data-npc="${n.id}" style="${pos(pt,n.id)}" ${body(()=>citizen(n,st))}><b>${n.name}</b></button>`
+      const aunt=n.id===E.teaTrail.keeper.id&&E.teaTrail.carrying(st)&&!E.teaTrail.known(s)
+      out+=`<button class="pin worker" ${st.point?track(()=>E.daily.status(s,n,now()).point):''} data-npc="${n.id}" style="${pos(pt,n.id)}" ${body(()=>citizen(n,st))}><b>${aunt?'阿姨':n.name}</b></button>`
     }
     for(const p of freight){
       const t=p.trip
       const position=()=>t?C.point(C.route(t.from,t.to),(now()-t.since)/(t.until-t.since)):C.sites[p.site]
-      if(C.area(position())!==area||!t&&cut(p.site))continue
+      if(!inStreet(position(),t)||!t&&cut(p.site))continue
       const label=p.name+' · '+p.role
       out+=`<button class="pin worker" title="${label}" aria-label="${label}" ${t?track(position):''} ${p.visitRoom?`data-room="${p.visitRoom}"`:`data-site="${t?t.to:p.site}"`} style="${pos(position(),p.id)}" ${body(()=>walker(p,p))}><b>${p.ix===undefined?label:p.name}</b></button>`
     }
     const playerTrack=trip?()=>C.point(C.route(trip.from,trip.to),(now()-trip.since)/(trip.until-trip.since)):null
-    if(s.player.look&&!trip?.run&&C.area(me)===area&&!here)out+=`<button ${trip?'data-action="outside"':'data-site="'+s.player.site+'"'} ${trip?track(playerTrack):''} class="pin walker ${trip?'traveling':''}" style="${pos(me,'player')}">${walker({...s.player,id:"player"},E.presence.locate(s))}<b>我${trip?' · 步行中':s.player.busy?.kind==='sketch'?' · 写生中':''}</b></button>`
+    if(s.player.look&&!trip?.run&&inStreet(me,trip)&&!here)out+=`<button ${trip?'data-action="outside"':'data-site="'+s.player.site+'"'} ${trip?track(playerTrack):''} class="pin walker ${trip?'traveling':''}" style="${pos(me,'player')}">${walker({...s.player,id:"player"},E.presence.locate(s))}<b>我${trip?' · 步行中':s.player.busy?.kind==='sketch'?' · 写生中':''}</b></button>`
     // The overview hides cutaways. Keep both destinations usable even if
     // the player and the resident in focus are in different shops.
     const inside=a&&!a.travel&&E.presence.known(s,selected)&&cut(target.id,selected)

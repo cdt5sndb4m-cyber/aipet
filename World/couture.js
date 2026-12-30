@@ -243,6 +243,9 @@
             return clip(edge,cell())
           }
           const cut=({
+            // The piped edge under the sailor's sleeve belongs to the
+            // sleeve. Leave the cinched waist clear when the elbow lifts.
+            marina:'M831 625H975V700L948 736L938 761L942 779L962 801L983 836L956 847H849L821 836L840 803L862 779L865 762L854 736L831 699Z',
             rain:'M210 5H440V112H385L379 143L405 181L417 230L380 226L355 225L311 230L299 238L264 234L232 239L256 176L272 144L263 113H211Z',
             flyer:'M245 5H402V225L349 229L342 218H306L298 229L241 225Z',
             ranger:'M791 0H1013V130L992 258L932 261L923 222H883L875 261L805 258V135Z',

@@ -32,8 +32,11 @@
     const leftovers=BayFixtures.leftovers(s.floor?.orders||[],b.id,s.now)
     const ms=s.timeline?E.real.wall(s)+Math.max(0,Math.min(59999,Date.now()-E.real.wall(s))):Date.now()
     const hearth=own?BayBooth.kitchen(room.key,cast,s.now%1440,rain,null,ms,true):''
+    const trail=E.teaTrail
+    const pot=b.id===trail.shop&&s.timeline?{tea:crew.some(n=>n.id===trail.keeper.id&&n.mode==='work')?
+      (trail.returnVisit(s)||trail.atStall(s)&&s.player.tea?.met?.at===s.now?'shown':'ready'):'away'}:null
     const scene=hearth||BayVenue.render(b,s.now%1440,rain,stock,cast,ms,
-      true,used,s.floor?.retail[b.id]?.rack,shipment,desk,leftovers,b.id===E.film.shop?BayFilm.feature(s):null)
+      true,used,s.floor?.retail[b.id]?.rack,shipment,desk,leftovers,b.id===E.film.shop?BayFilm.feature(s):pot)
     return {cast,hearth,scene,live,crew,freight,there,desk,used,leftovers,ms}
   }
   const streets=Object.values(C.sites).filter(b=>!!BayArcade.kind(b.id))

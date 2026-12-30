@@ -14,6 +14,7 @@
   const ferry=node?require('./ferry.js'):root.BayFerry
   const cookware=node?require('./cookware.js'):root.BayCookware
   const peers=node?require('./peer-motion.js'):root.BayPeerMotion
+  const tea=node?require('./tea-acting.js'):root.BayTeaActing
   const actions={brush:'brush',stamp:'stamp',knead:'knead',scope:'scope',oven:'oven',light:'light',plate:'plate',serve:'idle',wait:'idle',write:'write',approach:'walk',cook:'pan',pour:'pour',fetch:'lift',carry:'walk',place:'lift',
     dine:'eat',chat:'talk',serveDish:'walk',clear:'walk',wipe:'wipe'}
   function pose({mode,site,point,partner,trip,task,left,spot,indoors},id=''){
@@ -467,6 +468,7 @@
     if(prop==='walk'&&art.original&&p.stride)return stride(p)
     if(art.original&&!p.encounter&&!seated&&(prop==='walk'||prop==='talk'))
       return facing(art.original()+(prop==='talk'?art.atChest(tools(prop,art)):''))
+    const shade=p.kettle?.rain?art.atChest(tea.umbrella()):''
     const {hairBack}=art
     const chair=()=>art.cutout('wear-tableware',[140,668,490,1220],50,83,49,76)
     const furniture=part=>group('bay-furniture',part)
@@ -495,8 +497,10 @@
       art.dot(50,64.4,14,'#682d1d51',2.7)):''
     const waiting=seated&&p.task==='wait'
     const pause=seated&&(waiting||p.meal&&action!=='eat')
-    const hands=!p.encounter&&!p.behind&&!pause&&(prop==='walk'||prop==='talk'||prop==='idle')?art.arms(prop):''
-    let held=p.encounter?peers.draw(art,p):p.behind&&prop==='idle'?shiftTools.rest(art,''):p.sip!=null?cookware.sip(art,p.sip,dish(art,true,p.meal)):
+    const hands=!p.kettle&&!p.encounter&&!p.behind&&!pause&&(prop==='walk'||prop==='talk'||prop==='idle')?art.arms(prop):''
+    let held=p.kettle?tea.porter(art,p.kettle):p.encounter?.kind==='teafriend'?
+      (p.encounter.part==='nod'?tools(p.basket?'basket':'lift',art):tea.restHands(art,p.encounter)):
+      p.encounter?peers.draw(art,p):p.behind&&prop==='idle'?shiftTools.rest(art,''):p.sip!=null?cookware.sip(art,p.sip,dish(art,true,p.meal)):
       p.prep?cookware.draw(art,p):p.shipment?exchange(p,art):pause?shiftTools.rest(art,waiting?'':dish(art,true,p.meal)):
       p.blueBox?crate.held(art,cookware.rig,p.task,p.subminute,p.crateCount):
       p.batch?bakery.draw(art,p.counter?bench:cookware.rig,p.batch):
@@ -518,8 +522,9 @@
       const back=art.back+(hairBack?group('bay-head',hairBack):'')
       const spine=part=>stance?group('peerSpine',part):part
       const figure=review?puppet.clip('M-64 -60H164V54.5H-64Z',spine(back+torso+eyes)):
-        spine(back)+(art.originalLower?art.originalLower(false):art.stanceLegs())+spine(torso+eyes)
-      return facing(figure+art.atChest(held))
+        spine(back)+(art.originalLower?art.originalLower(false):
+          art.trousers&&p.teaScene?art.standingPants():art.stanceLegs())+spine(torso+eyes)
+      return facing(shade+figure+art.atChest(held))
     }
     const atTable=seated&&p.indoors&&p.spot
     const below=carrying&&p.indoors&&p.task&&action==='walk'
@@ -527,7 +532,7 @@
     const leg=i=>seated?art.sideLeg(i,i?3:-3,i?-5:5,true):art.sideLeg(i)
     const feet=art.originalLower?art.originalLower(seated):action==='talk'&&!seated?art.stanceLegs():group('bay-leg-a',leg(0))+group('bay-leg-b',leg(1))
     const hair=hairBack?group('bay-body',group('bay-head',hairBack)):''
-    const back=art.back
+    const back=shade?group('bay-body',shade)+art.back:art.back
     const mantle=action==='walk'&&back&&art.fixedMantle?group('bay-body',back):back
     if(p.behind&&!p.prep){
       const h=p.counter?47.4+drop:p.spot==='bench'?68:p.spot==='pastry'?66:p.spot==='coffee'?65:61
@@ -570,6 +575,12 @@
         p.encounter=peer
         if(peer.close&&typeof foreground==='function')p.foreground=foreground
       }
+    }
+    if(state.kettle&&p.action==='walk')p.kettle={walk:true,rain:state.kettle.rain===true}
+    if(state.teaAct&&p.action==='talk'&&!p.partner){
+      p.teaScene=true
+      p.encounter=tea.prepare(person.id,state.teaAct)
+      if(p.encounter?.kind==='kettle')p.kettle=p.encounter
     }
     if(state.hall&&p.action==='talk'&&!p.partner)p.encounter=peers.entry(person.id,state.hall)
     if(greeting){
@@ -651,6 +662,24 @@
     const offsets=points.map(()=>({x:0,y:0}))
     for(let i=0;i<points.length;i++)for(let j=0;j<i;j++){
       const a=points[i],b=points[j],dx=b.x-a.x,dy=b.y-a.y
+      // Opposing walkers keep to their own right. Ease in before the
+      // crossing and release afterwards, without switching sides at zero.
+      // The normal of the two tangents follows bends in the painted road.
+      if(a.street===b.street&&a.ux*b.ux+a.uy*b.uy<-.64){
+        const d=Math.hypot(dx,dy)/gap
+        if(d>=1.72)continue
+        const u=a.ux-b.ux,v=a.uy-b.uy,len=Math.hypot(u,v)
+        const t=Math.min(1,(1.72-d)/1.37)
+        const space=gap*.53*(t*t*(3-2*t))/len
+        const x=-v*space,y=u*space*1.21
+        offsets[i].x+=x;offsets[i].y+=y
+        offsets[j].x-=x;offsets[j].y-=y
+        if(Math.abs(y)>6){
+          offsets[y>0?i:j].near=true
+          offsets[y>0?j:i].far=true
+        }
+        continue
+      }
       if(Math.abs(dx)>=gap||Math.abs(dy)>=gap)continue
       const axis=a.left!==b.left||Math.abs(dy)>Math.abs(dx)?'y':'x'
       const delta=axis==='x'?dx:dy
@@ -666,7 +695,10 @@
         const clearance=Math.hypot(x-b.x,(p.y-b.y)*1.5)
         detour=Math.max(detour,Math.min(gap,gap*1.8-clearance))
       }
-      return {...p,x,y:p.y+offsets[i].y+detour}
+      const lane=offsets[i].near?'near':offsets[i].far?'far':''
+      const out={...p,x,y:p.y+offsets[i].y+detour}
+      if(lane)out.lane=lane
+      return out
     })
   }
   // 每个视图只维护一组仍在移动的节点，渲染不写入世界时间或存档。
@@ -693,7 +725,15 @@
           const {el:pin,stride,previous}=walker
           const {x,y,left}=positions[i]
           if(pin.tagName==='g')pin.setAttribute('transform',`translate(${x} ${y})`)
-          else {pin.style.left=x+'px';pin.style.top=y+'px'}
+          else {
+            pin.style.left=x+'px';pin.style.top=y+'px'
+            const lane=positions[i].lane
+            if(walker.lane!==lane){
+              walker.lane=lane
+              if(lane)pin.dataset.passing=lane
+              else delete pin.dataset.passing
+            }
+          }
           if(stride){
             // 让行产生的横移不算拐弯，停下时保持最后的朝向。
             const at=raw[i]

@@ -123,6 +123,7 @@
       if(p.firstLook&&(s.now>=p.firstLook.until||p.firstLook.site!==(p.trip?.to||p.site)))delete p.firstLook
       if(p.trip?.until===s.now){
         const {to,potluck}=p.trip
+        api.teaTrail.arrive(s)
         arrive(p,to)
         if(potluck)api.potluck.start(s,potluck)
       }
