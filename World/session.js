@@ -4,12 +4,16 @@
   const api=node?require('./engine.js'):root.BayWorld
   const base=node?require('./catalog.js'):root.BayCatalog
   const X=node?require('./supply.js'):root.BaySupply
+  const H=node?require('./handoff.js'):root.BayHandoff
+  const kitchen=node?require('./fixtures.js'):root.BayFixtures
   const C=api.city, P=api.presence, G=api.groceries
   const tailor=node?require('./tailor.js'):root.BayTailor
   const faces=node?require('./faces.js'):root.BayFaces
   const {places,shops}=node?require('./catalog.js'):root.BayCatalog
   const {clock,day,stamp,location,needs,weather,advance,log,message,buy,set,DAY}=api
   const encounters=api.encounters=(node?require('./encounters.js'):root.createBayEncounters)(api,faces,tailor)
+  const potluck=api.potluck=(node?require('./potluck.js'):root.createBayPotluck)(api)
+  api.dayPlan=(node?require('./day-plan.js'):root.createDayPlan)(api)
   const redacted='（旧备忘已移除）'
   const safePlace=['store','cafe','pier','canteen','books']
   const privateTypes=['note','chat','answer']
@@ -39,6 +43,8 @@
   function availability(s,id,place,at) {
     const p=s.roster[id], a=s.actors[id], t=at%DAY
     if (a.mode==='sleep') return '已经睡下了，醒来后再约吧。'
+    if (api.doorstep.conflict(s,id,place,at)) return '这会儿还在串门，算上路程赶不到。再晚一点吧。'
+    if (potluck.overlaps(s,place,at)) return '算上饭后赶路的时间，来不及赴约。换个时间吧。'
     if (t<p.wake+25 || t+40>=p.sleep) return '这个点我想休息。换个时间？'
     if (a.visit && Math.abs(a.visit.at-at)<70) return '我和'+s.roster[a.visit.id].name+'约好 '+clock(a.visit.at)+' 看草稿了，换个时间？'
     if (!api.week.isOff(s,id,day(at)) && t+42>p.start && t-25<(same(at,s.now)?a.finish%DAY:p.end+45)) return '那会儿得'+p.job+'，我走不开。'
@@ -51,9 +57,19 @@
   function context(s,id) {
     const a=s.actors[id],hero=base.star(s.roster[id])
     const shift=(s.arrivals||id==='shen'&&s.floor?.supply)&&!s.roster[id].custom?api.daily.shifts.activity(s,a):null
-    const q=shift?.shipment
+    const q=shift?.shipment,meal=potluck.memory(s,id),film=api.film.memory(s,id)
+    const introductions=api.friendship.memory(s,id),work=api.friendship.lastWork(s,id)
+    const bread=api.bread.memory(s,id),frame=api.doorstep.memory(s,id)
+    const lamp=api.lantern.witness(s,id)
     return {speaker:s.roster[id].name, player:s.player.name, playerAddress:P.callName(s.player), playerPronoun:P.pronoun(s.player),
       acquaintance:s.player.contacts[id]?.since??null, time:stamp(s.now), weather:weather(s), where:location(s,id),
+      ...(meal?{homeMeal:meal}:{}),
+      ...(bread?{breadCard:bread}:{}),
+      ...(frame?{hallPhoto:frame}:{}),
+      ...(lamp?{windowLight:lamp}:{}),
+      ...(film?{shortFilm:film}:{}),
+      ...(introductions.length?{introductions}:{}),
+      ...(work?{lastWork:work}:{}),
       ...(hero?{character:hero.label+' · '+hero.motif,occupation:s.roster[id].job}:{}),
       ...(a.postcard?{postcard:postStatus(s,a)}:{}),
       personalGoal:s.roster[id].goal, practice:a.skill, kept:a.kept,
@@ -62,7 +78,7 @@
       ...(shift?.post?{mailDesk:{stage:shift.post.stage,batch:shift.post.count,done:shift.post.done||0,
         queued:shift.post.queued,ready:shift.post.ready.length,minutesLeft:shift.post.left||0,
         writer:shift.post.author?s.roster[shift.post.author].name:null}}:{}),
-      ...(s.arrivals&&!s.roster[id].custom?{onShift:shift?.label||null,
+      ...(s.arrivals&&!s.roster[id].custom?{onShift:shift&&id===api.lantern.watch?api.daily.actor(s,a).label||null:shift?.label||null,
         fieldNote:api.daily.shifts.note(s,a)}:{}),
       ...(s.tailoring?{clothing:clothing(s,id),...encounters.facts(s,id)}:{}),
       address:a.travel?C.position(s,a).street:C.address(C.roomFor(s,id,a.place)),
@@ -106,11 +122,33 @@
       if(a.id==='gpt')return '收到，'+f.playerAddress+'。要聊多久？我先把翅膀收好。'
       return f.playerAddress+'，'+(a.id==='glm'?'我在。说吧。':a.id==='yuanbao'?'叮铃！我在，你说。':'你好呀。'+(a.reason?'我刚才在'+a.reason+'。':''))
     }
+    const social=api.friendship.comment(s,a,text)||api.friendship.reply(s,a,text)
+    if(social)return social
+    const light=api.lantern.reply(s,a.id,text)
+    if(light)return light
+    const frame=api.doorstep.reply(s,a.id,text)
+    if(frame)return frame
+    const bread=api.bread.reply(s,a.id,text)
+    if(bread)return bread
+    const film=api.film.reply(s,a.id,text)
+    if(film)return film
+    const dinner=potluck.comment(s,a,text,f.homeMeal)
+    if(dinner)return dinner
     const observation=f.clothing&&encounters.comment(s,a.id,text,f)
     if(observation)return observation
-    if(f.clothing&&/穿什么|穿的什么|穿了什么|今天穿|衣柜|鞋子|这身|买衣服|衣服|裙子|穿搭|外套|雨靴/.test(text)){
+    if(f.clothing&&/穿什么|穿的什么|穿了什么|今天穿|衣柜|鞋|这身|衣服|裙子|穿搭|外套|雨靴|雨衣|牛仔裤/.test(text)){
       const c=f.clothing,last=c.purchased.at(-1)
       if(c.trying)return '正在织岸试'+c.trying+'，还没付钱呢。你觉得合适吗？'
+      const part=/靴|鞋/.test(text)?2:/裤|裙/.test(text)?1:/外套|雨衣|西装/.test(text)?0:null
+      if(part!=null&&/买|织岸|花了多少/.test(text)){
+        const worn=c.wearing[part],catalog=tailor.goods.filter(g=>g.part===part)
+        const named=catalog.find(g=>text.includes(g.item)||text.includes(g.item.slice(-2)))
+        const item=named?.item||worn
+        if(c.purchased.includes(item))return (part===2?'这双':'这件')+item+'是我在织岸买的。'+(
+          part===2?'出门走久了，还是得穿双合脚的鞋。':'我喜欢'+c.preference+'这种搭配。')
+        if(named&&item!==worn)return '我还没买过'+item+'。'
+        return (part===2?'这双':'这件')+worn+'是我原来就有的。'
+      }
       if(/买|衣柜|织岸/.test(text))return last?'上次在织岸挑了'+last+'。我比较喜欢'+c.preference+'这种搭配。':'我还没去织岸添过衣服，先把饭钱留出来。'
       const top=c.wearing[0],shoes=c.wearing[2]
       return c.occasion==='居家'?'我在家，换了件'+top+'。':c.weather==='雨'&&shoes==='灯塔雨靴'?'下雨啦，我穿了'+top+'和灯塔雨靴，踩水也不怕。':
@@ -260,6 +298,7 @@
     return {...api.daily.offer(s,ref),stock,staff:C.onDuty(ref,s.now),
       sales:site.goods?(ledger?.sales||0)+(s.floor?.retail[ref]?.sales||0):s.stores[site.place].sales}
   }
+  const quote=({item,price,taste})=>item+'/'+price+(taste?'/'+taste:'')
   function streetAction(s,c){
     const p=s.player,site=C.sites[c.site]
     if(typeof c.site!=='string'||!Object.hasOwn(C.sites,c.site)) throw Error('门牌无效')
@@ -277,14 +316,25 @@
       return '出发去'+C.stops[route.on].title+'，预计 '+clock(trip.until)+' 到达'
     }
     if(c.type==='leaveGreens')return G.leave(s,c.site,c.room)
+    if(c.type==='pickup'){
+      if(!s.tailoring||!s.groceries||c.site!==X.lockerSite||p.site!==c.site)throw Error('请先到海湾公寓楼下。')
+      if(p.greens>=3)throw Error('最多携带三篮菜')
+      const {farm,at,price}=X.pickup(s.floor.supply,s.now,p.cash,c.expected)
+      p.greens=(p.greens||0)+1
+      p.cash-=price;s.floor.fund+=price
+      p.items.push({item:G.item,site:c.site,price,time:s.now,clerk:'公寓自提柜',farm,delivered:at})
+      return '从公寓菜柜取了一篮，花了 '+price+' 枚。'
+    }
+    if(c.type==='cookNote')return potluck.practice(s,c.site,c.key)
     if(c.type==='supper'){
       if(!s.groceries||c.site!==C.doors[P.home].site||p.site!==c.site)throw Error('请先回到海湾公寓')
       if(!p.greens)throw Error('先到便民集市买一篮时蔬')
-      if(s.now+22>DAY*3650)throw Error('时间超出范围')
+      if(c.recipe!==undefined&&c.recipe!=='soup'&&c.recipe!=='wok')throw Error('请选择一道家常菜。')
+      if(s.now+kitchen.homeDuration>DAY*3650)throw Error('时间超出范围')
       p.room=P.home
       p.greens--
-      p.busy={kind:'supper',since:s.now,until:s.now+22}
-      return '时蔬下锅了，'+clock(s.now+10)+' 开饭'
+      p.busy={kind:'supper',since:s.now,until:s.now+kitchen.homeDuration,...(c.recipe?{recipe:c.recipe}:{})}
+      return kitchen.dishes[c.recipe||'wok']+'开始备菜，'+clock(s.now+kitchen.servedAt)+' 开饭'
     }
     if(p.site!==c.site||p.room!==site.rooms[0].key)throw Error('请先走到这家店')
     if(c.type==='collectMail'){
@@ -336,13 +386,13 @@
     if(!['purchase','dine'].includes(c.type))throw Error('无法在这里进行这项操作')
     if(!offer.stock||p.cash<offer.price)throw Error('已售罄或零钱不足')
     const {item,price,staff}=offer
-    if(c.expected!==undefined&&c.expected!==item+'/'+price)throw Error('菜单或价格刚有变化，请刷新后重新选择')
+    if(c.expected!==undefined&&c.expected!==quote(offer))throw Error('菜单或价格刚有变化，请刷新后重新选择')
     if(c.type==='dine'){
       const choice=api.daily.menu(s,c.site).find(p=>p.seat===c.seat)
       if(!choice)throw Error('请选择餐厅内的座位')
       if(choice.taken)throw Error(choice.dirty?'这里还没收拾好':'这个座位已经有人')
       if(!choice.served)throw Error('店员暂时忙不过来，可以稍后再点或选外带')
-      p.busy={kind:'dine',site:c.site,seat:c.seat,sat:s.now,until:s.now+18}
+      p.busy={kind:'dine',site:c.site,seat:c.seat,sat:s.now,until:s.now+18,...(offer.taste?{taste:offer.taste}:{})}
       api.daily.book(s,p.busy,p.busy.until,true,item)
     }
     if(site.goods){
@@ -357,14 +407,22 @@
     if(s.floor)api.daily.low(s,c.site)
     if(s.floor?.supply)s.floor.fund+=price
     p.cash-=price
-    if(c.type!=='dine')p.items.push({item,time:s.now,site:c.site,clerk:staff.name,price})
+    if(offer.taste)api.bread.sale(s,'player')
+    if(c.type!=='dine')p.items.push({item,time:s.now,site:c.site,clerk:staff.name,price,...(offer.taste?{taste:offer.taste}:{})})
     const line=c.type==='dine'?'已点'+item+' · '+clock(p.busy.served)+' 送到你的座位':staff.name+'在'+site.title+'把'+item+'交给了你'
     log(s,'sale',[],line,{place:site.place||site.id,paid:price,clerk:staff.id})
     return line
   }
   function apply(s,c,legacy) {
-    if(c.type==='sketch')return api.sketches.start(s,c.site)
+    if(H.actions.includes(c.type))return H.apply(api,s,c)
+    if(c.type==='lantern')return api.lantern.apply(s,c)
+    if(c.type==='teapot')return api.teaTrail.apply(s,c)
+    if(c.type==='door')return api.doorstep.apply(s,c)
+    if(c.type==='bread')return api.bread.apply(s,c)
+    if(c.type==='film')return api.film.apply(s,c)
+    if(c.type==='sketch')return api.sketches.start(s,c.site,c.mark)
     if(c.type==='publish')return api.sketches.submit(s)
+    if(c.type==='heat')return potluck.setHeat(s,c.heat)
     if(c.type==='avatar'||c.type==='name'){
       if(c.type==='avatar')c.look=faces.validate(c.look)
       if(typeof c.name!=='string'||!/^[\p{L}\p{N}·]{1,10}$/u.test(c.name))throw Error('请用 1 到 10 个汉字、字母或数字取名')
@@ -395,6 +453,11 @@
     if(c.type==='introduce')return P.introduce(s,c.id)
     if(!legacy&&!P.known(s,c.id))throw Error('还不认识，先在镇上当面打个招呼吧。')
     switch(c.type) {
+      case 'acquaint':return api.friendship.introduce(s,c)
+      case 'potluck':return potluck.invite(s,c.id,c.recipe,c.repeat)
+      case 'mealTalk':return potluck.talk(s,c.id,c.topic)
+      case 'raiseCup':return potluck.raise(s,c.id,c.ms)
+      case 'cancelPotluck':return potluck.cancel(s,c.id)
       case 'photo':return encounters.take(s,c.id)
       case 'suggest': return api.week.suggest(s,a,c.route)
       case 'coach': {
@@ -417,15 +480,16 @@
         if (rejection) { message(a,t,rejection);return rejection }
         const wasBooked=!!a.date
         a.date={at,place,needsConfirmation:a.caution}
-        if (a.mode==='rest') a.next=Math.min(a.next,at-api.minutes(s,a.place,place,a))
         const line=p.yes+'。'+when+'见。'+(a.caution?'你出门前记得先确认。':'')
         message(a,t,line)
         log(s,wasBooked?'reschedule':'book',[a.id],p.name+'和你'+(wasBooked?'改约':'约好')+'，'+when+'见')
+        api.scheduleDate(s,a)
         return line
       }
       case 'confirm':
         if (!a.date?.needsConfirmation) throw Error('没有需要确认的约定')
         a.date.needsConfirmation=false;message(a,t,'好，我会按时出门。')
+        api.scheduleDate(s,a)
         return '已确认'
       case 'cancel':
         if (!a.date || a.mode==='wait' || a.travel?.task==='appointment') throw Error('暂无可以取消的安排')
@@ -454,11 +518,18 @@
         }
         a.note=c.text
         return a.note?'只让'+p.name+'记住了':'已清除这条备忘'
-      case 'chat':
+      case 'chat':{
+        const here=s.player.busy?.kind==='potluck'&&s.player.busy.id===a.id
         message(a,t,c.text,'user')
+        api.lantern.tell(s,a.id,c.text)
+        if(here)a.messages.at(-1).table=true
         if (a.mode==='sleep') { a.inbox=[c.text]; return '她睡了，醒来再回复' }
-        if(!c.online) message(a,t,reply(s,a,c.text))
+        if(!c.online){
+          message(a,t,reply(s,a,c.text))
+          if(here)a.messages.at(-1).table=true
+        }
         return ''
+      }
       case 'answer':
         if (a.mode==='sleep'||a.messages.at(-1)?.role!=='user') throw Error('这条回复已过期')
         if(c.proposal){
@@ -467,6 +538,7 @@
           c.proposal=api.agents.validate(packet,{protocol,actorId,requestId,text:c.text,proposal:c.proposal}).proposal
         }
         message(a,t,c.text)
+        if(a.messages.at(-2)?.table)a.messages.at(-1).table=true
         if(c.proposal)a.messages.at(-1).proposal={...c.proposal}
         return ''
       default: throw Error('不认识的操作')
@@ -479,7 +551,7 @@
       if(['name','go','clock'].includes(input.type))throw Error('实时小镇不支持这项操作')
       if(!s.player.look&&input.type!=='avatar')throw Error('请先创建你的角色')
     }else if(input.type==='avatar')throw Error('此存档尚未切换到实时模式')
-    const town=['collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
+    const town=H.actions.includes(input.type)||['lantern','teapot','door','bread','film','heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
     if(!town && !s.ids.includes(input.id)) throw Error('角色或操作无效')
     const c={time:s.now,id:town?'player':input.id,type:input.type}
     if(c.type==='moveIn'){
@@ -494,6 +566,33 @@
         if(input.closet!==undefined)c.closet=input.closet
       }
     }
+    else if(c.type==='teapot'||c.type==='lantern'){
+      c.step=input.step;c.close=input.close;c.ms=input.ms
+    }
+    else if(c.type==='door'){
+      c.step=input.step;c.rev=input.rev
+      if(c.step==='pin'){c.peer=input.peer;c.photo=input.photo}
+      if(c.step==='inscribe')c.topic=input.topic
+      if(['pin','open','inscribe','bye'].includes(c.step)&&input.ms!==undefined)c.ms=input.ms
+    }
+    else if(c.type==='bread'){
+      c.step=input.step
+      c.rev=input.rev
+      c.room=input.room
+      if(input.taste!==undefined)c.taste=input.taste
+    }
+    else if(c.type==='film'){
+      c.step=input.step
+      if(c.step==='mount')c.mark=input.mark
+      if(['keep','allow','decline','withdraw'].includes(c.step))c.edition=input.edition
+    }
+    else if(c.type==='heat')c.heat=input.heat
+    else if(c.type==='acquaint'){
+      c.other=input.other;c.opening=input.opening;c.room=input.room
+      if(input.ms!==undefined)c.ms=input.ms
+    }
+    else if(c.type==='mealTalk')c.topic=input.topic
+    else if(c.type==='raiseCup')c.ms=input.ms
     else if(town&&c.type!=='publish')c.site=input.site
     if (privateTypes.includes(c.type)) {
       if (typeof input.text!=='string' || input.text.length>(c.type==='note'?200:1500)) throw Error('文字过长')
@@ -502,17 +601,25 @@
       if(c.type==='chat') c.online=input.online===true
       if(c.type==='answer'&&!legacy&&input.proposal)c.proposal=input.proposal
     }
+    if(c.type==='sketch'&&input.mark!==undefined)c.mark=input.mark
+    if(c.type==='boxThanks')c.topic=input.topic
+    if(c.type==='cookNote')c.key=input.key
     if(c.type==='purchase'&&input.sku!==undefined)c.sku=input.sku
+    if((c.type==='supper'||c.type==='potluck')&&input.recipe!==undefined)c.recipe=input.recipe
+    if(c.type==='potluck'&&input.repeat!==undefined)c.repeat=input.repeat
     if(c.type==='dine')c.seat=input.seat
     if(c.type==='ride')c.run=input.run
     if(c.type==='leaveGreens')c.room=input.room
-    if(['greens','dine','purchase'].includes(c.type)&&input.expected!==undefined)c.expected=input.expected
+    if(['greens','pickup','dine','purchase'].includes(c.type)&&input.expected!==undefined)c.expected=input.expected
     if (c.type==='invite') { c.place=input.place; c.minute=input.minute }
     if (c.type==='suggest') c.route=input.route
     if(s.commands.length>=20000) throw Error('试用版操作记录已满，请先导出')
     const result=apply(s,c,legacy)
     if(c.type==='avatar')encounters.notice(s)
-    if(c.type==='introduce')encounters.remember(s,c.id,true)
+    if(c.type==='introduce'){
+      encounters.remember(s,c.id,true)
+      if(c.id===api.film.director)api.film.consider(s)
+    }
     if(['share','attend','coach'].includes(c.type))encounters.remember(s,c.id)
     if (c.type==='note') {
       for(let i=s.commands.length-1;i>=0;i--) {
@@ -533,9 +640,14 @@
   }
   const command=(s,input)=>{
     if(s.timeline)api.real.sync(s)
-    return record(s,input)
+    // Validate the absolute day the player saw, after clock sync. Old
+    // recordings still resolve their slot from the recorded input minute.
+    if(input?.type==='invite'&&input.expectedAt!==undefined&&input.expectedAt!==upcoming(s,input.minute))
+      throw Error('原时段已不足半小时，请重新选择见面时间。')
+    const gesture=['raiseCup','acquaint','teapot','lantern'].includes(input?.type)||input?.type==='door'&&['pin','open','inscribe','bye'].includes(input.step)
+    return record(s,gesture?{...input,ms:Date.now()%60000}:input)
   }
-  Object.assign(api,{context,reply,command,counter,upcoming,availability,slots,safePlace,lessonConflict,lessonMinutes})
+  Object.assign(api,{context,reply,command,counter,quote,upcoming,availability,slots,safePlace,lessonConflict,lessonMinutes})
   api.agents=(node?require('./agents.js'):root.createBayAgents)(api,base)
   Object.assign(api,(node?require('./archive.js'):root.createBayArchive)(api,record,privateTypes,advance))
   if (node) module.exports=api

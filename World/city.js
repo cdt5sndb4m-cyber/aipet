@@ -171,7 +171,9 @@
   const address=room=>sites[room.site].address+' · '+roomLabel(room)
   // 织岸有独立的零售库存，不加入餐厅与外送委托。
   venues.boutique='zhonglou9'
+  venues.bookshop='chaoxi11'
   function roomFor(s,id,place) {
+    if(place==='foyer')return doors.boli88_2102
     return place==='home'?doors[s.roster[id].home || homes[id]]:sites[venues[place]].rooms[0]
   }
   function occupied(s,key) {return s.ids.find(id=>(s.roster[id].home||homes[id])===key)}
@@ -235,7 +237,11 @@
     const idx=path.points.findIndex((p,i)=>i>0&&p.d>=d)
     if(idx<1)return path.points.at(-1)
     const a=path.points[idx-1],b=path.points[idx],t=(d-a.d)/(b.d-a.d)
-    return {x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y),street:b.street,left:b.x<a.x}
+    // Include the projected tangent, even on a vertical road. A display
+    // offset can then use the walker's own right independently of which
+    // side of the other traveller they happen to be on in this frame.
+    const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy)||1
+    return {x:a.x+t*dx,y:a.y+t*dy,street:b.street,left:dx<0,ux:dx/length,uy:dy/length}
   }
   function duration(path,rain){
     if(!path.distance)return 0

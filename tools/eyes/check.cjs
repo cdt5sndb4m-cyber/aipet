@@ -108,12 +108,17 @@ async function check(page){
       }
     }
     const clerk={id:'npc5',...F.staffLook(5)}
-    for(const [task,spot,anim,sequence] of [
+    for(const [task,spot,anim,sequence,extra] of [
       ['serveDish','seat0','eyes-carry',[[0,2],[1300,5],[1750,3],[3060,10]]],
       ['serve','till','eyes-counter',[[0,10],[2010,2],[3320,5],[6100,3]]],
-      ['cook','stove','eyes-job',[[0,3],[1600,5],[3020,10]]]
+      ['write','desk','eyes-job',[[0,3],[1600,5],[3020,10]]],
+      ['cook','stove','eyes-board',[[0,3],[1600,4],[2500,3],[4000,5],[10800,10]]],
+      ['cook','stove','eyes-knife',[[0,3],[1040,5],[2710,3],[5310,4]],{prep:{step:'prep',minute:1}}],
+      ['cook','stove','eyes-lid',[[0,3],[3500,5],[6100,3],[11600,2],[22000,4]],{prep:{heat:'low',minute:5}}],
+      ['place','shelf','lookAtParcel',[[0,3],[4350,2],[8000,5],[14600,4],[33300,10]],
+        {blueBox:true,units:2,subminute:0}]
     ]){
-      const scene=animate(clerk,{task,spot})
+      const scene=animate(clerk,{task,spot,...extra})
       check(scene.animations.some(a=>a.animationName===anim),anim)
       const blink=scene.animations.find(a=>a.animationName==='eyes-blink')
       for(const [t,look] of sequence){

@@ -30,11 +30,12 @@
     }
     const shop='chaoxi11'
     const minutes=s=>12-3*Math.min(2,Math.floor(s.player.pages.length/3))
-    function start(s,site){
+    function start(s,site,mark){
       P.ensureFree(s)
       const p=s.player
       if(!Object.hasOwn(views,site)||p.site!==site)throw Error('请走到取景处再动笔')
       if(p.pages.some(r=>r.site===site))throw Error('这一页已经完成了')
+      if(mark!==undefined)E.film.validate(s,site,mark)
       const until=s.now+minutes(s)
       if(until>E.DAY*3650)throw Error('时间超出范围')
       const witnesses=s.ids.filter(id=>{
@@ -42,6 +43,7 @@
         return a.place!=='home'&&a.next>until&&['rest','eat','practice'].includes(a.mode)&&P.locate(s,id).room===p.room
       })
       p.busy={kind:'sketch',until,since:s.now,sky:weather(s),site,witnesses}
+      if(mark!==undefined)p.busy.mark=mark
       return '开始画《'+views[site][0]+'》，预计 '+clock(until)+' 完成'
     }
     function finish(s,work){
@@ -53,7 +55,12 @@
       const line=local?'画完时，'+local.name+'还在'+C.sites[site].title+'当班。':''
       const light=sky==='雨'?'躲在檐下，纸边还是沾到了雨点。':since%1440<360||since%1440>=1140?'借着路灯，铅笔的影子落在纸上。':'这张从最亮的地方开始留白。'
       const event=log(s,'sketch',who,here.name+'在'+C.sites[site].title+'画了《'+title+'》'+(who.length?'，有人停下来看了会儿':''),{site})
-      here.pages.push({site,title,since,sky,detail:light+detail+line,finished:s.now,event:event.id,who})
+      const page={site,title,since,sky,detail:light+detail+line,finished:s.now,event:event.id,who}
+      here.pages.push(page)
+      if(work.mark!==undefined){
+        page.mark=work.mark
+        E.film.finish(s,page)
+      }
     }
     function submit(s){
       P.ensureFree(s)

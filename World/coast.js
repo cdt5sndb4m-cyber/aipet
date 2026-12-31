@@ -8,8 +8,9 @@
   const p=(d,c)=>'<path d="'+d+'" fill="'+c+'"/>'
   const l=(d,c,w=1)=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round"/>'
   const cream='#ffe5aa',gold='#ffb55a',paper='#fffae1',ink='#1c2e42',beam='#743e38',red='#cc513e'
+  const daylight=(typeof module==='object'?require('./time'):root.BayWorld.real).daylight
   function sky(t,rain){
-    const night=t<335||t>=1155,low=t<460||t>1000
+    const period=daylight(t),night=period==='night',low=period!=='day'
     const colors=night?['#192643','#343862','#575782','#9f7f8d','#33476b','#254766','#1d3452']:
       rain?['#456c83','#6790a0','#97b1b0','#fbd9b1','#40778b','#347085','#285373']:
       low?['#5e81b4','#8dabc8','#f2bda6','#ffdfab','#48a0ab','#388796','#275a79']:
@@ -69,7 +70,7 @@
       '" viewBox="'+[u,v,w,h].join(' ')+'" overflow="hidden"><image width="1536" height="1024" href="scene-freight.png"/></svg>'
   }
   function pier(t,rain,level){
-    const night=t<335||t>=1155,low=t<460||t>1000
+    const period=daylight(t),night=period==='night',low=period!=='day'
     // A floating marker reads the same tide that the observer reports.
     const gaugeX=167,water=149-.8*(level-4)
     const tick=i=>154-8*i
@@ -111,7 +112,7 @@
       repeat(7,j=>r((i%3)*34+j*93-27,163+i*16,2,16,'#55363a')+r(i%3*21+j*85,169+i*16,37,1,'#febb7577')))
     return '<svg viewBox="0 0 480 256" class="backdrop coast beacon" aria-hidden="true">'+
       sky(t,rain)+boardwalk+tower()+
-      (t<335||t>=1155?r(0,157,480,100,'#151d4a45'):'')+
+      (daylight(t)==='night'?r(0,157,480,100,'#151d4a45'):'')+
       o(342,210,39,6,'#31213960')+'</svg>'
   }
   coast.prop=prop

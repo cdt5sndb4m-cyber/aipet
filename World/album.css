@@ -17,7 +17,7 @@ button.photoWindow{position:relative;width:100%;aspect-ratio:1.59;display:block;
 button.photoWindow:active{transform:none}
 .photoScene,.photoPair,.photoScene .backdrop,.photoWindow:after{position:absolute;display:block;inset:0;pointer-events:none}
 .photoScene{left:50%;right:auto;height:100%;aspect-ratio:480/256;transform:translateX(-50%);filter:saturate(.87) brightness(1.06)}
-.photoScene .backdrop{width:100%;height:100%;object-fit:cover}
+.photoScene .backdrop,.photoScene .furniture{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .photoScene:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,#fff6de4a 7%,#ffe5ab12 66%,#502c4519)}
 .photoPair *{animation:none!important}
 .photoPair{transform-origin:50% 3%;filter:drop-shadow(0 3px 2px #24223b3b)}

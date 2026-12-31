@@ -141,19 +141,20 @@ async function touch(page){
     const stage=document.createElement('div'),A=BayMeals
     document.body.append(stage)
     stage.style='position:fixed;top:0;left:0;width:500px;display:block;overflow:visible'
-    for(const sheet of ['dishes','halves','last','windowseat','rooms','evening','coast','baylights']){
+    for(const sheet of ['dishes','halves','last','windowseat','rooms','evening','coast','baylights','greens','braise','prep','dough','bakery']){
       const img=new Image()
       img.src='scene-'+sheet+'.png'
       await img.decode()
       if(img.naturalWidth!==1536||img.naturalHeight!==1024)throw Error(sheet)
     }
     const meals=['番茄面','热三明治','关东煮','鱼丸汤','黄鱼面','烤虾','盒饭','鱼丸串','鲜虾沙拉',
-      '清蒸鱼','萝卜汤','阳春面','烤玉米','海鲜拼盘','饭团','牛角包','盖饭','自带便当']
+      '清蒸鱼','萝卜汤','阳春面','烤玉米','海鲜拼盘','饭团','牛角包','盖饭','自带便当',
+      '清炒时蔬','时蔬汤','萝卜焖时蔬','胡萝卜浓汤','辫子面包三明治']
     const actors=['shen','gpt'].map(id=>BayIdentity.local(BayCatalog.profiles[id]))
     actors.push({id:'player',coat:3,look:{...BayFaces.wardrobe,frame:1}},{id:'npc3',...BayFaces.staffLook(3)})
     const point=(q,x,y)=>new DOMPoint(x,y).matrixTransform(q.getScreenCTM())
     const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
-    let count=0,max=0,noodles=0
+    let count=0,max=0,noodles=0,rests=0
     for(const [i,dish] of meals.entries()){
       for(const left of [false,true])for(const portions of [3,2,1]){
         const p=actors[(i+portions+Number(left))%actors.length]
@@ -200,16 +201,35 @@ async function touch(page){
           if(bite()!==1)throw Error(dish+' no bite')
           seek(phase+2.04)
           if(bite()!==0)throw Error(dish+' still on utensil')
+          if(m.tool==='bread'){
+            const pinch=el('.pinchBread'),relax=el('.relaxBread')
+            if(getComputedStyle(pinch).opacity!=='1')throw Error(dish+' early release')
+            seek(phase+4)
+            if(getComputedStyle(relax).opacity!=='1'||getComputedStyle(pinch).opacity!=='0')throw Error(dish+' clenched')
+            const pin=(hand,key)=>{
+              const q=hand.querySelector('[data-wrist]')
+              return point(q,...q.dataset[key].split(' ').map(Number))
+            }
+            for(const key of ['hold','wrist']){
+              const jump=dist(pin(pinch,key),pin(relax,key))
+              if(jump>.01)throw Error(dish+' moved '+key+' '+jump)
+            }
+            const fingertip=pin(relax,'hold').matrixTransform(el('.figure-chest:has(.bay-bite)').getScreenCTM().inverse())
+            if(fingertip.y<88||fingertip.x<64)throw Error(dish+' hand above table')
+            rests++
+          }
           count++
           max=Math.max(max,start,end)
         }
       }
     }
     stage.remove()
-    return {dishes:meals.length,bites:count,noodles,worstPixelError:+max.toFixed(4)}
+    return {dishes:meals.length,bites:count,noodles,rests,worstPixelError:+max.toFixed(4)}
   })
-  assert.equal(result.bites,216)
+  assert.equal(result.dishes,23)
+  assert.equal(result.bites,276)
   assert.equal(result.noodles,36)
+  assert.equal(result.rests,48)
   return result
 }
 async function community(page){

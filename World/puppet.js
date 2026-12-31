@@ -12,26 +12,52 @@
   const windowAt=(y,end)=>'M-2 '+y+'H1256V'+end+'H-2Z'
   const pin=(name,[x,y],body,cls='')=>group('data-bone="'+name+'" style="transform-origin:'+x+'px '+y+'px"'+(cls?' class="'+cls+'"':''),body)
   // 排除区用独立的反选路径。两个手臂在胸前相遇时，重叠处不会变回可见。
-  function clip(shape,body,exclude=false){
+  function clip(shape,body,exclude=false,scaleY=1){
     const id='bay-paint-'+(++serial)+'-outline'
-    return '<defs><clipPath id="'+id+'"><path clip-rule="evenodd" d="'+(exclude?bounds:'')+shape+'"/></clipPath></defs>'+
+    const bleed=scaleY!==1?' transform="scale(1 '+scaleY+')"':''
+    return '<defs><clipPath id="'+id+'"><path clip-rule="evenodd"'+bleed+' d="'+(exclude?bounds:'')+shape+'"/></clipPath></defs>'+
       group('clip-path="url(#'+id+')"',body)
   }
   const image=(file,size=300)=>'<image href="'+file+'.png" width="'+size+'" height="'+size+'"/>'
   const omit=(body,paths)=>paths.reduce((piece,path)=>clip(path,piece,true),body)
-  function limb(src,[x,y,u,v,path],side,origin,scale=1){
+  function limb(src,[x,y,u,v,path],side,origin,scale=1,overlap=''){
     const section=(top,bottom)=>clip(path,clip(windowAt(top,bottom),src))
     // 膝盖和鞋口两侧都留余边。只有鞋尖露出的长裙仍然按脚踝转动。
     const foot=group('class="figure-foot"',section(v-4*scale,1255))
     const ankle=pin('ankle',[u,v],foot,'bay-ankle')
-    const shin=pin('knee',[x,y],section(y-4*scale,v+3*scale)+ankle,'bay-shin')
-    return pin('hip',origin,section(-1,y+4*scale)+shin,'bay-leg-'+side)
+    // Two units on both sides cover the 9-degree bend with room for
+    // antialiasing without a square tab on the outer side of a stocking.
+    const shin=pin('knee',[x,y],section(y-2*scale,v+3*scale)+ankle,'bay-shin')
+    return pin('hip',origin,overlap+section(-1,y+2*scale)+shin,'bay-leg-'+side)
   }
-  function arm(src,[x,y,u,v,path],scale=1,[lift,curl]=[]){
+  // Fade one piece into the next inside an overlap. Keep the rest of
+  // the painting (and its original outline) opaque on the solid side.
+  function fold([x,y,width,height],clear,solid,body){
+    const id='bay-paint-'+(++serial)+'-fold'
+    const box=' x="'+x+'" y="'+y+'" width="'+width+'" height="'+height+'"'
+    const fade='<linearGradient id="'+id+'" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="'+clear+'" y2="'+solid+'">'+
+      '<stop stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient>'
+    return '<defs>'+fade+'<mask id="'+id+'-edge" maskUnits="userSpaceOnUse"'+box+'>'+
+      '<rect'+box+' fill="url(#'+id+')"/></mask></defs>'+group('mask="url(#'+id+'-edge)"',body)
+  }
+  function arm(src,[x,y,u,v,path],scale=1,[lift,curl]=[],radius=0){
     const turn=(angle,cx,cy,part)=>angle?move('rotate('+angle+' '+cx+' '+cy+')',part):part
     const piece=(a,b)=>clip(path,clip(windowAt(a,b),typeof src==='function'?src():src))
-    const elbow=pin('elbow',[u,v],piece(v-3*scale,1255),'bay-elbow')
-    const upper=piece(-1,v+3*scale)+turn(curl,u,v,elbow)
+    // Wide diagonal sleeves meet on a rounded overlap. The corner of
+    // a horizontal cut would stick out beyond the elbow when it bends.
+    function cap(part){
+      if(!radius)return part
+      const l=u-radius,r=u+radius
+      const roundEnd='M'+(u-130)+' -1H'+(u+130)+'V'+(v-17)+'H'+(r+10)+
+        'C'+(r-4)+' '+(v-17)+' '+(r+6)+' '+(v+13)+' '+u+' '+(v+13)+
+        'S'+(l+4)+' '+(v-17)+' '+(l-10)+' '+(v-17)+'H'+(u-130)+'Z'
+      return clip(roundEnd,part)
+    }
+    const overlap=(radius?7:3)*scale
+    const cuff=piece(v-overlap,1255)
+    const blend=radius?fold([u-160,v-overlap,320,248],v-overlap,v-3,cuff):cuff
+    const elbow=pin('elbow',[u,v],blend,'bay-elbow')
+    const upper=cap(piece(-1,v+overlap))+turn(curl,u,v,elbow)
     return turn(lift,x,y,pin('shoulder',[x,y],upper))
   }
   // 正面与背面有不同的覆盖顺序。后腿穿过前腿的部分用同色衬片向膝后延长。
@@ -42,45 +68,96 @@
     grok:'M157 171L173 171L151 230L139 227Z',
     qwen:'M156 182L161 201L145 229L136 222Z',
     kimi:'M145 204L154 206L140 234L130 233Z',
-    glm:'M144 208L156 210L142 234L130 234Z',
-    doubao:'M128 171L150 177L134 224L125 222Z'
+    glm:'M144 208L151 210L143 229Q137 234 133 232Z',
+    doubao:'M129 171L149 177L140 210Q136 218 129 221Z'
   }
   const stockings={gpt:'#d7a59e',shen:'#d59790',gemini:'#de9c98',grok:'#44303a',qwen:'#373043',kimi:'#d7b9ba',glm:'#d9bfc1',doubao:'#d9a193'}
+  // Both costume atlases have their own scales. Work in the actor's
+  // coordinates, then project only the finished curves onto the source.
+  // The outfit owns the lower seam. The jaw owns the top and its shadow.
+  function throat(edge,x,y,sx,sy,at,frame,jaw=[0,36]){
+    const [a,b,lip,c,d]=edge
+    const n=v=>+v.toFixed(3)
+    const X=u=>n(x+u/sx),Y=v=>n(y+(v-at)/sy)
+    const [offset,chin]=jaw,mid=Math.max(-.68,Math.min(.68,offset*.55))
+    const wide=frame===1?2.62:frame===2?2.35:2.16
+    const l=mid-wide,r=mid+wide
+    const seam='M'+a+' '+b+lip+'L'+c+' '+d
+    const side=(v,sign)=>{
+      const neck=sign>0?r:l
+      const start=at+(v-y)*sy
+      const arc=Math.min(start-.2,chin+.58)
+      return [X(neck+sign*.07),Y(start-.34),X(neck-sign*.46),Y(arc),X(neck+sign*.52),Y(chin-2.95)]
+    }
+    const right=side(d,1),left=side(b,-1)
+    const path=seam+'C'+right.join(' ')+'H'+left[4]+'C'+
+      [left[2],left[3],left[0],left[1],a,b].join(' ')+'Z'
+    const id='bay-throat-'+(++serial)
+    // The throat stays with the collar. Only the soft cast shadow follows
+    // the jaw. Map it back to figure space so speech, walking and a bite
+    // share the exact pivot and the keyframes of the visible head.
+    const glow='<defs><linearGradient id="'+id+'" gradientUnits="userSpaceOnUse" x1="'+X(mid)+'" y1="'+Y(chin-1.2)+
+      '" x2="'+X(mid-.5)+'" y2="'+Y(chin+4.2)+'">'+
+      '<stop stop-color="#e89882"/><stop offset=".48" stop-color="#ffc5a9"/>'+
+      '<stop offset=".82" stop-color="#ffdfc9"/><stop offset="1" stop-color="#ffe7d6"/></linearGradient>'+
+      '<linearGradient id="'+id+'-round" gradientUnits="userSpaceOnUse" x1="'+X(l-.55)+'" x2="'+X(r+.55)+'">'+
+      '<stop stop-color="#a04d4866"/><stop offset=".23" stop-color="#fff2d91a"/>'+
+      '<stop offset=".43" stop-color="#fff6dc40"/><stop offset=".72" stop-color="#ac47500d"/>'+
+      '<stop offset="1" stop-color="#99424b63"/></linearGradient>'+
+      '<radialGradient id="'+id+'-shade"><stop stop-color="#842c3f" stop-opacity=".63"/>'+
+      '<stop offset=".42" stop-color="#a13947" stop-opacity=".46"/>'+
+      '<stop offset=".73" stop-color="#c15552" stop-opacity=".16"/>'+
+      '<stop offset="1" stop-color="#e97d68" stop-opacity="0"/></radialGradient></defs>'
+    const shadow='<ellipse cx="'+n(50+mid+.22)+'" cy="'+n(chin-1.23)+'" rx="'+n(wide+2.36)+
+      '" ry="3.39" fill="url(#'+id+'-shade)"/>'
+    const pivot='translate('+x+' '+n(y)+') scale('+1/sx+' '+1/sy+') translate(-50 '+-at+')'
+    const shade=move(pivot,group('class="bay-head bay-glance" data-jaw-shadow=""',shadow))
+    const fill='<path d="'+path+'" fill="url(#'+id+')"/><path d="'+path+'" fill="url(#'+id+'-round)" stroke="#934953" stroke-opacity=".78" stroke-width="'+n(.118/sx)+'"/>'+
+      clip(path,shade)+
+      '<path d="'+seam+'" fill="none" stroke="#92534d" stroke-width="'+n(.112/sx)+'" opacity=".55"/>'
+    return {glow,fill,seam}
+  }
   function bind(id,ornament){
     const p=plates[id],src=image(id+'_idle'),[,y]=p.waist
-    const cuts=[p.head,...p.arms.map(a=>a[4])]
     const seam=windowAt(-1,y+1)
-    const upper=clip(seam,omit(src,cuts))
-    const lower=lowerBody(id,false)
-    const head=pin('neck',p.neck,group('class="figure-head"',clip(p.head,src+attention.eyes(id)+attention.speech(id))+ornament))
+    // Leave original paint beneath the jaw as the neck pivots. A pair
+    // of complementary cuts opens a slit even with subpixel head lift.
+    const [cx,cy]=p.neck
+    const under=clip('M'+(cx-35)+' '+(cy-13)+'h70v32h-70Z',src)
+    const shoulder=under+clip(p.head,src,true)
+    const upper=clip(seam,omit(shoulder,p.arms.map(a=>a[4])))
+    const lower=lowerBody(id)
+    const head=pin('neck',p.neck,group('class="figure-head"',clip(p.head,src+attention.eyes(id)+attention.speech(id),false,1+2.8/cy)+ornament))
     const arms=p.arms.map(a=>arm(src,a))
     const bodice=group('class="figure-chest"',upper+head+arms.join(''))
     const figure=lower+pin('spine',p.waist,bodice)
     return move('translate(50 1) scale(.393) translate(-150 0)',group('data-painting="'+id+'"',figure))
   }
-  // 把衣摆从披发、道具与伸出的手中分开。同一组裁片可以配商店上装、工作动作或坐姿。
-  const outline={
-    gpt:'M130 137H162L169 158L170 169Q195 177 203 167L212 201L260 232V300H56V218L98 209L122 170Z',
-    shen:'M145 128L174 126L188 141L226 193L247 227V300H45V199L92 155L115 148Z',
-    gemini:'M141 128L168 129L196 155L212 158L237 198L226 228V300H83V191L110 158L130 151Z',
-    grok:'M138 115H175L177 128L194 134L225 183V300H128L121 221L106 134Z',
-    qwen:'M143 120L172 120L196 152L224 191V300H68V186L95 151L123 141Z',
-    claude:'M141 106L172 105L185 119L194 154L235 226V300H64V184L121 145L122 121Z',
-    kimi:'M147 115L169 115L182 137L218 177L258 216V300H52V219L75 164L103 142L127 145Z',
-    glm:'M147 132L169 133L180 153L218 219V300H59V187L114 152Z',
-    doubao:'M114 127L161 122L177 162L232 200V300H64V185L98 155Z',
-    yuanbao:'M129 166L170 166L197 195L195 220L162 230V300H68V211L126 192Z',
-    wenxin:'M137 159H203L236 224L217 300H47L91 237L112 179Z',
-    chengxi:'M140 158L181 158L215 211V300H91V207L106 194L126 175Z',
-    tangli:'M110 157H187L196 198L214 243V300H61V219L89 192Z',
-    wandeng:'M115 162H190L205 264V300H85V237Z'
-  }
+
   const fill=(d,c)=>'<path fill="'+c+'" d="'+d+'"/>'
   // 每张原画最后一层布料的下缘。鞋抬起后不留下鞋底或袜缘的细线。
   const ends={gpt:285,shen:230,gemini:223,grok:261,qwen:249,claude:275,kimi:274,glm:239,
     doubao:238,yuanbao:230,wenxin:291,chengxi:221,tangli:262,wandeng:248}
-  function lowerBody(id,separate,seated=false){
+  // Retain the original crossed legs, boots and independent ankle
+  // pivots. The separate garment sits in front, with its own waist
+  // pivot in figure space. Seated feet still land on the same floor.
+  // Off-centre stances balance the basket, mail bag or long trailing
+  // overskirt in the illustration. Rebalance only the separate outfit.
+  const hipOrigin={wenxin:147,chengxi:151,yuanbao:144,glm:153,kimi:153,gpt:144}
+  function lowerBody(id,garment='',seated=false){
     const p=plates[id],src=image(id+'_idle'),[x,y]=p.waist
+    // The overlap is part of the back thigh. A stationary patch peeks
+    // out beside a crossed leg as soon as the knee starts to rise.
+    const under=crossing[id]?fill(crossing[id],stockings[id]):''
+    const feet=p.legs.map((l,i)=>limb(src,l,i?'b':'a',[x+(i?9:-9),y+12],1,i?'':under)).join('')
+    if(garment){
+      const rise=seated?73:57,scale=(119-rise)/(300-y)
+      const waist=hipOrigin[id]??x
+      const joints=move('translate(50 '+rise+') scale('+Math.min(.43,62/(300-y))+' '+scale+') translate(-'+waist+' -'+y+')',feet)
+      const skirt=pin('skirt',[50,57],garment)
+      const apron=seated?move('translate(0 16)',skirt):skirt
+      return group('data-painting="'+id+'" data-lower-original="'+id+'"',joints+apron)
+    }
     const skirt=omit(clip(windowAt(y-1,ends[id]),src),[...p.arms.map(a=>a[4]),...p.legs.map(l=>l[4])])
     const [a,b,color]=p.lining
     const lining=p.legs.map((l,i)=>{
@@ -88,17 +165,58 @@
       if(l[1]>=edge+10||['wenxin','wandeng','tangli'].includes(id))return ''
       return clip(l[4],fill(windowAt(130,edge),color))
     }).join('')
-    const legs=p.legs.map((l,i)=>limb(src,l,i?'b':'a',[x+(i?9:-9),y+12]))
-    const under=crossing[id]?fill(crossing[id],stockings[id]):''
-    const apron=separate?clip(outline[id],skirt):skirt
-    const folds=pin('skirt',p.waist,lining+apron)
-    const body=folds+under+legs.join('')
-    if(!separate)return body
-    const rise=seated?73:57,scale=(119-rise)/(300-y)
-    return move('translate(50 '+rise+') scale('+Math.min(.43,62/(300-y))+' '+scale+') translate(-'+x+' -'+y+')',
-      group('data-painting="'+id+'" data-lower-original="'+id+'"',body))
+    return pin('skirt',p.waist,lining+skirt)+feet
   }
-  const api={clip,omit,windowAt,move,pin,arm,limb,group,image,bind,lowerBody,plates}
+  // Keep the street atlas playing as the timing source. Load the original
+  // walk renderer only for a close view, with the atlas as the fallback.
+  let lensRenderer
+  function walkDetail(svg,lens){
+    if(!svg.querySelector('[data-stride="shen"]'))return
+    if(lens==='full'){
+      delete svg.dataset.detail
+      root.BayWalkDetail?.stop(svg)
+      return
+    }
+    svg.dataset.detail=lens
+    if(!lensRenderer)lensRenderer=new Promise(resolve=>{
+      const script=root.document.createElement('script')
+      script.onload=()=>resolve(root.BayWalkDetail)
+      script.onerror=()=>resolve(null)
+      script.src='shen-lens.js'
+      root.document.head.append(script)
+    })
+    lensRenderer.then(api=>{
+      if(svg.isConnected&&svg.dataset.detail===lens)api?.show(svg)
+    })
+  }
+  // Zoom the live SVG by its own figure coordinates. Switching the crop
+  // must preserve the current stride, expression and any paused frame.
+  function frameFigure(svg,lens){
+    if(!svg)return
+    svg.dataset.fullBox??=svg.getAttribute('viewBox')
+    if(lens==='full'){
+      svg.setAttribute('viewBox',svg.dataset.fullBox)
+      walkDetail(svg,lens)
+      return
+    }
+    const neck=lens==='neck'
+    let x=50,y=neck?35:62,span=neck?45:49
+    const painted=svg.querySelector('[data-painting]:not([data-lower-original])')
+    const plate=plates[svg.dataset.original||painted?.dataset.painting]
+    if(plate){
+      const [u,v]=plate[neck?'neck':'waist']
+      if(svg.dataset.original){x=u;y=v;span/=.393}
+      else{
+        x=50+(u-150)*.393
+        if(svg.querySelector('.bay-facing')?.getAttribute('transform')?.includes('scale(-1'))x=100-x
+        y=1+v*.393
+      }
+    }
+    if(svg.querySelector('.bay-seated'))y+=16
+    svg.setAttribute('viewBox',[x-span/2,y-span/2,span,span].join(' '))
+    walkDetail(svg,lens)
+  }
+  const api={clip,omit,windowAt,move,pin,arm,limb,fold,group,image,bind,lowerBody,throat,frameFigure,plates}
   if(node)module.exports=api
   else root.BayPuppet=api
 })(globalThis)

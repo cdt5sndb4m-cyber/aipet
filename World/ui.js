@@ -1,45 +1,93 @@
 (() => {
   'use strict'
   const E=BayWorld, {places,shops}=BayCatalog
-  const P=E.presence, models=new Map()
+  const P=E.presence, models=new Map(),mealDrafts=new Map()
   const $=id=>document.getElementById(id)
   const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
   const ios=window.webkit?.messageHandlers?.bay
+  const commitFile=window.webkit?.messageHandlers?.bayCommit
   const android=window.BayAndroid
   const win=window.chrome?.webview
   const key='aipet.bay.v1'
-  let state, selected=null, tab='life', timer, request=null
-  let locked=false, lastGood=null, journalDay=null
+  const pending=new Map(),drafts=new Map()
+  let state, selected=null, tab='life', timer, hello=null
+  let locked=false, switching=null, journalDay=null, outingLimit=0
   function notify(text) {
     $('notice').textContent=text; $('notice').hidden=false
     clearTimeout(timer)
     timer=setTimeout(()=>{$('notice').hidden=true},3300)
   }
   function persist() {
-    if (locked) return
+    if (locked||switching) return
     try {
-      const raw=E.save(state,true)
-      if (raw.length>4000000) throw Error('存档空间不足')
+      const raw=BayLocal.check(E.save(state,true))
       localStorage.setItem(key,raw)
       if (ios) ios.postMessage({kind:'persist',data:raw})
-      lastGood=raw
-    } catch { notify('自动保存失败，请先导出进度。') }
+      $('saveAlert').hidden=true
+    } catch {
+      $('saveAlert').hidden=false
+      notify('自动保存失败，请先导出进度。')
+    }
   }
-  function replace(next) {
+  function replace(next,ready) {
+    if(switching)return
     E.real.sync(next)
-    if (lastGood) localStorage.setItem(key+'.previous',lastGood)
-    else if(locked && localStorage.getItem(key)) localStorage.setItem(key+'.previous',localStorage.getItem(key))
-    request?.abort(); request=null
-    models.clear();plaza.leave()
-    state=next; locked=false; selected=null; tab='life'; journalDay=null
-    persist(); render()
+    const raw=E.save(next,true)
+    const finish=()=>{
+      for(const id of pending.keys())stopReply(id)
+      drafts.clear()
+      models.clear();mealDrafts.clear();plaza.leave()
+      state=next;locked=false;hello=null;selected=null;tab='life';journalDay=null;outingLimit=0
+      $('saveAlert').hidden=true
+      render();dialog.close();ready()
+    }
+    let undo
+    try{
+      // Protect the live game, including changes made after a failed
+      // autosave. Keep the previous good copy if booting a damaged save.
+      undo=BayLocal.stage(localStorage,key,raw,locked?null:E.save(state,true))
+      if(ios&&!commitFile)ios.postMessage({kind:'persist',data:raw})
+    }catch{
+      undo?.()
+      throw Error('没有足够空间保存新进度和备份，当前存档未切换。请先导出原进度。')
+    }
+    if(!commitFile)return finish()
+    const buttons=Array.from(dialog.querySelectorAll('button:not(:disabled)'))
+    const busy=on=>{
+      dialog.setAttribute('aria-busy',String(on))
+      for(const button of buttons)button.disabled=on
+      $('error').textContent=on?'正在保存，请稍候。':''
+    }
+    busy(true)
+    switching=Promise.resolve().then(()=>commitFile.postMessage(raw)).then(ok=>{
+      if(ok!==true)throw Error('保存失败')
+    }).then(()=>{
+      switching=null;busy(false);finish()
+    },()=>{
+      switching=null;busy(false)
+      try{
+        undo()
+        error(Error('文件保存失败，仍在原存档中。请检查空间后重试。'))
+      }catch{
+        $('saveAlert').hidden=false
+        error(Error('恢复本机备份失败，请先导出原进度。'))
+      }
+    })
   }
   function tick() {
-    if(!state||locked)return
+    if(!state||locked||switching)return
     try{
-      if(!E.real.sync(state))return
+      if(!E.real.sync(state)){
+        if(state.player.trip?.stroll&&!$('forecast').hasAttribute('data-meeting')){
+          const caption=P.describe(state,state.now+Date.now()%60000/60000)
+          if($('forecast').textContent!==caption)$('forecast').textContent=caption
+        }
+        tea.tick()
+        return street.finishSip()
+      }
       persist();render(document.activeElement?.id==='draft')
-      street.refresh()
+      if(dialog.open&&$('invite'))refreshInvite()
+      else if(!lantern.refresh()&&!tea.refresh()&&!hall.refresh()&&!friends.refresh())street.refresh()
     }catch(err){
       if($('sync').textContent!=='请检查设备时间')notify(err.message)
       $('sync').textContent='请检查设备时间'
@@ -47,13 +95,21 @@
     }
   }
   function act(type,opts={},id=selected) {
+    if(switching)throw Error('正在切换存档，请稍候。')
     if (locked) throw Error('请先从设置恢复存档')
     const result=E.command(state,{...opts,type,id})
+    // Only the greeting just delivered at the door belongs on the card.
+    // Never promote a later private message or an imported conversation.
+    hello=type==='introduce'?{id,at:Date.now(),line:state.actors[id].messages.at(-1)}:null
     persist()
     return result
   }
+  const friends=BayTogether.mount({state:()=>state,modal,act,render,gather})
+  const lantern=BayLantern.mount({state:()=>state,modal,act,render,notify})
+  const tea=BayTea.mount({state:()=>state,modal,act,render})
+  const hall=BayEntry.mount({state:()=>state,modal,act,render,choose})
   const street=BayStreets({state:()=>state,modal,act,choose,notice:notify,esc,
-    afterTravel:render})
+    afterTravel:render,chatInfo:id=>({online:models.has(id),draft:mealDrafts.get(id)||'',waiting:pending.has(id)})})
   function fold(hide){
     document.body.classList.toggle('folded',hide)
     $('fold').textContent=hide?'打开手账':'收起手账'
@@ -64,6 +120,7 @@
     if(id&&!P.known(state,id)) throw Error('请先认识这位居民')
     if(dialog.open)dialog.close()
     fold(false)
+    if(id!==hello?.id)hello=null
     selected=id;tab='life';journalDay=null
     $('journal').scrollTop=0
     render()
@@ -72,29 +129,46 @@
   function card(p,pose){
     if(p.picture)return '<img alt="" src="'+p.picture+'">'
     const model=p.model||p.id
-    if(!p.custom)return BayFolk.illustration(model,pose==='px_head')
-    const visitor=BayFitting.person(state,p.id)||BayIdentity.local(p)
-    if(visitor)return BayFaces.draw(visitor,pose==='px_head')
+    const live=BayFitting.portrait(state,p,pose==='px_head')
+    if(live)return live
     return '<img alt="" style="filter:hue-rotate('+(p.tint||0)+'deg)" src="'+model+'_idle.png">'
+  }
+  function atDoor(a,p,age){
+    const person=BayFitting.person(state,a.id)||BayIdentity.local(p)
+    if(!person||a.travel)return card(p,'idle')
+    const where=P.locate(state,a.id)
+    const st={id:a.id,site:where.site,...BayMotion.local(state,a),...E.daily.actor(state,a),indoors:true}
+    if(st.partner||st.encounter)return card(p,'idle')
+    return BayMotion.greeting(person,st,hello.line.text,age)
   }
   function cover(a,p,chat=false){
     const hero=BayCatalog.star(p)
+    const age=hello&&Date.now()-hello.at
+    if(!chat&&hello?.id===a.id&&hello.line===a.messages.at(-1)&&age>=0&&age<45000)
+      return '<div class="hero storyCover firstWord" role="status"><div><span class="label">'+(hero?.tag||esc(p.job))+
+        ' · 初次见面</span><h2>'+esc(p.name)+'</h2><p>'+esc(hello.line.text)+'</p></div>'+
+        '<button type="button" class="heroArt" data-zoom-art aria-label="放大查看'+esc(p.name)+'打招呼时的样子">'+atDoor(a,p,age)+'</button></div>'
     return '<div class="hero storyCover'+(chat?' chatting':'')+'"><div><span class="label">'+(hero?hero.label+' · '+hero.motif:p.job)+'</span><h2>'+p.name+'</h2>'+
       (hero&&!chat?'<small>'+p.job+'</small>':'')+'<p>'+esc(E.location(state,a.id))+'</p></div>'+
       '<button type="button" class="heroArt" data-zoom-art aria-label="放大查看'+p.name+'的立绘">'+card(p,'idle')+'</button></div>'
   }
   function drawMap() {
-    const hour=Math.floor(state.now%1440/60), rain=E.weather(state)==='雨'
-    $('map').className='map'+(hour<6||hour>=19?' night':'')+(rain?' rain':'')
-    $('time').textContent=E.real.label(state)
     $('sync').textContent='东八区 · 实时'
     $('sync').classList.remove('alert')
-    $('weather').textContent=E.weather(state)+' · '+(rain?'雨天慢行':'栖澜市')
     BayView.render(state,selected)
-    $('people').innerHTML='<button data-action="outside" class="myself">我 · 出门</button>'+Object.keys(state.player.contacts).map(id=>`<button class="${state.actors[id].date?'booked':''}" aria-pressed="${id===selected}" data-person="${id}">${card(state.roster[id],'px_head')}<span>${state.roster[id].name}</span></button>`).join('')
+    $('people').innerHTML='<button data-action="outside" class="myself">我 · 出门</button>'+BayEntry.bell(state)+Object.keys(state.player.contacts).map(id=>`<button class="${state.actors[id].date?'booked':''}" aria-pressed="${id===selected}" data-person="${id}">${card(state.roster[id],'px_head')}<span>${state.roster[id].name}</span></button>`).join('')
     const dates=state.ids.filter(id=>state.actors[id].date).sort((a,b)=>state.actors[a].date.at-state.actors[b].date.at)
     const next=dates.length?state.actors[dates[0]]:null
-    $('forecast').textContent=next?state.roster[next.id].name+' · '+E.stamp(next.date.at)+' · '+places[next.date.place].name+(next.date.needsConfirmation?' · 待确认':''):P.describe(state)
+    const forecast=$('forecast')
+    forecast.toggleAttribute('data-meeting',!!next)
+    if(next){
+      const status=next.mode==='wait'?'等到 '+E.clock(next.next):next.date.needsConfirmation?'待确认':E.stamp(next.date.at)
+      let link=forecast.querySelector('button')
+      if(!link){link=document.createElement('button');forecast.replaceChildren(link)}
+      link.dataset.person=next.id
+      link.textContent=status+' · '+state.roster[next.id].name+' · '+places[next.date.place].name+' ›'
+      link.setAttribute('aria-label','查看约定，'+state.roster[next.id].name+'，'+E.stamp(next.date.at)+'，'+places[next.date.place].name+'，'+status)
+    }else forecast.textContent=P.describe(state,state.now+Date.now()%60000/60000)
     if(win) win.postMessage(selected?{kind:'pet',id:state.roster[selected].model||selected,picture:state.roster[selected].picture||null,caption:state.roster[selected].name+' · '+E.location(state,selected)}:{kind:'player'})
   }
   function events(rows) {
@@ -123,7 +197,7 @@
       a.travel?.task==='appointment'?'<small>已经出发，等她抵达后就能见面。</small>':
         (a.date.needsConfirmation?button('confirm','确认出发',true):'')+button('invite','改期')+button('cancel','取消约定')
     const to=E.city.venues[a.date.place]
-    let route=''
+    let route=a.mode==='wait'?'<small>她到了，等到 '+E.clock(a.next)+'。碰面后点「赴约」。</small>':''
     if(!a.date.needsConfirmation&&a.mode!=='wait'&&!state.player.busy&&!state.player.trip&&state.player.site!==to){
       const walk=P.plan(state,to)
       const when=walk.arrival>a.date.at?'现在出发会迟到':'建议最迟 '+E.stamp(P.leaveBy(state,to,a.date.at))+' 出发'
@@ -131,17 +205,59 @@
     }
     return '<div class="prom"><strong>'+E.stamp(a.date.at)+' · '+places[a.date.place].name+'</strong>'+route+'<div class="actions">'+controls+'</div></div>'
   }
+  function inviteTimes(){
+    return E.slots.map(minute=>({minute,at:E.upcoming(state,minute)})).sort((a,b)=>a.at-b.at)
+      .map(({minute,at})=>'<option value="'+minute+'" data-at="'+at+'">'+E.stamp(at)+'</option>').join('')
+  }
+  function refreshInvite(){
+    const when=$('when'),place=$('where').value,slot=when.selectedOptions[0]
+    if(!slot?.value)return
+    const at=Number(slot.dataset.at)
+    if(at!==E.upcoming(state,Number(slot.value))){
+      when.innerHTML='<option value="" selected disabled>重新选择时间</option>'+inviteTimes()
+      $('inviteRoute').textContent=E.stamp(at)+' 已不足半小时，邀请还没发出。'
+      $('invite').querySelector('button').disabled=true
+      return
+    }
+    // A different slot can expire while the selected date remains valid.
+    if([...when.options].some(o=>o.value&&Number(o.dataset.at)!==E.upcoming(state,Number(o.value)))){
+      const choice=when.value
+      when.innerHTML=inviteTimes()
+      when.value=choice
+    }
+    const to=E.city.venues[place],p=state.player
+    let hint
+    if(p.trip||p.busy)hint='当前行程结束后再看步行路线。'
+    else if(p.site===to)hint='你就在这里。'
+    else{
+      const walk=P.plan(state,to)
+      hint='现在步行 '+walk.minutes+' 分钟，'+(walk.arrival>at?'可能迟到。':'最迟 '+E.stamp(P.leaveBy(state,to,at))+' 出发。')
+    }
+    $('inviteRoute').textContent=E.city.sites[to].address+' · '+hint
+    $('invite').querySelector('button').disabled=false
+    $('error').textContent=''
+  }
+  function openInvite(place,minute){
+    modal('邀请'+state.roster[selected].name,'<form id="invite"><label>见面地点<select id="where">'+E.safePlace.map(k=>'<option value="'+k+'">'+places[k].name+'</option>').join('')+'</select></label>'+
+      '<label>时间<select id="when" required>'+inviteTimes()+'</select></label><div class="prom" id="inviteRoute" role="status"></div>'+
+      '<small>至少提前半小时。她会先看自己的工作和作息，再决定能不能来。</small><button class="primary">发出邀请</button></form>')
+    if(place)$('where').value=place
+    if(minute)$('when').value=String(minute)
+    $('invite').onchange=refreshInvite
+    refreshInvite()
+  }
   function details(a,p) {
     const n=E.needs(state,a)
     const w=E.week.summary(state,a)
     const bar=(label,v)=>'<div class="meter"><span>'+label+'</span><meter min="0" max="100" value="'+v+'"></meter><span>'+v+'</span></div>'
     const friends=state.ids.filter(k=>P.known(state,k)&&k!==selected && state.bonds[E.pair(k,selected)]).sort((x,y)=>state.bonds[E.pair(y,selected)]-state.bonds[E.pair(x,selected)]).slice(0,3)
-    return cover(a,p)+
+    return cover(a,p)+BayCafe.link(state,'person',a.id)+BayTogether.hint(state,state.player.room,a.id)+BayFilm.link(state,a.id)+BayKitchen.doorstep(state,a.id)+
       BayAlbum.link(state,a.id)+BayFitting.summary(state,a.id)+
       '<button data-room="'+E.city.roomFor(state,a.id,'home').key+'" class="home-line">'+E.city.address(E.city.roomFor(state,a.id,'home'))+'　›</button>'+
       (p.bio?'<small>'+esc(p.bio)+'</small>':'')+
       (a.postcard?'<button data-letters="mail" class="mailPickup">'+p.name+'的明信片　›</button>':'')+
       booking(a)+'<div class="actions">'+button('chat','聊一聊',true)+(!a.date?button('invite','约她见面'):'')+
+      (!state.player.busy&&!state.player.trip?'<button data-plan-meal="'+a.id+'">带菜下厨</button>':'')+
       (a.mode==='holding'?button('share',walkLabel(a,'一起吃饭')):'')+'</div>'+
       '<div>'+bar('精力',n.energy)+bar('饱腹',100-n.hunger)+'</div>'+
       (w?'<button class="story-link" data-tab="week"><span>'+esc(w.topic||w.goal)+'<small>'+
@@ -169,21 +285,48 @@
     const visit=w.visit?'<p class="prom">'+w.visit.when+' 和'+w.visit.with+'在'+w.visit.where+'互看草稿</p>':
       w.reviewer && !w.done?'<p>'+w.reviewer+'帮她看过草稿了。</p>':''
     const entries=a.journal.filter(e=>E.day(e.time)===d && e.kind!=='skill').reverse()
-    const album=a.album.slice().reverse().map(piece=>'<article><small>'+E.stamp(piece.time)+
-      (piece.review?' · '+state.roster[piece.review].name+'看过草稿':'')+'</small><h3>《'+piece.title+'》</h3><p>“'+piece.reveal+'”</p></article>').join('')
+    const album=BayFolioReader.shelf(state,a)
     return '<div class="detail"><h2>'+p.name+'的周记</h2><small>'+ (w.nextOff===today+1?'今天轮休':'第'+w.nextOff+'天轮休')+
       '</small></div><section class="project"><small>'+(w.done?'已完成':'进行中')+' · 第'+(pr.start+1)+'天开始</small>'+story+
       '<ol>'+traces+'</ol>'+visit+'</section><div><h3>最近七天</h3><div class="days">'+badges+'</div>'+events(entries)+'</div>'+
       (album?'<section class="album"><h3>作品集</h3>'+album+'</section>':'')
   }
-  function chat(a,p) {
+  const messageList=a=>a.messages.map(m=>'<div class="bubble '+m.role+'">'+esc(m.text)+'<small>'+E.stamp(m.time)+'</small></div>').join('')||
+    '<small>可以问问她在哪、最近做了什么，或约个时间见面。</small>'
+  const promptFor=a=>a.mode==='sleep'?'她睡了，给她留言…':'给'+state.roster[a.id].name+'发消息…'
+  function proposed(a) {
     const suggestion=a.messages.at(-1)?.proposal
-    const model=models.get(selected)
+    const tell=E.lantern.canTell(state,a.id)?'<button data-tell-light="'+a.id+'">说起海堤上的挥手</button>':''
+    return tell+(suggestion&&!a.date&&E.upcoming(state,suggestion.minute)===suggestion.at?
+      button('proposal','查看建议 · '+E.stamp(suggestion.at)+' '+places[suggestion.place].name):'')
+  }
+  function refreshChat(){
+    const a=state.actors[selected],form=$('compose')
+    if(!a||!form||form.dataset.peer!==selected)return
+    // Keep the live input (including an IME composition and its selection).
+    // A reply or a minute tick can arrive while the next line is being typed.
+    const messages=$('messages'),html=messageList(a)
+    if(messages.innerHTML!==html){
+      const atEnd=messages.scrollHeight-messages.scrollTop<=messages.clientHeight+20
+      messages.innerHTML=html
+      if(atEnd)messages.scrollTop=messages.scrollHeight
+    }
+    const suggestion=proposed(a)
+    if($('suggestion').innerHTML!==suggestion)$('suggestion').innerHTML=suggestion
+    $('draft').placeholder=promptFor(a)
+    const submit=form.querySelector('button')
+    submit.disabled=pending.has(selected)
+    submit.textContent=submit.disabled?'回复中':'发送'
+  }
+  function chat(a,p) {
+    const model=models.get(selected),waiting=pending.has(selected)
     const hero=BayCatalog.star(p)
     return cover(a,p,true)+BayAlbum.link(state,a.id)+
-    (hero?'<small>'+(model?'已启用自选接口':'本地对话 · 未连接模型服务')+'</small>':'')+booking(a)+'<div class="chat" id="messages">'+(a.messages.map(m=>'<div class="bubble '+m.role+'">'+esc(m.text)+'<small>'+E.stamp(m.time)+'</small></div>').join('')||'<small>可以问问她在哪、最近做了什么，或约个时间见面。</small>')+'</div>'+
-    (suggestion&&!a.date&&E.upcoming(state,suggestion.minute)===suggestion.at?button('proposal','查看建议 · '+E.stamp(suggestion.at)+' '+places[suggestion.place].name):'')+
-    '<form id="compose"><div class="flex"><input id="draft" autocomplete="off" maxlength="600" aria-label="私信" placeholder="'+(a.mode==='sleep'?'她睡了，给她留言…':'给'+p.name+'发消息…')+'"><button class="primary" '+(request?'disabled':'')+'>'+(request?'回复中':'发送')+'</button></div></form>'+
+    (hero?'<small>'+(model?'已启用自选接口':'本地对话 · 未连接模型服务')+'</small>':'')+booking(a)+
+    '<div class="chat" id="messages" role="log" aria-live="polite">'+messageList(a)+'</div>'+
+    '<div id="suggestion">'+proposed(a)+'</div>'+
+    '<form id="compose" data-peer="'+a.id+'"><div class="flex"><input id="draft" autocomplete="off" maxlength="600" aria-label="私信" placeholder="'+
+    esc(promptFor(a))+'" value="'+esc(drafts.get(a.id)||'')+'"><button class="primary" '+(waiting?'disabled':'')+'>'+(waiting?'回复中':'发送')+'</button></div></form>'+
     '<div class="actions">'+button('note',a.note?'查看记忆':'让她记住')+(!a.date?button('invite','约她见面'):'')+button('model',model?(model.mode==='agent'?'智能体已配置':'模型已配置'):'接入智能体')+'</div>'
   }
   function market() {
@@ -192,33 +335,40 @@
     const supply=state.floor?.supply
     const n=E.city.area(P.locate(state).point)||1
     const fair=E.city.zones[n].market
-    return '<div class="subhead"><h2>街坊小店</h2><small>点产地看收成，点餐馆查用料、在途食材和现价。</small></div>'+
+    return '<div class="subhead"><h2 class="keepsake shop">街坊小店</h2><small>点产地看收成，点餐馆查用料、在途食材和现价。</small></div>'+
       (supply?`<button class="entry-row" data-site="${fair}"><span><b>${E.city.sites[fair].title} · 时蔬 ${state.groceries.rows[n].stock} 篮</b><small>随身 ${state.player.greens||0} 篮 · 买菜后回家做饭</small></span>›</button>`:'')+
       (supply?BayMarket.board(BaySupply.report(supply,state.now),state.floor.fund,E.clock):'')+
-      '<div class="street-index">'+counters.map(b=>{
+      '<div class="street-index storeIndex">'+counters.map(b=>{
         const sale=E.counter(state,b.id)
-        return `<button class="entry-row" data-site="${b.id}"><span>${b.title} · ${sale.staff?sale.staff.name+'当班':'已打烊'}
+        return `<button class="entry-row" data-site="${b.id}"><img alt="" ${BayScenery.still(b,state.now%1440,{thumbnail:true})}><span>${b.title} · ${sale.staff?sale.staff.name+'当班':'已打烊'}
            <small>${b.address} · ${sale.item} ${sale.price} 金币${sale.supply?.alt?' · 换菜':''}</small></span>
            <span class="sales">余 ${sale.stock} 份<small>累计收入 ${sale.sales}</small></span></button>`
       }).join('')+'</div><div><h3>最近的交易</h3>'+events(state.events.filter(e=>(e.kind==='sale'||e.kind==='delivery')&&e.who.every(id=>P.known(state,id))).slice(-9).reverse())+'</div>'
   }
   function render(skipPanel=false) {
     drawMap()
-    if(skipPanel) return
+    tea.tick()
+    if(skipPanel) return refreshChat()
     document.querySelectorAll('[data-tab]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.tab===tab)))
     const a=state.actors[selected],p=state.roster[selected]
     for(const el of document.querySelectorAll('#tabs [data-tab]')){
       el.hidden=!a&&['week','chat'].includes(el.dataset.tab)
       if(el.dataset.tab==='life')el.textContent=a?'近况':'我的一天'
     }
-    $('panel').innerHTML=!state.player.look&&tab==='life'?'<div class="welcome"><h2>欢迎来到栖澜市</h2><p>先创建角色，再出门认识街坊。</p></div>'+button('rename','创建角色',true):tab==='life'?(a?details(a,p):BayExplore(state)):tab==='week'?journal(a,p):tab==='chat'?chat(a,p):tab==='market'?market():
+    $('panel').innerHTML=!state.player.look&&tab==='life'?'<div class="welcome"><h2>欢迎来到栖澜市</h2><p>先创建角色，再出门认识街坊。</p></div>'+button('rename','创建角色',true):tab==='life'?(a?details(a,p):BayTea.slot(state)+BayTogether.hint(state,state.player.room)+BayExplore(state,outingLimit)):tab==='week'?journal(a,p):tab==='chat'?chat(a,p):tab==='market'?market():
       '<div class="subhead"><h2>镇上见闻</h2><small>最近的相遇、工作与生活记录</small></div>'+
-      events(state.events.filter(e=>['intro','photo','sketch','publish','meet','review','workpiece','pay','skill','empty','cook','offer','share','kept'].includes(e.kind)&&e.who.every(id=>P.known(state,id))).slice(-45).reverse())
+      events(state.events.filter(e=>['intro','photo','sketch','publish','meet','review','workpiece','pay','skill','empty','cook','offer','share','kept','supper','potluck','firstBite','bakeNote','breadInk'].includes(e.kind)&&e.who.every(id=>P.known(state,id))).slice(-45).reverse())
     if ($('messages')) $('messages').scrollTop=$('messages').scrollHeight
   }
   const dialog=$('dialog')
+  const emblems=new Map([
+    ['街坊与店员','crew'],['新居民入住','crew'],['我的口袋','pocket'],['城市公交','mapBook'],
+    ['街坊闲聊','chatIcon'],['街角留言板','chatIcon'],['我的街景手账','journalIcon']
+  ])
+  dialog.addEventListener('cancel',e=>{if(switching)e.preventDefault()})
   function modal(title,body) {
     $('dialogInner').innerHTML='<div class="detail"><h2>'+title+'</h2>'+button('close','关闭')+'</div>'+body+'<div class="warn" role="alert" id="error"></div>'
+    if(emblems.has(title))$('dialogInner').querySelector('h2').classList.add('keepsake',emblems.get(title))
     if (!dialog.open) dialog.showModal()
   }
   function error(e) {
@@ -227,20 +377,35 @@
   }
   function settings() {
     modal('本地存档','<small>东八区 · '+E.real.label(state)+'。离线时小镇照常运转，行程和活动按实际时间结束。旧版存档首次打开时会向前对齐到当前时刻。</small>'+
-      (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':'')+
+      (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':
+        $('saveAlert').hidden?'':'<p class="warn">最新进度未写入，请先导出存档。</p>')+
       '<label class="check"><input type="checkbox" id="history"> 同时导出私聊和私人记忆</label>'+
-      '<small>可读 v1 至 v19。保存身份或新版外形使用 v18，拍下合照后使用 v19。换设备前请把接收端更新到 0.21.4 或更高版本。</small>'+
-      '<small>导出文件为明文，包含自定义立绘与设定、身份、约定、合照及游戏经历。模型密钥不会导出。</small>'+
+      '<small>可读 v1 至 v20。身份和新版外形用 v18，合照用 v19。下厨、翻箱签、借画、口感卡、介绍朋友、挂合照、路上挥手或同行看灯等新操作使用 v20，换机前请确认接收端支持 v20。</small>'+
+      '<small>导出文件为明文，包含自定义立绘与设定、身份、约定、合照与背面留言、来访、厨房手记、速写、借画、口感卡、路上挥手、同行看灯和介绍朋友的经历。模型密钥不会导出。</small>'+
       '<div class="actions">'+button('export','导出存档',true)+button('import','导入存档')+'</div><hr>'+
       '<div class="actions">'+(selected?button('model','智能体设置'):'')+button('new','另开新档')+'</div>'+
       (localStorage.getItem(key+'.previous')?button('restore','查看上次替换前的备份'):''))
   }
+  function saveSummary(s,title) {
+    const p=s.player
+    const where=p.look?P.describe(s):'还没创建角色'
+    return '<section class="savePreview"><small>'+title+' · '+E.real.label(s)+'</small><b>'+
+      (p.look?esc(p.name):'新旅程')+'</b><span>'+esc(where)+'</span><small>认识 '+Object.keys(p.contacts).length+
+      ' 人 · 厨房手记 '+(p.recipes?.length||0)+' 道 · '+p.cash+' 金币</small></section>'
+  }
   function importData(text) {
+    if(switching)return
     try {
       const next=E.load(text)
       E.real.sync(next.state)
-      modal('确认更换存档','<p>本机　'+E.stamp(state.now)+'</p><p>导入　'+E.stamp(next.state.now)+'</p><p>共 '+next.state.commands.length+' 次操作，'+(next.personal?'包含':'不含')+'私人记录。</p><small>确认后保留当前进度为本机最近一份备份。两个档案不会自动合并。</small><button id="accept" class="primary">确认导入</button>')
-      $('accept').onclick=()=>{try{replace(next.state);dialog.close();if(!state.player.look)actions.rename();notify('已切换到导入的存档')}catch(e){error(e)}}
+      const prior=locked?'<p class="warn">本机存档无法读取，已有备份会保留。</p>':saveSummary(state,'本机')
+      modal('确认更换存档','<div class="saveComparison">'+prior+saveSummary(next.state,'导入')+'</div>'+
+        '<small>共 '+next.state.commands.length+' 次操作，'+(next.personal?'包含':'不含')+'私人记录。'+
+        (locked?'':'确认后保留当前进度为本机最近一份备份。')+'两个档案不会自动合并。</small><button id="accept" class="primary">确认导入</button>')
+      $('accept').onclick=()=>{try{replace(next.state,()=>{
+        if(!state.player.look)actions.rename()
+        notify('已切换到导入的存档')
+      })}catch(e){error(e)}}
     } catch(err){error(Error(/设备时间|时钟/.test(err.message)?err.message:'文件损坏或格式不兼容，原进度未改动。'))}
   }
   window.bayImport=importData
@@ -257,48 +422,86 @@
     }
     dialog.close()
   }
-  async function send(text) {
-    if(request) throw Error('请等上一条消息回复')
-    const id=selected, model=models.get(id), active=model && state.actors[id].mode!=='sleep'
-    const note=text.trim().match(/^记住[，,：: ]*(.+)$/)
-    if(note) {notify(act('note',{text:note[1]}));render();return}
+  function stopReply(id){
+    const controller=pending.get(id)
+    pending.delete(id)
+    controller?.abort()
+  }
+  async function send(text,peer) {
+    const id=peer||selected
+    if(pending.has(id)) throw Error('请等这位朋友回复后再发')
+    tick()
+    const speaker=state.actors[id],model=models.get(id)
+    const active=model&&speaker.mode!=='sleep'
+    if(peer){
+      const b=state.player.busy
+      if(b?.kind!=='potluck'||b.id!==peer)throw Error('已经散场了。消息没有发出。')
+    }
+    const clear=()=>{
+      if(peer){
+        mealDrafts.delete(id)
+        if($('mealCompose')?.dataset.peer===id)$('mealDraft').value=''
+      }else{
+        drafts.delete(id)
+        if($('compose')?.dataset.peer===id)$('draft').value=''
+      }
+    }
+    const note=!peer&&text.trim().match(/^记住[，,：: ]*(.+)$/)
+    if(note) {notify(act('note',{text:note[1]}));clear();render();return}
     const place=E.safePlace.find(k=>text.includes(places[k].name) || text.includes(places[k].name.slice(-3)))
     const minute=E.slots.find(m=>text.includes(E.clock(m)))
-    if(place && minute && /见|约|去|一起/.test(text)){
-      actions.invite()
-      $('where').value=place; $('when').value=String(minute)
+    if(!peer && place && minute && /见|约|去|一起/.test(text)){
+      clear();openInvite(place,minute)
       return
     }
-    const status=act('chat',{text,online:!!active})
-    if(!active) {render(); if(status) notify(status);return}
+    const status=act('chat',{text,online:!!active},id)
+    const line=speaker.messages.at(-1)
+    clear()
+    const redraw=event=>{
+      render(document.activeElement?.id==='draft')
+      if($('mealCompose')?.dataset.peer===id)street.transcript(event)
+    }
+    if(!active||status){redraw('pair');if(status)notify(status);return}
     const controller=new AbortController()
-    request=controller;render()
+    const current=()=>pending.get(id)===controller&&state.actors[id]===speaker&&speaker.mode!=='sleep'&&speaker.messages.at(-1)===line
+    pending.set(id,controller);redraw('line')
     const timeout=setTimeout(()=>controller.abort(),35000)
+    let received=false
     try {
       const packet=E.agents.observe(state,id,BayVoices[id])
       const answer=await E.agents.request(packet,model,controller.signal)
-      if(request===controller) act('answer',answer,id)
+      if(switching)await switching
+      if(current()){
+        tick()
+        if(current()){act('answer',answer,id);received=true}
+      }
     } catch {
-      if(request===controller){
-        act('answer',{text:E.reply(state,state.actors[id],text)},id)
-        notify('模型未响应，已使用本地回复。请检查接口与跨域配置。')
+      if(switching)await switching
+      if(current()){
+        tick()
+        if(current()){
+          act('answer',{text:E.reply(state,speaker,text)},id)
+          received=true
+          notify('模型未响应，已使用本地回复。请检查接口与跨域配置。')
+        }
       }
     } finally {
       clearTimeout(timeout)
-      if (request===controller) {request=null;render(document.activeElement?.id==='draft')}
+      if(pending.get(id)===controller){pending.delete(id);redraw(received?'line':null)}
     }
   }
   const plaza=BayPlaza({modal,notify,player:()=>state.player,esc})
   function gather(){
-    const rows=state.events.filter(e=>['talk','play'].includes(e.kind)).slice(-18).reverse()
+    const rows=state.events.filter(e=>['talk','play'].includes(e.kind)||e.kind==='review'&&e.drafts&&e.who.every(k=>P.known(state,k))).slice(-18).reverse()
     const html=rows.map(e=>{
       const person=i=>P.known(state,e.who[i])?state.roster[e.who[i]].name:'居民'+(i?'乙':'甲')
-      const lines=e.lines.map((line,i)=>'<p>'+person(i%2)+'　'+esc(line)+'</p>').join('')
+      const lines=e.kind==='review'?'<p>'+esc(e.text)+'</p>':e.lines.map((line,i)=>'<p>'+person(i%2)+'　'+esc(line)+'</p>').join('')
       const game=e.hands?'<strong>'+e.hands.map((h,i)=>person(i)+'出'+E.social.hands[h]).join('，')+' · '+
         (e.winner?person(e.who.indexOf(e.winner))+'赢了':'平手')+'</strong>':''
-      return '<article class="exchange"><time>'+E.stamp(e.time)+' · '+places[e.place].name+'</time>'+lines+game+'</article>'
+      const replay=e.who.every(k=>P.known(state,k))?'<button data-recall="'+e.id+'">'+(e.hands?'回看这一局':e.kind==='review'?'看看两本草稿':'听听那一次')+'</button>':''
+      return '<article class="exchange"><time>'+E.stamp(e.time)+' · '+places[e.place].name+'</time>'+lines+game+replay+'</article>'
     }).join('')
-    modal('街坊闲聊','<small>本地居民在公共场所相遇时的交谈和对局。认识后会显示名字。</small><div class="street-index">'+(html||'暂时没人碰面，等街坊出门再来看看。')+'</div>')
+    modal('街坊闲聊','<small>本地居民在公共场所相遇时的交谈和对局。认识后会显示名字。</small>'+BayTogether.papers(state)+'<div class="street-index">'+(html||'暂时没人碰面，等街坊出门再来看看。')+'</div>')
   }
   function album(id='',index=0){
     modal(id?'和'+state.roster[id].name+'的合照':'双人相册',BayAlbum.view(state,id,index))
@@ -325,33 +528,43 @@
     proposal:()=>{
       const v=state.actors[selected].messages.at(-1)?.proposal
       if(!v||v.at!==E.upcoming(state,v.minute))throw Error('建议已过期')
-      actions.invite();$('where').value=v.place;$('when').value=String(v.minute)
+      openInvite(v.place,v.minute)
     },
-    invite:()=>{
-      modal('邀请'+state.roster[selected].name,'<form id="invite"><label>见面地点<select id="where">'+E.safePlace.map(k=>'<option value="'+k+'">'+places[k].name+'</option>').join('')+'</select></label><label>时间<select id="when">'+E.slots.slice().sort((a,b)=>E.upcoming(state,a)-E.upcoming(state,b)).map(m=>'<option value="'+m+'">'+E.stamp(E.upcoming(state,m))+'</option>').join('')+'</select></label><small>至少提前半小时。她会先看自己的工作和作息，再决定能不能来。</small><button class="primary">发出邀请</button></form>')
-    },
+    invite:openInvite,
     note:()=>modal('只让'+state.roster[selected].name+'记住','<form id="note"><textarea id="memo" rows="4" maxlength="200" placeholder="例如，我明早九点有面试，今晚不想再练了。">'+esc(state.actors[selected].note)+'</textarea><small>留空保存可清除。模型开启后，这条记忆会随你给她发的私聊发送至所选服务。</small><button class="primary">保存</button></form>'),
-    model:()=>modal('仅为'+state.roster[selected].name+'配置','<form id="model"><small>只有发私信时才会发送这位居民的设定、近期对话、个人备忘、经历、玩家名字、称呼、代词、她见过的穿搭、最近一张双人照的文字摘要和可约时段。请仅使用可信 HTTPS 服务。配置只留在本次会话，换档会清空。</small><label>协议<select id="protocol"><option value="agent">居民智能体 · bay-agent/1</option><option value="chat">兼容 Chat Completions</option></select></label><label>完整接口地址<input id="endpoint" type="url" required placeholder="https://…/reply"></label><label>模型名（Chat Completions 必填）<input id="modelName" autocomplete="off"></label><label>API Key（可选）<input type="password" id="secret" autocomplete="off"></label><button class="primary">本次启用</button>'+button('offline','切回本地回复')+'</form>'),
-    offline:()=>{models.delete(selected);dialog.close();render()},
-    export:exportData, import:()=>{if(android)android.importFile();else $('importFile').click()},
+    model:()=>modal('仅为'+state.roster[selected].name+'配置','<form id="model"><small>只有发私信时才会发送这位居民的设定、近期对话、个人备忘、经历、玩家名字、称呼、代词、她见过的穿搭、最近一张双人照的文字摘要、一起下厨的菜品和菜钱、她亲眼看过的速写或片尾、她参与的借画答复、你为她介绍的朋友与公共场合的后续往来、她最近的完稿和当时的评语、点心台的口感卡、她看过的门口合照、窗边见闻和你是否告诉过她那次挥手、可约时段。请仅使用可信 HTTPS 服务。配置只留在本次会话，换档会清空。</small><label>协议<select id="protocol"><option value="agent">居民智能体 · bay-agent/1</option><option value="chat">兼容 Chat Completions</option></select></label><label>完整接口地址<input id="endpoint" type="url" required placeholder="https://…/reply"></label><label>模型名（Chat Completions 必填）<input id="modelName" autocomplete="off"></label><label>API Key（可选）<input type="password" id="secret" autocomplete="off"></label><button class="primary">本次启用</button>'+button('offline','切回本地回复')+'</form>'),
+    offline:()=>{stopReply(selected);models.delete(selected);dialog.close();render()},
+    saveHelp:settings,export:exportData, import:()=>{if(android)android.importFile();else $('importFile').click()},
     restore:()=>importData(localStorage.getItem(key+'.previous')),
     new:()=>modal('另开新档','<p>将重新生成天气和工作安排。本机保留最近一次被替换的存档，如需长期保留请先导出。</p>'+button('reset','确认另开新档',true)),
-    reset:()=>{replace(E.real.fresh(1+Math.floor(Math.random()*2147483646)));dialog.close();actions.rename()}
+    reset:()=>replace(E.real.fresh(1+Math.floor(Math.random()*2147483646)),()=>actions.rename())
   }
+  document.addEventListener('input',e=>{
+    if(e.target.id==='mealDraft')mealDrafts.set(e.target.form.dataset.peer,e.target.value)
+    if(e.target.id==='draft')drafts.set(e.target.form.dataset.peer,e.target.value)
+  })
   document.addEventListener('submit',e=>{
     e.preventDefault()
     try {
       switch(e.target.id) {
         case 'avatar':act('avatar',BayCreator.read(e.target));plaza.leave();break
         case 'settle':street.settle();return
-        case 'invite':notify(act('invite',{minute:Number($('when').value),place:$('where').value}));break
+        case 'invite':{
+          const slot=$('when').selectedOptions[0]
+          if(!slot?.value)return
+          try{notify(act('invite',{minute:Number(slot.value),expectedAt:Number(slot.dataset.at),place:$('where').value}))}
+          catch(err){refreshInvite();throw err}
+          break
+        }
         case 'compose':send($('draft').value).catch(error);return
+        case 'mealCompose':send($('mealDraft').value,e.target.dataset.peer).catch(error);return
         case 'note':notify(act('note',{text:$('memo').value}));break
         case 'model':{
           const url=new URL($('endpoint').value)
           if(url.protocol!=='https:'||url.username||url.password)throw Error('请输入 HTTPS 接口地址')
           const mode=$('protocol').value,name=$('modelName').value.trim()
           if(mode==='chat'&&!name)throw Error('请填写模型名')
+          stopReply(selected)
           models.set(selected,{mode,url:url.href,name,secret:$('secret').value.trim()})
           break
         }
@@ -364,9 +577,24 @@
     if(!el || el.type==='submit'&&el.form) return
     const d=el.dataset
     try {
-      if(request && !d.person && !d.tab && !d.place) throw Error('正在等待回复，请稍候')
+      if(switching)return
       if(!state.player.look&&el.closest('main')&&el.id!=='settings'&&!d.map&&d.action!=='gather'){
         actions.rename();return
+      }
+      if(lantern.click(el)||tea.click(el)||hall.click(el)||friends.click(el))return
+      if(d.firstStop){
+        tick()
+        const target=BayExplore.action(state,d.firstStop)
+        if(!target)return notify('街上的情况变了，再看一眼吧。')
+        return street.click(target)
+      }
+      if(d.outingLimit!==undefined){
+        const next=Number(d.outingLimit)
+        if(![0,5,15].includes(next))return
+        outingLimit=next
+        render()
+        $('panel').querySelector('[data-outing-limit="'+next+'"]')?.focus({preventScroll:true})
+        return
       }
       if(d.shutter){
         act('photo',{},d.shutter)
@@ -381,15 +609,29 @@
         el.querySelector('.photoCrop').textContent=(close?'看全身':'看近景')+'　⤢'
         return
       }
+      if(d.tellLight){
+        const field=$('draft')
+        if(!field||d.tellLight!==selected||!E.lantern.canTell(state,selected))return
+        if(!field.value){
+          field.value=E.lantern.phrase
+          drafts.set(selected,field.value)
+        }else if(field.value!==E.lantern.phrase)notify('先把手头这句话写完吧。')
+        field.focus()
+        return
+      }
       if(d.askPhoto||d.askLook){
         choose(d.askPhoto||d.askLook);actions.chat()
         $('draft').value=d.askPhoto?'还记得我们上次在哪儿拍的合照吗？':'你看我今天穿了什么？'
+        drafts.set(selected,$('draft').value)
         $('draft').focus()
         return
       }
       if(d.actorFit)return BayFitting.mirror(state,d.actorFit)
       if(street.click({...d,selected}))return
-      if(d.person)choose(d.person)
+      if(d.person){
+        choose(d.person)
+        if(el.closest('#forecast'))$('panel').querySelector('.prom')?.scrollIntoView({block:'nearest'})
+      }
       else if(d.tab){tab=d.tab;journalDay=null;$('journal').scrollTop=0;render()}
       else if(d.day!==undefined){journalDay=Number(d.day);render()}
       else if(d.route!==undefined){
@@ -422,12 +664,14 @@
         const restored=E.load(raw)
         if(restored.version<5 && !localStorage.getItem(key+'.previous'))localStorage.setItem(key+'.previous',raw)
         E.real.sync(restored.state)
-        state=restored.state;lastGood=raw
+        state=restored.state
       }else state=E.real.fresh()
     }catch(err){locked=true;state=E.real.fresh();notify('读档失败，已暂停保存。'+err.message)}
     render();persist()
     if(!locked&&!state.player.look)actions.rename()
-    window.addEventListener('resize',drawMap)
+    // The map's ResizeObserver moves the camera and updates visible
+    // sprites. Rebuilding every actor here also restarts their gestures.
+    if(!window.ResizeObserver)window.addEventListener('resize',drawMap)
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()})
     window.addEventListener('focus',tick)
     setInterval(tick,1000)

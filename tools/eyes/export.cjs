@@ -42,7 +42,7 @@ async function main(){
         }
         const c=sheet.getContext('2d')
         for(let k=1;k<=columns;k++){
-          if(k===10&&!rig[6][4].startsWith('#'))continue
+          if(k===10&&!rig.slice(6).some(eye=>eye?.[4].startsWith('#')))continue
           const u=width*(k-1),v=height*row
           c.save();c.beginPath();c.rect(u,v,width,height);c.clip()
           c.translate(u-inset,v-inset);c.scale(.5,.5)

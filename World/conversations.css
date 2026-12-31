@@ -1,0 +1,324 @@
+/* Two people occupy fixed seats, with the centres precisely 64/100
+   of one rig width apart. Their hands meet at x=100 in chest space. */
+#dialog:has(.peerSheet){width:min(742px,96vw);max-height:94vh;max-height:94dvh;background:#fff9ef}
+#dialogInner:has(.peerSheet){
+  grid-template-columns:minmax(0,1fr);color:#21433e;gap:10px;
+  padding:17px 19px 19px;background:linear-gradient(175deg,#fffbef,#f8f1e5)
+}
+#dialogInner:has(.peerSheet)>.detail{align-items:center}
+#dialogInner:has(.peerSheet)>.detail h2{font-size:21px}
+#dialogInner:has(.peerSheet) .warn:empty{display:none}
+.peerSheet,.myIntros,.peerOptions{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.peerLink,.myIntros button{
+  width:100%;min-height:53px;padding:10px 15px;display:flex;align-items:center;justify-content:space-between;
+  gap:10px;background:#e1f0e8;color:#104d47;border:1px solid #b7d9ca;border-radius:14px;text-align:left
+}
+.peerLink span,.myIntros button span{min-width:0;overflow-wrap:anywhere}
+.peerLink i,.myIntros i{font-size:21px;font-style:normal}
+.peerLink small,.myIntros small{display:block;margin-top:2px;color:#43665e;line-height:1.4}
+.peerQuiet{padding:4px 0;color:#556052}
+.myIntros{margin-top:5px}
+.myIntros h3{margin:0;font-size:15px}
+.myIntros button{background:#e6eced}
+.peerStamp{display:flex;align-items:center;gap:.56em;font-size:13px;color:#48655f;font-weight:600}
+.peerStamp strong{padding:.2em .62em;color:#f9fcf4;background:#306759;border-radius:6px;white-space:nowrap}
+[data-recall-mode=yes] .peerStamp strong{background:#655170}
+.peerFramed{padding:5px;background:#fffdf9;border-radius:15px;border:1px solid #dacbae;box-shadow:0 2px 4px #593d1814}
+.peerScene{position:relative;aspect-ratio:8/5;isolation:isolate;border-radius:11px;overflow:hidden;background:#a1c9cc}
+.peerView,.peerLandscape{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.peerLandscape{background-size:cover;background-position:center}
+.peerView[data-light=night] .peerLandscape{background-color:#455576;background-blend-mode:multiply}
+.peerView[data-light=dawn] .peerLandscape{background-color:#ecdde5;background-blend-mode:multiply}
+.peerView[data-light=dusk] .peerLandscape{background-color:#ffdfba;background-blend-mode:multiply}
+.peerView[data-sky=雨] .peerLandscape{background-color:#93a6bd;background-blend-mode:multiply}
+.peerView[data-venue=pier] .peerLandscape{background-size:100% 201%;background-position:50% 0}
+.peerView[data-venue=pier][data-light=night] .peerLandscape{background-position:50% 100%;background-blend-mode:normal}
+.peerRain{
+  position:absolute;inset:-8% -3%;opacity:.65;
+  background:repeating-linear-gradient(106deg,transparent 0 18px,#d8edfe55 18px 19px,transparent 19px 34px);
+  mask-image:repeating-linear-gradient(148deg,transparent,#000 7px,#000 12px,transparent 14px,transparent 48px)
+}
+.peerView:is([data-venue=books],[data-venue=bookshop]) .peerRain{
+  inset:10% 59% 51% 15%;border-radius:48% 48% 1px 1px;background-color:#83a8c365;opacity:1
+}
+.peerView:is([data-venue=cafe],[data-venue=store],[data-venue=canteen]) .peerRain{display:none}
+.stepTide{
+  position:absolute;left:0;width:100%;height:var(--tide-height);overflow:hidden;
+  clip-path:polygon(0 49%,4% 48%,5% 18%,22% 10%,26% 0,73% 0,94% 9%,96% 55%,100% 56%,100% 100%,0 100%);
+  mask-image:linear-gradient(#000 30%,#000e 40%,#0008 58%,transparent 78%)
+}
+.peerView[data-sky=雨] .stepTide{filter:brightness(.7) saturate(.65)}
+.peerView[data-light=dusk] .stepTide{filter:sepia(.3) brightness(.85)}
+.stepSpill{opacity:.58}
+.stepTide{background-position:50% 99%;background-color:#081d51;background-blend-mode:normal;box-shadow:inset 0 3px 7px #f3eaac80}
+.stepTide i,.stepTide:after{
+  position:absolute;content:"";height:6%;left:23%;width:54%;border-radius:40%;top:-3%;background:#e0ffffb0;
+  box-shadow:0 5px 2px #fff9c67d,0 9px 12px #bae7fb5e
+}
+.stepTide:after{left:36%;top:9%;width:17%;height:2%;opacity:.7}
+.peerFigure{display:contents}
+.peerFigure>svg{
+  position:absolute;left:-14.0625%;top:4.8%;width:78.125%;height:152.5%;max-width:none;
+  overflow:visible;filter:none;pointer-events:none
+}
+.peerFigure.side1>svg{left:35.9375%}
+.peerFigure>.peerArms{z-index:2}
+.peerArms [data-duet] g{animation-delay:var(--beat,0ms)!important}
+.faceStand{position:absolute;bottom:0;width:46%;inset-inline-start:2%;height:88%}
+.faceStand.side1{inset-inline-start:52%}
+.faceStand img{width:100%;height:100%;object-fit:contain;object-position:bottom}
+.peerClock{position:absolute;top:22.45%;left:50%;width:9%;translate:-50% -50%}
+.peerDesk{
+  position:absolute;inset:72.9% 0 0;border-top:2px solid #6d3622;
+  background:url("scene-kitchen.png") 50% 41.8%/100% 700% #ae693d;
+  box-shadow:inset 0 2px 1px #ffdb9f,inset 0 22px 29px #773b2635
+}
+.wetUmbrella{position:absolute;top:33%;left:1.7%;width:13%;transform:rotate(-13deg)}
+.peerByline{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));font-size:15px;text-align:center;line-height:1.45;padding:8px 0 4px}
+.peerByline span{min-width:0;overflow-wrap:anywhere;padding:0 5px}
+.peerByline span+span{border-left:1px solid #d8d5c6}
+.peerByline small{display:block;font-size:.85em;color:#46665f;margin-top:.15em}
+.peerScript{display:grid;gap:.42em;line-height:1.65;overflow-wrap:anywhere;font-size:15px}
+.peerScript p,.peerNote{margin:0}
+.peerScript p:not(.playerLine){display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.75em}
+.peerScript b{color:#13665d}
+.peerScript .reply b{color:#805183}
+.peerScript .playerLine,.peerNote{color:#6b492c;background:#f5e9cb;border-radius:10px;padding:.5em .85em;line-height:1.5}
+.peerSheet button{min-height:46px;overflow-wrap:anywhere}
+.peerQuestions,.peerActions{display:flex;gap:7px;flex-wrap:wrap}
+.peerQuestions:empty{display:none}
+.peerQuestions button{background:#ddecdf;color:#204b44;border:1px solid #c2d8c1;flex:auto}
+.peerActions button{flex:1 auto}
+.peerOptions button{text-align:left;line-height:1.48}
+.peerOptions button:last-child{text-align:center}
+.peerAnswer{border-left:3px solid #548975;padding-left:1em;line-height:1.55;margin:3px 0;overflow-wrap:anywhere}
+.peerFigure svg *{will-change:contents}
+[data-duet] g{will-change:contents}
+@media(prefers-reduced-motion:no-preference){
+  /* The arm solver samples exactly this curve. Keep the desk outside
+     the spine and give the head its own rotation relative to the chest. */
+  [data-motion][data-leaning] .peerSpine{
+    transform-origin:50px 59px;
+    animation:var(--lean-track) var(--interaction) cubic-bezier(.333333,0,.666667,1) both
+  }
+  [data-motion][data-leaning] .bay-head{
+    animation:var(--nod-track) var(--interaction) cubic-bezier(.333333,0,.666667,1) both
+  }
+  [data-motion][data-leaning] :is(.peerSpine,.bay-head){
+    animation-delay:var(--meeting-time)!important;will-change:contents
+  }
+  /* A painted portrait has a mouth underneath its speech patch. A
+     customised face owns the whole mouth inside the speech group. */
+  :is(.peerFigure,.teaActor) [data-motion][data-scene]:not([data-speaking-turns]) [data-speech]{display:none}
+  :is(.peerFigure,.teaActor) [data-motion][data-scene]:not([data-speaking-turns]) .player-speech{animation:none;--sound:0}
+  [data-motion][data-scene=review] :is([data-attention],.player-focus){--regard:peerRead;--span:15s}
+  [data-motion][data-scene=play] :is([data-attention],.player-focus){--regard:peerPlay;--span:10s}
+  [data-motion][data-scene=steps] :is([data-attention],.player-focus){--regard:peerPoint;--span:17s}
+  [data-motion][data-scene] :is(.eye-film,.player-focus){
+    animation-delay:var(--meeting-time),calc(var(--beat,0ms) + var(--stagger))!important
+  }
+  .peerRain{animation:peer-rain .9s linear infinite}
+  .stepTide{animation:tideAgainstStep 5.4s ease-in-out infinite alternate}
+  .stepSpray{animation:stepSpray 3s ease-in-out infinite alternate;transform-origin:center}
+  .stepSpill{animation:stepSpill 2.2s ease-in-out infinite alternate}
+  .handShape{animation:var(--hand-key) var(--hand-time) steps(1,end) both}
+  .handLantern{animation:lampSwing 17s ease-in-out both;transform-origin:0 0}
+  .peerFramed:has([data-kind=play],[data-kind=review]) .peerResult{animation:showScore .22s ease-out var(--reveal) backwards}
+  .throwSequence{animation:loosenFist 10s steps(1,end) both}
+  .looseFingers{animation:lowerHand 10s steps(1,end) both}
+  .indicateWater{animation:touchStep 17s steps(1,end) both}
+  .restAfterPoint{animation:finishPoint 17s steps(1,end) both}
+  .closedFist{animation:showFist 10s steps(1,end) both}
+  .openThrow{animation:showThrow 10s steps(1,end) both}
+  .smallTransfer{animation:closeSmallBook 15s steps(1,end) both}
+  .inTrade{animation:endTrade var(--turn-end) steps(1,end) both}
+  .afterTrade{animation:beginReading var(--turn-end) steps(1,end) both}
+  .giveCover{animation:giveNotebook 15s steps(1,end) both}
+  .takeCover{animation:takeNotebook 15s steps(1,end) both}
+  .openPages{animation:openNotebook 15s steps(1,end) both}
+  .raiseBook{animation:liftNotebook 15s ease-in-out both}
+  .bindingShade{animation:castPageShadow 15s ease-in-out both}
+  .turnOutside{animation:liftBoard 15s linear both}
+  .turnInside{animation:uncoverIllustration 15s linear both}
+}
+@keyframes peerRead{
+  0%,22%,30%,84%,97%{--look:2}
+  4%,51%,61%,92%,100%{--look:3}
+  9%,34%,45%,67%,77%{--look:5}
+  56%,73%{--look:4}
+}
+@keyframes peerPlay{
+  0%,16%,32%,67%,91%,100%{--look:2}10%,22%,54%,82%{--look:5}75%{--look:var(--front,0)}
+}
+@keyframes peerPoint{
+  0%,16.4%,32%,44%,70%,86%,100%{--look:2}
+  3%,10%,37%,47%,53%,61%,76%{--look:5}
+  23%,56%,80%{--look:3}
+}
+@keyframes peer-rain{to{transform:translate(-3px,10px)}}
+@keyframes tideAgainstStep{0%{translate:0 -1%;scale:1 1.03}65%{translate:0 1.6%}}
+@keyframes stepSpray{to{transform:translate(28px,3px) scale(.86,1);opacity:.36}}
+@keyframes stepSpill{to{transform:translate(201px,8px) scale(.64,.6);opacity:.12}}
+@keyframes lampSwing{
+  0%,15%,43%,61%,100%{transform:rotate(0)}
+  24%{transform:rotate(-12deg)}30%{transform:rotate(5deg)}35%{transform:rotate(-3deg)}
+  67%{transform:rotate(9deg)}74%{transform:rotate(-4deg)}87%{transform:rotate(6deg)}
+}
+@keyframes showScore{from{opacity:0;transform:translateY(3px)}}
+@keyframes loosenFist{0%{opacity:1}94%,100%{opacity:0}}
+@keyframes lowerHand{0%{opacity:0}94%,100%{opacity:1}}
+@keyframes touchStep{0%,78%,100%{opacity:0}4%{opacity:1}}
+@keyframes finishPoint{0%,78%,100%{opacity:1}4%{opacity:0}}
+@keyframes showFist{0%,70%,100%{opacity:1}21%{opacity:0}}
+@keyframes showThrow{0%,70%,100%{opacity:0}21%{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  [data-duet] :is(.closedFist,.smallTransfer,.inTrade,.handShape:not(:first-of-type),.restAfterPoint,.looseFingers){display:none}
+}
+@keyframes closeSmallBook{0%{opacity:1}60%,100%{opacity:0}}
+@keyframes endTrade{0%{opacity:1}100%{opacity:0}}
+@keyframes beginReading{0%{opacity:0}100%{opacity:1}}
+@keyframes giveNotebook{0%{opacity:1}33.3333%,100%{opacity:0}}
+@keyframes takeNotebook{0%,60%,100%{opacity:0}33.3333%{opacity:1}}
+@keyframes openNotebook{0%{opacity:0}60%,100%{opacity:1}}
+/* The binding moves from the left edge to the middle. Horizontal
+   reach is cos(angle) and height above the desk is sin(angle).
+   Keep scale and shear independent. Tweening matrix() near the edge
+   decomposes it into a turn and a stretch that lifts the whole spine. */
+@keyframes liftNotebook{
+  0%,60%{transform:translateX(-7.85px) scale(.685,.493)}
+  68.4%,100%{transform:translateX(0) scale(1)}
+}
+@keyframes liftBoard{
+  0%,60%{transform:scaleX(1) skewY(0deg);opacity:1}
+  61%{transform:scaleX(.966) skewY(-3.319deg)}
+  62%{transform:scaleX(.8) skewY(-7.52deg)}
+  63%{transform:scaleX(.49) skewY(-10.869deg)}
+  63.99%{transform:scaleX(.012) skewY(-12.407deg);opacity:1}
+  64%,100%{transform:scaleX(.01) skewY(-12.407deg);opacity:0}
+}
+@keyframes uncoverIllustration{
+  0%,63.99%{transform:scaleX(.01) skewY(12.407deg);opacity:0}
+  64%{transform:scaleX(.012) skewY(12.407deg);opacity:1}
+  65%{transform:scaleX(.49) skewY(10.869deg)}
+  66%{transform:scaleX(.8) skewY(7.52deg)}
+  67%{transform:scaleX(.966) skewY(3.319deg)}
+  68%,100%{transform:scaleX(1) skewY(0deg);opacity:1}
+}
+@keyframes castPageShadow{0%,61%{opacity:.35}64.5%{opacity:.12}68%,100%{opacity:0}}
+@media(max-width:500px){
+  #dialogInner:has(.peerSheet){padding:11px;gap:9px}
+  .peerSheet{gap:9px}
+  .peerScript,.peerAnswer{font-size:14px}
+  .peerScript p:not(.playerLine){grid-template-columns:minmax(0,max-content) minmax(55%,1fr);gap:.5em}
+  .peerScript b{align-self:start}
+  .peerByline{font-size:14px}
+  .peerSheet button{font-size:14px}
+}
+.peerCaption{
+  display:grid;grid-template-columns:minmax(0,1fr);align-items:center;
+  padding:.65em .85em;margin-top:5px;color:#2d4441;background:#fbf5e7;border-radius:4px 4px 9px 9px
+}
+.peerCaption p{
+  grid-area:1/1;display:grid;grid-template-columns:minmax(0,max-content) minmax(60%,1fr);
+  align-items:baseline;gap:.75em;opacity:0;line-height:1.6;font-size:16px;overflow-wrap:anywhere
+}
+.turnLine b{color:#16635c}
+.turnLine.reply b{color:#7c4875}
+.peerText summary{cursor:pointer;padding:12px 4px;font-size:14px;line-height:1.5;color:#43665e}
+.peerText[open]{padding-bottom:4px}
+@media(max-width:500px){
+  .peerCaption{padding:.58em .62em}
+  .peerCaption p{font-size:14px;gap:.52em}
+}
+@media(prefers-reduced-motion:no-preference){
+  [data-motion][data-speaking-turns] :is(.lip-film,.player-speech){
+    animation:var(--turns) var(--until) steps(1,end) 1,cast-answer 10.8s steps(1,end) infinite;
+    animation-delay:var(--meeting-time),calc(var(--until) + var(--meeting-time) + var(--response))!important
+  }
+  :is(.peerFigure,.teaActor) [data-motion][data-speaking-turns] :is(.lip-film,.player-speech){
+    animation:var(--turns) var(--until) steps(1,end) 1 both;
+    animation-delay:var(--meeting-time)!important
+  }
+  [data-motion][data-round=win] .eye-film{
+    animation:peerPlay 10s steps(1,end) infinite,eyes-blink var(--pulse) steps(1,end) infinite,
+      peerWin .72s steps(1,end) 1;
+    animation-delay:var(--meeting-time),calc(var(--beat,0ms) + var(--stagger)),calc(var(--meeting-time) + 2.91s)!important
+  }
+  [data-motion][data-scene=review][data-position="1"] :is([data-attention],.player-focus){--regard:peerStudy}
+  [data-motion][data-scene=steps][data-position="1"] :is([data-attention],.player-focus){--regard:peerFollow}
+  /* Follow the active page just before the finger rises. When the
+     exchange is over, the eyes scan the spread in their own time. */
+  [data-scene=review][data-position="1"]{--read-offset:-2.8s}
+  [data-motion][data-scene=review] .eye-film{
+    animation:var(--regard) 15s steps(1,end) 1 both,findDetail 23s steps(1,end) infinite,
+      followNote var(--listen-span,0s) steps(1,end),studyNote var(--detail-span,0s) steps(1,end),
+      eyes-blink var(--pulse) steps(1,end) infinite;
+    animation-delay:var(--meeting-time),calc(var(--turn-end,15s) + var(--meeting-time) + var(--read-offset,0s)),
+      calc(var(--meeting-time) + var(--listen-at,0s)),calc(var(--meeting-time) + var(--detail-at,0s)),
+      calc(var(--beat,0ms) + var(--stagger))!important
+  }
+  .peerCaption p{animation:showTurn var(--hold) steps(1,end) var(--cue) 1 forwards}
+  .peerCaption p:last-child{animation-name:lastTurn}
+}
+@media(prefers-reduced-motion:reduce){
+  .peerCaption{display:none}
+}
+@keyframes showTurn{from{opacity:1}to{opacity:0}}
+@keyframes lastTurn{from,to{opacity:1}}
+@keyframes peerWin{
+  0%{--look:8}12%{--look:9}88%{--look:6}100%{--look:2}
+}
+@keyframes followNote{0%,76%,100%{--look:2}22%{--look:5}}
+@keyframes studyNote{from,to{--look:var(--page-look,3)}}
+@keyframes findDetail{
+  0%,13.6%,41.9%,62.3%,77%,100%{--look:3}
+  7.2%,54.4%,81.3%{--look:4}
+  20%,32%,48%,88%{--look:5}
+  36.8%,68.5%,92.4%{--look:2}
+}
+@keyframes peerStudy{
+  0%,17%,27%,62%,82%,95%{--look:2}
+  7%,33%,49%,59%,69%,91%,100%{--look:3}
+  11%,21%,37%,44%,75%{--look:5}
+  54%,66%{--look:4}
+}
+@keyframes peerFollow{
+  0%,8%,25%,33%,49%,68%,75%,95%,100%{--look:2}
+  11%,20%,37%,51%,59%,65%,84%{--look:5}
+  16%,44%,55%,88%{--look:3}
+}
+/* An introduction has one line. Looking up for a moment must not reset
+   the work clock or replace the bite already on its way to the mouth. */
+@media(prefers-reduced-motion:no-preference){
+  [data-motion][data-first-words]:not([data-first-words=dine]) [data-speech]{display:inline}
+  [data-motion][data-first-words]:not([data-first-words=dine]) :is(.lip-film,.player-speech){
+    animation:var(--turns,none) var(--until,0ms) steps(1,end) 1 both;
+    animation-delay:var(--meeting-time)!important
+  }
+  [data-motion][data-first-words]:not([data-regard=paint],[data-motion=stamp]) .eye-film{
+    --frame:var(--lid,var(--greeting-look,var(--look,0)));
+    animation:var(--regard,eyes-rest) var(--span,16.2s) steps(1,end) infinite,
+      eyes-blink var(--pulse) steps(1,end) infinite,meetEyes var(--intro-span) steps(1,end) 1;
+    animation-delay:var(--desk-time,var(--beat,0ms)),calc(var(--beat,0ms) + var(--stagger)),var(--meeting-time)!important
+  }
+  [data-motion][data-first-words=wave] [data-attention]{--start-look:var(--front,0);--back-to:var(--front,0)}
+  [data-motion][data-first-words=busy]:is([data-task=write],[data-task=serve],[data-task=knead]) .bay-head{
+    animation:bay-look 9.7s ease-in-out infinite,acknowledge 2.05s ease-in-out 1;
+    animation-delay:var(--beat,0ms),var(--meeting-time)!important
+  }
+}
+@keyframes acknowledge{
+  0%,100%{translate:0 0}
+  18%,68%{translate:0 -.38px}
+  43%{translate:0 .48px}
+}
+@keyframes meetEyes{
+  0%{--greeting-look:var(--start-look,3)}
+  4%,46%,71%{--greeting-look:var(--guest-eye)}
+  12%,34%,80%{--greeting-look:var(--front,0)}
+  23%{--greeting-look:8}
+  24%{--greeting-look:9}
+  31%{--greeting-look:6}
+  60%{--greeting-look:var(--back-to,3)}
+  95%{--greeting-look:var(--back-to,4)}
+}

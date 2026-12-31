@@ -1,0 +1,182 @@
+/* The rear edge of the painted counter is at y=651 on a 1536x1024 plate.
+   Register it with the rig at y=61.4 in a 100x122 figure. */
+.breadLink{
+  display:grid;grid-template-columns:54px minmax(0,1fr) 10px;align-items:center;
+  gap:12px;text-align:left;background:#f7ebd6;border:1px solid #e7cfaa;color:#62391f;padding:8px 14px;
+  line-height:1.4;border-radius:14px
+}
+.breadLink svg{display:block;width:100%;height:48px;transform:rotate(-7deg);pointer-events:none}
+.breadLink small{color:#705138;display:block;margin-top:3px}
+.breadLink i{font-size:20px;font-style:normal}
+#dialog:has(.breadPage){width:min(728px,96vw);max-height:94vh;max-height:94dvh;background:#fffaf0}
+#dialogInner:has(.breadPage){grid-template-columns:minmax(0,1fr);padding:17px;gap:13px}
+.breadPage,.cafeCounter,.breadStory,.breadAsk,.breadPaper,.breadShelf,.breadWait,.cafeHands,.breadChoices{
+  min-width:0;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)
+}
+.breadPage{color:#4a321f;line-height:1.55}
+.breadPage small{display:block;font-size:14px;color:#68513d;line-height:1.5}
+.breadPage button{min-height:44px;line-height:1.4;font-size:15px;margin:0}
+.cafeCounter{gap:0;border-radius:17px;background:#234d46;overflow:hidden;color:#fff6df}
+.cafeStage{position:relative;width:100%;aspect-ratio:3/2;overflow:hidden;background:#7f5534;isolation:isolate}
+.cafeStage>svg,.cafeStage>button,.cafeStage>button>svg{
+  display:block;position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;
+  padding:0;margin:0;background:none;pointer-events:none
+}
+.cafeStage>button:is([data-zoom-art],:hover,:active){cursor:zoom-in;pointer-events:auto;background:none}
+.cafeStage>button:focus-visible{outline:3px solid #fff8e2;outline-offset:-6px}
+.cafeStage>button>svg{left:15.45%;width:69.1%;height:auto;max-height:none;overflow:visible}
+.portraitViewer>svg:has([data-bread-board]){overflow:visible}
+.cafeWall[data-sky=night] image{filter:saturate(.74) brightness(.65)}
+.cafeWall[data-sky=dawn] image{filter:saturate(.92) brightness(.94)}
+.cafeWall[data-sky=dusk] image{filter:sepia(.31) saturate(1.16) brightness(.93)}
+.cafeWall[data-sky=rain] image{filter:saturate(.77) brightness(.88)}
+.cafeCaption{display:flex;align-items:baseline;padding:9px 14px;gap:11px;font-size:14px}
+.cafeCaption b{color:#ffd891;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.cafeHands{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(0,1fr);gap:6px;padding:0 10px 10px}
+.cafeHands button,.cafeHello{font-size:14px;background:#fff4df10;color:#fff4df;border:1px solid #7ea49a;padding:6px}
+.cafeHands button[aria-pressed=true],.cafeHands button:hover,.cafeHello:hover{background:#ffedc4;color:#493823;border-color:#f4d4a0}
+.cafeCounter .cafeHello{margin:0 10px 10px}
+.breadTitle,.breadAsk>b{font:700 19px/1.5 "STKaiti","Songti SC","Microsoft Yahei UI",serif;letter-spacing:.025em}
+.breadChoices{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.breadChoices button{
+  display:grid;gap:3px;padding:8px;align-content:start;justify-items:center;background:#fff6e1;
+  color:#703718;border:1px solid #e7c39b;border-radius:15px
+}
+.breadChoices button:is(:hover,:focus-visible,[aria-pressed=true]){
+  border-color:#2c7568;color:#205447;background:#e4f0dc;opacity:1;box-shadow:inset 0 0 0 1px #357662
+}
+.breadChoices svg{width:clamp(48px,11vw,76px);height:auto}
+.breadChoices small{color:inherit;font-size:13px}
+.breadAsk{gap:8px}
+.breadThanks,.breadFiled{background:#e4f1df;color:#2d5348!important;border-radius:10px;padding:11px 14px}
+.breadPaper{
+  border-radius:4px;align-items:center;grid-template-columns:minmax(0,1fr) minmax(94px,34%);padding:17px;
+  background:linear-gradient(110deg,#fff8df 15%,#fff6da 61%,#fceecf);
+  border:1px solid #eddbb9;box-shadow:1px 3px 4px #64340e13
+}
+.breadPaper h3{margin:4px 0;color:#9a421a;font:700 20px/1.5 "STKaiti","Songti SC",serif}
+.breadPaper[data-flavour=crumb] h3{color:#22645a}
+.breadPaper p{margin-bottom:6px;text-wrap:balance}
+.breadDrawing small{text-wrap:balance}
+.breadDrawing{text-align:center}
+.breadDrawing svg{display:block;width:100%;max-height:92px;transform:rotate(-5deg);margin:auto}
+.breadDrawing [data-sketch]{transform-origin:50px 86px}
+.breadDrawing small{font-size:13px;margin-top:7px}
+.breadWait,.breadShelf{align-items:center}
+.breadWait{gap:6px}
+.breadWait strong{display:block;margin-top:3px;color:#24574a}
+.breadEarly{border-top:1px solid #dfcfb6;padding:0 2px}
+.breadEarly summary{cursor:pointer;font-size:15px;line-height:1.5;min-height:44px;padding:11px 0;color:#774322}
+.breadEarly summary:focus-visible{outline:2px solid #205b4d;outline-offset:1px}
+.breadPage .breadEarly .primary{width:100%;margin-top:8px;color:#6a3817;background:#f5e6ce}
+.breadShelf{grid-template-columns:82px minmax(0,1fr) auto;background:#f6ecda;padding:10px;border-radius:13px}
+.breadShelf svg{width:100%;height:auto}
+.breadShelf button,.breadPage .primary{background:#205b4d;color:#fff9ea}
+.breadStages{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:0;padding:0;gap:4px;list-style:none}
+.breadStages li{background:#f3ebdd;padding:6px 0;border-radius:8px;text-align:center;font-size:14px}
+.breadStages li.done{background:#e1ebdb;color:#2d5442}
+.breadStages li[aria-current]{background:#8b431e;color:#fff9e7;font-weight:bold}
+.breadStages small{color:inherit;font-size:13px;font-variant-numeric:tabular-nums}
+@media(min-width:1040px){
+  #dialog:has(.cafeCounter){width:min(1250px,95vw)}
+  .breadPage:has(.cafeCounter){grid-template-columns:minmax(0,1.46fr) minmax(0,1fr);align-items:start;gap:21px}
+}
+@media(max-width:530px){
+  #dialogInner:has(.breadPage){padding:11px;gap:10px}
+  .breadPaper{grid-template-columns:minmax(0,1fr) minmax(76px,32%);padding:12px;gap:8px;font-size:14px}
+  .breadPaper h3{font-size:18px}
+  .breadPaper small,.breadPage .cafeHands button{font-size:13px}
+  .breadShelf{grid-template-columns:68px minmax(0,1fr);gap:8px}
+  .breadShelf button{grid-column:1/-1}
+  .cafeCaption{padding:9px 12px}
+}
+@media(max-width:354px){
+  .breadPaper{grid-template-columns:minmax(0,1fr)}
+  .breadStages{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .breadChoices small{font-size:12px}
+  .breadLink{gap:8px;padding:8px;grid-template-columns:44px minmax(0,1fr) 10px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .bakeryRain path{animation:bakeryDrops 1.5s linear var(--rain) infinite}
+  .drawStripe{transform-origin:31px 80px;animation:breadTrace 60s linear var(--beat) both}
+  .drawStripe.fromRight{transform-origin:67px 80px}
+  .drawStar{stroke-dasharray:1;animation:breadSign 25s ease-in-out calc(var(--beat) + 8s) both}
+}
+@keyframes bakeryDrops{0%{opacity:0}19%,72%{opacity:1}100%{opacity:0;transform:translate(-41px,138px)}}
+@keyframes breadTrace{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes breadSign{
+  0%{stroke-dashoffset:1}
+  20%{stroke-dashoffset:.8}40%{stroke-dashoffset:.6}
+  60%{stroke-dashoffset:.4}80%{stroke-dashoffset:.2}100%{stroke-dashoffset:0}
+}
+/* Glance at the working hand, not straight through the guest.
+   Original open smile for a short response, closed lips at rest. */
+@media(prefers-reduced-motion:no-preference){
+  [data-bench-work]:not([data-first-words]) [data-speech=tangli]{display:inline}
+  [data-motion][data-bench-work]:not([data-first-words]) [data-speech=tangli] .lip-film{
+    animation:cafeMouth 18s steps(1,end) var(--beat) infinite
+  }
+  [data-bench-work]:not([data-first-words]) .bay-head{animation:checkBench 11.5s ease-in-out infinite}
+  [data-bench-work=mix]:not([data-first-words]) .bay-head{animation:pressAndRelease 9s ease-in-out infinite}
+  [data-bench-work=mix] [data-attention]{--span:9s;--regard:cafeDough}
+  [data-bench-work=proof] [data-attention]{--span:16s;--regard:cafeProof}
+  [data-bench-work=oven] [data-attention]{--span:17s;--regard:cafeOven}
+  [data-bench-work=crumbNote] [data-attention]{--span:60s;--regard:cafeDraw}
+  [data-stroke="1"] [data-attention]{--from:5;--to:4}
+  [data-stroke="3"] [data-attention]{--regard:cafeStar}
+  [data-star-side=crumb] [data-attention]{--mark:3}
+}
+@keyframes cafeMouth{
+  0%,31%,62%,96%,100%{--vowel:0}
+  17%,52%,81%{--vowel:3}
+  88%{--vowel:1}
+}
+@keyframes checkBench{
+  0%,5%,36%,42%,88%,100%{transform:none}
+  13%,26%{transform:translateY(.43px) rotate(.65deg)}
+  52%,66%{transform:translateY(.52px) rotate(-.68deg)}
+  71%,82%{transform:translateY(.24px)}
+}
+@keyframes pressAndRelease{
+  0%,22%,46%,79%,100%{transform:none}
+  13%,29%,65%{transform:translateY(.64px)}
+  38%,55%{transform:translateY(.29px)}
+  90%{transform:translateY(-.27px)}
+}
+@keyframes cafeDough{
+  0%,32%,60%,96%,100%{--look:3}
+  17%{--look:5}48%{--look:4}
+  84%{--look:0}
+}
+@keyframes cafeProof{
+  0%,43%,94%,100%{--look:5}
+  15%,76%{--look:4}34%,81%{--look:3}
+}
+@keyframes cafeOven{
+  0%,15%,51%,90%,100%{--look:5}
+  24%,67%{--look:3}44%,83%{--look:0}
+}
+@keyframes cafeDraw{
+  0%,11%,100%{--look:var(--from,4)}
+  23%,57%{--look:3}
+  41%{--look:var(--from,4)}
+  68%,90%{--look:var(--to,5)}
+  85%{--look:3}
+}
+@keyframes cafeStar{
+  0%,65%,100%{--look:5}6%,38%,51%{--look:var(--mark,4)}
+  32%,57%,83%{--look:3}75%{--look:9}78%,89%{--look:0}
+}
+@media(prefers-reduced-motion:no-preference){
+  .freshRoll{animation:breadCool 42s ease-out both}
+  [data-bench-work=plate] [data-attention]{--span:120s;--regard:cafeBuild}
+}
+@keyframes breadCool{0%{opacity:.95}65%{opacity:.41}100%{opacity:0}}
+@keyframes cafeBuild{
+  0%,4%,16%,31%,38%,51%,57%,66%,74%,84%,100%{--look:3}
+  10%,21%,60%,65%,91%{--look:5}
+  26%,47%,49%,79%,87%{--look:4}
+  35%,95%{--look:0}
+}
+/* Exchange hand shapes on a single frame, without two thumbs during a handoff. */
+[data-bread-board] [data-kitchen-joint=palm]{animation-timing-function:steps(1,end)}

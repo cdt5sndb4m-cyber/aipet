@@ -1,0 +1,125 @@
+/* The upper and lower panoramas share one painting. In the upper
+   panorama the only added light is behind the glass at (768,209). */
+button.nightPrompt{background:linear-gradient(100deg,#162d47,#2c415c);border-color:#9db9c8;color:#fff5d0}
+button.nightPrompt small{color:#e6edff}
+button.nightPrompt b{background:#ffdc94;color:#412d20}
+button.nightPrompt:is(:hover,:focus-visible){background:#314f69;border-color:#ffda8d}
+.windowNote{padding:9px 12px;border-left:3px solid #cb9052;background:#ffedc9;color:#5d4124;line-height:1.68}
+.seaScene{background:#161e3b;container-type:inline-size}
+.seaScene .signalBase,.watchDesk{
+  position:absolute;inset:0;background:url(scene-beacon.png) no-repeat 50% top / 202% 202%}
+.seaScene[data-way=window] .signalBase,.watchDesk{background-position:25% bottom}
+.seaScene[data-condition=rain] .signalBase{filter:brightness(.63) saturate(.71)}
+.seaScene[data-condition=away] .signalBase{filter:brightness(.92) saturate(.78)}
+.seaScene[data-way=window] .teaRain{clip-path:inset(3% 0 37% 6%)}
+.watchDesk{clip-path:inset(74.2% 0 0);pointer-events:none}
+.seaScene[data-way=road] .teaActor{height:73%;bottom:6%;filter:drop-shadow(0 2px 4px #351b3861)}
+.seaScene[data-way=road] .wallKeeper{left:24.5%;bottom:6%}
+.seaScene[data-way=road] .wallMe{left:76%}
+.seaScene[data-way=road][data-condition=rain] .teaActor{height:64%}
+.seaScene[data-way=road][data-condition=rain] .wallKeeper{left:25.8%}
+.seaScene[data-way=window] .wallMe{height:116%;left:20%;bottom:-21%}
+.seaScene[data-way=window] .atWindow{height:119%;left:77%;bottom:-23%}
+.seaScene[data-way=window]:has(.atWindow) .wallMe{left:16%}
+.seaView{position:absolute;overflow:hidden;pointer-events:none;isolation:isolate;translate:-50% -50%}
+.seaScene[data-way=road] .seaView,.seaMemory{
+  left:49.95%;top:41.3%;width:3.73%;aspect-ratio:.91;background:linear-gradient(155deg,#151b34,#704928);
+  border-radius:3%;box-shadow:0 0 1.6cqw #ffdf739c}
+.seaMemory{position:absolute;translate:-50% -50%;background:radial-gradient(ellipse at 42% 63%,#fff2af,#f8b445 13%,#805331 38%,#3d3d4a)}
+.seaScene[data-way=road] .seaView .atWindow{left:54%;bottom:-38%;height:136%}
+.seaScene[data-way=window] .seaView{left:45%;top:38.5%;width:6.2%;aspect-ratio:1}
+.seaScene[data-way=window] .seaView .passingKeeper{left:50%;bottom:9%;height:77%}
+.seaPage[data-zoom=true] [data-way=window] .seaView .passingKeeper{bottom:3.9%;height:75%}
+.seaPage[data-zoom=true] .seaView{
+  left:50%;top:47%;width:52%;aspect-ratio:1;border-radius:50%;outline:.6cqw solid #ffd388;
+  outline-offset:-1cqw;border:1.7cqw solid #213a4c;box-shadow:0 0 0 140cqw #071b30b3,0 0 2.6cqw #150a22bf}
+.seaPage[data-zoom=true] [data-way=window] .seaView{
+  background:#1b3052 url(scene-beacon.png) no-repeat 99% top / 309% 206%}
+.seaPage[data-zoom=true] [data-way=road] .seaView{
+  background:#3e2931 url(scene-beacon.png) no-repeat 100% 86% / 480% 320%}
+.seaPage .seaScene>button{z-index:2}
+.seaPage .teaText p+p{margin-top:-3px}
+.seaScene [data-star-grip] .signalLight{pointer-events:none}
+.seaScene .teaRain{opacity:.8}
+/* Only the strip of paving below the parapet is near enough to track
+   each footfall. The wall and the town beyond move much more slowly. */
+.seaPaving{display:none;position:absolute;inset:89.65% 0 0;overflow:hidden;pointer-events:none;
+  mask-image:linear-gradient(transparent,#000 19%,#000 91%,#000b);--pan-x:50%;--pave-w:202%}
+.seaPaving i{position:absolute;inset:0 0 -1px;background:url(scene-beacon.png) no-repeat var(--pan-x) 46.79% / var(--pave-w) 1952%;
+  animation:nearStones 1.8s linear var(--sea-age) infinite}
+.seaPaving i:nth-child(2){top:-100%;bottom:calc(100% - 1px);scale:1 -1}
+.seaPaving i:nth-child(3){top:-200%;bottom:calc(200% - 1px)}
+.seaView .seaPaving{--pan-x:93%;--pave-w:309%;top:91.36%}
+.seaView .seaPaving i{background-size:var(--pave-w) 2384%;background-position-y:46.55%}
+.seaScene[data-condition=rain] .seaPaving{filter:brightness(.63) saturate(.71)}
+.seaScene[data-condition=away] .seaPaving{filter:brightness(.92) saturate(.78)}
+@media(prefers-reduced-motion:no-preference){
+  .seaScene>.seaPaving,.seaPage[data-zoom=true] .seaView .seaPaving{display:block}
+  .seaPage[data-zoom=true] [data-way=window] .seaView{animation:followKeeper 60s linear var(--sea-age) both}
+  .seaPage .paceUpper{animation:walkLevel .45s ease-in-out infinite}
+  .wallKeeper [data-motion][data-scene] :is([data-attention],.player-focus){--regard:liftEyes}
+  .atWindow [data-motion][data-scene] :is([data-attention],.player-focus){--regard:acrossWater;--span:19s}
+  .seaView{transition:width .44s,left .44s,top .44s,border-radius .3s}
+  [data-sea-hands=watch] .signalLight{animation:lampGlow 19s ease-in-out var(--beat) both}
+  .seaPage[data-zoom=false] [data-way=window] .seaView{animation:crossPromenade 60s linear var(--sea-age) both}
+}
+@keyframes followKeeper{from{background-position-x:86%}to{background-position-x:99%}}
+@keyframes nearStones{from{translate:0 0}to{translate:0 calc(200% - 2px)}}
+@keyframes walkLevel{0%,100%{transform:translateY(-.72px)}50%{transform:translateY(.1px)}}
+@keyframes crossPromenade{
+  from{margin-left:-5.2%;margin-top:.56%}
+  to{margin-left:5.2%;margin-top:-.55%}
+}
+@keyframes liftEyes{
+  0%,4%{--look:2}9%,25%{--look:5}33%,49%{--look:2}64%{--look:0}75%,100%{--look:5}
+}
+@keyframes acrossWater{
+  0%,14%{--look:4}19%{--look:1}26%{--look:3}32%,50%{--look:4}55%,68%{--look:3}76%,90%{--look:1}100%{--look:4}
+}
+@keyframes lampGlow{
+  0%,34%{opacity:.5}45%,55%,63.5%,100%{opacity:.84}50.5%,59%{opacity:1}
+}
+@media(max-width:780px){
+  .seaPage .teaText{gap:10px}
+  .seaPage .teaText p{line-height:1.6}
+}
+/* Make space for an invitation without putting the action below the fold. */
+@media(max-height:650px) and (min-width:490px) and (max-width:810px){
+  #dialog:has(.teaPage){width:min(96vw,calc(137dvh + 133px))}
+  .teaPage{grid-template-columns:minmax(0,1.8fr) minmax(223px,1fr)}
+  .teaScene{align-self:center}
+  .teaPage .teaText{font-size:14px;padding:12px;gap:7px}
+  .teaPage .teaText p{line-height:1.55}
+}
+@media(min-height:651px) and (max-height:836px) and (min-width:471px) and (max-width:810px){
+  #dialog:has(.teaPage){width:min(96vw,calc(136dvh - 500px))}
+  .teaPage .teaText{padding:14px 16px;gap:10px}
+}
+@media(max-height:836px) and (max-width:880px),(max-height:620px){
+  .teaPage .teaSlot .nightPrompt{padding:5px 8px;gap:5px;min-height:53px}
+  .teaPage .teaSlot .nightPrompt b{font-size:13px;padding:.6em .62em}
+  .teaPage .teaSlot .nightPrompt>svg{display:none}
+  .teaPage .teaSlot .nightPrompt>span{font-size:14px}
+  .teaPage .teaSlot .nightPrompt small{font-size:12px;line-height:1.4}
+  .teaPage[data-step=serve]:has(.nightPrompt) .teaText,.seaPage[data-view=live] .teaText:has([data-lantern=wave]){
+    grid-template-columns:repeat(2,minmax(0,1fr))}
+  .teaPage[data-step=serve]:has(.nightPrompt) .teaText>:not(button),
+  .seaPage[data-view=live] .teaText:has([data-lantern=wave])>:not(button){grid-column:1/-1}
+  .teaPage .teaText:has(.nightPrompt) .teaTwo{display:none}
+  .teaPage[data-step=serve]:has(.nightPrompt) .teaText>button,
+  .seaPage .teaText:has([data-lantern=wave])>button{font-size:14px;padding-inline:3px}
+}
+@media(max-height:620px){
+  .teaPage .teaText:has(.nightPrompt),.teaPage.seaPage .teaText{padding:9px 11px;gap:5px}
+  .seaPage .teaText p{line-height:1.5}
+  .teaPage .teaText:has(.nightPrompt) p{line-height:1.45}
+}
+@media(max-height:510px) and (min-width:490px) and (max-width:599px){
+  #dialogInner:has(.teaPage)>.detail{padding:4px 12px 4px 14px}
+}
+@media(max-width:490px){
+  .seaPage[data-zoom=false] [data-way=road]>button{right:50%;translate:50%}
+}
+@media(min-width:811px) and (min-height:511px) and (max-height:605px){
+  #dialog:has(.teaPage){width:min(96vw,calc(196dvh - 166px))}
+}

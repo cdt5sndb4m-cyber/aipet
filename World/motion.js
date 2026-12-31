@@ -5,8 +5,17 @@
   const faces=node?require('./faces.js'):root.BayFaces
   const puppet=node?require('./puppet.js'):root.BayPuppet
   const kitchen=['tushu20','chaoxi3','zhonglou17','beike26','xingang55']
+  const hands=node?require('./hands.js'):root.BayHands
   const shiftTools=node?require('./shift-art.js'):root.bayShiftArt
   const meals=node?require('./meals.js'):root.BayMeals
+  const crate=node?require('./crate.js'):root.BayCrate
+  const arcade=node?require('./arcade.js'):root.BayArcade
+  const bakery=node?require('./bakery.js'):root.BayBakery
+  const ferry=node?require('./ferry.js'):root.BayFerry
+  const cookware=node?require('./cookware.js'):root.BayCookware
+  const peers=node?require('./peer-motion.js'):root.BayPeerMotion
+  const tea=node?require('./tea-acting.js'):root.BayTeaActing
+  const sea=node?require('./lantern-acting.js'):root.BayLanternActing
   const actions={brush:'brush',stamp:'stamp',knead:'knead',scope:'scope',oven:'oven',light:'light',plate:'plate',serve:'idle',wait:'idle',write:'write',approach:'walk',cook:'pan',pour:'pour',fetch:'lift',carry:'walk',place:'lift',
     dine:'eat',chat:'talk',serveDish:'walk',clear:'walk',wipe:'wipe'}
   function pose({mode,site,point,partner,trip,task,left,spot,indoors},id=''){
@@ -23,6 +32,8 @@
   function local(s,a){
     const busy=s.player.busy
     if(a.travel)return {mode:'walk'}
+    const shared=peers.current(s,a.id)
+    if(shared)return shared
     if(busy?.id===a.id)return {mode:busy.kind}
     const e=a.memory.slice().reverse().find(e=>['play','talk'].includes(e.kind)&&e.time<=s.now&&s.now-e.time<3)
     if(e&&e.place===a.place){
@@ -64,6 +75,14 @@
   function phase(p){
     const t=root.document?.timeline?.currentTime||0
     const hash=s=>Array.from(s).reduce((n,c)=>(n*31+c.charCodeAt(0))%2371,0)
+    if(p.batch)return '--beat:-'+p.batch.age+'ms'
+    if(p.desk)return '--beat:-'+p.subminute+'ms'
+    if(p.sip!=null)return '--beat:'+(-p.sip)+'ms'
+    if(p.prep){
+      const {age,minute}=p.prep
+      return '--beat:-'+age+'ms;--wait-tea:-'+(age+minute*60000+hash(p.id))+'ms'
+    }
+    if(p.tearAge!=null)return '--beat:'+(-p.tearAge)+'ms;--meal:60000ms'
     if(p.action==='eat'){
       // A shared table clock keeps partners from lifting both spoons at once.
       // Hash only stable ids, never interpolate a visitor's text into CSS.
@@ -90,20 +109,21 @@
     const arm=(x,y)=>sprite?'':art.reachSleeve?art.reachSleeve(x,y):art.reach(x,y)
     const hand=(x,y,twist=0)=>sprite?'':'<g transform="translate('+x+' '+y+') rotate('+twist+') scale('+(x>50?-1:1)+' 1) translate(-22 -93)">'+art.hand()+'</g>'
     const steam=group('bay-steam',line('M44 76q-5-4 0-9t0-8M54 76q-4-5 1-9','#fffce6b3',1.1))
-    if(['write','brush','stamp','scope','light','knead','oven','plate'].includes(action))return shiftTools(action,art,arm,hand,post)
-    if(action==='tray'||action==='clear'){
+    if(['knead','oven','plate'].includes(action))return bakery.sample(action)
+    if(['write','brush','stamp','scope','light'].includes(action))return shiftTools(action,art,arm,hand,post)
+    if(action==='tray'||action==='clear'||action==='teaTray'){
       const full=action==='tray'
       const hot=full&&(!meal||!['bread','fork'].includes(meal.tool)&&meal.index!==17)
       const bowl=()=>dish(art,full||!!meal,meal)+(hot?
         '<g transform="translate(0 21) scale(1 .72)">'+steam+'</g>':'')
-      const plates=shared?'<g data-portions="2"><g transform="translate(-4 24) scale(.72)">'+bowl()+
+      const plates=action==='teaTray'?cookware.trayCups(meal):shared?'<g data-portions="2"><g transform="translate(-4 24) scale(.72)">'+bowl()+
         '</g><g transform="translate(32 24) scale(.72)">'+bowl()+'</g>':'<g transform="translate(0 -5)">'+bowl()+'</g>'
-      const tray=art.cutout('wear-service',[16,970,1239,1195],50,93,74,18.7)
-      const touch=side=>'<g data-grasp="tray" transform="translate('+(side?85:15)+' 94) scale('+(side?-1:1)+
-        ' 1) rotate(-42) translate(-22 -90.5)">'+art.hand()+'</g>'
-      const food=tray+art.dot(50,93,shared?29:15,'#480f184f',3.6)+plates
+      const tray=cookware.serviceTray(art)
+      const touch=held=>'<g data-grasp="tray">'+held.palm+'</g>'
+      const food=tray+art.dot(50,93,shared||action==='teaTray'?29:15,'#480f184f',3.6)+plates
       if(sprite)return food
-      return art.tableArm(15,94)+art.tableArm(85,94)+food+touch(0)+touch(1)
+      const left=hands.steady(art,true,'tray',16,95),right=hands.steady(art,false,'tray',84,95)
+      return left.arm+right.arm+food+touch(left)+touch(right)
     }
     if(action==='wipe')return arm(24,92)+hand(24,92)+arm(84,86)+
       group('bay-scrub',group('bay-cloth',prop('cloth',({p,l,lin})=>{
@@ -112,9 +132,11 @@
       })+hand(81,87)))
     if(action==='eat'){
       if(sprite)return steam
-      const steady='<g transform="translate(31.8 89) rotate(-50) translate(-22.4 -90.4)">'+art.hand()+'</g>'
+      const side=meal?.tool==='bread'?cookware.rig(art,18,true,hands.tableElbow)
+        .hand(true,[[0,29,95],[18,29,95]],'','rim'):null
+      const steady=side?{arm:side.arm,palm:side.grip}:hands.steady(art,true,'rim',29,95)
       const warm=!meal||!['bread','fork'].includes(meal.tool)&&meal.index!==17
-      return art.tableArm(31.8,89)+dish(art,true,meal)+(warm?steam:'')+steady+shiftTools.scoop(art,meal)
+      return steady.arm+steady.palm+dish(art,true,meal)+(warm?steam:'')+shiftTools.scoop(art,meal)
     }
     if(action==='talk'){
       const bubble=path('M66 8Q66 2 73 2H92Q99 2 99 10V16Q99 22 92 22H82L73 29L75 22Q66 22 66 15Z',ink)+
@@ -123,68 +145,13 @@
     }
     if(action==='basket'||action==='lift'){
       const basket=action==='basket'
-      const goods=basket?prop('basket',({p,l,o,lin,sun})=>{
-        l('M30 87Q50 48 70 87','#703539',5.4)
-        l('M30 86Q50 48 70 86','#f6b752',2.5)
-        p('M27 83Q22 67 32 72Q36 64 42 73Q54 75 43 85M56 83C58 71 68 64 69 72Q77 70 68 84',
-          lin(30,68,30,83,'#caef82','#68ac50','#31704d'),'#275347',1.12)
-        l('M32 74L37 81M40 80L41 75M64 80L68 72','#dfef9a',1.58)
-        o(52,77,7.7,7.4,sun(50,74,8,'#ffc067','#f5633c','#b32937'),ink,.76)
-        p('M52 72L47 71L50 70L51 67L53 70L57 69L54 72Z','#397342')
-        p('M23 81H77L70 104H30Z',lin(24,90,76,94,'#a05232','#ef9641','#b86532','#743636'),ink,1.5)
-        for(const x of [33,41,50,59,67])l('M'+x+' 84L'+(x+(50-x)*.2)+' 102','#784139',1.82)
-        l('M28 90H72M30 97H70','#ffcb63',2.45)
-        l('M24 82H76M31 102H69','#ffda80',2.9)
-        l('M26 85H74M32 100H68','#8c4034',1.72)
-      }):fish?puppet.move('translate(50 88) scale(.088 .067) translate(-750 -846)',
+      const goods=basket?puppet.move('translate(50 84)',meals.greens(10,54,42)):fish?puppet.move('translate(50 88) scale(.088 .067) translate(-750 -846)',
         puppet.clip('M510 692H990V1000H510Z','<image href="scene-freight.png" width="1536" height="1024"/>')):
         art.cutout('wear-nautical',[765,488,1107,735],50,87,40,24)
       const x=basket?27:32,y=basket?88:91
       return arm(x,y)+arm(100-x,y)+group(basket?'bay-crate bay-basket':'bay-crate',goods+hand(x,y)+hand(100-x,y))
     }
-    if(action==='pan'){
-      const food=prop('food',({p,o})=>{
-        for(let i=0;i<6;i++){
-          const x=47+i*6,y=82-i%2*5
-          o(x,y,4.5,3.83,['#f16b35','#ffc44a','#77b456'][i%3],'#71353e',.64)
-          o(x-1,y-1.6,1.77,1.12,'#ffea9f')
-        }
-      })
-      const wok=group('bay-wok',prop('handle',({l})=>{
-        l('M20 87L44 92',ink,7.7)
-        l('M20 86L44 91','#985442',4.12)
-        l('M19 85L42 90','#ef9a50',1.24)
-      })+hand(28,89)+steam+group('bay-toss',food)+prop('pan',({p,l,lin})=>{
-        p('M37 85H89Q84 104 60 102Q44 101 37 85Z',lin(42,90,82,96,'#41698d','#314e6d','#19283e','#354774'),ink,1.53)
-        l('M38 85H88','#98b5cc',3.16)
-        l('M40 84H72M47 92Q51 97 59 98','#cce1dc',1.7)
-        l('M75 89H82','#536f9a',1.54)
-      }))
-      return atStove?arm(24,90)+arm(69,85)+hand(24,90)+group('bay-pot-grip',wok):
-        arm(28,89)+arm(78,86)+hand(78,86)+wok
-    }
-    if(action==='pour'){
-      const pot=prop('pot',({p,l,o,lin,star})=>{
-        l('M26 78Q9 73 14 87Q14 93 24 92',ink,5)
-        l('M26 78Q9 73 14 87Q14 93 24 92','#ffbe68',2.35)
-        p('M23 73H43Q47 76 47 84L59 79L53 90L43 95H23Q14 86 23 73Z',
-          lin(17,83,52,94,'#147285','#61d8ca','#348783','#145976'),ink,1.54)
-        l('M23 74L42 74M23 92L44 92','#ffd072',2.77)
-        p('M20 72Q33 63 46 72Z','#fbd178',ink,1)
-        o(33,67.8,3.16,2.66,ink)
-        l('M25 78Q21 83 24 86M28 88L30 89',paper,1.69)
-        star(35,83,3.63,paper)
-      })
-      return arm(17,85)+arm(79,101)+group('bay-flow',line('M59 82L65 98','#ffcb75',2.9))+
-        group('bay-pot',pot+hand(17,85))+prop('cup',({p,l,o,lin})=>{
-          l('M76 98Q89 96 81 104H74',ink,5.7)
-          l('M76 98Q89 96 81 104H74',paper,3)
-          p('M52 95H78Q77 111 65 110Q52 111 52 95Z',lin(52,97,78,97,'#d19081',paper,'#e3c4ad'),ink,1.17)
-          o(65,95,13,3.55,paper,ink,1.12)
-          o(65,95,10.8,2.39,'#9f502e')
-          l('M56 103Q63 107 74 103','#429599',1.88)
-        })+hand(79,102)
-    }
+    if(sprite&&(action==='pan'||action==='pour'))return cookware.idle(action==='pan'?'stove':'brew')
     return ''
   }
   // 以屏幕下方为正面。路向以 45° 为单位，计算转身时用 24 个整数格，避免 1/3 累积误差。
@@ -355,6 +322,7 @@
     let angle=p.heading,css='',route=''
     if(p.course){
       const {line,length}=p.course
+      const seconds=Number.isFinite(p.course.seconds)&&p.course.seconds>0?p.course.seconds:60
       const key='shen-turn-'+(++courseId)
       // 与室内移动共用拐点和累计路长。只改变图集列，脚步动画连续播放。
       const frames=[]
@@ -367,8 +335,9 @@
         const t=length[i-1]/length.at(-1)*100
         if(previous!==undefined&&previous!==direction){
           const plan=turnPlan(previous,direction),end=plan.at(-1).at
-          // Each crossing occupies one minute. Reserve at most half a short leg.
-          const scale=Math.min(1/600,(t-started)/(2*end))
+          // A floor crossing lasts a minute. A doorstep is much shorter.
+          // Preserve the same turn duration when the leg permits it.
+          const scale=Math.min(1/(seconds*10),(t-started)/(2*end))
           for(const p of plan.slice(0,-1))add(t-(end-p.at)*scale,p.n,'',p.focus)
         }
         add(t,direction,length[i]===length.at(-1)?',100%':'')
@@ -387,8 +356,14 @@
       '<image href="shen_turn.png" x="805" y="2.5" width="1280" height="1440"/></g></g></g>')
     const body=`<g data-stride="shen" data-facing="${angle}" style="transform:${turn(angle)};--shen-view:${rowFor(angle)};--near-foot:${weight(angle)};--face-row:${faceRow(angle)}${route}">`+
       poses+'<g class="shen-eyes">'+eyes+'</g></g>'
+    // First / last column of the greeting carries the planted foot over
+    // the change from a full stride to an upright stance. Face forward
+    // and land on an even heel strike before switching to this half-step.
+    const bridge=p.course?.halfStep
+    const half=bridge==='stop'||bridge==='start'?puppet.clip('M5 2.5H85V122H5Z',
+      '<g class="hallHalf"><image href="shen_hello.png" x="'+(bridge==='stop'?5:-395)+'" y="2.5" width="640" height="1440" preserveAspectRatio="none"/></g>'):''
     return `<g data-motion="walk" data-task="${p.task||''}" style="${phase(p)}">`+
-      css+puppet.clip('M0 0H100V122H0Z',body)+'</g>'
+      css+puppet.clip('M0 0H100V122H0Z',body)+half+'</g>'
   }
   // A truck stops for two minutes. Give each reserved package one lift,
   // distributed over thirty four-second slots. In the gaps she signs the
@@ -448,38 +423,72 @@
     return '<style>'+keyframes(name,on,off)+keyframes(name+'-log',off,on)+'</style>'+
       layer(name+'-log',ledger)+layer(name,tools('lift',art,true,false,false,true))
   }
+  // The close camera looks straight across the waist-high counter. Drop
+  // the table, not the shoulders. Solve both elbows in the new plane.
+  const drop=14
+  const bench=(art,seconds,repeats)=>cookware.rig(art,seconds,repeats,
+    (_pose,x,y)=>[27+(x-32)*.43,42+(y-45)*.48],
+    {fill(){},anchor:()=>(x,y)=>[x,y-drop]})
   function rig(p,art){
     const {action}=p
-    const prop=p.basket?'basket':p.task==='carry'?'lift':p.task==='serveDish'||p.carryMeal?'tray':p.task==='clear'?'clear':action
+    const prop=p.basket?'basket':p.teaTray?'teaTray':p.task==='carry'?'lift':p.task==='serveDish'||p.carryMeal?'tray':p.task==='clear'?'clear':action
     // Both eyes and the held tool read the same clock. Mirroring the actor
     // mirrors the two eyes as well, including when facing a table partner.
     const work=p.post?.stage,painting=work==='paint'
-    const contact=work?';--desk-time:-'+Math.floor(p.post.subminute+(painting?p.post.minute*60000:0))+'ms':''
-    const carrying=prop==='tray'||prop==='basket'||prop==='clear'||p.task==='carry'
-    const regard=carrying?'tray':p.partner?'partner':painting?'paint':
+    const binding=p.blueBox&&p.task==='place'
+    const contact=binding?';--wrap-time:-'+p.subminute+'ms':work?';--desk-time:-'+Math.floor(p.post.subminute+(painting?p.post.minute*60000:0))+'ms':''
+    const carrying=prop==='tray'||prop==='teaTray'||prop==='basket'||prop==='clear'||p.task==='carry'
+    const regard=p.encounter?.kind==='review'?'folio':p.sip!=null?'sip':p.prep?cookware.look(p.prep):p.reading?'folio':p.desk?'barista':binding?'binding':carrying?'tray':p.partner?'partner':painting?'paint':
       work==='check'?'check':p.task==='serve'&&p.spot==='till'?'counter':''
-    const facing=body=>`<g data-motion="${action}" data-task="${p.task||''}" data-regard="${regard}" style="${phase(p)+contact}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
+    const tearing=p.tearAge!=null?' data-eating-bread=""':''
+    const sip=p.sip!=null?' data-raising="'+p.offset+'"':''
+    const workKey=p.batch?.step||p.desk?.type
+    const pen=p.desk?.type==='crumbNote'?' data-stroke="'+p.desk.minute+'" data-star-side="'+p.desk.taste+'"':''
+    const benchWork=workKey?' data-bench-work="'+workKey+'"'+pen:''
+    const intro=p.greeting
+    const bite=action==='eat'||p.sip!=null
+    const line=p.encounter?.voice||(!bite&&intro?.voice),stance=p.encounter?.acting
+    const reaction=p.encounter?.kind==='play'?' data-round="'+(p.encounter.tie?'tie':p.encounter.won?'win':'loss')+'"':''
+    const acting=p.encounter?' data-scene="'+p.encounter.kind+'" data-position="'+p.encounter.side+'"'+reaction+
+      (line?' data-speaking-turns="yes"':'')+(stance?' data-leaning=""':''):''
+    const book=p.encounter?.remark
+    const detail=book?.panel!=null?';--page-look:'+(book.left?4:5)+
+      ';--detail-at:'+Math.round(1000*book.reach-160)+'ms;--detail-span:'+Math.round(1000*(book.until-book.reach)+280)+'ms':''
+    const listen=book?.listen
+    const follow=listen?';--listen-at:'+Math.round(1000*listen.start+210)+'ms;--listen-span:'+
+      Math.round(1000*(listen.end-listen.start)-360)+'ms':''
+    const meeting=p.encounter||intro
+    const welcome=intro?' data-first-words="'+(bite?'dine':intro.wave?'wave':'busy')+'"':''
+    const gaze=intro?';--intro-span:'+intro.end+'ms;--guest-eye:'+(p.left?2:1):''
+    const cues=meeting?';--meeting-time:-'+meeting.age+'ms'+(book?';--turn-end:'+book.seconds+'s'+detail+follow:'')+
+      (line?.style||'')+(stance?.style||''):''
+    const facing=body=>(line?.sheet||'')+(stance?.sheet||'')+`<g data-motion="${action}"${sip}${tearing}${acting}${welcome}${benchWork} data-task="${p.task||''}" data-regard="${regard}" style="${phase(p)+contact+cues+gaze}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
     const seated=action==='eat'&&!p.spot||['idle','talk','eat'].includes(action)&&/^seat\d+$/.test(p.spot)
     if(art.signatureTop&&p.stride&&p.shipment&&!p.basket)return onPier(p,art)
-    if(prop==='idle'&&!seated)return facing(art.rest())
+    if(prop==='idle'&&!seated&&!p.behind)return facing(art.rest())
     if(prop==='walk'&&art.original&&p.stride)return stride(p)
-    if(art.original&&!seated&&(prop==='walk'||prop==='talk'))
+    if(art.original&&!p.encounter&&!seated&&(prop==='walk'||prop==='talk'))
       return facing(art.original()+(prop==='talk'?art.atChest(tools(prop,art)):''))
+    const shade=p.kettle?.rain?art.atChest(p.kettle.kind==='seawall'?sea.canopy(art,p.kettle):tea.umbrella()):''
     const {hairBack}=art
     const chair=()=>art.cutout('wear-tableware',[140,668,490,1220],50,83,49,76)
     const furniture=part=>group('bay-furniture',part)
-    const eyes=group('bay-head',art.atHead(art.headFor(action)))
-    const torso=art.originalLower?art.jacket:seated&&art.flared?'<g transform="translate(50 57) scale(1.04 .72) translate(-50 -57)">'+art.hem+'</g>'+art.jacket:
+    const eyes=group('bay-head',art.atHead(art.headFor(p.sip!=null?'eat':p.prep?'talk':action)))
+    const torso=art.originalLower?art.jacket:seated&&art.trousers?art.lap+art.jacket:
+      seated&&art.flared?'<g transform="translate(50 57) scale(1.04 .72) translate(-50 -57)">'+art.hem+'</g>'+art.jacket:
       action==='walk'&&art.flared?group('bay-hem',art.hem)+art.jacket:art.torso
+    const cup=p.teaSet?(p.sip==null?cookware.tableCup(p.half):'')+
+      (action==='eat'?'':cookware.setting(p.setting||p.meal)):''
     if(p.windowSeat&&seated){
       const under=puppet.clip('M-60 -30H160V54H-60Z',art.back+(hairBack?group('bay-head',hairBack):'')+torso+eyes)
       const shadow=art.dot(50,67.25,13,'#48252625',2.1)+art.dot(50,67,8.2,'#48252643',1.5)
       // Clip at the back edge, before placing the sleeves, dishes and
       // cutlery. Talking at the table leaves the bowls where they were.
       const wait=p.task==='wait'
-      const arms=action==='eat'?tools(action,art,true,false,false,false,null,p.meal):
+      const arms=p.sip!=null?cookware.sip(art,p.sip,dish(art,true,p.meal)):
+        action==='eat'?tools(action,art,true,false,false,false,null,p.meal):
         shiftTools.rest(art,wait?'':dish(art,true,p.meal))
-      return facing(under+(wait?'':shadow)+art.atChest(arms))
+      return facing(under+(wait?'':shadow)+art.atChest(cup+arms))
     }
     const seat=seated?p.spot?furniture(chair()):chair():''
     // In a room the venue owns the table. In a detached portrait there
@@ -490,29 +499,138 @@
       art.dot(50,64.4,14,'#682d1d51',2.7)):''
     const waiting=seated&&p.task==='wait'
     const pause=seated&&(waiting||p.meal&&action!=='eat')
-    const hands=!pause&&(prop==='walk'||prop==='talk'||prop==='idle')?art.arms(prop):''
-    const held=p.shipment?exchange(p,art):pause?shiftTools.rest(art,waiting?'':dish(art,true,p.meal)):
-      tools(prop,art,p.indoors,p.shared,false,p.fish,p.post,p.meal)
-    const body=group('bay-body',torso+eyes+tabletop+hands+art.atChest(held))
+    const hands=!p.kettle&&!p.encounter&&!p.behind&&!pause&&(prop==='walk'||prop==='talk'||prop==='idle')?art.arms(prop):''
+    let held=p.encounter?.kind==='seawall'||p.promenade!=null?sea.draw(art,p.encounter,p.promenade):
+      p.kettle?tea.porter(art,p.kettle):p.encounter?.kind==='teafriend'?
+      (p.encounter.part==='nod'?tools(p.basket?'basket':'lift',art):tea.restHands(art,p.encounter)):
+      p.encounter?peers.draw(art,p):p.behind&&prop==='idle'?shiftTools.rest(art,''):p.sip!=null?cookware.sip(art,p.sip,dish(art,true,p.meal)):
+      p.prep?cookware.draw(art,p):p.shipment?exchange(p,art):pause?shiftTools.rest(art,waiting?'':dish(art,true,p.meal)):
+      p.blueBox?crate.held(art,cookware.rig,p.task,p.subminute,p.crateCount):
+      p.batch?bakery.draw(art,p.counter?bench:cookware.rig,p.batch):
+      p.desk?arcade.draw(art,p.counter?bench:cookware.rig,p.desk):
+      p.reading?ferry.reading(art,cookware.rig,p.reading):
+      tools(prop,art,p.indoors,p.shared,false,p.fish,p.post,p.teaTray?p.setting:p.meal)
+    // A tail or wing of the second resident can stick past the centre.
+    // Send just the articulated arms to the shared foreground in close-ups.
+    // Both layers retain the same viewBox, facing and chest coordinates.
+    if(p.foreground){
+      const turn=p.left?'translate(100 0) scale(-1 1)':''
+      p.foreground('<svg aria-hidden="true" class="peerArms" viewBox="0 0 100 122"><g transform="'+turn+'">'+
+        art.atChest(held)+'</g></svg>')
+      held=''
+    }
+    if(p.encounter?.door&&p.stride&&art.original)return facing(peers.landing(art,held))
+    if(p.encounter?.close){
+      const review=p.encounter.kind==='review'
+      const back=art.back+(hairBack?group('bay-head',hairBack):'')
+      const spine=part=>stance?group('peerSpine',part):part
+      if(p.promenade!=null&&!art.originalLower&&!p.encounter.reduced){
+        // The feet stay on the route clock while the hands, gaze and
+        // spine react on their own clocks. Never tilt a head with a step.
+        const feet=group('bay-leg-a',art.sideLeg(0))+group('bay-leg-b',art.sideLeg(1))
+        const beat=' style="--beat:-'+p.promenade+'ms"'
+        const upper=pixels=>'<g class="paceUpper"'+beat+'>'+pixels+'</g>'
+        return facing(upper(shade+spine(back))+'<g data-motion="walk" class="paceFeet"'+beat+'>'+feet+'</g>'+
+          upper(spine(torso+eyes)+art.atChest(held)))
+      }
+      const figure=review?puppet.clip('M-64 -60H164V54.5H-64Z',spine(back+torso+eyes)):
+        spine(back)+(art.originalLower?art.originalLower(false):
+          art.trousers&&p.teaScene?art.standingPants():art.stanceLegs())+spine(torso+eyes)
+      return facing(shade+figure+art.atChest(held))
+    }
+    const atTable=seated&&p.indoors&&p.spot
+    const below=carrying&&p.indoors&&p.task&&action==='walk'
+    const body=group('bay-body',torso+eyes+tabletop+hands+(p.prep||p.behind||atTable||below?'':art.atChest(held)))
     const leg=i=>seated?art.sideLeg(i,i?3:-3,i?-5:5,true):art.sideLeg(i)
     const feet=art.originalLower?art.originalLower(seated):action==='talk'&&!seated?art.stanceLegs():group('bay-leg-a',leg(0))+group('bay-leg-b',leg(1))
     const hair=hairBack?group('bay-body',group('bay-head',hairBack)):''
-    const back=art.back
+    const back=shade?group('bay-body',shade)+art.back:art.back
     const mantle=action==='walk'&&back&&art.fixedMantle?group('bay-body',back):back
+    if(p.behind&&!p.prep){
+      const h=p.counter?47.4+drop:p.spot==='bench'?68:p.spot==='pastry'?66:p.spot==='coffee'?65:61
+      const clip=puppet.clip('M-80 -80H180V'+h+'H-80Z',mantle+hair+feet+body)
+      // A portrait has no room scenery to hide the lower edge of the
+      // counter. Place the worktop behind the tools, in the same space.
+      const worktop=furniture(
+        art.cutout('wear-service',[7,338,1247,854],50,99,86,42.5)+
+        art.cutout('wear-service',[7,90,1247,348],50,64.3,86,36))
+      const tools=art.atChest(held)
+      return facing(group('behindWorktop',clip)+worktop+(p.counter?puppet.move('translate(0 '+drop+')',tools):tools))
+    }
+    if(p.prep){
+      const station=group('stationBody',puppet.clip('M-80 -80H180V54H-80Z',mantle+hair+feet+body))
+      return facing(station+furniture(art.cutout('wear-service',[7,338,1247,854],50,99,79,42.5)+
+        art.cutout('wear-service',[7,90,1247,348],50,68,79,30))+art.atChest(held))
+    }
+    if(below)return facing(group('passingCounter',mantle+hair+feet+body)+group('bay-body',art.atChest(held)))
     const lower=layer=>'<g class="bay-seated" transform="translate(0 16)">'+layer+'</g>'
+    if(atTable){
+      const seatedBody=lower(mantle+hair)+feet+lower(body)
+      const screen=puppet.clip('M-90 -90H190V70H-90ZM-90 114H190V180H-90Z',seatedBody)
+      return facing(seat+group('seatedBody',screen)+lower(group('bay-body',art.atChest(cup+held))))
+    }
     return seated?facing(seat+lower(mantle+hair)+feet+lower(body)):facing(mantle+hair+feet+body)
   }
-  function draw(person,state,detail=false){
+  function greeting(person,state,text,age){
+    // Only a free hand can wave. At work the pencil stays in the hand,
+    // at dinner the mouth still follows the spoon.
+    const free=state.mode==='rest'&&!state.task&&!state.partner&&!state.trip
+    const line=state.partner||state.encounter?null:peers.greeting(person.id,text,age,free)
+    return draw(person,state,true,null,line)
+  }
+  function draw(person,state,detail=false,foreground=null,greeting=null){
     const p=pose(state,person.id)
     p.partner=typeof state.partner==='string'?state.partner:''
+    if(p.action==='talk'&&p.partner&&state.encounter){
+      const peer=peers.read(person.id,state)
+      if(peer&&peer.friend===p.partner){
+        p.encounter=peer
+        if(peer.close&&typeof foreground==='function')p.foreground=foreground
+      }
+    }
+    if(state.kettle&&p.action==='walk')p.kettle={walk:true,rain:state.kettle.rain===true}
+    if(state.teaAct&&p.action==='talk'&&!p.partner){
+      p.teaScene=true
+      p.encounter=tea.prepare(person.id,state.teaAct)
+      p.left=state.teaAct.left===true
+      if(p.encounter?.kind==='kettle')p.kettle=p.encounter
+    }
+    const sign=state.beacon?{part:'watch',age:Date.now()%60000}:state.seaAct
+    if(sign&&!p.partner&&(p.action==='talk'||p.id==='wandeng'&&p.action==='light')){
+      const q=sea.prepare(p.id,sign)
+      if(q){
+        p.teaScene=true
+        p.action='talk'
+        p.encounter=q
+        if(q.rain)p.kettle=q
+      }
+    }
+    if(p.teaScene&&p.encounter&&Number.isFinite(state.promenade))p.promenade=Math.max(0,Math.round(state.promenade))
+    if(state.hall&&p.action==='talk'&&!p.partner)p.encounter=peers.entry(person.id,state.hall)
+    if(greeting){
+      p.greeting=greeting
+      if(greeting.wave){
+        p.action='talk'
+        p.encounter=greeting.wave
+        p.left=true
+      }
+    }
     p.windowSeat=!!state.windowSeat
     p.table=typeof state.site==='string'&&/^seat[0-3]$/.test(p.spot)?state.site:''
-    p.meal=meals.ticket(state.dish,state.portions)
+    p.meal=meals.ticket(state.dish,state.portions,state.taste,state.breadTime)
+    if(p.action==='pan'||p.action==='pour')p.prep=cookware.read(p.action,state)
     p.carryMeal=p.task==='approach'&&state.carryMeal===true&&!!p.meal
     // During a long conversation only one side pauses for a bite.
     // Keep the social task and partner for both views of the same table.
     if(p.task==='chat'&&p.table&&p.meal?.portions&&state.minute%4===(Number(p.spot[4])&1))p.action='eat'
     if(p.action==='eat'&&p.meal?.portions===0)p.action='idle'
+    const tear=p.meal?.tear
+    if(tear&&!tear.still&&p.table&&['dine','chat'].includes(p.task)){
+      p.action='eat'
+      const age=Number.isFinite(state.subminute)?Math.min(59999,Math.max(0,state.subminute)):Date.now()%60000
+      const pause=tear.step?(tear.step*6257+Number(p.spot[4])*4321)%12498:0
+      p.tearAge=Math.round(age)-pause
+    }
     if(p.id==='shen'&&!person.companion&&!person.custom&&!person.picture&&!person.ornament){
       p.stride=true
       p.heading=isFacing(state.heading)?state.heading:(p.left?-2:2)
@@ -526,8 +644,38 @@
     p.fish=p.task==='fetch'&&(p.spot==='pierGoods'||person.id==='supply3'&&state.site==='chaoxi21')
     if(state.post&&(p.id==='wenxin'&&p.spot==='ink'||p.id==='yuanbao'&&p.spot==='mail'))
       p.post={...state.post,subminute:Number.isFinite(state.subminute)?state.subminute:Date.now()%60000}
+    if(state.sample===true&&p.task==='write'&&ferry)
+      p.reading=['flags','swallow','fish','binder'].includes(state.mark)?state.mark:'plain'
+    p.batch=bakery.read(state)
+    p.desk=arcade?.read(state)
+    if(p.desk){
+      // Carry the 18-second motion across the minute boundary. The
+      // street, the room and a greeting can all mount at different times.
+      const t=Date.now()
+      const minute=Number.isInteger(state.minute)?state.minute:Math.floor(t/60000)
+      const ms=Number.isFinite(state.subminute)?Math.min(59999,Math.max(0,Math.round(state.subminute))):t%60000
+      p.subminute=p.desk.type==='crumbNote'?ms:minute%3*60000+ms
+    }
+    // The same counter occludes the torso at rest and at work. The
+    // moving forearms and their props are drawn over the serving edge.
+    p.behind=!!state.indoors&&!state.from&&(
+      arcade?.kind(state.site)&&(p.desk||p.spot==='bench'||p.spot==='till'&&p.task==='serve')||
+      state.worktop&&['till','dock','shelf'].includes(p.spot))
+    p.counter=p.behind&&state.counter===true&&!!(p.batch||p.desk)
+    p.blueBox=state.blueBox===true&&['carry','place'].includes(p.task)
+    if(p.blueBox){
+      p.crateCount=state.units
+      p.subminute=Number.isFinite(state.subminute)?Math.max(0,Math.min(59999,state.subminute)):Date.now()%60000
+    }
     p.basket=!!state.basket
     p.shared=!!state.shared
+    p.teaTray=p.task==='approach'&&state.teaTray===true
+    p.teaSet=state.teaSet===true
+    if(state.setting==='spoon'||state.setting==='sticks')p.setting={tool:state.setting}
+    if(p.teaSet&&p.meal&&['dine','chat'].includes(p.task)){
+      Object.assign(p,cookware.drink(state,state.subminute,p.id))
+      if(p.sip!=null)p.action='idle'
+    }
     return faces.draw(person,false,art=>rig(p,art),detail||p.windowSeat)
   }
   // 像素居民保留原画与六帧步态。把活动道具绘在相同动作坐标上。
@@ -541,6 +689,41 @@
     const offsets=points.map(()=>({x:0,y:0}))
     for(let i=0;i<points.length;i++)for(let j=0;j<i;j++){
       const a=points[i],b=points[j],dx=b.x-a.x,dy=b.y-a.y
+      // Two people walking together keep their places even where a curve
+      // changes the sign of a subpixel difference. Turn the line between
+      // their feet gradually, and let their own routes take over at the fork.
+      if(a.strolling*b.strolling===-1){
+        const side=a.strolling,dist=Math.hypot(dx,dy)
+        if(dist>=1.7*gap)continue
+        const angle=side>0?a.angle:b.angle
+        const t=Math.min(1,Math.max(0,(dist/gap-.26)/1.44))
+        const target=Math.atan2(-side*dy,-side*dx)-angle
+        const turn=Math.atan2(Math.sin(target),Math.cos(target))
+        const theta=angle+turn*t*t*(3-2*t),length=Math.max(gap,dist)
+        const x=(side*length*Math.cos(theta)+dx)/2
+        const y=(side*length*Math.sin(theta)+dy)/2
+        offsets[i].x+=x;offsets[j].x-=x
+        offsets[i].y+=y;offsets[j].y-=y
+        continue
+      }
+      // Opposing walkers keep to their own right. Ease in before the
+      // crossing and release afterwards, without switching sides at zero.
+      // The normal of the two tangents follows bends in the painted road.
+      if(a.street===b.street&&a.ux*b.ux+a.uy*b.uy<-.64){
+        const d=Math.hypot(dx,dy)/gap
+        if(d>=1.72)continue
+        const u=a.ux-b.ux,v=a.uy-b.uy,len=Math.hypot(u,v)
+        const t=Math.min(1,(1.72-d)/1.37)
+        const space=gap*.53*(t*t*(3-2*t))/len
+        const x=-v*space,y=u*space*1.21
+        offsets[i].x+=x;offsets[i].y+=y
+        offsets[j].x-=x;offsets[j].y-=y
+        if(Math.abs(y)>6){
+          offsets[y>0?i:j].near=true
+          offsets[y>0?j:i].far=true
+        }
+        continue
+      }
       if(Math.abs(dx)>=gap||Math.abs(dy)>=gap)continue
       const axis=a.left!==b.left||Math.abs(dy)>Math.abs(dx)?'y':'x'
       const delta=axis==='x'?dx:dy
@@ -556,7 +739,10 @@
         const clearance=Math.hypot(x-b.x,(p.y-b.y)*1.5)
         detour=Math.max(detour,Math.min(gap,gap*1.8-clearance))
       }
-      return {...p,x,y:p.y+offsets[i].y+detour}
+      const lane=offsets[i].near?'near':offsets[i].far?'far':''
+      const out={...p,x,y:p.y+offsets[i].y+detour}
+      if(lane)out.lane=lane
+      return out
     })
   }
   // 每个视图只维护一组仍在移动的节点，渲染不写入世界时间或存档。
@@ -583,7 +769,15 @@
           const {el:pin,stride,previous}=walker
           const {x,y,left}=positions[i]
           if(pin.tagName==='g')pin.setAttribute('transform',`translate(${x} ${y})`)
-          else {pin.style.left=x+'px';pin.style.top=y+'px'}
+          else {
+            pin.style.left=x+'px';pin.style.top=y+'px'
+            const lane=positions[i].lane
+            if(walker.lane!==lane){
+              walker.lane=lane
+              if(lane)pin.dataset.passing=lane
+              else delete pin.dataset.passing
+            }
+          }
           if(stride){
             // 让行产生的横移不算拐弯，停下时保持最后的朝向。
             const at=raw[i]
@@ -610,7 +804,7 @@
         spot:'seat'+i,indoors:true,windowSeat:true},true)
     }).join('')
   }
-  const api={pose,draw,windowSeat,local,overlay,follow,groups,slots,spread,angles,heading,headingAt,orient,turnPath,turnPlan,wave,helloFrame,loadingSlots,cargoAge,cargoWindow}
+  const api={pose,draw,greeting,windowSeat,local,overlay,follow,groups,slots,spread,angles,heading,headingAt,orient,turnPath,turnPlan,wave,helloFrame,loadingSlots,cargoAge,cargoWindow}
   if(node)module.exports=api
   else root.BayMotion=api
 })(globalThis)

@@ -3,6 +3,17 @@
 .room .furniture{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .room .infront{z-index:4}
 .room .worktop{z-index:2}
+.room .pastryDesk{z-index:1}
+.room .tenant[data-spot=pastry]{z-index:1}
+@media(prefers-reduced-motion:no-preference){
+  [data-regard=barista] :is([data-attention],.player-focus){--regard:cafeLook;--span:18s}
+  @keyframes cafeLook{
+    0%,6%,84%,100%{--look:var(--front,0)}
+    11%,46%,68%,78%{--look:5}
+    19%,36%,58%{--look:4}
+    28%,72%{--look:3}
+  }
+}
 .room .tenant{position:absolute;left:var(--x);top:var(--y);width:16%;aspect-ratio:100/122;padding:0;background:none;border:none;box-shadow:none;transform:translate(-50%,-100%);overflow:visible;z-index:1;display:block}
 .room .tenant.diner{width:17.6%;z-index:3}
 .room .tenant b{position:absolute;left:50%;top:100%;transform:translateX(-50%);background:#412839ed;color:#fff3cf;font:bold 11px/1.35 "Microsoft YaHei",sans-serif;font-size:clamp(9px,2.7cqw,14px);white-space:nowrap;max-width:135%;overflow:hidden;text-overflow:ellipsis;border-radius:10px;padding:1px 6px;pointer-events:none}
@@ -30,8 +41,8 @@
 @media(prefers-reduced-motion:reduce){.room .coast g{animation:none!important}}
 .room .tenant.staffer{width:14.5%}
 .room .tenant.staffer b{top:auto;bottom:100%;background:#193746ed}
-.room .tenant .bay-pot-grip{transform:translate(41px,-4px)}
-.room .tenant .bay-pot-grip .bay-wok{transform-origin:28px 89px}
+.room .tenant.staffer.working{width:17.5%}
+.room:has([data-wall]) .tenant.staffer:not(.crossing):is([data-spot=coffee],[data-spot=pastry],[data-spot=till],[data-spot=bench]){width:16.4%}
 .room .tenant [data-task=serveDish] .bay-spoon{animation:none}
 .room .tenant .clerk,.room .tenant .body-sprite,.room .tenant img,.room .tenant .walking{display:block;width:100%;height:100%;object-fit:contain;object-position:bottom}
 /* Keep the original texture through the nested head and clothing transforms.
@@ -44,6 +55,12 @@
 .room .tenant:disabled{opacity:1;cursor:default}
 .room .tenant:focus-visible{outline:2px solid #ffdd85}
 .room .crossing{animation:var(--route,none) 60s linear var(--age) both}
+@media(prefers-reduced-motion:no-preference){
+  .room .crossing [data-motion] .passingCounter{
+    animation:var(--pass,none) 60s linear both;animation-delay:var(--age)!important
+  }
+}
+:is(.portraitViewer,.clerkPortrait,.bayRecipe,.citizenName) .seatedBody>g{clip-path:none}
 .room .tenant.server{z-index:3}
 .room .tenant.diner.crossing b{top:auto;bottom:100%}
 .room .tenant.server.crossing b{background:#245359}
@@ -60,22 +77,20 @@
 .room .present.living{left:43%;right:2%}
 .room .present.aisle .clerk,.room .present.aisle .body-sprite,.room .present.aisle img{width:16cqw;height:19.5cqw}
 .room .present.aisle b{font-size:clamp(9px,2.6cqw,13px);overflow:hidden;text-overflow:ellipsis;max-width:18cqw}
-.room .burner{transform-origin:72px 114px;animation:bay-fire .46s ease-in-out infinite alternate}
-.room .simmer{animation:bay-steam 2s linear infinite}
-@keyframes bay-fire{to{transform:scaleY(.6)}}
 [data-task=carry] .bay-crate{animation:none;transform:translateY(-3px)}
 [data-task=place] .bay-crate{animation:bay-shelve 60s ease-in-out both;animation-delay:var(--age,0ms)!important}
 @keyframes bay-shelve{0%,10%{transform:translate(0,-4px)}70%,100%{transform:translate(48px,5px)}}
 @media(prefers-reduced-motion:reduce){
-  .room .crossing,.room .bay-cloth,.room .burner,.room .simmer{animation:none}
+  .room .crossing,.room .bay-cloth{animation:none}
 }
 
 /* 查看另一桌也留出看清表情的宽度。联机面板已有独立布局。 */
-#dialog:has(.room [data-zoom-art],.liveBooth):not(:has(.onlineLayout)){width:min(716px,95vw)}
+#dialog:has(.room [data-zoom-art],.liveBooth):not(:has(.onlineLayout,.liveKitchen)){width:min(716px,95vw)}
 .room [data-zoom-art]{cursor:zoom-in}
 .room .present [data-zoom-art=""] b{color:#562b1d;background:#ffd67b}
 /* 身处同一排的玩家和街坊共用落脚线和身高。狭窄过道保留较小的站位。 */
 .room .present:not(.aisle) .clerk{width:clamp(64px,21cqw,126px)}
+.room:not(.underGlass) .present.lounge:not(:has(>:nth-child(3))) .clerk{width:min(30cqw,184px)}
 /* 两个柜台之间给玩家和一位街坊各留一个完整站位。更多访客可横滑。 */
 .room:has([data-spot=mail],[data-spot=accounts],[data-spot=pierGoods]) .present:not(.aisle):has(>:nth-child(2)){
   left:27%;right:27%;padding-inline:0;scroll-snap-type:x proximity

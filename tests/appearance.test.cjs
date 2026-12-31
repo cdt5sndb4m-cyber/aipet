@@ -11,10 +11,54 @@ function checkPaint(html){
   const seen=new Set(ids)
   assert.equal(ids.length,seen.size)
   for(const [,key] of html.matchAll(/url\(#([^)]+)\)/g))assert.ok(seen.has(key),key)
+  for(const [,key] of html.matchAll(/<use\b[^>]*\shref="#([^"]+)"/g))assert.ok(seen.has(key),key)
 }
 
+// IDs change for every SVG instance, including the piece shared above
+// and below the sleeve seam. Compare the artwork after normalizing them.
+const strip=svg=>svg.replace(/(bay-(?:paint|lock|skin|throat|drape|panel)|cornea)-\d+/g,'$1')
+
+const pigments=svg=>[...svg.matchAll(/data-fabric="(\w+)" data-dye="(\d)"/g)].map(m=>m[1]+'-'+m[2]).sort()
+
+test('八种染料分别作用于上衣、下装和鞋，单品、挥手和见面记忆使用相同色号',()=>{
+  const T=require('../World/tailor'),E=require('../World/session')
+  assert.equal(T.dyeNames.length,8)
+  const gallery=[]
+  for(let i=0;i<8;i++){
+    const dye=i,hem=(i+1)%8,sole=(i+3)%8
+    const p={id:'player',coat:2,look:{...F.wardrobe,frame:1,bottom:2,shoes:0,dye,hem,sole}}
+    assert.deepEqual(E.encounters.style(p).colors,[dye,hem,sole].map(k=>T.dyeNames[k]))
+    const expected=['captain-'+dye,'cargoP-'+hem,'shoe0-'+sole]
+    for(const [j,key] of T.slots.entries()){
+      const sample=F.sample(p,key)
+      assert.deepEqual(pigments(sample),[expected[j]])
+      assert.match(sample,/<feComposite in2="SourceGraphic" operator="atop"/)
+      gallery.push(sample)
+    }
+    for(const svg of [F.draw(p),M.draw(p,{mode:'talk',teaAct:{part:'wave',age:1300}},true)]){
+      assert.deepEqual(pigments(svg),expected)
+      gallery.push(svg)
+    }
+  }
+  checkPaint(gallery.join(''))
+})
+
+test('雨天穿上买来的衣靴时只染对应款式，小鲸和晚灯保留自带裙装',()=>{
+  const T=require('../World/tailor'),I=require('../World/identity')
+  for(const id of ['shen','wandeng','npc5']){
+    const base=id==='npc5'?{id,...F.staffLook(5)}:I.local({id})
+    const w={...T.wardrobe(1,id),style:0,tint:4,receipts:[{id:'slicker'},{id:'wellies'}]}
+    const p=T.fit(base,T.wear(w,'雨','out',null,id).suit,F)
+    const expected=id==='npc5'?['cargoP-1','rain-4','shoe3-5']:['rain-4','shoe3-5']
+    const still=F.draw(p),walk=M.draw(p,{mode:'walk'})
+    assert.deepEqual(pigments(still),expected)
+    assert.deepEqual(pigments(walk),expected)
+    checkPaint(still+walk)
+  }
+})
+
 test('外观沿用旧存档色号，每个捏脸选项都影响原稿',()=>{
-  const draw=look=>F.draw({look,coat:0},true).replace(/(bay-(?:paint|lock|skin|throat|drape)|cornea)-\d+/g,'$1')
+  const draw=look=>strip(F.draw({look,coat:0},true))
   const base=draw(F.defaults)
   assert.match(base,/viewBox="0 0 100 92"/)
   for(const [key,count] of Object.entries(F.limits)){
@@ -233,7 +277,7 @@ test('小鲸先移眼后转身，镜像时注视方向同步翻转，转完放�
 
 test('室内绕过柜台和餐椅的同一条路线同时驱动位置和朝向',()=>{
   const V=require('../World/venue'),p=require('../World/identity').local({id:'shen'})
-  const context={BayFixtures:require('../World/fixtures'),BayRoomArt:()=>''}
+  const context={BayFixtures:require('../World/fixtures'),BayArcade:require('../World/arcade'),BayRoomArt:()=>''}
   vm.runInNewContext(fs.readFileSync(require.resolve('../World/venue'),'utf8'),context)
   for(const [spot,rows] of [['stove',[4,4,2]],['seat2',[3,2,0]]]){
     const cast=[{name:'小鲸',state:{task:'approach',spot,from:'entry'},art:state=>M.draw(p,state)}]
@@ -272,7 +316,7 @@ test('九款头发和四套衣服在名片、地图、室内和乘车头像使�
   }
 })
 test('分层捏脸的每个选项都改变画面，额外字段、缺件和越界值无效',()=>{
-  const clean=s=>s.replace(/data-[a-z]+="[^"]*"/g,'').replace(/(bay-(?:paint|lock|skin|throat|drape)|cornea)-\d+/g,'$1')
+  const clean=s=>strip(s.replace(/data-[a-z]+="[^"]*"/g,''))
   for(const [key,count] of Object.entries(F.ranges)){
     const variants=new Set()
     for(let i=0;i<count;i++){
@@ -314,7 +358,6 @@ test('原有居民合影沿用她的专属原画和徽记',()=>{
 })
 
 test('试穿四种上装和六种下装时保留脸和发型，名片与行走的搭配完全一致',()=>{
-  const strip=svg=>svg.replace(/(bay-(?:paint|lock|skin|throat|drape)|cornea)-\d+/g,'$1')
   const person={coat:0,look:{...F.wardrobe,color:6,hair:8,cheek:1,eye:2,iris:3,nose:1,skin:3,brow:2,mouth:2}}
   const lower=new Set(),upper=new Set()
   for(let coat=0;coat<4;coat++)for(let bottom=0;bottom<6;bottom++){
@@ -373,6 +416,30 @@ test('同一套关节适用于玩家、模型角色、店员及外区居民，�
     const face=F.draw(p,true)
     assert.ok(group(face,'portrait'))
     assert.equal(group(face,'head'),head)
+  }
+})
+
+test('三种身形使用完整的裤腰和门襟，坐下时两侧口袋只画在同一片布上',()=>{
+  for(const frame of [0,1,2])for(const bottom of [2,6]){
+    const actor={id:'player',coat:0,look:{...F.wardrobe,frame,bottom,hem:2,shoes:0}}
+    const cell=frame?'docktrousers-'+Number(bottom===6):'lower-'+bottom
+    const icon=F.sample(actor,'bottom')
+    const walking=M.draw(actor,{mode:'walk'},true)
+    const seated=M.draw(actor,{task:'dine'},true)
+    assert.doesNotMatch(icon,/wear-(?:harbor|quay)\.png/)
+    const lap=seated.match(/data-lap="trousers"><g transform="translate\(50 ([\d.]+)\) scale\([\d.]+ ([\d.]+)\)/)
+    assert.ok(lap,'裤腰和膝头之间需要同一个透视变换')
+    const [rise,ratio]=lap.slice(1).map(Number)
+    assert.ok(Math.abs(16+rise+(91-rise)*ratio-91)<.01,'坐下后裤腿和膝关节应贴合')
+    for(const [svg,count] of [[icon,5],[walking,5],[seated,3]]){
+      // 腰头与两组大腿、小腿，或坐姿的一片裤腰与两条小腿。
+      assert.equal(svg.split('data-piece="'+cell+'"').length-1,count)
+      assert.equal(svg.split('data-lap="trousers"').length-1,Number(count===3))
+    }
+    for(const svg of [walking,seated])for(const joint of ['bay-shin','bay-ankle']){
+      assert.equal(svg.split('class="'+joint+'"').length-1,2)
+    }
+    checkPaint(icon+walking+seated)
   }
 })
 
@@ -462,7 +529,10 @@ test('用餐和等餐时已落座，走向座位和在柜台交谈时保持站�
       const html=M.draw(p,{task,spot:'seat1'})
       assert.match(html,/bay-seated/)
       if(id==='shen')assert.match(html,/data-lower-original="shen"/)
-      else assert.match(html,/scale\(1\.04 \.34\)/)
+      else if(id==='player'){
+        assert.match(html,/data-lap="trousers"/)
+        assert.doesNotMatch(html,/scale\(1\.04 \.34\)/)
+      }else assert.match(html,/scale\(1\.04 \.34\)/)
       assert.equal(html.includes('bay-spoon'),task==='dine')
       checkPaint(html)
     }

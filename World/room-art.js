@@ -6,104 +6,109 @@
   const oval=(x,y,w,h,c)=>`<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${h}" fill="${c}"/>`
   const path=(d,c)=>`<path d="${d}" fill="${c}"/>`
   const group=(x,y,art)=>`<g transform="translate(${x} ${y})">${art}</g>`
-  const ink='#34243a',wood='#7f4540',oak='#ba7047',trim='#eca967',ivory='#ffedbe'
-  // 织岸后墙的衣杆，前面的帆布包货架由库存驱动。
+  const node=typeof module==='object'
+  const arcade=node?require('./arcade'):root.BayArcade
+  const books=node?require('./bookshop'):root.BayBookshop
+  const {prop}=arcade
+  // Backgrounds have no actors or permanent stock. All views use the
+  // same room key, including a single unit within an apartment building.
+  const halls={
+    apartment:['residences',0,[195,26,99,91]],
+    cottage:['residences',1,[92,42,87,74]],
+    tailor:['residences',2,[125,20,96,80]],
+    shells:['residences',3,[39,20,141,91]],
+    bazaar:['pantries',0,[154,92,181,52]],
+    orchard:['pantries',1,[112,57,244,79]],
+    kitchen:['pantries',2,[177,28,92,79]],
+    fishery:['stalls-evening',2,[105,68,248,69]],
+    workshop:['workshops',0,[50,55,101,78]],
+    print:['workshops',1,[133,31,157,96]],
+    surf:['workshops',2,[112,36,179,89]],
+    cinema:['workshops',3],
+    office:['civic',0,[189,48,108,93]],
+    study:['civic',1,[173,32,129,98]],
+    clinic:['civic',2,[34,29,92,82]],
+    port:['civic',3,[76,23,231,85]]
+  }
+  function setting(b,roomKey,cooking){
+    if(cooking)return 'kitchen'
+    if(b.kind==='home'||b.kind==='neighbor'){
+      const key=roomKey||b.rooms?.[0]?.key||b.id
+      const door=Number(key.slice(key.lastIndexOf('_')+1))
+      return (Number.isInteger(door)?door%2:b.kind==='neighbor')?'cottage':'apartment'
+    }
+    if(b.bazaar)return 'bazaar'
+    if(b.orchard)return 'orchard'
+    // District facilities carry a town prefix. Match the actual ending
+    // so a district named after a pier doesn't turn its clinic into one.
+    const title=b.title||''
+    if(b.id==='zhonglou9'||/织坊|制衣所|绣庄/.test(title))return 'tailor'
+    if(b.id==='zhonglou13'||/(剧院|影厅)$/.test(title))return 'cinema'
+    if(b.id==='tushu12'||/(印坊|纸坊|报社|邮政所)$/.test(title))return 'print'
+    if(b.id==='beike6'||/(帆船社|沙滩|游艇会|海钓场|露营地)$/.test(title))return 'surf'
+    if(b.id==='tushu16'||/(档案馆|书坊|书局|图书馆|学院|研修院|译社|设计院|天文台)$/.test(title))return 'study'
+    if(b.id.startsWith('heishi')||/(修理铺|修造所|钢构厂|机修厂|车库|木工房|农机站)$/.test(title))return 'workshop'
+    if(/(鱼市|海鲜行)$/.test(title))return 'fishery'
+    if(b.id.startsWith('xingang')||/(码头|航运社|渡运站|客运站|冰库|船具行|船坞|转运站|物流园|货场|集散仓|分拣站)$/.test(title))return 'port'
+    if(/(门诊部|药房|实验室)$/.test(title))return 'clinic'
+    if(/(咖啡馆|早餐铺|面馆|烘焙坊|幼儿园|酒店)$/.test(title))return 'cottage'
+    if(/(果园|茶园|花圃|种苗站|粮仓|稻作社|晒场)$/.test(title))return 'orchard'
+    if(/菜场$/.test(title))return 'bazaar'
+    if(b.kind==='shop'||/(铺|洗衣房|陶社|瓷坊|漆器行|商行|百货|画室|唱片行|观鲸台)$/.test(title))return 'shells'
+    return 'office'
+  }
+  function painted(name,time,rain,props=''){
+    const phase=BayScenery.phase(time),night=phase==='night'
+    const [source,i,pane]=halls[name]
+    const evening={residences:'residences-dusk',pantries:'stalls-evening',workshops:'venues-evening',civic:'civic-evening'}
+    const pair=name==='kitchen'||name==='fishery'
+    const atlas=!night||pair||name==='cinema'?source:evening[source]
+    const cell=pair&&night?3:i
+    const civic=atlas.startsWith('civic')
+    const split=civic?512:470,top=cell<2?4:split+5
+    const h=(cell<2?split-4:937)-top
+    const slice=(v,a,screenY,height)=>'<svg y="'+screenY+'" width="480" height="'+height+'" viewBox="'+
+      [cell%2?841:4,top+v,827,a].join(' ')+'" preserveAspectRatio="none" overflow="hidden">'+
+      '<image width="'+(civic?1671:1672)+'" height="941" href="scene-'+atlas+'.png"/></svg>'
+    // Find the foot of the wall in each illustration. The sale counter
+    // always touches the floor, including the service window on the map.
+    const seam=({tailor:312,shells:312,bazaar:361,orchard:354,kitchen:337,
+      workshop:350,print:350,surf:335})[name]
+    const depth=name==='tailor'?143:134
+    const scale=seam?depth*h/(256*seam):1
+    const scene=seam?slice(seam,h-seam,depth-.5,256.5-depth)+slice(0,seam,0,depth):slice(0,h,0,256)
+    const wash=rain?'#26466745':phase==='dawn'?'#af759d32':phase==='dusk'?'#e4763934':''
+    let weather=''
+    if(pane&&rain){
+      const [x,y,w,h]=pane
+      weather=box(x,y,w,h,'#45628028',3)+repeat(27,j=>path('M'+(x+4+j*41%(w-5))+' '+(y+j*31%(h-9))+'l-3 8 1 -1Z','#eaf7ff87'))
+    }
+    return '<svg class="backdrop" viewBox="0 0 480 256" aria-hidden="true" data-wall="'+name+'" data-light="'+phase+'">'+
+      scene+'<g transform="scale(1 '+scale+')">'+weather+'</g>'+(wash?box(0,0,480,256,wash):'')+
+      (name==='tailor'?'<g transform="scale(1 '+scale+')">'+props+'</g>':props)+'</svg>'
+  }
   function garmentRail(rack){
-    if(rack){
-      const F=root.BayFaces,T=root.BayTailor
-      return box(293,21,172,130,ink,5)+box(297,24,164,122,'#643e42',4)+box(299,29,160,3,trim)+
-        box(296,89,166,6,oak)+box(297,126,61,4,trim)+T.goods.map((g,i)=>{
-          const shoe=i>=4,x=shoe?300+(i-4)*29:300+i*40,y=shoe?100:33
-          const count=rack[g.id]||0
-          const hanger=shoe?'':group(x+19,32,'<path d="M-2 0q0 -5 4 -2t-2 5v6l-13 6h26L0 9" stroke="#efcc92" stroke-width="1.4" fill="none"/>')
-          const image=F.sample(T.tryOn({coat:0,look:F.wardrobe},g,F),g.key).replace('<svg ','<svg x="'+x+'" y="'+y+'" width="'+(shoe?29:39)+'" height="'+(shoe?21:42)+'" ')
-          return '<g data-stock="'+g.id+'" data-units="'+count+'">'+hanger+(count?image:'')+
-            repeat(count,j=>box(x+3+j*(shoe?4:6),shoe?121:82,shoe?3:5,4,ivory,1))+'</g>'
-        }).join('')
-    }
-    return box(297,21,163,123,wood,6)+box(302,25,153,111,'#583645',4)+
-      box(305,29,147,5,trim)+repeat(6,i=>{
-        const c=['#de7454','#508890','#eab760','#b56782','#788bc7','#64b3a1'][i]
-        return group(320+i*23,34,`<path d="M-3 0q0 -6 5 -3q4 3 -2 7v4l-11 6h22L0 8" stroke="${ivory}" stroke-width="1.6" fill="none"/>
-          <path d="M-6 11L-17 17L-20 39L-12 41L-10 29L-11 58L10 58L9 29L14 39L19 36L15 17L5 11L0 16Z" fill="${c}" stroke="${ink}" stroke-width="1.3"/>
-          <path d="M-6 11L0 16L6 11L7 19L4 18L0 25L-6 17L-8 19Z" fill="${ivory}"/>
-          <path d="M0 24V56M-11 54L9 54M3 36H8M-14 18L-16 28" stroke="${ivory}" opacity=".7" stroke-width="1.3" fill="none"/>`)
-      })+box(301,93,155,5,oak)
+    const F=node?require('./faces'):root.BayFaces,T=node?require('./tailor'):root.BayTailor
+    // Two paired hanging rails, shoes above the whale bags in the right bay.
+    return T.goods.map((g,i)=>{
+      const shoe=i>=4,cx=[297,325,360,388,425,453][i],w=shoe?25:31
+      const count=rack?.[g.id]||0
+      const hanger=shoe?'':group(cx,43,'<path d="M-2 0q0 -5 4 -2t-2 5v5l-12 6h24L0 8" stroke="#e6bb72" stroke-width="1.1" fill="none"/>')
+      const item=count&&F.sample(T.tryOn({coat:0,look:F.wardrobe},g,F),g.key)
+        .replace('<svg ','<svg x="'+(cx-w/2)+'" y="45" width="'+w+'" height="'+(shoe?21:59)+'" ')
+      const mark=repeat(Math.min(7,count),j=>oval(cx+(j-(Math.min(count,7)-1)/2)*3.5,shoe?69:112,1.15,1.15,'#ffe5a5'))
+      return '<g data-stock="'+g.id+'" data-units="'+count+'">'+hanger+(count?item:'')+mark+'</g>'
+    }).join('')
   }
-  function plant(x,y,k){
-    return `<g transform="translate(${x} ${y}) scale(${k})">${
-      oval(1,-2,16,4,'#24193477')+
-      repeat(11,i=>`<g transform="rotate(${i*14-70} 0 -20)">${oval(0,-29-i%3*6,5+i%3,14+i%3*5,['#1c4848','#28706a','#69a059','#93b353'][i%4])}${box(-1,-46,1,27,'#efd79966')}</g>`)+
-      path('M-14 -22H14L11 -2Q0 1 -11 -2Z','#b95941')+box(-15,-24,30,6,trim,2)+box(-9,-17,3,13,'#f8ae70')
-    }</g>`
-  }
-  function windowView(dark,rain){
-    return box(28,20,168,106,ink,3)+box(31,23,162,99,'url(#baySky)')+
-      oval(152,48,14,14,'#fff1bb')+
-      repeat(30,i=>box(35+i*41%151,25+i*13%46,1.5,1.5,'#fff7dd'))+
-      path('M32 87L62 61 83 74 133 59 191 83V122H32Z',dark?'#424977':'#7fa4a1')+
-      repeat(12,i=>{
-        const h=16+(i*47)%31
-        return box(32+i*13,111-h,15,h,dark?'#243051':'#4b7a86')+
-          repeat(3,j=>box(35+i*13,115-h+5*j,4,3,j===1?trim:ivory))
-      })+box(31,103,162,18,dark?'#2d4a73':'#73c3c9')+
-      repeat(40,i=>box(33+i*37%151,104+i*43%17,i%6+2,1,i%2?'#fff7c4a1':'#ffbc63ab'))+
-      (rain?repeat(35,i=>path(`M${40+i*17%145} ${28+i*27%78}l-3 9h1l3 -9Z`,'#b0e2ff99')):'')+
-      repeat(4,i=>box(31+53*i,23,4,101,wood))+box(31,56,161,5,wood)+
-      box(21,120,182,9,wood)+box(21,119,182,4,trim)+
-      path('M20 18H66Q62 55 45 83L55 127H20Z','#93484b')+
-      path('M40 23H58L40 86L47 122H34Z','#c86752')+
-      box(21,78,27,6,gold)+box(18,14,185,7,wood,3)
-  }
-  const gold='#ffcf75'
-  function shelf(store,inventory){
-    const art=box(310,29,146,131,ink,3)+box(317,36,132,118,'#62363a')+box(304,24,157,8,wood,2)+box(304,24,157,2,trim)
-    return art+repeat(4,row=>{
-      const y=61+row*30
-      const items=repeat(10,j=>{
-        const h=10+(row*7+j*13)%13
-        const color=['#df7353','#589799','#efb25b','#799679','#be545c'][((row+2)*7+j*3)%5]
-        const x=322+j*12
-        if(!store)return box(x,y-h,10,h,color,1)+box(x+2,y-h+3,6,2,ivory)+box(x,y-5,10,1,ink)
-        if(inventory!==null&&row===0&&j>=inventory)return ''
-        return box(x+2,y-h,6,h,color,2)+box(x+1,y-h,8,3,ivory)+box(x,y-h+5,10,h-5,color,2)+box(x+1,y-h+7,8,5,ivory,1)
-      })
-      return items+box(312,y,140,6,oak)+box(312,y,140,2,trim)+box(312,y+6,140,4,'#160f2038')
-    })+box(310,33,5,126,oak)+box(450,33,5,126,oak)
-  }
-  function bulb(x,h){
-    return group(x,0,box(-1,0,3,h,ink)+box(-6,h-9,12,10,'#6c3333',2)+
-      oval(0,h+9,11,10,ivory)+path(`M-24 ${h+9}Q-13 ${h-12} 0 ${h-5}Q14 ${h-12} 24 ${h+9}Z`,'#287174')+
-      box(-24,h+8,48,4,gold,2)+oval(0,h+13,65,65,'url(#bayLamp)'))
-  }
-  // 市集摊位有两层木箱，架面上的蔬果数直接取自库存。
-  function produce(b,now,rain,stock){
-    const dark=BayScenery.phase(now)==='night'
-    const canopy=b.bazaar?'#c84d39':'#3a8162'
-    const vegetable=i=>{
-      const tomato=oval(0,0,6,6,'#9e3527')+oval(0,-2,5,5,'#f45b34')+oval(-2,-3,2,1,'#ffb967')+path('M0 -8l4 3l-8 1Z','#42764a')
-      const carrot=path('M-4 -3L0 7L5 -2Z','#fdad39')+oval(2,-5,2,4,'#62984d')+oval(-1,-4,3,2,'#9cba4e')
-      const greens=oval(-2,-1,5,6,'#4c8240')+oval(2,-2,5,6,'#80b647')+oval(-2,-4,3,4,'#addd63')+oval(0,1,3,4,'#c4d878')
-      return [greens,tomato,carrot][Math.floor((i%12)/4)]
-    }
-    const crates=repeat(6,i=>group(306+(i%3)*50,66+Math.floor(i/3)*40,
-      box(-2,-2,48,39,ink,3)+box(0,0,44,33,wood)+box(0,21,44,12,oak)+box(0,20,44,3,trim)+box(12,26,20,3,wood,1)))
-    const goods=repeat(Math.min(46,Math.max(0,stock||0)),i=>group(311+i%12*12.5,73+Math.floor(i/12)*12+Math.floor(i/24)*16,vegetable(i)))
-    return `<svg class="backdrop" aria-hidden="true" viewBox="0 0 480 256">
-      ${box(0,0,480,256,dark?'#244254':'#67a39b')+windowView(dark,rain)}
-      ${repeat(16,i=>box(i*31,0,2,176,'#24313529'))}
-      ${box(0,157,480,99,'#af6a48')+repeat(5,i=>repeat(7,j=>box(-50+(i%2)*36+j*81,157+i*20,79,18,(i+j)%2?'#cf8755':'#da9660')))}
-      ${box(286,18,185,143,wood,4)+box(292,26,173,124,'#483830')}
-      <g data-fixture="vegetables" data-units="${stock||0}">${crates+goods}</g>
-      ${box(29,119,212,55,wood,4)+box(300,143,163,29,wood,3)+repeat(11,i=>box(35+i*18,127,16,42,oak))+box(25,119,218,9,trim,3)}
-      ${box(50,80,93,33,'#143f37',4)+box(53,83,87,27,'#21594d',3)}
-      <text x="96" y="102" text-anchor="middle" font-weight="bold" font-size="14" fill="#ffdf89">${b.bazaar?'今日时蔬':'采摘分装'}</text>
-      ${repeat(20,i=>box(i*24,-6,24,38,i%2?ivory:canopy,5)+oval(i*24+12,31,12,8,i%2?ivory:canopy))}
-      ${box(0,0,480,6,wood)+box(140,9,200,36,wood,5)+box(143,12,194,30,'#194f49',4)}
-      <text x="240" y="33" text-anchor="middle" font-weight="bold" font-size="18" letter-spacing="3" fill="#fff1ba">${b.title}</text>
-      ${plant(20,188,1.15)+plant(455,191,1.3)+bulb(265,48)+bulb(158,40)}
-      ${dark?box(0,0,480,256,'#3615421e'):''}
-    </svg>`
+  function produce(stock){
+    const n=Math.max(0,stock|0)
+    const crates=repeat(6,i=>{
+      const count=Math.max(0,Math.min(8,n-8*i))
+      const goods=repeat(count,k=>prop(['greens','tomato','carrot'][i%3],3+(k%4)*11.5,1+Math.floor(k/4)*10,15,15))
+      return group(301+i%3*55,67+Math.floor(i/3)*46,prop('crate',0,8,55,39)+goods)
+    })
+    return '<g data-fixture="vegetables" data-units="'+n+'">'+oval(383,159,86,6,'#3e233b4d')+
+      prop('pine',297,84,173,78)+prop('planks',295,102,175,15)+crates+'</g>'
   }
   function plaza(now,rain,library){
     const period=BayScenery.phase(now),night=period==='night'
@@ -121,48 +126,26 @@
     return `<img class="backdrop" src="scene-${library?'library':'square'}.png" alt="">
       <svg class="backdrop" aria-hidden="true" viewBox="0 0 480 256">${shade?box(0,0,480,256,shade):''}${lights}${clock}${drops}</svg>`
   }
-  function interior(b,now,rain,stock,local=true,ms=Date.now(),rack=null){
+  function interior(b,now,rain,stock,local=true,ms=Date.now(),rack=null,view={}){
+    // An album photo uses the recorded minute, weather and inventory.
+    // Live shop cutaways add their own interactive foreground in venue.js.
+    const theme=arcade.kind(b.id)
+    if(theme)return arcade.wall(theme,now,rain,stock)
+    if(b.id==='chaoxi11')return books.room(now,rain,stock)
     if(b.id==='zhonglou1'||b.id==='tushu1')return plaza(now,rain,b.id==='tushu1')
     if(b.id==='chaoxi21'||b.id==='dengshou2'){
       const minute=Math.floor(ms/60000)+480
       return root.bayCoast(now,rain,root.createBayShifts.gauge(minute,rain).level,b.id==='dengshou2')
     }
-    if(b.bazaar||b.orchard)return produce(b,now,rain,stock)
     if(b.park||['tushu26','chaoxi15','dengshou9','yunshang12','beike30'].includes(b.id)){
-      return `<img class="backdrop" src="${BayScenery.print(b,now,false,local,rain)}" alt="">`
+      return `<img class="backdrop" ${BayScenery.still(b,now,{local,rain})} alt="">`
     }
-    const dark=BayScenery.phase(now)==='night'
-    const store=b.kind==='shop',home=b.kind==='home'||b.kind==='neighbor'
-    const cafe=b.id==='boli92'||b.id==='zhonglou17'
-    const floor=box(0,157,480,103,wood)+repeat(6,i=>repeat(7,j=>{
-      const x=-44+(i%2)*42+j*88
-      return box(x,161+i*17,86,15,['#945240','#aa6046','#b56947'][(i+j*2)%3])+box(x+7,164+i*17,50,1,'#ffba762b')
-    }))
-    const sofa=box(41,109,146,68,ink,12)+box(43,111,142,58,'#326574',10)+
-      repeat(3,i=>box(48+i*45,114,43,35,'#48878c',6)+box(48+i*45,115,42,3,'#ffedbf61',3))+
-      box(46,146,134,17,'#6ba59d',6)+box(46,145,133,4,'#acd7ad',3)+
-      box(55,122,28,26,'#f3b354',5)+box(59,125,20,20,'#ffe1a0',6)+box(148,125,26,22,'#d9755c',4)+
-      repeat(2,i=>box(34+i*140,138,20,41,ink,6)+box(35+i*140,136,18,38,'#35787d',6))
-    const counter=box(35,134,190,47,ink,4)+box(39,139,182,38,wood)+
-      repeat(15,i=>box(41+i*12,140,10,35,oak))+box(28,124,204,13,ink,3)+box(29,124,202,7,trim,2)+
-      box(52,94,45,30,ink,5)+box(56,98,37,13,'#bdd9bf')+box(69,112,11,10,'#916655')+
-      repeat(3,i=>box(125+i*23,106,16,18,ivory,4)+box(124+i*23,105,18,3,'#f2835d')+box(128+i*23,111,10,5,'#48968a'))
-    const clock=oval(247,71,24,24,ink)+oval(247,71,21,21,oak)+oval(247,71,18,18,ivory)+
-      `<g stroke="${ink}" stroke-linecap="round" stroke-width="2.6">
-      <path transform="rotate(${now*.5} 247 71)" d="M247 71V62"/>
-      <path transform="rotate(${now*6} 247 71)" d="M247 71V57"/></g>`
-    return `<svg class="backdrop" aria-hidden="true" viewBox="0 0 480 256" preserveAspectRatio="xMidYMid slice">
-      <defs><linearGradient id="baySky" x2="0" y2="1"><stop stop-color="${dark?'#19315e':'#71c5dc'}"/><stop offset="1" stop-color="${dark?'#d08384':'#fbe0ae'}"/></linearGradient>
-      <radialGradient id="bayLamp"><stop stop-color="#ffda75" stop-opacity=".7"/><stop offset="1" stop-color="#ffbe62" stop-opacity="0"/></radialGradient></defs>
-      ${box(0,0,480,163,home?'#e4a776':cafe?'#924441':'#367279')}
-      ${repeat(20,i=>box(i*25,0,2,162,'#67283c2e')+box(i*25+2,0,1,162,'#fff4d52b'))}
-      ${box(0,0,480,12,wood)+box(0,10,480,3,trim)+box(0,132,480,32,wood)+box(0,132,480,5,trim)}
-      ${windowView(dark,rain)+clock+floor+oval(223,207,154,35,'#5a293e')+oval(223,207,151,31,'#c56145')+oval(223,207,137,26,'#f1b464')+oval(223,207,130,23,'#b7554e')}
-      ${b.id==='zhonglou9'?garmentRail(rack):shelf(store&&b.id!=='chaoxi11',stock)}
-      ${plant(439,193,1.8)+plant(179,118,.6)+(home?sofa:counter)+plant(24,190,1.18)}
-      ${bulb(285,38)+bulb(93,30)}
-      ${dark?box(0,0,480,256,'#3615421e'):''}
-    </svg>`
+    const name=setting(b,view.roomKey,view.cooking)
+    const produceStand=b.bazaar||b.orchard
+    const clock=name==='cottage'?arcade.dial(327,31,now):name==='apartment'?arcade.dial(95,86,now):''
+    const rackArt=b.id==='zhonglou9'?garmentRail(rack):''
+    const stockArt=produceStand?produce(stock):!view.live&&b.kind==='shop'?arcade.cabinet(arcade.furnishing(b),stock):''
+    return painted(name,now,rain,clock+rackArt+stockArt)
   }
   root.BayRoomArt=interior
 })(globalThis)

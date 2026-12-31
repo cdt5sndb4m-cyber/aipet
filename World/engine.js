@@ -25,7 +25,7 @@
   }
   function open(place,t) {
     const p = places[place]
-    return p && (p.open == null || t%DAY >= p.open && t%DAY < p.close)
+    return p && !p.private && (p.open == null || t%DAY >= p.open && t%DAY < p.close)
   }
   function log(s,kind,who,text,extra={}) {
     const event = { id: ++s.serial, time:s.now, kind, who, text, ...extra }
@@ -40,6 +40,7 @@
         while(a.journal.length>160 || day(a.journal[0].time)<day(s.now)-6) a.journal.shift()
       }
     }
+    if(kind==='meet'||kind==='play'||kind==='talk'||kind==='review')api.friendship.remember(s,event)
     return event
   }
   function message(a,t,text,role='assistant') {
@@ -63,7 +64,7 @@
     if(a && s.now>=s.cityAt) return city.duration(city.trip(s,a,from,to),weather(s)==='雨')
     return weather(s)==='雨' ? 24 : 12
   }
-  const activityMinutes={practice:55,visit:35,meal:22,cook:15}
+  const activityMinutes={practice:55,visit:35,meal:22,cook:15,folio:8,cinema:3}
   const duration=(a,task)=>task==='practice' && a.learned ? 40 : activityMinutes[task]
   function freeAt(s,a) {
     if (a.mode==='rest') return s.now
@@ -80,7 +81,7 @@
   function location(s,id) {
     const a=s.actors[id]
     if (s.now>=s.cityAt) {
-      if (a.travel) return city.position(s,a).street+' · 前往'+places[a.travel.dest].name+'，预计 '+clock(a.next)+' 到'
+      if (a.travel) return (city.position(s,a).street||'电梯间')+' · 前往'+places[a.travel.dest].name+'，预计 '+clock(a.next)+' 到'
       const room=city.roomFor(s,id,a.place)
       return places[a.place].name+' · '+city.sites[room.site].address+' · '+a.reason
     }
@@ -147,6 +148,10 @@
     if (s.now>=s.cityAt && !clerk) return false
     if (!shop || !open(a.place,s.now) || a.cash<item.price || shop.stock<1) return false
     shop.stock--; shop.sold++; shop.sales+=item.price; shop.today+=item.price
+    if(item.taste){
+      api.bread.sale(s,a.id)
+      if(a.dining&&recipient===a.id)a.dining.taste=item.taste
+    }
     if(s.floor)api.daily.low(s,city.venues[a.place])
     if(s.floor?.supply)s.floor.fund+=item.price
     a.cash-=item.price
@@ -166,12 +171,20 @@
     if (!b) return
     const key=pair(a.id,b.id), bond=s.bonds[key]||0
     if (!bond && roll(s,'talk'+a.day+key+a.place,4)===0) return
+    connect(s,a,b)
+  }
+  // Admission (chance encounter or player introduction) happens before
+  // this point. Both routes share one interaction and one planner decision.
+  function connect(s,a,b,invitation){
+    const key=pair(a.id,b.id),bond=s.bonds[key]||0
     const names=s.roster[a.id].name+'和'+s.roster[b.id].name
-    const record=log(s,'meet',[a.id,b.id],names+'在'+places[a.place].name+'聊了一会儿',{place:a.place})
+    const line=invitation?'你在'+places[a.place].name+'介绍'+names+'认识':names+'在'+places[a.place].name+'聊了一会儿'
+    const record=log(s,'meet',[a.id,b.id],line,{place:a.place,...invitation})
     s.bonds[key]=Math.min(100,bond+1)
     a.met.push(b.id); b.met.push(a.id)
-    if(s.timeline)api.social.exchange(s,a,b,record)
-    week.planVisit(s,a,b,record,bond)
+    const chat=s.timeline&&api.social.exchange(s,a,b,record)
+    const plan=week.planVisit(s,a,b,record,bond)
+    if(chat&&plan)api.social.arrange(chat,plan)
     if (bond>=2 && b.missedFood && !a.favor) {
       a.favor={id:b.id,after:a.day+1,source:record.id}
     }
@@ -192,6 +205,7 @@
       return choose(s,a)
     }
     if (task==='shop')return api.dressing.arrive(s,a)
+    if (task==='folio'||task==='cinema')return api.film.arrive(s,a,task)
     if (task==='peer') return a.visit ? week.arrive(s,a) : choose(s,a)
     if (task==='cook') {
       set(a,'cook','home',s.now+activityMinutes.cook,'在厨房做饭')
@@ -229,6 +243,15 @@
     set(a,practicing?'practice':'rest',a.place,s.now+duration(a,task),practicing?p.goal:'歇一会儿')
     if (task==='visit' || practicing) encounter(s,a)
     if (task==='visit' && s.now>=s.cityAt)offerHelp(s,a)
+  }
+  // A cross-district walk can use every minute before an appointment.
+  // Dispatch it now. The next event must always be in the future, even
+  // when replaying a save made in the minute the invitation was accepted.
+  function scheduleDate(s,a){
+    if(a.mode!=='rest')return
+    const leave=a.date.at-minutes(s,a.place,a.date.place,a)
+    if(leave<=s.now&&!a.date.needsConfirmation)return choose(s,a)
+    a.next=Math.min(a.next,Math.max(leave,s.now+1))
   }
   function choose(s,a) {
     const t=s.now, p=s.roster[a.id], base=a.day*DAY
@@ -300,6 +323,10 @@
         (a.project && !open(hobby,t+minutes(s,a.place,hobby,a))) ? 'home' : hobby
       return walk(s,a,where,'practice')
     }
+    if(s.player.shortFilm){
+      const visit=api.film.trip(s,a,room,energy,hunger)
+      if(visit)return walk(s,a,'bookshop',visit)
+    }
     if (a.place!=='home' && (room>=travel*2||distant&&a.worked&&!a.date&&!a.visit)) return walk(s,a,'home','home')
     if (room>travel*2+activityMinutes.visit && energy>32 && t<base+1290 && weather(s)!=='雨' &&
         roll(s,'walk'+a.id+Math.floor(t/60),4)===0)
@@ -311,6 +338,7 @@
   function finish(s,a) {
     const p=s.roster[a.id], t=s.now
     if(a.mode==='queue')return enter(s,a,'meal')
+    if(a.travel?.task==='doorbell'||a.mode==='ring'||a.mode==='signWall')return api.doorstep.tick(s,a)
     delete a.dining
     if (a.mode==='sleep') return wake(s,a)
     if (a.mode==='walk') {
@@ -319,6 +347,7 @@
       return enter(s,a,task)
     }
     if (a.mode==='shop')api.dressing.finish(s,a)
+    if(a.mode==='folio'||a.mode==='cinema')api.film.leave(s,a)
     if (a.mode==='peerWait') week.cancelVisit(s,a)
     else if (a.mode==='review') week.finishReview(s,a)
     else if (a.mode==='work') {
@@ -381,8 +410,9 @@
         s.player.trip=B.resolve(g,B.plan(p.from,p.to,p.since,g.transit.rain),g.transit.tickets.at(-1))
       }
     }
+    let crossing=api.lantern.next(s)
     for (;;) {
-      const tick=Math.min(s.floor?.events[0]?.at??INF,s.delivery,s.player.trip?.until??INF,s.player.busy?.until??INF,...s.ids.map(id=>s.actors[id].next))
+      const tick=Math.min(crossing,s.floor?.events[0]?.at??INF,s.delivery,s.player.trip?.until??INF,s.player.busy?.until??INF,...s.ids.map(id=>s.actors[id].next))
       if (tick>until) break
       if (tick<=s.now) throw Error('日程未向前推进')
       s.now=tick
@@ -404,7 +434,12 @@
       // encounter 只匹配尚未到期的人，避免把相邻的两次访问当作见面。
       for (const id of s.ids) if(s.actors[id].next===tick){
         finish(s,s.actors[id])
+        if(id==='doubao'&&s.player.shortFilm)api.film.consider(s)
         if(!arriving&&s.player.room&&s.player.contacts[id])api.encounters?.remember(s,id)
+      }
+      if(tick===crossing){
+        api.lantern.pass(s)
+        crossing=api.lantern.next(s)
       }
       if(arriving)api.encounters?.notice(s)
     }
@@ -463,14 +498,20 @@
     return advance(s,startAt)
   }
   const groceries=node?require('./groceries.js'):root.BayGroceries
-  const api={groceries,create,city,moveIn,welcome,advance,needs,weather,clock,stamp,day,location,open,minutes,freeAt,log,message,encounter,buy,set,pair,own,DAY}
+  const api={groceries,create,city,moveIn,welcome,advance,needs,weather,clock,stamp,day,location,open,minutes,freeAt,scheduleDate,log,message,encounter,buy,set,pair,own,DAY}
   api.dressing=(node?require('./wardrobe.js'):root.createBayWardrobe)(api,roll)
+  api.bread=(node?require('./bread-note.js'):root.createBreadNote)(api)
   api.daily=(node?require('./daily.js'):root.createBayDaily)({...api,roll,places,off:(s,id,d)=>week.isOff(s,id,d)})
   api.social=(node?require('./social.js'):root.createBaySocial)({...api,roll},catalog)
   api.presence=(node?require('./presence.js'):root.createBayPresence)(api)
+  api.teaTrail=(node?require('./tea-trail.js'):root.createTeaTrail)(api)
+  api.lantern=(node?require('./lantern.js'):root.createWindowLantern)(api)
+  api.doorstep=(node?require('./doorstep.js'):root.createDoorstep)(api)
   api.sketches=(node?require('./sketches.js'):root.createBaySketches)(api)
+  api.film=(node?require('./short-film.js'):root.createShortFilm)(api)
   const week=(node?require('./week.js'):root.createBayWeek)({...api,roll},catalog)
   api.week=week
+  api.friendship=(node?require('./friendship.js'):root.createBayFriendship)(api,catalog,connect)
   // reply 在下一个模块注册，醒来时只处理确实留在该角色收件箱的消息。
   function reply(s,a,q) { return api.reply(s,a,q) }
   if (typeof module==='object') module.exports=api

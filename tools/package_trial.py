@@ -4,9 +4,10 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZIP_DEFLATED
 
 from pack_world import ROOT, package
+from release_retention import build_lock, native_version, publish
 
 
-def package_tools(tmp, build):
+def package_tools(tmp):
     shared = (
         "World/tailor.js", "World/folk.js", "World/hair.js", "World/plates.js", "World/attention.js", "World/puppet.js", "World/couture.js", "World/atelier.js", "World/posture.js", "World/gaze.js", "World/faces.js", "World/identity.js", "World/catalog.js", "World/addresses.js",
         "World/geography.js", "World/city.js", "World/routes.js", "World/transit.js", "World/district.js",
@@ -28,8 +29,6 @@ def package_tools(tmp, build):
         with ZipFile(path) as check:
             if check.testzip() or len(set(check.namelist())) != len(files):
                 raise ValueError(f"Corrupted {title} archive")
-        path.replace(build / path.name)
-        print(f"Created {build / path.name} ({len(files)} files)")
 
 
 def verify_trial():
@@ -41,7 +40,8 @@ def verify_trial():
         "WebView2Loader.dll", "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll",
         "runtimes/win-x64/native/WebView2Loader.dll",
     ]
-    with TemporaryDirectory(dir=build) as tmp, ZipFile(build / "BayTown-debug.apk") as apk:
+    version = native_version(ROOT)
+    with build_lock(build), TemporaryDirectory(dir=build) as tmp, ZipFile(build / "BayTown-debug.apk") as apk:
         fresh = Path(tmp) / "source"
         package(fresh)
         if apk.testzip() or not {"classes.dex", "AndroidManifest.xml"}.issubset(apk.namelist()):
@@ -65,8 +65,8 @@ def verify_trial():
         with ZipFile(temp) as check:
             if check.testzip():
                 raise ValueError("Corrupted Windows zip")
-        temp.replace(output)
-        package_tools(Path(tmp), build)
+        package_tools(Path(tmp))
+        publish(ROOT, Path(tmp), version)
         print(f"{len(files)} matching resources in both clients. Created {output}")
 
 

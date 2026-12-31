@@ -1,0 +1,71 @@
+/* Painted spreads are 46 x 30 units. Keep the paper hinge independent of
+   the surface it rests on, and reserve space for a keyboard focus ring. */
+.workSpine{
+  display:grid;width:100%;grid-template-columns:minmax(64px,35%) minmax(0,1fr) auto;align-items:center;
+  gap:9px;background:#f6efdd;border:1px solid #e3d9b9;border-radius:12px;
+  padding:10px 12px 10px 5px;text-align:left;margin-top:8px;color:#274445
+}
+.workSpine>svg{width:100%;filter:drop-shadow(1px 2px 1px #60381538)}
+.workSpine span{display:grid;gap:.34em;overflow-wrap:anywhere}
+.workSpine i{font:22px Georgia,serif;color:#3e6a64}
+.workSpine small{font-size:12px;line-height:1.55}
+.workSpine strong{font-size:15px;line-height:1.36}
+.finishedWorks{display:flex;gap:8px;flex-wrap:wrap}
+.finishedWorks button{min-width:0;flex:auto;color:#75501e;background:#f2e4bf}
+#dialog:has(.workReader){width:min(755px,96vw);max-height:94vh;max-height:94dvh;background:#fcf5e7}
+#dialogInner:has(.workReader){
+  background:linear-gradient(180deg,#fffbed,#f9f3e7);padding:17px;gap:10px;
+  color:#274445;grid-template-columns:minmax(0,1fr)
+}
+#dialogInner:has(.workReader)>.detail{align-items:center}
+#dialogInner:has(.workReader)>.detail h2{font-size:21px}
+#dialogInner:has(.workReader) .warn:empty{display:none}
+.workReader{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow-wrap:anywhere}
+.workSign{display:flex;align-items:center;gap:.65em;flex-wrap:wrap;font-size:14px}
+.workSign strong{color:var(--work-ink);font-size:16px}
+.workSign small{color:#7e5122;margin-left:auto}
+.workReader button{min-height:46px}
+button.workStage{
+  position:relative;width:100%;display:block;padding:0 0 clamp(30px,4.4vw,34px);overflow:hidden;
+  border:1px solid #775230;border-radius:12px;isolation:isolate;
+  background:#a97245 url("scene-kitchen.png") 50% 41.8%/100% 700%;
+  box-shadow:inset 0 0 36px #6a38168a
+}
+button.workStage:active{transform:none}
+.workStage>svg{
+  width:100%;width:min(100%,78.125dvh);display:block;margin:auto;aspect-ratio:25/16;
+  transform-origin:var(--pin-x) var(--pin-y);filter:drop-shadow(0 3px 2px #32170080)
+}
+.workStage span{
+  position:absolute;left:50%;bottom:7px;transform:translateX(-50%);border-radius:24px;
+  font-size:13px;padding:5px 17px;color:#fffdea;background:#392718d9;line-height:1.45;white-space:nowrap
+}
+.workStage .workSpot{opacity:0;filter:drop-shadow(0 0 .11px #522907)}
+.workStage[aria-pressed=true] .workSpot{opacity:1}
+.workStage .tracing{transform-origin:0 0}
+.workStage[aria-pressed=true] .tracing{transform:scaleX(-1)}
+.workReader:not([data-edition="19"]) .workStage[aria-pressed=true]>svg{transform:scale(1.8)}
+.workRemark{line-height:1.6;font-size:16px;color:#523522;padding:0 2px;margin:0}
+.workNote{
+  display:grid;gap:4px;padding:11px 14px;margin:0;border-left:3px solid var(--work-ink);
+  border-radius:1px 12px 12px 1px;background:#f2e7cd;line-height:1.56
+}
+.workNote p{margin:0}
+.workNote small{color:#63503a}
+.workNote button{justify-self:start;font-size:14px;color:#fafff6;background:#30635a}
+.workNavigation{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;text-align:center;gap:8px}
+.workNavigation button{font-size:14px;color:#335952}
+.workNavigation span{color:#666545;font-size:13px}
+@media(prefers-reduced-motion:no-preference){
+  .workStage>svg{transition:transform .46s ease-in-out}
+  .workStage .workSpot{transition:opacity .28s ease .2s}
+  .workStage .tracing{transition:transform .65s cubic-bezier(.46,0,.42,1)}
+}
+@media(max-width:500px){
+  #dialogInner:has(.workReader){padding:11px;gap:9px}
+  #dialogInner:has(.workReader)>.detail h2{font-size:17px}
+  .workNavigation button{font-size:14px;padding:7px}
+  .workReader{font-size:14px}
+  .workRemark{font-size:15px}
+  .workSign{font-size:13px}
+}

@@ -2,12 +2,14 @@
 (function(root){
   'use strict'
   const cards=typeof module==='object'?require('./postcards.js'):root.BayCards
+  const hands=typeof module==='object'?require('./hands.js'):root.BayHands
   const meals=typeof module==='object'?require('./meals.js'):root.BayMeals
+  const table=typeof module==='object'?require('./bread-table'):root.BayBreadTable
   let brushId=0
   // A contact track is in the card's coordinates (x,y at the tip of
   // the brush or centre of the rubber sole). Solve the other end of
   // that same rigid grip before projecting the two sleeve bones.
-  function heldTool(art,kind,seconds,keys,grip,cut,rest=0){
+  function heldTool(art,kind,seconds,keys,grip,cut,rest=0,hold=null){
     const name='desk-'+kind+'-'+(++brushId)
     const ms=seconds*1000
     const [wristX,wristY]=grip
@@ -15,17 +17,25 @@
       const angle=degrees*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle)
       return [t,x+wristX*c-wristY*s,y+wristX*s+wristY*c,degrees]
     })
-    const part=(bone,pixels,track)=>{
+    const part=(bone,pixels,track,end=[38,71])=>{
       const id=name+'-'+bone
+      const arm=hold&&(bone==='shoulder'||bone==='cuff')
+      const at=arm?track.findIndex(([t])=>t===keys[rest][0]):rest
       const frames=track.map(([t,pose])=>(t*100/seconds).toFixed(5)+'%{transform:'+pose+'}').join('')
-      return '<style>@keyframes '+id+'{'+frames+'}</style><g class="desk-joint" data-grip="'+bone+
-        '" style="--pose:'+id+';--interval:'+ms+'ms;transform:'+track[rest][1]+'">'+pixels+'</g>'
+      const mark=bone==='cuff'&&kind==='bread'?' data-sleeve-end="'+end.join(' ')+'"':''
+      return '<style>@keyframes '+id+'{'+frames+'}</style><g class="desk-joint"'+mark+' data-grip="'+bone+
+        '" style="--pose:'+id+';--interval:'+ms+'ms;'+(arm?'animation-timing-function:linear;':'')+
+        'transform:'+track[at][1]+'">'+pixels+'</g>'
     }
     const tool=wrist.map(([t,x,y,a])=>[t,'translate('+x.toFixed(3)+'px,'+y.toFixed(3)+'px) rotate('+a+'deg)'])
-    const table=['spoon','sticks','fork','bread'].includes(kind)
-    const limbs=table&&art.reachSleeve?art.reachSleeve(74,74,wrist,part):
+    const joints=hold?hands.forearm(wrist,hold.wrist):wrist
+    if(kind==='bread')for(const j of joints){
+      const x=50+(50-j[1])*.64,y=39+(j[2]-64)*.82
+      j.push(...hands.tableElbow('bread',x,y))
+    }
+    const limbs=hold&&art.reachSleeve?art.reachSleeve(74,74,joints,part,true):
       '<g transform="translate(50 64) scale(-1.5625 1.219512) translate(-50 -39)">'+
-        art.rightArm(wrist,table).map(layer=>part(...layer)).join('')+'</g>'
+        art.rightArm(joints,!!hold,!!hold).map(layer=>part(...layer)).join('')+'</g>'
     const object=typeof cut==='function'?cut(part):cut
     return limbs+part('wrist','<g class="bay-'+kind+'">'+object+'</g>',tool)
   }
@@ -34,24 +44,28 @@
   function scoop(art,meal){
     const [lx,ly]=art.lips
     const x=50+(lx-50)/.64,y=64+(ly+1.4-39)/.82
+    if(meal?.tear&&!meal.tear.still)return table.eat(art,meal,heldTool,x,y)
     const [sx,sy]=meals.pickup(meal)
+    const finger=meal?.tool==='bread'
+    const rest=finger?[[2.18,53,74,10],[2.65,55,83,7],[3.1,58.5,89,4],[3.6,59.5,92,4]]:
+      [[2.18,58,70,3],[2.65,57,74,-6],[3.1,53,77,-8],[3.6,47,79,-8]]
     const bite=[[0,47,79,-8],[.24,sx,sy,-10],meal?[.5,sx+1,sy-1,-16]:[.5,51,79,-16],[.8,56,73,-7],
       [1.1,x+5,y+5,10],[1.37,x,y,20],[1.66,x,y,18],[1.92,x+6,y+5,14],
-      [2.18,58,70,3],[2.65,57,74,-6],[3.1,53,77,-8],[3.6,47,79,-8]]
-    // Two different pauses, with the hand settling on the rim in between.
-    const path=[...bite,[5.1,50,78,-6],
-      ...bite.map(([t,...p])=>[t+7.2,...p]),[12,52,78,-5],[16,50,77,-5],[18,47,79,-8]]
+      ...rest]
+    // Set down an empty hand between bites. The second pause is longer.
+    const again=bite.map(([t,...p])=>[t+7.2,...p])
+    const path=finger?[...bite,[5.6,60.5,92.5,6],[6.5,57,88,2],...again,
+      [12.3,60,92,6],[14.8,60.8,93.3,7],[16.85,60,92,4],[17.46,54,85,0],[18,47,79,-8]]:
+      [...bite,[5.1,50,78,-6],...again,[12,52,78,-5],[16,50,77,-5],[18,47,79,-8]]
     const spoon=art.cutout('wear-tableware',[649,242,1218,367],12.8,.68,35.4,6.8)
-    const palm=pixels=>'<g transform="rotate(105) scale(-1 1) translate(-22.35 -90.4)">'+pixels+'</g>'
     const piece=meal&&meals.bite(meal),kind=meal?.tool||'spoon'
+    const hold=hands.gripArt(art,false,kind)
+    const palm=finger?'<g class="breadFingers"><g class="pinchBread">'+hold.palm+
+      '</g><g class="relaxBread">'+hands.aligned(art,false,hold,'ease')+'</g></g>':hold.palm
     const grip=piece?.grip||[24,.8],key='bay-bite-'+(++brushId)
     // Expose the glazed spoon under the rice after a bite. Keep a single
     // handle and one wrist, including at the instant the food disappears.
-    const bowl='<ellipse cx=".1" cy="1.24" rx="4.36" ry="1.76" fill="#685e61"/>'+
-      '<ellipse cx=".1" cy=".94" rx="4.23" ry="1.52" fill="#efe5d7"/>'+
-      '<ellipse cx=".12" cy=".85" rx="3.5" ry="1.02" fill="#b2aca3"/>'+
-      '<path d="M-2.45 1.07Q-1.3 .2 .7 .39" fill="none" stroke="white" stroke-width=".47"/>'
-    const metal=kind==='spoon'?bowl+(piece?'<g clip-path="url(#'+key+'-stem)">'+spoon+'</g>':''):piece.utensil
+    const metal=kind==='spoon'?meals.spoonBowl()+(piece?'<g clip-path="url(#'+key+'-stem)">'+spoon+'</g>':''):piece.utensil
     // The food turns with the chopstick tips, but the part hanging
     // underneath has its own pivot and settles in world vertical.
     const ready=draw=>piece?piece.sample+(piece.strands?
@@ -59,11 +73,9 @@
     const stem='<rect x="4" y="-5" width="32" height="12"/>'
     const held=draw=>'<defs>'+(piece&&kind==='spoon'?'<clipPath id="'+key+'-stem">'+stem+'</clipPath>':'')+
       '<clipPath id="'+key+'">'+(piece?'':stem)+'<rect class="bay-rice" x="-6" y="-7" width="'+(piece?22:10.15)+'" height="18"/></clipPath>'+
-      '<clipPath id="'+key+'-grasp"><path d="M17 94L20 96L23 94L26 95V100H17Z"/></clipPath></defs>'+
-      palm(art.hand())+'<g data-utensil="'+kind+'" transform="translate('+-grip[0]+' '+-grip[1]+')">'+
-      metal+'<g clip-path="url(#'+key+')">'+ready(draw)+'</g></g>'+
-      palm('<g clip-path="url(#'+key+'-grasp)">'+art.hand()+'</g>')
-    return '<g class="bay-bite" data-lips="'+lx+' '+ly+'">'+heldTool(art,kind,18,path,grip,held,2)+'</g>'
+      '</defs><g data-utensil="'+kind+'" transform="translate('+-grip[0]+' '+-grip[1]+')">'+
+      metal+'<g clip-path="url(#'+key+')">'+ready(draw)+'</g></g>'+palm
+    return '<g class="bay-bite" data-lips="'+lx+' '+ly+'">'+heldTool(art,kind,18,path,grip,held,2,hold)+'</g>'
   }
   // Contact is at 3.48 s, once, on the second minute of this card.
   const press=[[0,94,92],[.72,94,84,4],[1.04,94,92],[1.34,94,92],
@@ -72,10 +84,9 @@
     [6.34,94,92],[60,94,92]]
   const paint=[[0,24,89],[60,31,89],[120,40,89],[180,49,89],[240,58,89],[300,67,89],[360,74,89]]
   function tools(action,art,arm,hand,post){
-    const {ink,paper,dot,line,path}=art
+    const {ink,dot,path}=art
     const group=(name,html)=>'<g class="bay-'+name+'">'+html+'</g>'
     const trim=(d,c,w=1.3)=>path(d,c,'stroke="'+ink+'" stroke-width="'+w+'" stroke-linejoin="round"')
-    const brass='#eea744',gold='#ffe792',teal='#246375',board='#b25c33'
     const gear=(part,x,y,w,h)=>art.cutout('wear-nautical',part,x,y,w,h)
     const book=(x,y,w,h)=>gear([75,118,570,359],x,y,w,h)
     if(post?.stage==='check'||action==='stamp'||action==='brush'){
@@ -126,27 +137,7 @@
         gear([211,838,423,1215],81,83,29,42)+group('wick',dot(81,90,6,'#ffefafa6'))
       return arm(22,89)+hand(22,89)+arm(81,64)+group('lantern',lamp)+hand(81,64)
     }
-    const plank=trim('M17 82L79 82L90 92L87 98H14L11 92Z',board)+path('M17 84H79L86 91H15Z','#efae62')+
-      line('M14 93H88',gold,1.9)
-    if(action==='knead'){
-      const dough=trim('M27 88Q27 74 45 77Q52 72 59 76Q74 75 75 87Q63 94 27 88Z','#ffdea1')+
-        line('M31 85Q35 77 46 80M50 78Q59 76 62 80',paper,2.3)
-      return plank+group('dough',dough)+
-        group('knead',arm(40,80)+arm(61,81)+hand(40,80)+hand(61,81))+
-        group('flour',dot(22,86,1.1,paper)+dot(24,80,1.4,paper)+dot(74,81,1.1,paper)+dot(77,78,1.2,paper))
-    }
-    const bread=trim('M22 88Q18 76 31 74Q37 68 46 73Q52 67 61 72Q72 66 79 78Q83 87 72 90L27 91Z','#d8752e')+
-      [29,42,55,68].map(x=>line('M'+x+' 77q8 -6 10 4l-8 4',gold,3.4)).join('')+
-      line('M26 87Q55 92 74 87','#ac4c28',1.6)
-    if(action==='oven'){
-      const oven=trim('M15 70H85V98H15Z',teal)+trim('M19 74H72V94H19Z',ink)+
-        group('wick',path('M22 78H70V92H22Z','#e58332'))+
-        '<g transform="translate(15 32) scale(.62)">'+bread+'</g>'+
-        dot(78,78,3,gold)+dot(78,87,3,brass)+line('M25 75H67',paper,2.2)
-      return arm(17,85)+arm(83,85)+oven+hand(17,85)+hand(83,85)
-    }
-    return group('crate',arm(21,94)+arm(79,94)+plank+bread+hand(21,94)+hand(79,94)+
-      group('steam',line('M40 70Q35 66 41 61M55 67Q50 64 55 59',paper,1.73)))
+    return ''
   }
   tools.scoop=scoop
   tools.rest=(art,bowl)=>{

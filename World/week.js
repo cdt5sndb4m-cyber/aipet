@@ -98,7 +98,11 @@
           pr.done=true
           const help=pr.review ? '，'+s.roster[pr.review.id].name+'帮忙看过草稿' : ''
           line='完成了《'+title+'》'+help
-          a.album.push({title,time:s.now,route:pr.route,review:pr.review?.id||null,suggested:pr.suggested,reveal})
+          const piece={title,time:s.now,route:pr.route,review:pr.review?.id||null,suggested:pr.suggested,reveal}
+          // A later review with the same person must never replace the
+          // conversation attached to this specific edition of a project.
+          if(pr.review?.exchange)piece.exchange=pr.review.exchange
+          a.album.push(piece)
           if(a.album.length>6) a.album.shift()
           if(pr.suggested || a.guided || a.kept) message(a,s.now,(pr.suggested?'你挑的':'我做的')+'《'+title+'》好了。'+reveal)
         } else {
@@ -128,6 +132,7 @@
       const booking=log(s,'peerPlan',[a.id,b.id],description,{source:source.id,place,at})
       a.visit={id:b.id,at,place,booking:booking.id}
       b.visit={id:a.id,at,place,booking:booking.id}
+      return booking
     }
     function finishReview(s,a) {
       if (a.project.review && !a.project.done && a.project.steps.length>=3) progress(s,a)
@@ -145,7 +150,10 @@
       const record=log(s,'review',[a.id,b.id],s.roster[a.id].name+'和'+s.roster[b.id].name+'在'+places[v.place].name+'互看了草稿',{source:v.booking,place:v.place})
       for (const [x,y] of [[a,b],[b,a]]) {
         x.visit=null
-        if (!x.project.done) x.project.review={id:y.id,event:record.id}
+        if (!x.project.done) {
+          x.project.review={id:y.id,event:record.id}
+          if(record.drafts)x.project.review.exchange=record
+        }
         x.met.push(y.id)
         set(x,'review',v.place,s.now+20,'和'+s.roster[y.id].name+'交换修改意见')
       }

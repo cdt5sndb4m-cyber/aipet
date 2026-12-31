@@ -10,9 +10,14 @@ function worldAt(utc){
   const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path')
   const machine=vm.createContext({Date:class extends Date{static now(){return millis}},
     performance:{now:()=>monotonic},URL,atob})
-  for(const file of ['catalog','addresses','geography','city','fixtures','routes','transit','supper','groceries','supply','shifts','daily','week','presence','archive','agents','sketches','time','identity','tailor','plates','puppet','couture','atelier','posture','faces','social','wardrobe','engine','encounters','session']){
-    vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../World/'+file+'.js'),'utf8'),machine)
+  // 使用实际客户端的加载次序，避免下一次拆分引擎时漏装依赖。
+  const dir=path.resolve(__dirname,'../World')
+  const html=fs.readFileSync(path.join(dir,'index.html'),'utf8')
+  for(const [,file] of html.matchAll(/<script src="([a-z0-9-]+\.js)"><\/script>/g)){
+    vm.runInContext(fs.readFileSync(path.join(dir,file),'utf8'),machine,{filename:file})
+    if(file==='session.js')break
   }
+  assert.ok(machine.BayWorld,'index.html did not load the world engine')
   return {api:machine.BayWorld,wait:m=>{millis+=m*60000;monotonic+=m*60000},moveSystem:m=>{millis+=m*60000}}
 }
 
@@ -614,6 +619,7 @@ test('试烤从实收原料预留一份，面板、库存与动作同步，售�
     assert.equal(loc.task,task)
     const html=M.draw(W.local(s.roster[id]),loc)
     assert.ok(html.includes('data-task="'+task+'"')&&html.includes(prop))
+    return html
   }
   const site='boli92',store=()=>e.counter(s,site),flour=()=>s.floor.supply.bins[site].stock[0]
   until(411)
@@ -640,8 +646,15 @@ test('试烤从实收原料预留一份，面板、库存与动作同步，售�
   assert.equal(e.save(s),raw)
   until(529)
   inspect('tangli','bench','oven','bay-wick')
+  until(533)
+  const board=inspect('tangli','bench','plate','data-sandwich="assembly"')
+  for(const layer of ['blade','heel','lettuce','vegetable','crown'])
+    assert.ok(board.includes('data-bakery-part="'+layer+'"'),layer)
+  assert.equal(store().stock,available)
   until(534)
-  inspect('tangli','bench','plate','bay-crate')
+  const closing=inspect('tangli','bench','plate','data-bread-board')
+  assert.doesNotMatch(closing,/class="bay-crate/)
+  assert.equal(store().stock,available)
   assert.equal(store().item,'热三明治')
   until(535)
   assert.equal(store().stock,available+1)
@@ -1150,7 +1163,8 @@ test('翻到另一位居民的照片还原当时的钟面、潮水和穿搭，�
   visit('chaoxi21','shen')
   const vm=require('node:vm'),fs=require('node:fs')
   const ui=vm.createContext({BayWorld:e,BayCity:e.city,BayFaces:F,BayTailor:require('../World/tailor'),
-    BayIdentity:require('../World/identity'),createBayShifts:require('../World/shifts')})
+    BayIdentity:require('../World/identity'),createBayShifts:require('../World/shifts'),
+    BayVenue:require('../World/venue'),BayArcade:require('../World/arcade'),BayBookshop:require('../World/bookshop')})
   for(const file of ['scenery','coast','room-art','fitting','album']){
     vm.runInContext(fs.readFileSync(require.resolve('../World/'+file),'utf8'),ui)
   }
@@ -1166,4 +1180,30 @@ test('翻到另一位居民的照片还原当时的钟面、潮水和穿搭，�
   assert.match(pier,/data-ask-look="shen"/)
   assert.match(ui.BayAlbum.view(s,'gpt'),/1 \/ 1/)
   assert.equal(e.save(s,true,0),before)
+})
+
+test('相遇推荐只报走得到的公共场所，同地居民轮换、关门与玩家在途时重新计算',()=>{
+  const K=require('../tools/kitchen_samples.cjs')
+  const E=require('../World/session'),P=E.presence,C=E.city
+  const at=(t,actions=[])=>E.load(K.take(t,[K.avatar,...actions])).state
+  const morning=at(480),before=E.save(morning)
+  const leaving=P.chance(morning,'shen')
+  assert.deepEqual(leaving,{site:'zhonglou1',arrival:487,until:482,minutes:7,likely:false})
+  const plaza=P.outings(morning).filter(q=>q.site==='zhonglou1')
+  assert.equal(plaza.length,1)
+  assert.equal(plaza[0].id,'gpt')
+  assert.equal(E.save(morning),before)
+  const onRoute=at(555,[K.walk(550,'chaoxi21')])
+  assert.deepEqual(P.outings(onRoute).map(q=>q.site),['chaoxi21'])
+  assert.equal(P.chance(onRoute,'shen').minutes,onRoute.player.trip.until-555)
+  const home=at(937)
+  assert.equal(home.actors.shen.place,'home')
+  assert.equal(P.chance(home,'shen'),null)
+  assert.ok(P.outings(home).every(q=>q.likely&&q.arrival<q.until&&C.sites[q.site].kind!=='home'))
+  const night=at(1319)
+  Object.assign(night.actors.shen,{place:'cafe',mode:'rest',next:1330,travel:null})
+  const closing=P.chance(night,'shen')
+  assert.equal(closing.until,1320)
+  assert.equal(closing.likely,false)
+  assert.deepEqual(P.outings(E.load(K.pair(1086)).state),[])
 })

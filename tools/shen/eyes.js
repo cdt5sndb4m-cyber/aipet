@@ -7,7 +7,7 @@ const faces={
     [567,308,18.5,18.8,1,26,22,'M548 302Q551 288 569 290Q590 290 595 307Q594 323 573 326Q558 326 548 322Z']
   ],mouth:[516.5,354,20,24,0,'M494 348Q516 344 539 348Q539 378 516 378Q494 376 494 348Z']},
   15:{art:'frontturn',origin:[433,235],eyes:[
-    [507,303,20,19,-1,27,22,'M474 303Q477 288 504 284Q523 284 529 296Q531 319 506 321Q481 322 474 303Z'],
+    [507,303,20,19,-1,27,22,'M474 303Q477 288 504 284Q523 284 529 296C531.3 310.8 522.8 322.5 506 321.5Q481 322 474 303Z'],
     [603,301,14,18,1,19,21,'M589 295Q597 274 620 287Q626 291 625 301Q620 322 597 320Q588 318 589 295Z']
   ],mouth:[560,348,19,24,0,'M537 344Q557 341 583 342Q582 373 558 374Q537 372 537 344Z']},
   30:{art:'turnright',origin:[383,134],eyes:[
@@ -19,18 +19,18 @@ const faces={
     [518.4,187.2,5.8,11.6,1,8.6,13.4,'M512 187Q514 177 521 176Q528 178 525 192Q523 201 515 197Q512 195 512 187Z']
   ],mouth:[503.5,223.5,10.2,15.4,-.22,'M489 224Q500 219 516 218Q516 239 504 241Q489 240 489 224Z']},
   60:{art:'sideturn',origin:[616,234],eyes:[
-    [706,304,15,19,-1,24,23,'M672 304Q691 280 719 286Q727 302 714 322Q685 326 672 304Z'],
+    [706,304,15,19,-1,24,23,'M672 304Q691 280 719 286C725 293 724 313 715 322Q685 326 672 304Z'],
     [762,304,5,15,1,6,16,'M755 309Q757 288 768 287L764 320Q755 319 755 309Z']
-  ],mouth:[742,358,14,21,.035,'M725 353Q742 350 759 354L748 377L733 377Z']},
+  ],mouth:[742,358,14,21,.035,'M725 352Q742 349 759 353Q756 366 749 377Q741 381 732 375Q724 366 725 352Z']},
   75:{art:'turnright',origin:[1110,132],eyes:[
     [1216.5,197.5,6.6,13.4,-1,13.6,16.2,'M1200 198Q1204 187 1218 185Q1225 186 1223 203Q1221 211 1216 210Q1201 208 1200 198Z']
-  ],mouth:[1236.3,230.2,6,11.2,.075,'M1228 227L1244 228Q1240 243 1234 244Q1227 238 1228 227Z']},
+  ],mouth:[1236.3,230.2,6,11.2,.075,'M1227.5 226Q1235 225 1244 228L1243 232Q1240 239 1238.4 243Q1231 246 1227.5 231Z']},
   90:{art:'profile',origin:[613,238],eyes:[
     [715.4,300,9.2,20.2,-1,18.5,23,'M691 303Q694 288 715 282Q727 279 724 310Q723 321 717 320Q697 318 691 303Z']
-  ],mouth:[742.5,351.6,8.6,18,.07,'M734 348L753 350Q746 372 741 371Q731 365 734 348Z']},
+  ],mouth:[742.5,351.6,8.6,18,.07,'M731.7 345Q743 344 753 349L752.4 352Q749.5 364 745 372.4C741 376 730 368 731.7 345Z']},
   105:{art:'rearturn',origin:[424,129],eyes:[
     [540.2,187.4,3.3,11.6,-1,8,13,'M532 187Q533 181 542 177L543 178Q545 186 541 199Q536 195 532 187Z']
-  ],mouth:[546.4,219.8,3.9,9,.16,'M543 215L551 217L546 229Q540 226 543 215Z']}
+  ],mouth:[546.4,219.8,3.9,9,.16,'M541.6 214.8Q548 214 551.6 217L547.1 229.7Q540 230 541.6 214.8Z']}
 }
 let faceCanvas
 function prepareFaces(images){
@@ -46,7 +46,7 @@ function iris(c,face,eye,x,y){
   c.clip(new Path2D(path))
   const shade=c.createLinearGradient(cx,cy-h,cx,cy+h)
   shade.addColorStop(0,'#967b97');shade.addColorStop(.46,'#f6e7ec')
-  shade.addColorStop(.75,'#fffafa')
+  shade.addColorStop(.78,'#fff5f3')
   c.fillStyle=shade;c.fillRect(cx-w*2,cy-h*2,4*w,4*h)
   c.translate(cx+shift,cy+ry*y*.21)
   c.scale(1-squeeze,1)
@@ -56,10 +56,19 @@ function iris(c,face,eye,x,y){
   c.drawImage(face.image,cx-rx,cy-ry,rx*2,ry*2,-rx,-ry,rx*2,ry*2)
   c.restore()
 }
+const lipTone={
+  0:['#fddbd1','#fddfd5'],15:['#fdd8cc','#fddbd0'],30:['#fdded4','#fddfd6'],
+  45:['#fddace','#fcdcd1'],60:['#fdd8cd','#fdd8cc'],75:['#fbdad0','#fddbce'],
+  90:['#fcdfd6','#fcded4'],105:['#fdd8cc','#fddbd1']
+}
 function expression(c,view,face,{x=0,y=0,close=0,smile=0}){
   const [mx,my,mw,mh,angle,d]=face.mouth
   const skin=c.createLinearGradient(mx,my-mh*.28,mx,my+mh*1.15)
-  skin.addColorStop(0,'#fcddd2');skin.addColorStop(1,view>=75?'#fbdbd0':'#fdded4')
+  // Side-facing cheeks come very close to the edge of the silhouette.
+  // Extend the skin past the painted lip highlight, not past the chin.
+  const [upper,lower]=lipTone[view]
+  skin.addColorStop(0,upper)
+  skin.addColorStop(1,lower)
   shape(c,d,skin)
   c.save();c.translate(mx,my);c.rotate(angle)
   c.scale(mw/20,mh/24)
@@ -70,31 +79,44 @@ function expression(c,view,face,{x=0,y=0,close=0,smile=0}){
     const path='M-'+w+' 0 Q0 '+(-5*open)+' '+w+' 0 C'+(w*.75)+' '+(26*open)+' '+(-w*.82)+' '+(26*open)+' -'+w+' 0'
     c.save()
     const blush=c.createLinearGradient(0,0,0,21*open)
-    blush.addColorStop(0,'#932e34');blush.addColorStop(.63,'#e47972');blush.addColorStop(1,'#f9ac9d')
+    blush.addColorStop(0,'#862e32');blush.addColorStop(.31,'#b44643')
+    blush.addColorStop(.7,'#e48376');blush.addColorStop(1,'#ffb5a6')
     shape(c,path,blush);c.clip(new Path2D(path))
     c.beginPath();c.ellipse(0,17*open,16,12*open,0,0,tau)
-    c.fillStyle='#f9aa9c';c.fill()
+    const tongue=c.createLinearGradient(0,5*open,0,22*open)
+    tongue.addColorStop(0,'#e47f73');tongue.addColorStop(1,'#ffb8a9')
+    c.fillStyle=tongue;c.fill()
     if(open>.3)shape(c,'M-12 -3H12Q1 '+(8*open)+' -14 -3','#fffaf3')
     c.restore()
-    line(c,path,'#aa4a44',.93)
+    line(c,path,'#ac544d',.89)
+    line(c,'M-11 '+(-3*open)+'Q-3 '+(-5*open)+' 6 '+(-4*open),'#fff8efab',1.25)
   }else{
     line(c,'M-14 1Q-1 8 14 0','#ac544b',1.85)
     line(c,'M-3 9Q0 10 4 9','#fff9f4',1.6)
   }
   c.restore()
   for(const e of face.eyes){
-    iris(c,face,e,x,y)
+    // Keep the painter's original irises and lash shading at rest.
+    if(x||y)iris(c,face,e,x,y)
     if(close>.012)lid(c,e,view,close,smile)
   }
 }
+const eyeCache=new WeakMap()
 function drawFace(r,view,mood,pose){
   const face=faces[view]
   if(!face)return
   const c=faceCanvas,[x,y]=face.origin
-  c.resetTransform();c.clearRect(0,0,c.canvas.width,c.canvas.height)
-  c.setTransform(3,0,0,3,-x*3,-y*3)
-  expression(c,view,face,mood)
-  r.texture('face',c.canvas,0,true)
+  // A walking head moves every step. Its gaze can hold for dozens of
+  // steps, so reuse its texture and move only the mesh until it changes.
+  const id=[view,mood.x,mood.y,mood.close,mood.smile].join('/')
+  const previous=eyeCache.get(r.texture)
+  if(previous?.canvas!==c||previous.id!==id){
+    c.resetTransform();c.clearRect(0,0,c.canvas.width,c.canvas.height)
+    c.setTransform(3,0,0,3,-x*3,-y*3)
+    expression(c,view,face,mood)
+    r.texture('face',c.canvas,0,true)
+    eyeCache.set(r.texture,{canvas:c,id})
+  }
   const unit=view===15||view===60?2/3:1
   r.grid('face',[0,0,684,423],36,24,(u,v)=>pose((x+u/3)*unit,(y+v/3)*unit))
 }

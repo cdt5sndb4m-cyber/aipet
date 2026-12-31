@@ -4,14 +4,15 @@
   const F=typeof module==='object'?require('./fixtures.js'):root.BayFixtures
   const G=typeof module==='object'?require('./groceries.js'):root.BayGroceries
   const X=typeof module==='object'?require('./supply.js'):root.BaySupply
+  const H=typeof module==='object'?require('./handoff.js'):root.BayHandoff
   const createShifts=typeof module==='object'?require('./shifts.js'):root.createBayShifts
-  function daily({city:C,dressing,day,weather,log,roll,places,clock,off}){
+  function daily({city:C,dressing,day,weather,log,roll,places,clock,off,bread}){
     const staff=C.staff, byId=id=>staff.find(n=>n.id===id)
     const bond=(a,b)=>[a,b].sort().join('/')
     const retail=staff.filter(n=>C.sites[n.site].goods)
     const step=(n,site,rain)=>C.duration(C.route(n.home,site),rain)
     const stock=(s,id)=>s.floor.retail[id]||s.stores[C.sites[id].place]
-    const shifts=createShifts({day,weather,off,clock,log,stock,schedule,receive,pending})
+    const shifts=createShifts({day,weather,off,clock,log,stock,schedule,receive,pending,bread})
     function schedule(s,at,kind,id){
       const q=s.floor.events
       q.push({at,kind,id})
@@ -136,10 +137,13 @@
       f.fund+=price
       low(s,id)
     }
-    function offer(s,id){
+    // A special on the shelf (e.g. the braided loaf) can be sold
+    // while the next ordinary batch is being prepared in the back.
+    function batchOffer(s,id){
       const b=C.sites[id]
-      return shifts.label(s,id,X.quote(s.floor?.supply,id,b.goods||places[b.place],s.floor?stock(s,id).stock:0,false,s.floor?pending(s,id):0))
+      return X.quote(s.floor?.supply,id,b.goods||places[b.place],s.floor?stock(s,id).stock:0,false,s.floor?pending(s,id):0)
     }
+    const offer=(s,id)=>shifts.label(s,id,batchOffer(s,id))
     function provision(s){
       const f=s.floor,x=f.supply
       X.tick(x,f,s.now,{
@@ -152,6 +156,7 @@
           if(!id)return
           const sale=offer(s,id)
           retailSale(s,id,sale.price)
+          if(sale.taste)bread.sale(s,'supply'+i)
           return sale
         }
       })
@@ -198,6 +203,7 @@
       const o=preview(s,p.site,p.seat,until,hot)
       if(!o)return
       if(dish||!hot)o.dish=hot?dish:F.packedLunch
+      if(p.taste&&hot&&dish===bread.special)o.taste=p.taste
       s.floor.orders.push(o)
       if(o.send!=null){
         p.served=o.send+1
@@ -266,6 +272,10 @@
           p.item=sale.item
           f.wallets[id]-=sale.price
           retailSale(s,p.site,sale.price)
+          if(sale.taste){
+            p.taste=sale.taste
+            bread.sale(s,id)
+          }
           log(s,'sale',[],byId(id).name+'花 '+sale.price+' 枚买了'+sale.item,{place:p.site,paid:sale.price})
         }
       }
@@ -289,6 +299,14 @@
           f.wallets[id]+=paid-dues
           schedule(s,s.now+1440,'wage',id)
         }
+        if(kind==='homeFood'){
+          const me=s.player.busy,a=s.actors[id]
+          if(me?.kind==='potluck'&&me.id===id&&me.since+F.course(me).served===s.now){
+            a.ate=s.now
+            a.missedFood=false
+            a.reason='和你一起吃'+F.course(me).dish
+          }
+        }
         if(kind==='served'){
           const a=s.actors[id]
           if(a.mode==='eat'&&a.dining?.served===s.now){a.ate=s.now;a.reason='正在吃饭'}
@@ -298,6 +316,7 @@
           if(me?.kind!=='dine'||me.until<=s.now||!a.dining||a.next<=s.now||!F.sameTable(me,a.dining)||
               Math.max(me.served,a.dining.served??a.dining.sat+1)+8!==s.now||me.chat)continue
           me.chat=id
+          if(s.player.contacts[id])s.player.contacts[id].tableAt=s.now
           log(s,'table',[id],s.roster[id].name+'和你在'+C.sites[me.site].title+'同桌吃饭，聊了会儿天',{place:a.place})
         }
         if(kind==='seat')sit(s,id)
@@ -309,12 +328,14 @@
           f.ties[key]={meals:count,day:day(s.now)}
           log(s,'table',[],byId(id).name+'和'+byId(q.id).name+'在'+C.sites[p.site].title+'第 '+count+' 次同桌吃饭',{place:p.site})
         }
+        if(kind==='breadInk')bread.sign(s)
         if(['inspection','loaf','releaseFlour','post'].includes(kind))shifts.handle(s,kind,id)
         if(kind==='shelf'){
           const j=f.jobs[id].shift(),store=stock(s,id)
           f.returns[j.worker]=s.now
           if(j.garments)dressing.hang(s,j.garments)
           if(!j.units)continue
+          H.returned(s,j)
           store.stock+=j.units
           if(!f.retail[id])store.received+=j.units
           log(s,'delivery',[],byId(j.worker).name+'在'+C.sites[id].title+'上架了 '+j.units+' 份货物',
@@ -332,7 +353,12 @@
         if(serving)return {...st,...serving}
         const job=f.jobs[n.site]?.[0]
         if(f.returns[n.id]===Math.floor(t)&&(!job||job.at>t))return {...st,...F.returning}
-        return {...st,...F.work(job?.worker===n.id?job:null,t)}
+        const work=F.work(job?.worker===n.id?job:null,t,job&&batchOffer(s,n.site).item)
+        if(n.id===H.keeper.id&&H.carrying(s,job,t)){
+          work.blueBox=true
+          work.label=work.task==='carry'?'提着蓝箱去货架':'理好货，给提手缠布'
+        }
+        return {...st,...work}
       }
       const p=f.plans[n.id]
       if(p?.missed&&t>=p.leave+p.travel&&t<p.leave+p.travel+15)
@@ -348,7 +374,19 @@
     }
     function actor(s,a){
       if(!s.floor||a.travel)return {}
+      if(a.mode==='folio'){
+        const r=s.player.shortFilm
+        return {task:'write',sample:true,label:a.reason,
+          mark:r?.sample&&r.sample.id===a.sampleId?r.mark:'binder'}
+      }
+      if(a.mode==='cinema')return {task:'watch',label:a.reason}
+      const meal=s.player.busy
+      if(meal?.kind==='potluck'&&meal.id===a.id)return F.atHome(s.now-meal.since,meal,a.id)
       const shift=shifts.activity(s,a)
+      const light=s.floor.lantern
+      if(a.id==='wandeng'&&light?.at===s.now&&light.kind==='signal'&&shift?.task==='write'){
+        return {...shift,task:'light',beacon:true,label:'在窗边晃两下星灯，向海堤打招呼'}
+      }
       if(shift)return shift
       if(a.mode==='work'&&['home','books','plaza'].includes(a.place))return {task:'write'}
       if(a.mode==='cook')return F.kitchen(a.next-15,s.now)

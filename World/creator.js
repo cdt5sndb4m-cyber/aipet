@@ -4,7 +4,7 @@
   const labels={shape:'脸型',skin:'肤色',hair:'发型',color:'发色',eye:'眼型',gap:'眼距',height:'眼高',brow:'眉形',mouth:'嘴型',
     extra:'眼镜',coat:'上装',bottom:'下装',hem:'下装色',sole:'鞋色',iris:'瞳色',nose:'鼻子',cheek:'脸颊',clip:'发饰',dye:'上装色',shoes:'鞋子',bag:'挎包'}
   const colors={skin:['杏仁','蜜桃','琥珀','棕榈','可可'],color:['墨黑','栗棕','红茶','亚麻','松青','雾紫','月白','樱粉'],
-    iris:['紫藤','琥珀','碧海','靛蓝','石榴','星空'],dye:['朱红','松绿','靛蓝','莓果','葡萄','蜜橘','夜灰','湖蓝']}
+    iris:['紫藤','琥珀','碧海','靛蓝','石榴','星空'],dye:BayTailor.dyeNames}
   colors.hem=colors.sole=colors.dye
   const drafts=new WeakMap()
   const pages=[
@@ -20,26 +20,7 @@
     set('晚风漫游',0,{hair:8,color:6,iris:5,dye:6,skin:2,extra:2,shoes:2,mouth:2,bottom:4,hem:2,sole:2}),
     set('星夜来信',1,{hair:7,color:5,iris:0,eye:2,clip:1,bag:3,cheek:2,dye:3,brow:1,shoes:1})
   ]
-  // 预览框的小镇剪影只作衬景，点击放大仍显示完整透明立绘。
-  const harbor=`<svg class="harborPrint" viewBox="0 0 320 470" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 306Q22 294 26 295L55 316L85 309L225 318L253 306L273 310L300 297L320 302V400H0Z" fill="#79afa2" opacity=".35"/>
-    <path d="M0 320L27 323L41 331L69 332L91 344H219L239 338L256 336L287 318L320 314V410H0Z" fill="#68a39d" opacity=".5"/>
-    <path d="M0 344Q55 346 131 344H320V470H0Z" fill="#93c5b6"/>
-    <path d="M0 347L103 348M286 357L320 357M10 360H60M276 369H302M0 372H33M26 381H78M244 390H320M0 399H94M275 405H301" stroke="#fef6cf" opacity=".65" stroke-width="2" stroke-linecap="round"/>
-    <path d="M0 400Q74 381 134 402T320 399V470H0Z" fill="#388889" opacity=".45"/>
-    <path d="M0 435Q93 406 154 423T320 425V470H0Z" fill="#347978" opacity=".7"/>
-    <g transform="translate(7 277)">
-      <path d="M0 67H69L52 61L38 60L23 55L0 56Z" fill="#538987"/>
-      <path d="M8 58L14 16H26L31 58Z" fill="#fff6d3"/>
-      <path d="M11 36L12 28L28 26L29 34ZM9 53L10 45L30 43L31 51Z" fill="#d58b60"/>
-      <path d="M10 4L20 -4L30 4Z M10 14H30V18H10Z M17 58V51H21V58Z" fill="#3c6a71"/>
-      <path d="M14 5H26V13H14Z" fill="#fff9cf" stroke="#5a807e" stroke-width="2"/>
-    </g>
-    <path d="M272 343H299L293 349H278Z" fill="#488386"/>
-    <path d="M285 313V341H271Z M288 320V341H299Z" fill="#fffae6"/>
-    <path d="M15 229Q23 228 27 234Q33 226 41 228M278 190Q285 190 288 194Q294 187 299 188" fill="none" stroke="#497a79" stroke-linecap="round" stroke-width="2" opacity=".7"/>
-    <path d="M41 78L44 88L53 91L44 93L41 103L38 93L29 91L38 88ZM279 244L281 251L288 253L281 255L279 263L277 255L270 253L277 251Z" fill="#fffbe7"/>
-  </svg>`
+
   function open(player,modal,start='normal'){
     const unlocked=F.ownsTote(player)
     const available=(key,index)=>{
@@ -89,7 +70,6 @@
     modal(player.look?'调整形象':'创建你的角色',`<form id="avatar" class="creator">
       <div class="portrait">
         <div class="sitting">
-          ${harbor}
           <button type="button" id="facePreview" data-zoom-art aria-label="放大全身立绘"></button>
           <span class="zoomMark" aria-hidden="true"></span>
         </div>

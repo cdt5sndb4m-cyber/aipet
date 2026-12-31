@@ -56,7 +56,14 @@ internal static class DinnerCheck
                     room.innerHTML=BayVenue.render(b,s.now%1440,rain,at===z.market?row.stock:null,cast,time%1*60000)
                     if(start===2507&&!room.querySelector('[data-portions="2"]'))return 'tray'
                     if(start===2508&&room.querySelectorAll('[data-task=dine]').length!==2)return 'table'
-                    if(start===2513&&room.querySelectorAll('[data-dish]').length!==2)return 'bowls'
+                    if(start===2513){
+                      // The plate and tea now follow each seated actor's hands.
+                      for(const p of [host,guest]){
+                        const seat=room.querySelector('.tenant[data-spot="'+p.spot+'"] [data-task="chat"]')
+                        if(!seat||seat.querySelectorAll('[data-dish-art][data-portions-left="'+p.portions+'"]').length!==1||
+                          seat.querySelectorAll('[data-table-cup]').length!==1)return 'bowls at '+p.spot
+                      }
+                    }
                   }
                   layer.querySelector('#visitWhen').textContent='第二天　'+E.clock(s.now)
                   layer.querySelector('#visitWords').textContent=words

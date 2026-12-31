@@ -1,0 +1,223 @@
+/* 2102 室。门沿着右侧合页向室内开，人物先过门槛，视线才落向画框。 */
+#dialog:has(.doorPage){width:min(1120px,96vw);max-width:none;max-height:95vh;max-height:95dvh;background:#fbf5e7}
+#dialogInner:has(.doorPage){padding:0;gap:0;background:#fbf5e7;min-width:0}
+#dialogInner:has(.doorPage)>.detail{padding:10px 16px 10px 22px;align-items:center;margin:0;
+  background:linear-gradient(104deg,#245653,#193f40);color:#fff6e0}
+#dialogInner:has(.doorPage)>.detail h2{font-size:18px;color:inherit;letter-spacing:.1em;margin:0}
+#dialogInner:has(.doorPage)>.detail button{background:#fff5df15;color:inherit;border:1px solid #eed4a84d;min-height:40px}
+#dialogInner:has(.doorPage)>.warn:empty{display:none}
+#dialogInner:has(.doorPage)>.warn:not(:empty){padding:14px}
+.doorPage{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(294px,1fr);min-width:0;align-items:center;background:#fbf5e7}
+.hallViewport{width:100%;position:relative;isolation:isolate;aspect-ratio:3/2;overflow:hidden;align-self:start}
+.hallScene{position:absolute;inset:0 auto auto 0;isolation:isolate;width:100%;aspect-ratio:3/2;overflow:hidden;container-type:inline-size;
+  background:#d9bf92 url(scene-entryway.png) center / cover;--sun:transparent;color:#684324}
+.hallViewport[data-close=true] .hallScene{width:178%;left:-62%;top:-15%}
+.hallViewport[data-close=true]{overflow:clip}
+.hallViewport button.hallLens{position:absolute;bottom:10px;right:11px;border:1px solid #ffe8ba61;min-height:40px;
+  padding:7px 13px;background:#1c3c40e8;color:#fff8e4;box-shadow:0 2px 5px #63280b26;font-size:13px;font-weight:600}
+.hallScene[data-sky=dawn]{--sun:#9c749a36}
+.hallScene[data-sky=dusk]{--sun:#bd512637}
+.hallScene[data-sky=rain]{--sun:#39576337}
+.hallScene[data-sky=night]{--sun:#1423467a}
+.hallLight{pointer-events:none;position:absolute;inset:0;background:radial-gradient(ellipse 35% 63% at 32% 29%,#ffcf7f34,transparent 56%,var(--sun))}
+.hallScene[data-sky=night] .hallLight:after{content:"";position:absolute;inset:18.9% 6% 42.3% 71.5%;
+  background:linear-gradient(#112345eb,#263655bd 48%,#38406296 61%,#29294aab);mix-blend-mode:multiply}
+.hallScene[data-sky=rain] .hallLight:after{content:"";position:absolute;inset:19% 6% 42% 71.7%;
+  background:repeating-linear-gradient(117deg,#fff5 0%,#fff5 .21%,transparent .32%,transparent 3%),linear-gradient(#536b938a,#889ebb31)}
+.hallDoor,.hallScene button.knockHere{position:absolute;left:61.77%;top:6.8%;height:85.15%;width:32.35%;transform-origin:99% center}
+.hallDoor{background:#294f4a;pointer-events:none;box-shadow:-.35cqw .22cqw .65cqw #411e1444}
+.hallDoor>svg,.doorFlower{position:absolute;overflow:hidden;display:block;pointer-events:none}
+.greenDoor{inset:0;width:100%;height:100%}
+.doorPlate{left:27%;top:18.1%;width:46%;height:9.8%;filter:drop-shadow(.12cqw .24cqw .19cqw #210e0f55)}
+.hallDoor>b{position:absolute;top:18.2%;height:9.5%;left:27%;width:46%;display:grid;place-items:center;font:600 2.81cqw/1 Georgia,serif;letter-spacing:.09em;color:#674323}
+.ribbonBell{left:43%;top:34%;width:17%;height:23.4%;transform-origin:50% 0;filter:drop-shadow(.1cqw .41cqw .2cqw #13080b64)}
+.doorFlower{left:23.25%;top:53.7%;width:8.1%;height:17.3%;filter:drop-shadow(.15cqw .17cqw .12cqw #41201d31)}
+.hallScene button.knockHere,.hallScene button.hallFrame{border:none;box-shadow:none;border-radius:0;display:block;background:transparent;padding:0;
+  min-width:0;min-height:0;cursor:pointer;overflow:hidden;position:absolute;transition:none}
+.hallScene button.hallFrame,.hallSlip{left:10.99%;top:17.65%;width:38.01%;height:31.55%;isolation:isolate}
+.hallSlip{position:absolute;overflow:hidden;transform-origin:98.5% 64.7%;display:none;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+  .hallSlip{display:block;animation:takePrint 1s ease-in-out var(--ink-age) forwards,
+    takePrint 1s ease-in-out calc(var(--ink-age) + var(--pen-span) - 1s) reverse forwards}
+}
+:is(.hallFrame,.hallSlip) .photoPair>span:first-child{left:38%}
+:is(.hallFrame,.hallSlip) .photoPair>span+span{left:64%}
+:is(.hallFrame,.hallSlip) .photoPair{transform:scale(1.42)}
+.hallFrame:after{content:"";position:absolute;inset:0;box-shadow:inset .25cqw .31cqw .5cqw #2b111454;
+  background:linear-gradient(127deg,transparent 6%,#fffef320 18%,transparent 26%,transparent 68%,#fffdec21 74%,transparent 84%);pointer-events:none}
+.hallScene button.hallFrame.blank{display:flex;flex-direction:column;gap:1.4cqw;align-items:center;justify-content:center;color:#906738}
+.hallFrame.blank svg{width:6cqw;height:6cqw;stroke-width:1.05}
+.hallFrame.blank span{font-size:2.22cqw;letter-spacing:.11em;color:#815c34;font-family:"Songti SC",serif}
+.hallScene button:is(.knockHere,.hallFrame):is(:focus-visible,:hover){transform:none;outline:2px solid #ffe493;outline-offset:-3px}
+.hallScene button:is(.knockHere,.hallFrame):active{transform:none}
+.hallScene[data-phase=inside] .hallDoor{transform:perspective(104cqw) rotateY(81deg)}
+.hallScene[data-sky=night] .hallDoor{filter:brightness(.87) saturate(.86)}
+.hallActor.peerFigure{display:block;position:absolute;width:48%;aspect-ratio:100/122;left:39%;bottom:2.2%;transform-origin:50% 97%;pointer-events:none}
+.hallActor>div,.hallWave{position:absolute;inset:0}
+.hallActor :is(.doorSteps,.doorPause,.hallWave,.hallAway)>:is(svg,img){height:100%;width:100%;display:block;object-fit:contain;overflow:visible}
+.hallActor>i{position:absolute;bottom:.6%;left:25%;width:52%;height:6%;background:radial-gradient(ellipse,#381f1fc4,#421f1d57 47%,transparent 70%)}
+.hallActor :is(.doorPause,.hallWave,.hallAway)>img{height:90%;margin-top:10%;filter:drop-shadow(0 .38cqw .26cqw #532d3140)}
+.doorSteps{opacity:0}
+.hallFin{transform-origin:60px 78px;transform:scale(.81)}
+.hallScene .hallActor [data-motion][data-scene]:not([data-speaking-turns]) [data-landing] [data-speech]{display:inline}
+.hallActor [data-scene]:not([data-speaking-turns]) [data-landing] .lip-film{animation:none}
+@media(prefers-reduced-motion:no-preference){
+  .hallGuest .hallFin{animation:hallSettle 1.43s ease-in-out both;animation-delay:calc(var(--door-age) + 3.39s)!important}
+}
+@keyframes hallSettle{0%{transform:rotate(9deg) scale(.43,.75)}42%{transform:rotate(-4deg) scale(.85)}77%{transform:rotate(2deg) scale(.83)}100%{transform:scale(.81)}}
+.hallActor .doorSteps [data-motion=walk]{--beat:calc(var(--door-age) + .38s)!important}
+@media(prefers-reduced-motion:no-preference){
+  .doorSteps [data-stride=shen]{
+    animation:var(--turns,none) 3.46s steps(1,end) both,waveOff .001s steps(1,end) both;
+    animation-delay:var(--door-age),calc(var(--door-age) + 2.78s)!important}
+  .doorSteps .hallHalf,.hallAway .hallHalf{
+    animation:hallHalfStep .55s steps(11,end) both,headOut .001s steps(1,end) both;
+    animation-delay:calc(var(--door-age) + 2.78s)!important}
+  .hallAway .hallHalf{
+    animation-name:hallHalfStep,waveOff;animation-delay:var(--out-at),calc(var(--out-at) + .6s)!important}
+  .hallActor :is(.shen-strip,.shen-half,.shen-gaze,.shen-cheek,.shen-patches){animation-fill-mode:backwards}
+}
+@keyframes hallHalfStep{to{transform:translateY(-1320px)}}
+@media(prefers-reduced-motion:no-preference){
+  .hallActor [data-motion][data-scene=identify] :is([data-attention],.player-focus){--regard:eyesAtFrame;--span:16.3s}
+  .hallActor[data-gesture=sail] [data-motion][data-scene=identify] :is([data-attention],.player-focus){--regard:eyesAtSail;--span:14.6s}
+  .hallActor [data-motion][data-scene=inscribe] :is([data-attention],.player-focus){--regard:var(--pen-eyes,eyesAtPen);--span:var(--pen-time,17.7s)}
+  .hallGuest [data-scene=inscribe]{--meeting-time:var(--ink-age)!important}
+  .hallGuest [data-duet=inscribe]{--beat:var(--ink-age)!important}
+  .hallMark{animation:hallInk var(--span) ease-in-out calc(var(--from) + var(--beat)) both;stroke-dasharray:1}
+}
+@keyframes hallInk{from{stroke-dashoffset:1;opacity:0}2%{opacity:1}to{stroke-dashoffset:0;opacity:1}}
+@keyframes eyesAtFrame{
+  0%,100%{--look:var(--front,0)}20%,34%{--look:1}37%{--look:4}46%{--look:1}
+  52%{--look:var(--front,0)}59%{--look:9}64%{--look:10}69%{--look:var(--front,0)}83%{--look:1}95%{--look:var(--front,0)}
+}
+@keyframes eyesAtSail{
+  0%,100%{--look:var(--front,0)}22%{--look:1}27%,41%{--look:4}46%{--look:3}
+  53%{--look:var(--front,0)}60%{--look:9}68%{--look:4}78%{--look:var(--front,0)}
+}
+@keyframes eyesAtPen{0%,100%{--look:3}17%{--look:4}38%{--look:3}66%{--look:5}84%{--look:3}93%{--look:var(--front,0)}}
+.hallScene[data-phase=ring] .ribbonBell{filter:drop-shadow(0 0 .6cqw #fad980)}
+@media(prefers-reduced-motion:no-preference){
+  .hallScene[data-phase=ring] .ribbonBell,.people .hallBell[data-phase=ring]>svg{animation:hallChime 7.7s ease-in-out infinite}
+  .hallScene[data-phase=inside] .hallDoor{animation:letIn 1.42s cubic-bezier(.27,0,.18,1) var(--door-age) both}
+  .hallScene[data-phase=inside] .ribbonBell{animation:chimeSwing 2.55s ease-out var(--door-age) both}
+  .hallActor:has(.doorSteps){animation:stepIn 3.46s linear var(--door-age) backwards}
+  .hallActor:has(.doorSteps) .doorPause{animation:seePhoto 3.46s steps(1,end) var(--door-age) both}
+  .hallActor .doorSteps{animation:enterHall 3.46s steps(1,end) var(--door-age) both}
+}
+.hallExit{visibility:hidden}
+@media(prefers-reduced-motion:no-preference){
+  .hallScene[data-exit]{--out-at:calc(var(--leave-age) + 4.46s)}
+  .hallScene[data-exit] .hallDoor{
+    transform:perspective(104cqw) rotateY(81deg);
+    animation:letIn 1.42s cubic-bezier(.27,0,.18,1) var(--door-age) both,
+      pullShut 1.51s cubic-bezier(.35,0,.29,1) calc(var(--out-at) + 2.75s) forwards}
+  .hallScene[data-exit] .ribbonBell{
+    animation:chimeSwing 2.55s ease-out var(--door-age) both,chimeSwing 1.72s ease-out calc(var(--out-at) + 3.74s) forwards}
+  .hallExit{visibility:visible;animation:walkHome 3.75s linear var(--out-at) forwards}
+  .hallExit:has(.doorSteps){animation:stepIn 3.46s linear var(--door-age) backwards,walkHome 3.75s linear var(--out-at) forwards}
+  .hallWave{animation:waveOff .01s steps(1,end) var(--out-at) both}
+  .hallWave .hallFin{animation:hallSettle .9s ease-in-out reverse both;animation-delay:calc(var(--leave-age) + 3.56s)!important}
+  .hallWave [data-duet]{--beat:var(--leave-age)!important}
+  .hallWave [data-scene]{--meeting-time:var(--leave-age)!important}
+  .hallAway{animation:headOut .01s steps(1,end) var(--out-at) both}
+  .hallAway [data-motion=walk]{--beat:calc(var(--out-at) + .6s)!important}
+  .hallAway [data-stride=shen]{
+    animation:var(--turns,none) 3.75s steps(1,end) both,headOut .001s steps(1,end) both;
+    animation-delay:var(--out-at),var(--beat)!important}
+}
+@keyframes pullShut{
+  0%{transform:perspective(104cqw) rotateY(81deg)}
+  84%,100%{transform:perspective(104cqw) rotateY(0)}
+  91%{transform:perspective(104cqw) rotateY(1deg)}
+}
+@keyframes waveOff{from{opacity:1}to{opacity:0}}
+@keyframes headOut{from{opacity:0}to{opacity:1}}
+@keyframes walkHome{
+  0%{transform:none}
+  16%{transform:translate(0,1.1%) scale(1.012)}
+  25%{transform:translate(3.3%,2%) scale(1.021)}
+  37%{transform:translate(17.1%,1.3%) scale(1.009)}
+  53%{transform:translate(29.2%,-3.4%) scale(.953)}
+  72%{transform:translate(29.6%,-10.2%) scale(.847)}
+  99.9%{transform:translate(29.6%,-18%) scale(.709);visibility:visible}
+  100%{transform:translate(29.6%,-18%) scale(.709);visibility:hidden}
+}
+@keyframes hallChime{0%,22%,100%{transform:rotate(0)}2%,8%{transform:rotate(-20deg)}5%,11%{transform:rotate(17deg)}14%{transform:rotate(-11deg)}17%{transform:rotate(6deg)}20%{transform:rotate(-2deg)}}
+@keyframes letIn{from{transform:perspective(104cqw) rotateY(0)}75%{transform:perspective(104cqw) rotateY(84deg)}}
+@keyframes chimeSwing{0%,100%{transform:rotate(0)}21%{transform:rotate(9deg)}44%{transform:rotate(-12deg)}62%{transform:rotate(6deg)}78%{transform:rotate(-4deg)}91%{transform:rotate(1deg)}}
+@keyframes stepIn{
+  0%,11%{transform:translate(27%,-17.5%) scale(.75)}
+  26%{transform:translate(26.3%,-12.9%) scale(.81)}
+  43%{transform:translate(14.3%,-8.8%) scale(.879)}
+  61%{transform:translate(.8%,-5.3%) scale(.93)}
+  66%{transform:translate(0,-4.6%) scale(.945)}
+  80.4%{transform:translate(0,-1.9%) scale(.98)}
+  92%{transform:translate(0,-.2%) scale(.997)}
+  100%{transform:none}
+}
+@keyframes enterHall{0%,97.5%{opacity:1}98%,100%{opacity:0}}
+@keyframes seePhoto{0%,97.5%{opacity:0}98%,100%{opacity:1}}
+.hallPanel{display:flex;flex-direction:column;justify-content:center;align-self:stretch;gap:17px;min-width:0;padding:24px;
+  color:#394c49;background:linear-gradient(117deg,#fffaf1,#fcf4df 83%,#f6ebd4)}
+.hallPanel:has(.hallNote[open]){gap:10px;padding:15px 18px}
+.hallPanel:has(.hallNote[open]) footer{padding-top:8px}
+.hallPanel .hallKeepsake{width:91px}
+.hallPanel .hallSigned blockquote{flex-basis:138px;font-size:14.5px;line-height:1.65;padding:0 8px 5px;background:none}
+.hallPanel h3{font-size:22px;margin:0 0 13px;line-height:1.35;color:#22504a;letter-spacing:.01em}
+.hallTalk p{margin:0;line-height:1.85;font-size:15px;text-wrap:pretty}
+.hallPanel small,.hallPin span{font-size:13px;line-height:1.62;color:#665746;overflow-wrap:anywhere}
+.hallPanel .hallTime{display:block;font-weight:620;margin-top:10px;color:#976036;font-variant-numeric:tabular-nums}
+.hallActions,.hallTools,.hallPin>div{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.hallActions button,.hallTools button,.hallPin button{min-height:42px;padding:9px 12px;border:1px solid #b78a5538;border-radius:11px;background:#fffdf4;color:#265456;
+  font-weight:600;font-size:14px;line-height:1.4;flex:1 0 auto}
+.hallActions button.primary,.hallPin button.primary{background:#236862;color:#fffdef;border-color:#22554e}
+.hallPanel footer{margin-top:auto;padding-top:15px;border-top:1px solid #d6b8807a;display:grid;gap:9px}
+.hallPanel footer b{display:block;font-size:14px;color:#5d493a}
+.hallPanel .hallTrace{border-left:2px solid #c98b53;padding-left:9px}
+.hallPin{display:grid;gap:9px}
+.hallPin>div{padding:9px;background:#fff9eb;color:#916237;border-radius:11px}
+.hallPin button{flex:0 0 auto}
+.hallPin>div>span{flex:1 0 119px}
+.hallNote{position:relative;margin:0;background:#fffef6;box-shadow:0 3px 9px #45261016;text-align:left;color:#80502e;border-radius:4px}
+.hallNote summary{cursor:pointer;line-height:1.65;font-size:14px;font-weight:640;padding:10px 12px}
+.hallSigned{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;padding:5px}
+.hallAwait{display:block;position:absolute;inset:3.5%;border:1px solid #b68b5b44;background:
+  linear-gradient(135deg,#ac774790 5%,transparent 5.2%),linear-gradient(225deg,#ac774790 5%,transparent 5.2%),
+  linear-gradient(45deg,#ac774790 5%,transparent 5.2%),linear-gradient(-45deg,#ac774790 5%,transparent 5.2%)}
+.hallKeepsake{width:124px;flex:0 0 auto;transform:rotate(-4deg);overflow:visible}
+.hallSigned blockquote{flex:1 0 180px}
+.hallNote blockquote{font:16px/1.86 KaiTi,STKaiti,"Songti SC",serif;letter-spacing:.04em;color:#3e4d57;
+  margin:0;padding:2px 14px 12px;background:repeating-linear-gradient(transparent 0px,transparent 28px,#c6c7bf87 29px,transparent 29.76px)}
+.hallNote cite{text-align:right;font:14px/2 KaiTi,serif;display:block;color:#aa5734}
+.hallLink>svg{color:#916734;flex:none}
+.people button.hallBell{background:#faf1cf;color:#6d4726;min-width:78px}
+.people button.hallBell span{max-width:90px}
+.people button.hallBell svg{width:24px}
+.people button.hallBell[data-phase=ring]{background:#a64d2d;color:white}
+@media(max-width:929px){
+  #dialog:has(.doorPage){width:min(95vw,710px)}
+  .doorPage{grid-template-columns:100%}
+  .hallPanel{padding:17px 20px;gap:12px}
+  .hallPanel h3{font-size:20px;margin-bottom:6px}
+  .hallPanel footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+  .hallPanel footer>div{flex:1 0 auto}
+  .hallTools{margin-left:auto}
+}
+@media(max-width:520px){
+  #dialogInner:has(.doorPage)>.detail{padding:7px 10px 7px 14px}
+  #dialogInner:has(.doorPage)>.detail h2{font-size:16px}
+  .hallPanel{padding:15px;gap:12px}
+  .hallTalk p{font-size:14px;line-height:1.65}
+  .hallPin button,.hallPanel button{min-height:44px;padding:9px 11px}
+  .hallPin button{flex:1 0 auto}
+  .hallPin>div>span{flex-basis:calc(100% - 35px)}
+  .hallPanel footer{padding-top:10px}
+}
+@media(max-height:510px) and (min-width:660px){
+  .doorPage{grid-template-columns:minmax(0,1.8fr) minmax(260px,1fr)}
+  #dialog:has(.doorPage){width:96vw}
+  .hallPanel{padding:12px;gap:9px}
+  .hallTalk p{font-size:14px}
+  .hallPanel h3{font-size:18px;margin-bottom:5px}
+}

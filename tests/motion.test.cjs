@@ -18,6 +18,28 @@ test('同行者保持间距，转弯和迎面交会不改变实际路点',()=>{
   assert.equal(M.pose({mode:'work',task:'serve'}).action,'idle')
   assert.equal(M.pose({mode:'work',task:'carry'}).action,'walk')
 })
+test('弯路横穿街区边界，晴雨两条迎面步道都从身侧错开，横移不会反转',()=>{
+  const {trip,save}=require('../tools/tea_samples.cjs')
+  for(const [m,t] of [[1144,1140],[4024,4012]]){
+    const s=E.load(save(m,trip(t))).state,p=s.player.trip
+    const raw=C.route(p.from,p.to)
+    let last,apart=Infinity,furthest=0
+    for(let ms=0;ms<60000;ms+=125){
+      const now=m+ms/60000
+      const a=C.point(raw,(now-p.since)/(p.until-p.since))
+      const b=E.daily.status(s,E.teaTrail.keeper,now).point
+      if(ms===0&&m===1144)assert.notEqual(C.area(a),C.area(b))
+      const [l,r]=M.spread([a,b],54)
+      if(ms===11250)assert.deepEqual(M.spread([b,a],54),[r,l])
+      apart=Math.min(apart,Math.hypot(l.x-r.x,l.y-r.y))
+      if(last)furthest=Math.max(furthest,Math.hypot(l.x-last.x,l.y-last.y))
+      last=l
+    }
+    assert.ok(apart>53,apart)
+    assert.ok(furthest<2,furthest)
+    assert.equal(p.until,m+4)
+  }
+})
 function world(seed=1){
   const s=E.create(seed,0,0,0)
   E.daily.setup(s)

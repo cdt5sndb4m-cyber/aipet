@@ -11,7 +11,7 @@
     if(!D.valid(e.site)||!Array.isArray(e.sitters)||e.sitters.length!==2)return ''
     clock(e.at)
     const time=Math.floor(e.at/60000+480)%1440
-    const view='<img class="photo-scene" alt="" src="'+BayScenery.print(C.sites[e.site],time)+'">'
+    const view='<img class="photo-scene" alt="" '+BayScenery.still(C.sites[e.site],time)+'>'
     return `<figure class="souvenir"><div>${view}<div class="sitters">${e.sitters.map(face).join('')}</div></div>
       <figcaption>${C.sites[e.site].address} · ${clock(e.at)}<br>${e.sitters.map(m=>m.name).join(' & ')} · ${C.sites[e.site].title}</figcaption></figure>`
   }
@@ -20,7 +20,16 @@
     let area=-1,svg,layer
     const base=document.createElement('canvas'),crop=document.createElement('canvas')
     crop.width=1140;crop.height=593
-    map.append(crop)
+    const panes=document.createElement('div')
+    panes.className='publicPanes'
+    panes.setAttribute('aria-hidden','true')
+    panes.inert=true
+    map.append(crop,panes)
+    const measure=()=>{
+      const w=map.clientWidth,h=map.clientHeight
+      if(w&&h)panes.style.transform='scale('+w/950+','+h/494+')'
+    }
+    if(root.ResizeObserver)new ResizeObserver(measure).observe(map)
     const select=$('destination')
     let all=false,last=null,focusId=null,here=null
     const card=$('visitorDetail'),W=BayIdentity
@@ -247,12 +256,14 @@
       let ink=route?`<polyline points="${route}" stroke="#fef6c4" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
         <polyline points="${route}" stroke="#d46334" stroke-width="6" stroke-dasharray="10 12" fill="none"/>`:''
       if(target.trip?.bus)ink=outline(target.trip.bus,area)
+      measure()
+      const windows=BayCommons.windows(r,guests,target,x,y,panes,svg,!area&&!all&&!follow)
       const counts=new Map()
       // 同一扇门前优先显示自己和当前关注的那位，点第四个以后的来宾也能在图上找到她。
       const visitors=[guests.find(m=>m.id===here.id),...guests.filter(m=>m.id!==here.id)
         .sort((a,b)=>Number(b.id===focusId)-Number(a.id===focusId))]
       for(const m of visitors){
-        if(m.trip?.bus)continue
+        if(m.trip?.bus||!m.trip&&windows.has(m.site))continue
         const global=D.point(m,r.now)
         if(C.area(global)!==area)continue
         const q=C.project(global,area),key=m.site||[Math.round(q.x/50),Math.round(q.y/50)].join('/')
@@ -274,7 +285,7 @@
           <rect x="${-width/2}" y="1" width="${width}" height="27" rx="10" fill="${fill}"/>
           <text x="0" y="21" fill="white" font-weight="bold" font-size="19" text-anchor="middle">${label}</text></g>`
       }
-      layer.innerHTML=ink+BayCommons.markers(r.town,r.now,counts,track,area)
+      layer.innerHTML=ink+BayCommons.markers(r.town,r.now,counts,track,area,windows)
       BayMotion.follow(layer,tracks)
       if(r.town?.transit){
         const street=document.createElementNS('http://www.w3.org/2000/svg','g')
@@ -283,6 +294,7 @@
         BayBusView.mount(street,area,()=>480+(r.now+Math.min(4000,performance.now()-received))/60000,false,r.town.transit,null,guests,camera)
       }
     }
+    BayScenery.ready?.then(()=>{if(last&&map.isConnected)draw(last)})
     function draw(r){
       if(!r)return
       for(const m of r.members)if(!D.check(m)||typeof m.id!=='string'||!/^[A-Za-z0-9_-]{1,64}$/.test(m.id))throw Error('服务端位置无效')

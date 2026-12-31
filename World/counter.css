@@ -1,0 +1,74 @@
+.crateLink{
+  display:grid;grid-template-columns:62px minmax(0,1fr) 14px;text-align:left;gap:14px;align-items:center;
+  padding:10px 14px;border:1px solid #bccfdb;border-radius:15px;background:#e2edf2;color:#1c405a
+}
+.crateLink svg{width:100%;height:auto}
+.crateLink small{display:block;color:#3d6170;margin-top:3px;line-height:1.5}
+.crateLink i{font-style:normal;font-size:20px}
+#dialog:has(.crateScene){width:min(700px,96vw);max-height:94vh;max-height:94dvh;background:#fff9ed}
+#dialogInner:has(.crateScene){grid-template-columns:minmax(0,1fr);gap:12px;padding:16px}
+.blueStory{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.blueStory button:not(.handlePad,.notePad){min-height:44px}
+.crateScene{
+  aspect-ratio:2/1;position:relative;overflow:hidden;isolation:isolate;background:#392c21 url(scene-counter.png) center top / 100% auto no-repeat;
+  border-radius:15px;box-shadow:0 1px 0 #ffffff7a,0 4px 10px #70402122;user-select:none;-webkit-user-select:none
+}
+.crateScene[data-sky=day]{background-position:center bottom}
+.crateKeeper{position:absolute;left:56%;width:44%;top:0;height:50%;overflow:hidden;pointer-events:none}
+.crateKeeper>svg{width:100%;height:auto;display:block}
+.crateScene.handling{background-size:150% auto;background-position:center 75%}
+.crateKeeper.withBox{left:12.5%;width:75%;height:75%;text-align:center}
+.crateKeeper.withBox>svg{width:73%;margin:auto}
+.crateKeeper .bay-say{display:none}
+.crateKeeper [data-blue-crate]{filter:drop-shadow(0 1px 1px #1122334a)}
+.crateSurface{position:absolute;inset:0;display:block;width:100%;height:100%;pointer-events:none}
+.crateScene[data-sky=night] :is(.crateSurface,.crateKeeper){filter:sepia(.12) brightness(.95)}
+.crateScene button:is(.handlePad,.notePad){
+  display:block;position:absolute;padding:0;margin:0;background:transparent;min-height:44px;border:0;
+  box-shadow:none;color:#fff6d8;border-radius:14px;outline-offset:-2px
+}
+.crateScene .handlePad{left:18%;top:43%;width:39%;height:38%;cursor:grab;touch-action:none}
+.crateScene .handlePad:active{cursor:grabbing}
+.crateScene .notePad{left:65%;top:57%;width:25%;height:34%}
+.crateScene button:is(.handlePad,.notePad):is(:focus-visible,:hover){outline:2px dashed #fff4bf}
+.crateLine{font-size:15px;line-height:1.8;padding:12px 14px;border-radius:12px;margin:0;background:#e8eee8;color:#2a443f}
+.crateLine b{display:inline-block;color:#19495a}
+.clothNote{
+  justify-self:center;position:relative;display:grid;width:min(95%,434px);padding:15px 20px 9px;border:1px solid #e2cca3;
+  background:repeating-linear-gradient(transparent 0 27px,#44888728 27px 28px),linear-gradient(137deg,#fff7de,#ffedd0);
+  box-shadow:0 3px 7px #6648201e;transform:rotate(-.65deg);color:#23485e
+}
+.clothNote:before{content:"";position:absolute;top:-5px;right:10%;width:60px;height:16px;transform:rotate(6deg);
+  background:repeating-linear-gradient(60deg,#e6944699 0 4px,#e6944650 4px 8px)}
+.clothNote p{font:17px/28px "Kaiti SC","KaiTi",serif;margin:8px 0 0}
+.clothNote small{color:#466368;font-size:12px}
+.clothNote div{display:flex;justify-content:flex-end;align-items:center}
+.clothNote div span{position:absolute;clip-path:inset(100%);width:1px;height:1px}
+.crateInk{width:65px;transform:rotate(-6deg)}
+.tagAsk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:9px}
+.tagAsk button{background:#215953;color:#fffdf7}
+.blueStory .backToTill{background:#eee2ce;color:#564023}
+@media(max-width:460px){
+  #dialogInner:has(.crateScene){padding:12px;gap:9px}
+  #dialogInner:has(.crateScene) h2{font-size:19px}
+  .blueStory{gap:10px}
+  .clothNote{padding:12px 13px 8px}
+  .clothNote p{font-size:16px}
+  .crateLine{font-size:14px}
+  .crateLink{grid-template-columns:48px minmax(0,1fr) 10px;gap:7px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .clothNote{animation:unfoldTag .48s ease-out}
+  [data-regard=binding] .eye-film{
+    animation:lookAtParcel 60s steps(1,end) var(--wrap-time) both,
+      eyes-blink var(--pulse) steps(1,end) calc(var(--wrap-time) + var(--stagger)) infinite
+  }
+  @keyframes lookAtParcel{
+    0%,38%,47%,58%,67%,77%,89%,98%{--look:3}
+    7.2%{--look:2}
+    12%,68.7%,82%{--look:5}
+    22%,30%,40%,51%{--look:4}
+    54%,92%,100%{--look:var(--front,0)}
+  }
+  @keyframes unfoldTag{from{transform:translateY(-8px) rotate(2deg);opacity:.22}}
+}

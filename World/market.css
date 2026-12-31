@@ -99,7 +99,7 @@ dialog:has(.visitFriends),dialog:has(#visitList){width:min(485px,95vw)}
 dialog:has(.visitFriends) #dialogInner,dialog:has(#visitList) #dialogInner{gap:10px;padding:16px}
 dialog:has(.visitFriends) p[hidden]{display:none}
 dialog:has(.visitFriends) .bayRecipe{margin:2px 0}
-#transitMap{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8;overflow:visible}
+#transitMap{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;overflow:visible}
 #transitMap .busItem{pointer-events:visiblePainted;cursor:pointer}
 #following{position:absolute;z-index:17;left:50%;top:calc(135px + env(safe-area-inset-top));transform:translateX(-50%);background:#123846ed;color:#ffefc1;border:1px solid #a9d7c2;box-shadow:0 3px 10px #13303355;pointer-events:auto;font-size:14px;white-space:nowrap;max-width:96%;overflow:hidden;text-overflow:ellipsis}
 #following[hidden]{display:none}
@@ -166,16 +166,11 @@ dialog:has(.busSchedule) #dialogInner{padding:16px;gap:10px}
 }
 .people button>svg{width:42px;height:38px}
 .avatar>svg{width:100%;height:100%}
-.bay-knead{transform-origin:50px 72px;animation:bay-press 1.4s ease-in-out infinite}
-.bay-dough{transform-origin:50px 92px;animation:bay-dough 1.4s ease-in-out infinite}
-.bay-flour{animation:bay-flour 1.4s ease-out infinite}
+[data-baking] .bay-crate{animation:none}
 .bay-telescope{transform-origin:57px 46px;transform:rotate(var(--sight,0rad));animation:bay-sight 5.4s ease-in-out infinite}
 [data-motion=scope] .bay-head{animation:none}
 .bay-lantern{transform-origin:80px 63px;animation:bay-lantern 3.4s ease-in-out infinite}
 .bay-wick{animation:bay-wick 3s ease-in-out infinite}
-@keyframes bay-press{0%,100%{transform:translate(0,-3px)}42%,56%{transform:translate(0,4px) scaleX(1.12)}}
-@keyframes bay-dough{0%,100%{transform:scale(1)}42%,56%{transform:scale(1.17,.68)}}
-@keyframes bay-flour{0%,39%,100%{opacity:0}44%{opacity:.96}80%{opacity:0;transform:translateY(-14px)}}
 @keyframes bay-sight{0%,100%{transform:rotate(calc(var(--sight,0rad) + 2deg))}35%,53%{transform:rotate(var(--sight,0rad))}75%{transform:rotate(calc(var(--sight,0rad) - 2deg))}}
 @keyframes bay-lantern{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(10deg)}}
 @keyframes bay-wick{0%,8%,25%,34%,100%{opacity:.45}14%,31%{opacity:1}}
@@ -200,9 +195,17 @@ dialog:has(.busSchedule) #dialogInner{padding:16px;gap:10px}
 .guestInfo button{font-size:12px;padding:7px 11px;margin-top:5px}
 .letterLink{display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%;padding:8px 10px 0 13px;text-align:left;background:#f5e8c7;color:#483222;border:1px solid #dac99e}
 .letterLink small{display:block;font-size:12px;margin-top:3px;color:#704924}
-.letterPeek{display:flex;align-self:end;overflow:hidden}
-.letterPeek img{width:49px;height:56px;object-fit:cover;object-position:50% 5%;margin-bottom:-3px;filter:drop-shadow(0 1px 1px #56392a2a)}
-.letterPeek img+img{margin-left:-16px}
+.letterPeek{display:flex;align-self:center;overflow:hidden;padding:1px 0 7px;flex:none}
+.letterPeek svg.originalArt{display:block;width:44px;height:44px;overflow:hidden;border-radius:50%;border:2px solid #fff8e8;background:#dfedf0}
+.letterPeek svg+svg{margin-left:-11px;background:#f0e1f5}
+.letterPeek svg:last-child{background:#ffe1c4}
+.letterLink>span:first-child{padding-bottom:7px}
+#journal{container:journal / inline-size}
+@container journal (max-width:330px){
+  .letterLink{font-size:13px;padding-inline:9px}
+  .letterPeek svg.originalArt{width:34px;height:34px}
+}
+@media(max-width:305px){.letterPeek svg:last-child{display:none}}
 dialog:has(.letterBoard){width:min(860px,96vw);max-height:95vh}
 dialog:has(.letterBoard) #dialogInner{padding:16px;gap:10px}
 .letterTabs{display:flex;gap:5px;background:#eaece4;border-radius:14px;padding:4px}
@@ -218,7 +221,7 @@ dialog:has(.letterBoard) #dialogInner{padding:16px;gap:10px}
 .letterArt{display:block;position:relative;overflow:hidden;background:radial-gradient(ellipse at center,#ffffffdf 0%,transparent 76%),var(--wash)}
 .letterArt img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 2px #41263522)}
 .letterCard:is([data-letter=tangli],[data-letter=chengxi],[data-letter=wandeng]) img{transform:scale(1.22)}
-.letterCard[data-letter=shen] img,.letterPeek img:first-child{mix-blend-mode:multiply;filter:none}
+.letterCard[data-letter=shen] img{mix-blend-mode:multiply;filter:none}
 .letterCopy{display:grid;grid-template-rows:auto auto 1fr auto auto auto;gap:3px;padding:12px;font-size:13px;font-weight:450;line-height:1.44;white-space:normal;min-height:186px}
 .letterCopy b{font-size:20px;color:var(--tone);line-height:1.18}
 .letterCopy em{font-size:13px;font-style:normal;font-weight:600;color:var(--tone);margin-bottom:3px}
@@ -282,4 +285,12 @@ dialog:has(.postReader) #dialogInner{padding:clamp(10px,3vw,22px);gap:10px;overf
   .guestArt>.guestPin{width:30px;height:30px}
   .guestInfo{gap:3px;padding:9px}
 }
-@media(max-width:355px){.letterPeek img{width:40px}.letterLink small{font-size:11px}}
+@media(max-width:355px){.letterPeek svg.originalArt{width:37px;height:37px}.letterLink small{font-size:11px}}
+
+.outingLimit{display:flex;gap:4px;background:#e8eee6;border-radius:14px;padding:4px;margin:8px 0}
+.outingLimit button{flex:1;padding:9px 4px;min-height:40px;background:transparent;color:#38594f;white-space:nowrap;font-size:14px}
+.outingLimit button[aria-pressed=true]{background:#235c57;color:#fffcf0;box-shadow:0 2px 4px #243d402a}
+.outings .plannedStop b{font-size:14px;line-height:1.5;color:#1f4c49}
+.outings .plannedStop i{white-space:nowrap;font-size:12px;color:#904117}
+.tripNote{display:block;line-height:1.6;padding:10px 12px;background:#f9ecd6;color:#74421d;border-radius:10px}
+@media(max-width:350px){.outingLimit button{font-size:13px}.outings .plannedStop i{white-space:normal;max-width:4.5em}}

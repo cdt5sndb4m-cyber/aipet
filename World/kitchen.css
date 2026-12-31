@@ -1,0 +1,397 @@
+/* Both choice buttons show precisely the dish that will arrive at the table. */
+.mealOffer,.pantry,.kitchenTimes,.enRoute{display:grid;gap:8px;min-width:0}
+.mealOffer{gap:14px;line-height:1.55;container-type:inline-size}
+.mealOffer .visitHead{background:#205954;font-size:16px;padding:16px}
+.mealOffer .visitHead small{font-size:13px;margin-top:4px}
+.kitchenTimes{padding:2px 4px;gap:0;color:#3b625e;font-size:14px}
+.kitchenTimes strong{font-size:16px}
+.kitchenRecipes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kitchenRecipes button{
+  display:grid;justify-items:center;align-items:center;align-content:center;gap:4px;
+  background:#fcf4df;border:1px solid #e3cda0;border-radius:15px;
+  padding:8px;color:#704222;font-size:15px;line-height:1.5;margin:0
+}
+.kitchenRecipes svg{width:100%;max-width:125px;aspect-ratio:46/29;overflow:visible;pointer-events:none}
+.kitchenRecipes button.preferred{background:#e3f0df;border-color:#719579;color:#234e43}
+.kitchenRecipes button:hover{outline:2px solid #487663;outline-offset:-3px}
+.kitchenRecipes small,.kitchenMarket small{display:block;color:inherit;font-size:12px}
+.kitchenMarket{background:#eaf0e5;color:#294e48}
+.kitchenMarket small{margin-top:4px}
+#mealFriends button{white-space:normal;line-height:1.5}
+#mealFriends button b{white-space:nowrap;color:#1c5b57;font-size:13px}
+.pantry .dinnerLink{margin:0}
+.pantry .kitchenRecipes{padding:4px 0}
+@container (max-width:290px){
+  .kitchenRecipes{grid-template-columns:1fr;gap:6px}
+  .kitchenRecipes button{grid-template-columns:36% 1fr;min-width:0;padding:6px}
+}
+
+/* Project both actors onto a shared rim at y=348 in the 768×512 camera. */
+.homeScene{background:#bb8459}
+.windowSeat.soloScene .tablePlace .clerk>svg{left:15.8203125%}
+.placeNames.soloScene{grid-template-columns:1fr}
+/* The clip uses SVG world units. Detached portraits restore the lower
+   body and their own freestanding countertop. */
+:is(.portraitViewer,.clerkPortrait,.bayRecipe,#facePreview,.lookStage) .stationBody>g{clip-path:none}
+.windowSeat.homeScene[data-light=dusk] .boothScene{background:#ffe5c8}
+[data-own-meal]>summary{background:#e4efe2}
+.homeScene .body-sprite>img{object-fit:contain}
+.teaStream,.kitchenSample,.kitchenSteam,.kitchenToss,.kitchenLeaf{opacity:0}
+.kitchenFire{transform-origin:60px 94px;opacity:.86}
+[data-heat-level=low] .kitchenFire{--fire:.54}
+[data-heat-level=high] .kitchenFire{--fire:1.44}
+.teaStream,.teaLevel{animation-delay:var(--beat)!important}
+.kitchenToss{transform-origin:60px 74px}
+.fillingPlate{opacity:var(--still)}
+.emptyPan{transform-origin:60px 74px}
+@media(prefers-reduced-motion:no-preference){
+  [data-kitchen-joint]{animation:var(--k-name) var(--k-total) ease-in-out var(--k-loops) both}
+  [data-motion] [data-return-to-step]{
+    animation-name:var(--k-name),var(--k-tail);
+    animation-duration:var(--k-total),var(--k-cycle);
+    animation-delay:var(--beat),calc(var(--beat) + var(--k-total))!important;
+    animation-iteration-count:1,infinite;animation-fill-mode:both,none
+  }
+  .kitchenFire{animation:blueHeat .37s ease-in-out alternate infinite}
+  .kitchenSteam{animation:kitchenSteam 3.4s ease-out infinite}
+  .kitchenSteam.steam1{animation-duration:2.72s}
+  .kitchenSteam.steam2{animation-duration:2.25s}
+  .kitchenLeaf{animation:pickLeaf 12s linear infinite}
+  .kitchenSample{animation:spoonful 20s linear 3 both}
+  .kitchenSample.two{animation-duration:10s;animation-iteration-count:6}
+  [data-recipe-art] .emptyPan{animation:portionOut 60s linear both}
+  [data-motion] [data-plating] .fillingPlate{
+    opacity:0;animation:plateStage calc(var(--fill-end) - var(--fill-start)) steps(1,end) forwards;
+    animation-delay:calc(var(--beat) + var(--fill-start))!important
+  }
+  [data-motion] [data-plating] .fillingPlate:first-child{animation-fill-mode:both}
+  .kitchenToss{animation:sizzle 12s linear infinite}
+  .teaStream{transform-origin:0 -10px;animation:pourFirst 60s linear both}
+  .teaStream.pour1{animation-name:pourSecond}
+  .teaLevel{transform-origin:center;transform-box:fill-box}
+  .teaLevel.cup0{animation:fillFirst 60s ease-in-out both}
+  .teaLevel.cup1{animation:fillSecond 60s ease-in-out both}
+  [data-motion=pan] .bay-head{animation:watchHands 12s ease-in-out infinite}
+  [data-motion=pour] .bay-head{animation:watchTea 60s ease-in-out both}
+  [data-motion][data-regard=knife] .bay-head{animation:watchKnife 12s ease-in-out infinite}
+  [data-motion][data-regard=lid] .bay-head{animation:watchLid 60s ease-in-out both}
+  [data-motion][data-regard=helper] .bay-head{
+    animation:watchFriend 17.3s ease-in-out infinite;animation-delay:var(--wait-tea)!important
+  }
+  :is([data-motion=pan],[data-motion=pour]) .player-focus{--vertical:calc(var(--low)*1.24)}
+}
+@keyframes watchHands{
+  0%,100%{--bay-rise:.68px;--bay-lean:.15deg}
+  24%,57%{--bay-rise:1.05px;--bay-lean:.35deg}
+  75%{--bay-rise:.43px;--bay-lean:-.2deg}
+}
+@keyframes watchKnife{
+  0%,34%,100%{--bay-rise:1.07px;--bay-lean:.08deg}
+  14%,47%,68%{--bay-rise:.74px;--bay-lean:0deg}
+  27%,58%,84%{--bay-rise:1.28px;--bay-lean:.16deg}
+}
+@keyframes watchLid{
+  0%,7%,29%,54%,86%,100%{--bay-rise:.55px}
+  11%,42%,90%{--bay-rise:1.12px}
+  18%,33.5%,38.5%,63%,94%{--bay-rise:.07px}
+}
+@keyframes watchTea{
+  0%,8%,22%,51%,74%,93%,100%{--bay-rise:.45px;--bay-lean:-.08deg}
+  11%,17%,34%,58%,66%,88%{--bay-rise:1.18px;--bay-lean:.18deg}
+  27%,45%,81%{--bay-rise:.21px;--bay-lean:.32deg}
+}
+@keyframes watchFriend{
+  0%,100%,73%{--bay-rise:.33px}
+  17%,45%,80%{--bay-rise:.84px}
+  29%,58%,89%{--bay-rise:.05px}
+}
+@keyframes blueHeat{
+  from{transform:scaleY(var(--fire,1))}
+  to{transform:scaleY(calc(.78 * var(--fire,1)))}
+}
+@keyframes kitchenSteam{
+  0%{opacity:0;transform:translate(0,2px) scaleY(.4)}
+  25%{opacity:.64}
+  80%{opacity:.14}
+  100%{transform:translate(4px,-12px);opacity:0}
+}
+@keyframes pickLeaf{0%,8%,28%,100%{opacity:0}9%,25%{opacity:1}}
+@keyframes spoonful{0%,11%,52%,100%{opacity:0}14%,49%{opacity:1}}
+@keyframes plateStage{0%{opacity:1}100%{opacity:0}}
+@keyframes portionOut{
+  0%,7%{transform:scale(1);opacity:1}
+  31%{transform:translateY(2px) scale(.99,.94)}
+  66%{transform:translateY(4px) scale(.95,.84)}
+  89%{opacity:1;transform:translateY(7px) scale(.91,.72)}
+  92%,100%{opacity:0;transform:translateY(9px) scale(.88,.7)}
+}
+@keyframes sizzle{
+  0%,41%,50%,100%{opacity:0;transform:translate(0,2px)}
+  42%{opacity:1;transform:translate(1px,0)}
+  43.5%{transform:translate(3px,-8px) rotate(-3deg)}
+  45%{transform:translate(3px,-15px) rotate(-7deg)}
+  46%{transform:translate(1px,-15px) rotate(-7deg)}
+  47.5%{transform:translate(0,-9px) rotate(-4deg)}
+  49%{opacity:1;transform:translate(0,0)}
+}
+@keyframes pourFirst{
+  0%,10.83%,19.4%,100%{opacity:0;transform:scaleY(0)}
+  10.84%{opacity:.9;transform:scaleY(0)}
+  11.15%,19.16%{opacity:.9;transform:scaleY(1)}
+}
+@keyframes pourSecond{
+  0%,60%,70.3%,100%{opacity:0;transform:scaleY(0)}
+  60.01%{opacity:.9;transform:scaleY(0)}
+  60.33%,70%{opacity:.9;transform:scaleY(1)}
+}
+@keyframes fillFirst{0%,11.15%{transform:scale(0)}19%,100%{transform:scale(1)}}
+@keyframes fillSecond{0%,60.33%{transform:scale(0)}70%,100%{transform:scale(1)}}
+
+#dialog:has(.liveKitchen){width:min(1050px,96vw);max-width:none;max-height:96vh;max-height:96dvh}
+#dialogInner:has(.liveKitchen){grid-template-columns:minmax(0,1fr);background:#fffdf5;gap:10px;padding:16px}
+#dialogInner:has(.liveKitchen)>.detail{align-items:center}
+#dialogInner:has(.liveKitchen) h2{font-size:20px}
+#dialogInner:has(.liveKitchen) .warn:empty{display:none}
+#dialogInner:has(.liveKitchen) #door{min-width:0;max-width:100%}
+.liveKitchen,.mealSide,.mealMoment,.heatOptions{display:grid;min-width:0;gap:10px;grid-template-columns:minmax(0,1fr);align-content:start}
+.liveKitchen{grid-template-columns:minmax(0,1.83fr) minmax(272px,1fr);gap:14px;align-items:start}
+.liveKitchen .liveBooth{margin:0;min-width:0}
+.liveKitchen .liveBooth:not([open])+.mealSide{grid-column:1/-1;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.liveKitchen .liveBooth:not([open]){grid-column:1/-1}
+.mealMoment{padding:14px;background:#eef4e8;border-radius:16px;line-height:1.55;font-size:14px}
+.mealMoment:focus-visible{outline:2px solid #458265;outline-offset:1px}
+.mealMoment small{display:block;font-size:12px;color:#42645a}
+.dishHead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px;color:#174744}
+.dishHead b{font-size:18px}
+.dishHead span{font-size:13px}
+.fireTimes{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);margin:0;padding:0;gap:3px;font-size:12px}
+.fireTimes li{background:#fffef7;border-radius:8px;padding:4px;text-align:center;color:#44645c}
+.fireTimes b{display:block;font-size:15px;font-variant-numeric:tabular-nums}
+.fireTimes [aria-current=step]{background:#255c54;color:#fffaf1}
+.heatOptions{gap:7px}
+.heatOptions button{padding:10px;background:#fffdf7;color:#663e29;border:1px solid #d7c9a5;text-align:left;line-height:1.45}
+.heatOptions :is([data-heat],[data-heat-again]){display:grid;grid-template-columns:28% 1fr;align-items:center;padding:5px 8px;gap:10px}
+.heatOptions svg{width:100%;max-width:86px;aspect-ratio:46/29;pointer-events:none}
+.heatOptions button:hover:not(:disabled){background:#fff4dc;border-color:#c48d4f}
+.heatOptions button:disabled{opacity:.66;cursor:default}
+.heatOptions .noTime{color:#863916}
+.cookLine{margin:0;line-height:1.65;color:#294f47}
+@media(max-width:799px){
+  #dialog:has(.liveKitchen){width:min(510px,96vw)}
+  #dialogInner:has(.liveKitchen){padding:11px;gap:8px}
+  .liveKitchen,.liveKitchen .liveBooth:not([open])+.mealSide{grid-template-columns:minmax(0,1fr);gap:8px}
+  .mealMoment{padding:10px;gap:7px}
+  .fireTimes b{display:inline;margin-left:4px;font-size:13px}
+}
+@media(max-width:360px){
+  .fireTimes b{display:block;margin:0}
+  .heatOptions :is([data-heat],[data-heat-again]){grid-template-columns:25% 1fr;gap:5px}
+}
+.heatOptions [data-heat-again]{background:#e3f0df;border-color:#719579;color:#234e43}
+.heatOptions [data-heat-again] small{display:block;font-size:12px}
+
+#mealCompose{display:grid;gap:8px;background:#fbf1dc;border-radius:15px;padding:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#mealCompose label{font-size:14px;font-weight:650;color:#70391c}
+#mealCompose small{color:#7c5134;font-size:12px}
+.mealLines{overflow:auto;max-height:7.5em;font-size:14px;line-height:1.55;overflow-wrap:anywhere;user-select:text}
+.mealLines:empty{display:none}
+.mealLines p{margin:0;color:#244940}
+.mealLines p+p{margin-top:3px}
+.mealLines b{color:#7c5134}
+.mealEntry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.mealEntry input{font-size:16px;min-width:0;padding:8px 9px}
+.mealEntry button{font-size:14px;padding:8px 14px;min-height:42px}
+
+.mealMoment [data-raise-cup]{
+  min-height:44px;padding:10px 12px;line-height:1.5;background:#245c56;color:#fffdf6;
+  font-size:15px;font-weight:600;border-radius:12px
+}
+.mealMoment [data-raise-cup]:hover{background:#174741}
+@media(prefers-reduced-motion:no-preference){
+  :is([data-motion=pan],[data-motion=pour],[data-regard=sip]) [data-speech]{display:inline}
+  :is([data-motion=pan],[data-motion=pour]) :is(.lip-film,.player-speech){animation:none}
+  [data-motion][data-regard=sip] :is(.lip-film,.player-speech){animation:drinkLips 11s steps(1,end) var(--beat) both}
+  [data-motion][data-regard=sip] .bay-head{animation:drinkNod 11s ease-in-out var(--beat) both}
+  [data-sip-cup] .sipLevel{transform-origin:0px 1.7px;animation:drinkTea 11s ease-in-out var(--beat) both}
+  [data-regard=sip] :is([data-attention],.player-focus){--regard:eyes-tea;--span:11s}
+  [data-regard=sip] :is(.eye-film,.player-focus){animation-iteration-count:1,infinite;animation-fill-mode:both,none}
+  [data-regard=pour] :is([data-attention],.player-focus){--regard:eyes-pour;--span:60s}
+  :is([data-regard=knife],[data-regard=board],[data-regard=stir]) :is([data-attention],.player-focus){
+    --regard:eyes-board;--span:12s
+  }
+  [data-regard=helper] :is([data-attention],.player-focus){--regard:eyes-help;--span:19.7s}
+  [data-regard=lid] :is([data-attention],.player-focus){--regard:eyes-lid;--span:60s}
+  [data-regard=knife] :is([data-attention],.player-focus){--regard:eyes-knife}
+  :is([data-regard=plate],[data-regard=cups]) :is([data-attention],.player-focus){--regard:eyes-plate;--span:20s}
+}
+@keyframes drinkLips{0%,55%,100%{--vowel:0}38%{--vowel:2}}
+@keyframes drinkNod{
+  0%,20%,65%,100%{--bay-rise:0px;--bay-lean:0deg}
+  41.6%,55%{--bay-rise:1.15px;--bay-lean:0deg}
+}
+@keyframes drinkTea{0%,45%{transform:scale(1)}55%,100%{transform:scale(.61,.39)}}
+@keyframes eyes-tea{
+  0%,12%,83%,100%{--look:2}
+  3%,69%{--look:5}
+  31%,55%{--look:3}
+  43%{--look:8}
+  44%{--look:9}
+  54%{--look:6}
+}
+@keyframes eyes-board{
+  0%,19%,39%,65%,100%{--look:3}
+  12%,56%{--look:4}
+  32%,75%{--look:5}
+  87%{--look:var(--front,0)}
+}
+@keyframes eyes-knife{
+  0%,17%,37%,52%,71%,100%{--look:3}
+  8%,29%,62%,82%{--look:5}
+  43%,92%{--look:4}
+}
+@keyframes eyes-lid{
+  0%,9%,24%,32%,40%,59%,79%,90%,100%{--look:3}
+  4%,15%,27%,49%,63%,76%,94%{--look:5}
+  19%,46%,66%,83%{--look:2}
+  35%{--look:4}
+}
+@keyframes eyes-pour{
+  0%,21%,77%,100%{--look:4}
+  5%,35%,53%,71%{--look:3}
+  31%,84%{--look:2}
+  55%{--look:5}
+}
+@keyframes eyes-help{
+  0%,31%,62%,100%{--look:3}
+  8%,49%{--look:5}
+  22%,66%,83%{--look:2}
+  40%,77%{--look:var(--front,0)}
+  88%{--look:4}
+}
+@keyframes eyes-plate{
+  0%,39%,89%,100%{--look:3}
+  8%,52%{--look:4}
+  15%,65%{--look:5}
+}
+
+@media(prefers-reduced-motion:no-preference){
+  [data-regard=teaBoard] :is([data-attention],.player-focus){--regard:eyes-cups;--span:60s}
+  [data-regard=setting] :is([data-attention],.player-focus){--regard:eyes-setting;--span:60s}
+}
+@keyframes eyes-cups{
+  0%,29%,58%{--look:5}
+  14%,51%,69%{--look:3}
+  73%,92%,100%{--look:4}
+  85%{--look:2}
+}
+@keyframes eyes-setting{
+  0%,41%{--look:4}
+  26%,60%,95%,100%{--look:3}
+  71%{--look:5}
+  90%{--look:2}
+}
+
+@media(prefers-reduced-motion:no-preference){
+  [data-regard=steam] :is([data-attention],.player-focus){--regard:eyes-board;--span:16s}
+  [data-regard=grill] :is([data-attention],.player-focus){--regard:eyes-board;--span:18s}
+  [data-regard=portion] :is([data-attention],.player-focus){--regard:eyes-counter-plate;--span:60s}
+}
+@keyframes eyes-counter-plate{
+  0%,30%,63%,100%{--look:3}
+  6%,90%{--look:4}
+  34%,73%{--look:5}
+  51%,78%{--look:var(--front,0)}
+}
+
+@media(prefers-reduced-motion:no-preference){
+  [data-own-meal] [data-speaker] :is(.eye-film,.player-focus){
+    --frame:var(--lid,var(--reply-look,var(--look,0)))
+  }
+  [data-own-meal] [data-speaker] .lip-film{
+    transform:translateX(calc(-1 * var(--reply-lip,var(--vowel,0)) * var(--strip)))
+  }
+  [data-own-meal] [data-speaker] .player-speech{--sound:var(--reply-lip,var(--vowel,0))}
+}
+
+#townPanel,.townRoll,.townSuppers,.publicDinner{grid-template-columns:minmax(0,1fr)}
+.townRoll,.townSuppers,.publicDinner{display:grid;min-width:0;gap:9px}
+.townSuppers{background:#eef4e8;border-radius:15px;padding:10px}
+.townSuppers[hidden]{display:none}
+.townSuppers label{color:#205954;font-size:15px;font-weight:650}
+.townSuppers select{min-width:0;max-width:100%;width:100%;font-size:16px;min-height:42px}
+#townPanel:has(.townSuppers [data-hearth][open]){max-height:min(68vh,720px)}
+.publicDinner:has(.liveBooth[open]) .room{width:100%;max-width:300px;justify-self:center}
+.townSuppers select:focus-visible{outline:2px solid #4b7d75;outline-offset:2px}
+
+/* 厨房手记 */
+.openRecipe{display:flex;gap:6px;align-items:center;justify-content:space-between;text-align:left;background:#f8ecd2;color:#684427;flex-wrap:wrap}
+.openRecipe span{font-size:13px}
+#dialog:has(#recipeBook){width:min(700px,96vw);max-height:95vh;max-height:95dvh;background:#edf1e8}
+#dialogInner:has(#recipeBook){gap:12px;padding:clamp(11px,3vw,22px);grid-template-columns:minmax(0,1fr)}
+#dialogInner:has(#recipeBook)>.detail{align-items:center}
+#dialogInner:has(#recipeBook)>.detail button{background:#fffdf3}
+#dialogInner:has(#recipeBook) .warn:empty{display:none}
+#recipeBook{display:grid;gap:12px;min-width:0;container-type:inline-size;grid-template-columns:minmax(0,1fr)}
+.recipeTabs,.recipeActions,.recipeStatus{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.recipeTabs button{padding:7px 10px;font-size:13px;background:#fffcf3}
+.recipeTabs button[aria-pressed=true]{background:#40655d;color:white}
+.recipeLeaf{
+  display:grid;align-items:center;grid-template-columns:38% 1fr;
+  padding:20px;column-gap:18px;row-gap:18px;overflow:hidden;
+  background:linear-gradient(113deg,#fffefa,#fff8e7);border:1px solid #e6d6b8;border-radius:6px 15px 15px 6px;
+  box-shadow:0 3px 0 -1px #fffbee,0 5px 0 -2px #d1c5ac,0 7px 14px #2e3a3310;color:#523522
+}
+.recipePhoto{display:grid;justify-items:center;position:relative;transform:rotate(-3deg);padding:10px 9px 12px;gap:4px;
+  background:#fffcf4;color:#844523;font-size:14px;font-weight:650;box-shadow:1px 3px 9px #6a481c30}
+.recipePhoto::before{content:"";width:48%;height:18px;position:absolute;top:-9px;transform:rotate(6deg);
+  background:repeating-linear-gradient(60deg,#9ebba875,#9ebba875 5px,#7caa9370 5px,#7caa9370 9px)}
+.recipePhoto svg{width:100%;overflow:visible;background:radial-gradient(ellipse at 60% 38%,#fff9dc,#ebd8b6)}
+.recipeMethod small{display:block;letter-spacing:.04em;font-size:12px;color:#785b3e}
+.recipeMethod h3{font-size:25px;font-weight:700;margin:4px 0;letter-spacing:.04em}
+.recipeMethod ol{margin:0;padding-left:21px;line-height:1.9;font-size:14px}
+.recipeMethod li{border-bottom:1px solid #ad956535}
+.recipeMethod li::marker{color:#996039;font-weight:700}
+.recipeOrigin{display:flex;align-items:center;gap:12px;grid-column:1/-1;font-size:14px;border-top:1px dashed #d3c09e;padding-top:12px}
+.recipeOrigin span{display:grid;width:52px;aspect-ratio:1;flex:0 0 auto;background:#e4eadc;border-radius:50%;overflow:hidden}
+.recipeOrigin :is(img,svg){width:100%;height:100%;object-fit:cover}
+.recipeOrigin small{display:block;color:#6b5846}
+.recipeThanks{margin:3px 0 0;padding:10px 14px;line-height:1.7;background:#dce8df;border-radius:10px;color:#27514b;font-size:14px}
+.recipeThanks b{display:block;font-size:13px}
+.recipeStatus{justify-content:space-between;margin-top:4px;font-size:13px;gap:3px;color:#405853}
+.recipeActions{align-items:stretch}
+.recipeActions button{flex:auto;padding:8px 12px;font-size:14px}
+.recipeActions button:not(.primary):not(.quiet){background:#fffcf2}
+.recipeActions button:not(.primary):hover{background:#dce7d8}
+.recipeActions .primary small{display:block;color:#d5ede7}
+@container (max-width:525px){
+  .recipeLeaf{padding:16px 14px;grid-template-columns:1fr;gap:10px}
+  .recipePhoto{width:min(85%,194px);justify-self:center;padding:7px 6px;gap:1px;font-size:13px}
+  .recipePhoto svg{max-height:92px}
+  .recipeMethod h3{font-size:21px}
+  .recipeOrigin{gap:8px}
+  .recipeOrigin span{width:42px}
+  .recipeOrigin small,.recipeStatus{font-size:12px}
+}
+@container (max-width:340px){
+  .recipeLeaf{padding:16px 11px 11px}
+  .recipeActions button{width:100%}
+  .recipeMethod ol,.recipeOrigin{font-size:13px}
+  .recipeTabs button{padding:6px}
+}
+
+.mealEntryPoint{
+  width:100%;display:grid;grid-template-columns:minmax(44px,21%) minmax(0,1fr) 10px;
+  gap:10px;align-items:center;text-align:left;background:#e2efe1;color:#164c43;
+  padding:9px 12px;border-radius:14px;line-height:1.45;border:1px solid #c2d9be
+}
+.mealEntryPoint svg{width:100%;max-width:98px;aspect-ratio:46/29;overflow:visible;pointer-events:none}
+.mealEntryPoint b{font-size:15px}
+.mealEntryPoint i{font-style:normal;font-size:18px}
+.mealEntryPoint small,.coldBox small{display:block;color:#365d54;font-size:13px;line-height:1.6}
+.mealEntryPoint:hover{background:#d0e7cf}
+.coldBox{display:grid;gap:5px;padding:13px;border:1px solid #c7d8d0;border-radius:14px;background:#fffef6;color:#23493e}
+.coldBox .dishHead{flex-wrap:wrap;gap:6px}
+.coldBox .dishHead span{font-size:13px;white-space:nowrap}
+.coldBox .lotRoute{min-height:36px;text-align:center;background:none;color:#245e58;padding:5px}
+.coldBox [data-pickup]{margin:3px 0;padding:11px 6px;font-size:14px;min-height:44px}
+#suggestion:empty{display:none}

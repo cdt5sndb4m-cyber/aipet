@@ -2,7 +2,8 @@
 (function(root){
   'use strict'
   const C=typeof module==='object'?require('./city'):root.BayCity
-  const day=1440,chat=3,meal=22,size=27
+  const F=typeof module==='object'?require('./fixtures'):root.BayFixtures
+  const day=1440,chat=3,meal=F.homeDuration,size=27
   const code=(a,b)=>Math.min(a,b)*size+Math.max(a,b)
   const base=t=>t-t%day
   const travel=(from,to,rain)=>C.duration(C.route(from,to),rain)
@@ -131,7 +132,29 @@
     return r.visits.filter(v=>t<v.at+chat||v.host>=0&&t<v.at+150)
       .map(v=>[v.a,v.b,v.at%day,v.host,Number(v.gift)])
   }
-  function pose(cast,z,t,rain,visits){
+  // Only public, simulated households appear here. Derive their time and
+  // address from the same visit records as the walk and the seated actors.
+  // Room ids, names and roles never come from remote display strings.
+  function serving(masks,t,rain=false){
+    if(!Array.isArray(masks)||!Number.isSafeInteger(t)||t<0)return []
+    const active=new Map()
+    for(const z of C.zones.slice(1)){
+      const visits=masks[z.n]?.[5]
+      if(!Array.isArray(visits))continue
+      for(const record of visits.slice(0,13)){
+        if(!Array.isArray(record)||record.length!==5||!record.every(Number.isInteger))continue
+        const [a,b,m,host,gift]=record
+        if(a===b||!z.locals[a]||!z.locals[b]||m<0||m>t%day||host!==a&&host!==b||gift!==0&&gift!==1)continue
+        const at=base(t)+m
+        const {fire,end,guest}=times(z,{a,b,host,at,rain})
+        if(t<fire||t>=end)continue
+        const h=z.locals[host]
+        if(!active.has(h.room))active.set(h.room,{zone:z.n,room:h.room,host:h,guest:z.locals[guest],fire,end,gift:!!gift})
+      }
+    }
+    return [...active.values()].sort((a,b)=>b.fire-a.fire||a.zone-b.zone)
+  }
+  function pose(cast,z,t,rain,visits,soup=rain){
     if(!Array.isArray(visits))return
     for(const row of visits.slice(0,13)){
       if(!Array.isArray(row)||row.length!==5||!row.every(Number.isInteger))continue
@@ -148,6 +171,12 @@
       const {guest,leave,fire,end,back}=times(z,{a,b,at,host,rain})
       if(t>=back)continue
       const h=cast[host],p=cast[guest]
+      // The shared appointment replaces each person's preliminary solo
+      // supper. Never carry a solo dish or its serving path into a visit.
+      for(const actor of [h,p])if(actor.mode==='meal'||actor.mode==='cook'){
+        actor.mode='home'
+        for(const k of ['task','spot','from','dish','prep','portions','label','shared','teaTray','teaSet','setting','sipMs'])delete actor[k]
+      }
       if(t<fire){
         if(h.site===h.home)Object.assign(h,{task:'wait',label:'等'+p.name+'来吃饭',basket:false})
         if(t<leave){
@@ -163,19 +192,12 @@
             {from:h.home,to:p.home,since:end,until:back}})
         continue
       }
-      const age=t-fire
-      Object.assign(p,{site:h.home,room:h.room,visiting:true,mode:'meal',basket:false,spot:'seat1',
-        task:'wait',label:'等'+h.name+'上菜'})
-      if(age===0)Object.assign(p,{from:'entry',task:'approach',label:'进门入座'})
-      delete h.from
-      if(age<9)Object.assign(h,{mode:'cook',spot:'stove',task:'cook',label:gift?'用家中余粮请'+p.name+'吃饭':'和'+p.name+'凑了两篮菜下锅'})
-      else if(age===9)Object.assign(h,{mode:'meal',spot:'seat0',from:'stove',task:'serveDish',shared:true,label:'端两份菜上桌'})
-      if(age>=10){
-        Object.assign(h,{mode:'meal',spot:'seat0'})
-        const talk=age>=15&&age<19
-        for(const [self,other] of [[h,p],[p,h]])Object.assign(self,{partner:other.id,
-          task:talk?'chat':'dine',label:'和'+other.name+(talk?'聊起了今天的事':'一起吃晚饭')})
-      }
+      const age=t-fire,menu={kind:'potluck',id:h.id,guest:p.id,lead:h.id,gift,recipe:soup?'soup':'wok'}
+      Object.assign(p,{site:h.home,room:h.room,visiting:true,basket:false},F.atHome(age,menu,p.id))
+      Object.assign(h,F.atHome(age,menu,h.id))
+      if(age<2)h.label=gift?'用家中余粮请'+p.name+'吃饭':'和'+p.name+'凑了两篮菜下锅'
+      if(age>=F.servedAt)for(const [self,other] of [[h,p],[p,h]])
+        self.label='和'+other.name+(self.task==='chat'?'聊起了今天的事':'一起吃晚饭')
     }
     return cast
   }
@@ -242,7 +264,7 @@
     }
     return given===received&&received===help
   }
-  const api={enable,paired,pending,meet,settle,flags,pose,details,friends,times,valid}
+  const api={enable,paired,pending,meet,settle,flags,pose,serving,details,friends,times,valid}
   if(typeof module==='object')module.exports=api
   else root.BaySupper=api
 })(globalThis)

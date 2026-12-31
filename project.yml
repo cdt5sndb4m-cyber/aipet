@@ -30,6 +30,7 @@ targets:
       - name: Package offline BayTown
         inputFiles:
           - "$(SRCROOT)/tools/pack_world.py"
+          - "$(SRCROOT)/tools/shen/poses/bodice.png"
           - "$(SRCROOT)/World"
         outputFiles:
           - "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/BayWorld"

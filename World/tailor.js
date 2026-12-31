@@ -2,6 +2,9 @@
 (function(root){
   'use strict'
   const site='zhonglou9',slots=['coat','bottom','shoes'],tones=['dye','hem','sole']
+  // Palette indices are part of the local save and community protocol.
+  const dyeNames=['朱红','松绿','靛蓝','莓果','葡萄紫','蜜橘','夜灰','湖蓝']
+  const palette=['#bc4539','#27866d','#415d9f','#a54575','#794f9b','#de8c32','#364054','#56aabb']
   const styles=['海风休闲','花园茶会','港口工装','夜航学院']
   const occasions={home:'居家',work:'上班',social:'赴约',out:'出门',shop:'试衣'}
   const labels=['晴','多云','雨']
@@ -106,7 +109,7 @@
     w.receipts.push({id:g.id,at})
   }
   const skyAt=t=>['晴','多云','晴','雨','多云','雨'][((Math.floor((t-300)/1440)%6)+6)%6]
-  const api={skyAt,site,goods,find,product,slots,tones,styles,occasions,labels,owns,rack,wardrobe,owned,choose,signature,names,wear,fit,tryOn,check,sale}
+  const api={skyAt,site,goods,find,product,slots,tones,dyeNames,palette,styles,occasions,labels,owns,rack,wardrobe,owned,choose,signature,names,wear,fit,tryOn,check,sale}
   if(typeof module==='object')module.exports=api
   else root.BayTailor=api
 })(globalThis)

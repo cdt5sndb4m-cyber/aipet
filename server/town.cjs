@@ -375,7 +375,7 @@ function person(s,p,fashion){
   const partner=p.mode==='relax'&&other
   const counter=p.mode==='work'&&s.stores[p.site]
   const returning=counter&&counter.returned?.at===s.minute&&counter.returned.id===p.id&&!counter.job
-  const used=counter?F.service(s.orders,p.site,s.minute)||(returning?F.returning:F.work(counter.job,s.minute)):
+  const used=counter?F.service(s.orders,p.site,s.minute)||(returning?F.returning:F.work(counter.job,s.minute,counter.job&&quote(s,p.site).item)):
     p.mode==='queue'?{task:'wait',label:'在等空位'}:
     p.mode==='meal'&&p.seat!=null?F.dining(p,s.minute,other,s.orders):{}
   const label=p.mode==='home'?(sleeping?'睡觉':'在家休息'):p.mode==='work'?'当班':

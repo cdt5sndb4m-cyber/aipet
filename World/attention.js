@@ -67,6 +67,12 @@
     const [x,y]=lips[id],row=roster.indexOf(id)
     return film(id,'speech','cast_lips',row,roster.length,mouth,x-mouth.width/2,y-mouth.height/2,row,scale)
   }
+  const landing={origin:[352,216],lip:[517,361]}
+  function atDoor(){
+    const [x,y]=landing.origin,[mx,my]=landing.lip
+    return film('shen','eyes','shen_arrival_eyes',0,1,{width,height,columns},x+inset,y+inset,0)+
+      film('shen','speech','shen_arrival_lips',0,1,mouth,mx-mouth.width/2,my-mouth.height/2,0)
+  }
   function resident(row,seed=row){
     if(!Number.isSafeInteger(row)||row<0||row>=neighborMarks.length)return ''
     const [x,y,mx,my]=neighborMarks[row],id='folk'+row
@@ -77,7 +83,7 @@
     return film(id,'eyes','folk-eyes',row,neighborMarks.length,neighbors,x-w/2,y-h/2,phase)+
       film(id,'speech','folk-lips',row,neighborMarks.length,m,mx-m.width/2,my-m.height/2,phase)
   }
-  const api={eyes,roots,roster,width,height,columns,inset,lips,mouth,speech,neighbors,resident}
+  const api={eyes,roots,roster,width,height,columns,inset,lips,mouth,speech,neighbors,resident,landing,atDoor}
   if(typeof module==='object')module.exports=api
   else root.BayAttention=api
 })(globalThis)

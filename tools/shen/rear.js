@@ -34,10 +34,13 @@ function sideFin(r,g,deg,place){
   })
 }
 function prepareFin(r,images){
-  const c=layer(1536,1024)
-  c.clip(new Path2D('M79 437L117 438L178 474L218 453L239 451L249 480L221 535Q205 581 263 578L272 589L246 641H133L135 532L76 477Z'))
-  c.drawImage(images.turnright,0,0)
-  r.texture('fluke',c.canvas)
+  if(images.turnright){
+    const c=layer(1536,1024)
+    c.clip(new Path2D('M79 437L117 438L178 474L218 453L239 451L249 480L221 535Q205 581 263 578L272 589L246 641H133L135 532L76 477Z'))
+    c.drawImage(images.turnright,0,0)
+    r.texture('fluke',c.canvas)
+  }
+  if(!images.back)return
   const rear=layer(1536,1024)
   rear.clip(new Path2D(rearOutline))
   rear.drawImage(images.back,0,0)
