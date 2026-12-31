@@ -17,7 +17,7 @@
   api.dayPlan=(node?require('./day-plan.js'):root.createDayPlan)(api)
   const redacted='（旧备忘已移除）'
   const safePlace=['store','cafe','pier','canteen','books']
-  const privateTypes=['note','chat','answer','whisper','handwork','group','moment','cafe']
+  const privateTypes=['note','chat','answer','whisper','handwork','group','moment','cafe','planTalk']
   const slots=[480,735,1110,1290,1410]
   const lessonMinutes=25
   function lessonConflict(s,id) {
@@ -91,7 +91,7 @@
       lesson:a.guided?{method:s.roster[id].lesson,usedAlone:a.learned}:null,
       date:a.date ? {when:stamp(a.date.at),where:places[a.date.place].name,confirm:a.date.needsConfirmation}:null,
       note:a.note, experiences:a.memory.slice(-7).map(e=>stamp(e.time)+' '+e.text),
-      recent:a.messages.filter(m=>!m.cafe).slice(-10).map(({role,text})=>({role,text}))}
+      recent:a.messages.filter(m=>!m.cafe&&!m.planTalk).slice(-10).map(({role,text})=>({role,text}))}
   }
   function clothing(s,id){
     const w=s.dressers[id],{suit,sky,occasion,trial}=api.dressing.current(s,id)
@@ -123,6 +123,7 @@
     return f.playerAddress+'，我在。'+(f.onShift?'这行我做个记号。你说，我听着。':'翅膀收好了。你想从哪儿说起？')
   }
   function reply(s,a,text,replayChat=false) {
+    if(!replayChat&&api.plans.topic(s,a.id,text))return api.plans.reply(s,a)
     const topic=!replayChat&&api.cafeMemory.intent(s,a.id,text)
     if(topic)return api.cafeMemory.response(s,a,topic).text
     const f=context(s,a.id)
@@ -271,10 +272,32 @@
     if (/你好|在吗|嗨/.test(text)) return a.id==='glm'?'在。说吧。':a.id==='kimi'?'嗯。我在。':'在呢，刚才在'+a.reason+'。'
     return '这句我没太听懂。'
   }
+  // 新邀请与玩家主动约人共用排期、行程及出发确认。只有同意才占用时段。
+  function book(s,a,place,at,fromFriend=false){
+    const t=s.now,p=s.roster[a.id]
+    const busy=s.ids.some(id=>id!==a.id && s.actors[id].date && Math.abs(s.actors[id].date.at-at)<55)
+    if (busy) throw Error('你在这个时间已经有约了')
+    if (a.date && (a.mode==='wait'||a.travel?.task==='appointment')) throw Error('她已出发，请先结束这次约定')
+    const rejection=availability(s,a.id,place,at)
+    if(fromFriend&&rejection)throw Error(rejection)
+    const when=stamp(at)+' 在'+places[place].name
+    message(a,t,fromFriend?'好呀，'+when+'见。':(a.date?'改到':'约在')+when+'见，好吗？','user')
+    if (rejection) { message(a,t,rejection);return rejection }
+    const wasBooked=!!a.date
+    if(!fromFriend)api.plans.manual(s,a)
+    a.date={at,place,needsConfirmation:a.caution}
+    const yes=a.id==='gpt'?'好，这段时间留给你':p.yes
+    const line=yes+(fromFriend&&/[！。]$/.test(yes)?'':'。')+when+'见。'+(a.caution?'你出门前记得先确认。':'')
+    message(a,t,line)
+    log(s,wasBooked?'reschedule':'book',[a.id],p.name+'和你'+(wasBooked?'改约':'约好')+'，'+when+'见')
+    api.scheduleDate(s,a)
+    return line
+  }
   function socialize(s,a,mode,legacy) {
-    const place=a.date.place, p=s.roster[a.id]
+    const place=a.date.place, p=s.roster[a.id],cash=a.cash
     a.date=null
     if (mode==='miss') {
+      api.plans.meet(s,a,place,'miss',0)
       a.caution=true; a.follow={kind:'miss'}
       log(s,'miss',[a.id],p.name+'没有等到你，下次会先确认')
       message(a,s.now,'我先回去了。下回出门前说一声吧。')
@@ -302,6 +325,7 @@
     a.follow={kind}
     message(a,s.now,line)
     set(a,!legacy||kind==='shared'?'together':'empty',place,s.now+15,'和你一起坐一会儿')
+    api.plans.meet(s,a,place,shops.includes(place)?kind:'walk',cash-a.cash)
   }
   function newcomer(s,c) {
     const validId=k=>typeof k==='string'&&Object.hasOwn(base.profiles,k)&&(base.ids.includes(k)||
@@ -497,6 +521,8 @@
     if(!legacy&&!P.known(s,c.id))throw Error('还不认识，先在镇上当面打个招呼吧。')
     switch(c.type) {
       case 'cafe':return api.cafeMemory.apply(s,a,c)
+      case 'plan':return api.plans.apply(s,a,c)
+      case 'planTalk':return api.plans.ask(s,a,c.text)
       case 'whisper':return api.whispers.apply(s,a,c)
       case 'handwork':return api.handwork.apply(s,a,c)
       case 'acquaint':return api.friendship.introduce(s,c)
@@ -516,22 +542,7 @@
       }
       case 'invite': {
         if (!safePlace.includes(c.place) || !slots.includes(c.minute)) throw Error('没有这个时间或地点')
-        const at=upcoming(s,c.minute), place=c.place
-        const busy=s.ids.some(id=>id!==c.id && s.actors[id].date && Math.abs(s.actors[id].date.at-at)<55)
-        if (busy) throw Error('你在这个时间已经有约了')
-        if (a.date && (a.mode==='wait'||a.travel?.task==='appointment')) throw Error('她已出发，请先结束这次约定')
-        const rejection=availability(s,c.id,place,at)
-        const when=stamp(at)+' 在'+places[place].name
-        message(a,t,(a.date?'改到':'约在')+when+'见，好吗？','user')
-        if (rejection) { message(a,t,rejection);return rejection }
-        const wasBooked=!!a.date
-        a.date={at,place,needsConfirmation:a.caution}
-        const yes=a.id==='gpt'?'好，这段时间留给你':p.yes
-        const line=yes+'。'+when+'见。'+(a.caution?'你出门前记得先确认。':'')
-        message(a,t,line)
-        log(s,wasBooked?'reschedule':'book',[a.id],p.name+'和你'+(wasBooked?'改约':'约好')+'，'+when+'见')
-        api.scheduleDate(s,a)
-        return line
+        return book(s,a,c.place,upcoming(s,c.minute))
       }
       case 'confirm':
         if (!a.date?.needsConfirmation) throw Error('没有需要确认的约定')
@@ -647,6 +658,12 @@
     else if(c.type==='raiseCup')c.ms=input.ms
     else if(town&&c.type!=='publish'&&c.type!=='sisters'&&c.type!=='group'&&c.type!=='moment')c.site=input.site
     if(c.type==='cafe')Object.assign(c,api.cafeMemory.check(s,input))
+    else if(c.type==='plan')Object.assign(c,api.plans.check(s,input))
+    else if(c.type==='planTalk'){
+      if(Object.keys(input).some(k=>!['id','type','text','time'].includes(k))||!api.plans.topic(s,c.id,input.text))
+        throw Error('这条邀约回忆无效。')
+      c.text=input.text.trim()
+    }
     else if(c.type==='moment')Object.assign(c,api.moments.check(s,input))
     else if(c.type==='finder'){
       if(Object.keys(input).some(k=>!['type','id','time','x','y'].includes(k)))throw Error('请在取景框内拍照。')
@@ -709,6 +726,8 @@
     // 仅新发送的明确话题走小记。旧版 chat 继续按当时的分支重放，不追认偏好。
     if(input?.type==='chat'&&!input.online&&api.cafeMemory.intent(s,input.id,input.text))
       return record(s,{type:'cafe',id:input.id,op:'say',text:input.text})
+    if(input?.type==='chat'&&!input.online&&api.plans.topic(s,input.id,input.text))
+      return record(s,{type:'planTalk',id:input.id,text:input.text})
     // Validate the absolute day the player saw, after clock sync. Old
     // recordings still resolve their slot from the recorded input minute.
     if(input?.type==='invite'&&input.expectedAt!==undefined&&input.expectedAt!==upcoming(s,input.minute))
@@ -717,6 +736,7 @@
     return record(s,gesture?{...input,ms:Date.now()%60000}:input)
   }
   Object.assign(api,{context,reply,command,counter,quote,upcoming,availability,slots,safePlace,lessonConflict,lessonMinutes})
+  api.plans=(node?require('./plans.js'):root.createBayPlans)(api,base,book)
   api.agents=(node?require('./agents.js'):root.createBayAgents)(api,base)
   Object.assign(api,(node?require('./archive.js'):root.createBayArchive)(api,record,privateTypes,advance))
   if (node) module.exports=api

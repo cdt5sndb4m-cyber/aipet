@@ -42,6 +42,8 @@
     }
     if(kind==='meet'||kind==='play'||kind==='talk'||kind==='review')api.friendship.remember(s,event)
     if(kind==='bakeNote'||kind==='breadInk'||kind==='potluck')api.cafeMemory.remember(s,event)
+    if(kind==='bakeNote'||kind==='breadInk'||kind==='potluck'||kind==='post'||kind==='cancel'||kind==='elapsed')
+      api.plans?.remember(s,event)
     return event
   }
   // 同一分钟里可以连续收发，也可能挤掉最早的一条。序号在回放时重建，
@@ -131,6 +133,7 @@
       const q=a.inbox.at(-1)
       a.inbox=[]
       if(typeof q==='string')message(a,s.now,reply(s,a,q))
+      else if(q.planTalk)api.plans.answer(s,a)
       else api.cafeMemory.deliver(s,a,q)
     }
     choose(s,a)
@@ -455,9 +458,11 @@
         crossing=api.lantern.next(s)
       }
       if(arriving)api.encounters?.notice(s)
+      api.plans?.pulse(s,true)
     }
     if(s.groceries)groceries.advance(s.groceries,until,t=>weather(s,t)==='雨',t=>weather(s,t))
     s.now=until
+    api.plans?.pulse(s,false)
     return s
   }
   function actor(id,init) {
