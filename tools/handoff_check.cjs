@@ -1,5 +1,6 @@
 // Local only. No accounts or regular browser profiles are read.
 'use strict'
+const openSaved=require('./open_saved.cjs')
 const assert=require('node:assert/strict')
 const {chromium}=require('playwright')
 const {pathToFileURL}=require('node:url')
@@ -22,9 +23,7 @@ async function visit(browser,file,touch=false){
   const clock=JSON.parse(file).wallTime
   await p.clock.install({time:new Date(clock-20000)})
   await p.clock.pauseAt(new Date(clock+2000))
-  await p.goto(url)
-  await p.evaluate(([key,file])=>localStorage.setItem(key,file),[key,file])
-  await p.reload()
+  await openSaved(p,url,key,file)
   let minute=JSON.parse(file).now
   const next=async target=>{
     await p.clock.fastForward((target-minute)*60000)

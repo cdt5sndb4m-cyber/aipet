@@ -545,7 +545,7 @@
   const atHead=art=>place('head','translate(50 36) scale(.518) translate(-50 -67)',art)
   const atChest=art=>place('chest','translate(50 39) scale(.64 .82) translate(-50 -64)',art)
   const lipHeight=f=>(f.shape===1?58.8:58.4)+.75
-  function draw(player,portrait=false,rig=null,detail=false){
+  function draw(player,portrait=false,rig=null,detail=false,grounded=true){
     const resident=!rig&&player.companion&&!player.dressed?null:folk?.design(player,!portrait)
     const look=dress(player.look,player.coat)
     const f=resident?.frame!=null&&look.frame==null?{...look,frame:resident.frame}:look
@@ -686,7 +686,7 @@
     const frame=f.frame===undefined?'':' data-frame="'+f.frame+'"'
     const token=player.dressed?' data-wearing="1"'+identity:tailored?' data-look="'+[coat,...Object.keys(wardrobe).map(k=>f[k])].join(',')+'"':identity
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+(portrait?'0 0 100 92':'0 0 100 122')+'"'+token+frame+binding+' aria-hidden="true">'+
-      outfit.definitions(body)+(portrait?'':dot(50,117.7,21,'#1e203540',3.15))+body+'</svg>'
+      outfit.definitions(body)+(portrait||!grounded?'':dot(50,117.7,21,'#1e203540',3.15))+body+'</svg>'
   }
 
   // 老城店员的外套、装饰、眉形、嘴型。独立世界和社区服以同一份名册配装。

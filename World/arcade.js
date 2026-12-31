@@ -98,6 +98,36 @@
     produce:['planks','pine'],workshop:['planks','pine'],surf:['planks','pine'],
     kitchen:['marble','jade'],market:['marble','jade'],noodles:['marble','jade']
   }
+  // Heights measured on the painted back lip of each top. The first
+  // few rows of every cut are transparent, including the pastry ledge.
+  // The tailor's case is a wall fixture. A visitor browsing that rail
+  // stands on the floor in front of it and keeps both feet visible.
+  function rim(theme){
+    const board=counters[theme]?.[0]||'counter'
+    return {walnut:3.95,planks:3.9,marble:5.4,counter:5.5}[board]
+  }
+  function tableCut(foot){
+    // The oak surface and front apron overlap at y=198..199.3. End
+    // the mask inside the apron (visible to 207.2) so shins reappear
+    // under the rail. A diner occupies 17.6% of the 480-unit room.
+    const scale=480*.176/100
+    return [177.8,201.75].map(y=>+(122+(y-foot)/scale).toFixed(3))
+  }
+  function workSurface(theme,spot,foot){
+    const lip=rim(theme)
+    const cooking=['stove','brew','kettle'].includes(spot)
+    let top
+    if(spot==='shelf'){
+      if(theme==='tailor'||theme==='produce')return null
+      top=104+lip*24/35
+    }else if(spot==='pastry')top=84+5.5*20/35
+    else if(cooking||['till','dock','bench','coffee'].includes(spot))top=87+lip
+    else return null
+    // Keep tools a hand's breadth above the board, without moving
+    // the path endpoint. Body masking uses the same scale as layout.
+    const scale=cooking ? .84 : Math.max(.744,Math.min(.855,(foot-top)/61))
+    return {width:scale/.048,cut:+(122+(top+.25-foot)/scale).toFixed(3)}
+  }
   function rail(theme,shop){
     const extension=shop&&theme!=='tailor'&&theme!=='produce'
     const front=counters[theme]?.[1]||'rail'
@@ -228,7 +258,7 @@
   function bar(theme){
     return prop(counters[theme]?.[0]||'counter',26,87,220,35)
   }
-  const api={kind,furnishing,wall,rail,dressing,plant,seat,top,table,cabinet,ledge,pastry,read,draw,bar,prop,dial}
+  const api={kind,furnishing,wall,workSurface,rim,tableCut,rail,dressing,plant,seat,top,table,cabinet,ledge,pastry,read,draw,bar,prop,dial}
   if(node)module.exports=api
   else root.BayArcade=api
 })(globalThis)

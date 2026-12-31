@@ -1,4 +1,5 @@
 'use strict'
+const openSaved=require('./open_saved.cjs')
 // Chromium exercises the actual local UI. clock only controls this
 // isolated test browser. No time-setting API is added to the game.
 const assert=require('node:assert/strict')
@@ -18,9 +19,7 @@ async function start(browser,time,steps,seed=1,reducedMotion='no-preference'){
   const save=K.save(time,steps,seed),wall=JSON.parse(save).wallTime
   await p.clock.install({time:new Date(wall-10000)})
   await p.clock.pauseAt(new Date(wall+12000))
-  await p.goto(url)
-  await p.evaluate(([k,v])=>localStorage.setItem(k,v),[key,save])
-  await p.reload()
+  await openSaved(p,url,key,save)
   const d=p.locator('#dialog')
   const read=async()=>E.load(await p.evaluate(k=>localStorage.getItem(k),key)).state
   const move=async t=>{

@@ -17,7 +17,10 @@
 .room .tenant{position:absolute;left:var(--x);top:var(--y);width:16%;aspect-ratio:100/122;padding:0;background:none;border:none;box-shadow:none;transform:translate(-50%,-100%);overflow:visible;z-index:1;display:block}
 .room .tenant.diner{width:17.6%;z-index:3}
 .room .tenant b{position:absolute;left:50%;top:100%;transform:translateX(-50%);background:#412839ed;color:#fff3cf;font:bold 11px/1.35 "Microsoft YaHei",sans-serif;font-size:clamp(9px,2.7cqw,14px);white-space:nowrap;max-width:135%;overflow:hidden;text-overflow:ellipsis;border-radius:10px;padding:1px 6px;pointer-events:none}
-.room .tenant.diner b{top:106%}
+.room .tenant.diner b{
+  top:min(106%,calc(100% + 7.08cqw - 15px));
+  max-width:100%;padding-inline:clamp(2px,.82cqw,6px)
+}
 .room .tenant.staffer:is([data-spot=rail],[data-spot=lantern],[data-spot=pierGoods],[data-spot=accounts]){width:22%;z-index:3}
 /* Opaque counters hide the portion behind them. Never hide entire legs. */
 .room .tenant.staffer:is([data-spot=mail],[data-spot=ink]){width:22%;z-index:3}
@@ -49,6 +52,27 @@
    A filter on the complete figure blurred the small face at room scale. */
 .room .clerk svg *{will-change:contents}
 .room .clerk svg,.room .clerk svg image{image-rendering:auto}
+/* Give standing visitors a contact patch under each shoe. The broader
+   body shadow in the SVG still follows the figure at other scales. */
+.room:not(.underGlass) .present .clerk{position:relative;isolation:isolate}
+.room:not(.underGlass) .present .clerk>svg{display:block}
+.room:not(.underGlass,.bookOutside) .present .clerk:before{
+  content:"";position:absolute;left:30%;width:40%;height:5%;bottom:1%;z-index:-1;
+  background:
+    radial-gradient(ellipse 32% 46% at 29% 50%,#261414b0,#2b142175 51%,transparent),
+    radial-gradient(ellipse 32% 46% at 71% 50%,#261414b0,#2b142175 51%,transparent);
+  pointer-events:none
+}
+/* At 1x the garment filters were evaluated on only a handful of pixels.
+   Rasterize the visible actor at 2x before compositing. Pin the lower right
+   corner, so the larger surface never widens the visitor's scroll area.
+   Street windows and high-density screens keep the native resolution. */
+@media (max-resolution:1.5dppx){
+  .room:not(.underGlass) .present .clerk>svg{
+    position:absolute;right:0;bottom:0;width:200%;height:200%;
+    transform-origin:100% 100%;transform:scale(.5);will-change:transform
+  }
+}
 .room .tenant.staffer[data-spot=pierTruck]{width:21%;z-index:3}
 .room .tenant .body-sprite{filter:drop-shadow(0 3px 1px #421e3244)}
 .room .tenant .body-sprite>svg{overflow:visible}
@@ -105,6 +129,9 @@
   font-size:clamp(10px,3cqw,13px);max-width:21cqw;text-overflow:ellipsis;overflow:hidden
 }
 .room [data-zoom-art] b:after{content:' ⤢';font-size:.94em}
+@container (max-width:253px){
+  .room .tenant.diner[data-zoom-art] b:after{content:none}
+}
 .room:has([data-spot=pierTruck]) .present:not(.aisle):not(.living){left:32%;right:39%;padding-inline:0}
 
 .tailorShop{display:grid;gap:9px;min-width:0}

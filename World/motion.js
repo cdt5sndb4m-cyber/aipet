@@ -547,18 +547,19 @@
     const back=shade?group('bay-body',shade)+art.back:art.back
     const mantle=action==='walk'&&back&&art.fixedMantle?group('bay-body',back):back
     if(p.behind&&!p.prep){
-      const h=p.counter?47.4+drop:p.spot==='bench'?68:p.spot==='pastry'?66:p.spot==='coffee'?65:61
+      const h=p.counter?47.4+drop:p.workEdge??(p.spot==='bench'?68:p.spot==='pastry'?66:p.spot==='coffee'?65:61)
       const clip=puppet.clip('M-80 -80H180V'+h+'H-80Z',mantle+hair+feet+body)
+      const edgeShade=p.workEdge==null?'':art.dot(50,h+1.2,14.3,'#43201a30',2.4)+art.dot(50,h+.55,9.6,'#34162140',1)
       // A portrait has no room scenery to hide the lower edge of the
       // counter. Place the worktop behind the tools, in the same space.
       const worktop=furniture(
         art.cutout('wear-service',[7,338,1247,854],50,99,86,42.5)+
         art.cutout('wear-service',[7,90,1247,348],50,64.3,86,36))
       const tools=art.atChest(held)
-      return facing(group('behindWorktop',clip)+worktop+(p.counter?puppet.move('translate(0 '+drop+')',tools):tools))
+      return facing(group('behindWorktop',clip)+edgeShade+worktop+(p.counter?puppet.move('translate(0 '+drop+')',tools):tools))
     }
     if(p.prep){
-      const station=group('stationBody',puppet.clip('M-80 -80H180V54H-80Z',mantle+hair+feet+body))
+      const station=group('stationBody',puppet.clip('M-80 -80H180V'+(p.workEdge??54)+'H-80Z',mantle+hair+feet+body))
       return facing(station+furniture(art.cutout('wear-service',[7,338,1247,854],50,99,79,42.5)+
         art.cutout('wear-service',[7,90,1247,348],50,68,79,30))+art.atChest(held))
     }
@@ -566,7 +567,8 @@
     const lower=layer=>'<g class="bay-seated" transform="translate(0 16)">'+layer+'</g>'
     if(atTable){
       const seatedBody=lower(mantle+hair)+feet+lower(body)
-      const screen=puppet.clip('M-90 -90H190V70H-90ZM-90 114H190V180H-90Z',seatedBody)
+      const [rim,apron]=p.seatCut||[70,114]
+      const screen=puppet.clip('M-90 -90H190V'+rim+'H-90ZM-90 '+apron+'H190V180H-90Z',seatedBody)
       return facing(seat+group('seatedBody',screen)+lower(group('bay-body',art.atChest(cup+held))))
     }
     return seated?facing(seat+lower(mantle+hair)+feet+lower(body)):facing(mantle+hair+feet+body)
@@ -660,8 +662,11 @@
     // moving forearms and their props are drawn over the serving edge.
     p.behind=!!state.indoors&&!state.from&&(
       arcade?.kind(state.site)&&(p.desk||p.spot==='bench'||p.spot==='till'&&p.task==='serve')||
-      state.worktop&&['till','dock','shelf'].includes(p.spot))
+      state.worktop&&['till','dock','shelf','brew','stove','kettle'].includes(p.spot))
     p.counter=p.behind&&state.counter===true&&!!(p.batch||p.desk)
+    if((p.prep||p.behind)&&!p.counter&&Number.isFinite(state.workEdge))p.workEdge=state.workEdge
+    if(state.indoors&&Array.isArray(state.seatCut)&&state.seatCut.length===2&&state.seatCut.every(Number.isFinite))
+      p.seatCut=state.seatCut
     p.blueBox=state.blueBox===true&&['carry','place'].includes(p.task)
     if(p.blueBox){
       p.crateCount=state.units
@@ -676,7 +681,7 @@
       Object.assign(p,cookware.drink(state,state.subminute,p.id))
       if(p.sip!=null)p.action='idle'
     }
-    return faces.draw(person,false,art=>rig(p,art),detail||p.windowSeat)
+    return faces.draw(person,false,art=>rig(p,art),detail||p.windowSeat,p.workEdge==null)
   }
   // 像素居民保留原画与六帧步态。把活动道具绘在相同动作坐标上。
   function overlay(p){

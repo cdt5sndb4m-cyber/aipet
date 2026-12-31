@@ -55,3 +55,51 @@ test('外区公用设施按用途区分，时蔬摊按存量摆放，不替果�
   assert.match(show(z.market,660,19),/data-fixture="vegetables" data-units="19"/)
   assert.match(show(z.orchard,1220,null),/data-fixture="vegetables" data-units="0"/)
 })
+
+test('桌面按原画上沿挡住身体，衣架前、过道和书店前景保留全身',()=>{
+  const sample=(id,spot,from)=>{
+    let actor
+    const guest={name:'我',state:{task:'wait',spot,from},art:s=>{actor=s;return ''}}
+    const html=show(id,870,4,[guest])
+    assert.ok(actor)
+    return {actor,html}
+  }
+  for(const [id,spot,top] of [
+    ['boli92','coffee',90.94],['boli92','bench',90.94],['boli92','pastry',87.14],
+    [C.zones[2].market,'till',90.89],[C.zones[2].orchard,'dock',90.89],
+    ['boli66','shelf',107.69],['zhonglou9','till',92.49],
+    ['boli88','kettle',92.38],['zhonglou17','stove',92.38]
+  ]){
+    const {actor,html}=sample(id,spot)
+    assert.equal(actor.worktop,true)
+    const width=Number(html.match(/data-spot="\w+" style="[^"]*;width:([\d.]+)%"/)?.[1])
+    const y=V.marks[spot][1]+(actor.workEdge-122)*width*.048
+    assert.ok(y>=top&&y<top+.65,id+' '+spot+' '+y)
+  }
+  const arriving=sample('zhonglou9','shelf','entry')
+  const browsing=sample('zhonglou9','shelf')
+  const behind=sample('zhonglou9','till','shelf')
+  assert.deepEqual(arriving.actor.course.line.at(-1),[332,162])
+  assert.deepEqual(behind.actor.course.line[0],[332,162])
+  assert.ok(browsing.html.includes('--y:'+162/2.56+'%'))
+  assert.deepEqual(V.marks.shelf,[332,142])
+  for(const [id,spot,from] of [['zhonglou9','shelf'],[C.zones[2].market,'shelf'],
+    ['boli92','till','entry'],['chaoxi11','till'],['boli92','tray1']]){
+    const {actor}=sample(id,spot,from)
+    assert.equal(actor.worktop,false)
+    assert.equal(actor.workEdge,undefined)
+  }
+})
+
+test('前排食客的膝盖藏在桌下，双腿在桌围内接回，过道和普通凳子不裁',()=>{
+  for(const [id,spots] of [['boli88',['seat0','seat1']],['boli92',['seat0','seat1','seat2','seat3']]]){
+    for(const spot of [...spots,'entry']){
+      let cut
+      show(id,820,3,[{state:{task:'chat',spot},name:'食客',art:s=>{cut=s.seatCut;return ''}}])
+      if(spot==='entry'){assert.ok(!cut);continue}
+      const [front,legs]=cut.map(y=>V.marks[spot][1]+(y-122)*.8448)
+      assert.ok(front>177.6&&front<=178.2)
+      assert.ok(legs>199.3&&legs<=206.8)
+    }
+  }
+})
