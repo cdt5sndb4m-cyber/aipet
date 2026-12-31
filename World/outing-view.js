@@ -160,7 +160,10 @@
       const trip=s.outings?.trip
       return record?.key===t.key?record:trip?.key===t.key?trip:null
     }
-    function pair(s,page){
+    // Keep a playing scene attached while the clock, travel options and
+    // keepsake buttons update. Reparenting an SVG resets its CSS clocks.
+    const playing=new WeakMap()
+    function pair(s,page,list,first){
       const t=O.story(page.key),r=pageFor(s,t,page.serial)
       const history=O.chapters(s,t.key),known=O.known(s,t),past=r&&r!==s.outings?.trip
       const live=r&&O.live(s,r),n=r?r.chapter:history.length
@@ -168,32 +171,53 @@
       const head='<div class="otHead"><small>'+place(t)+' · '+esc(t.title)+'</small><b>'+names(s,t)+'</b></div>'
       const entries=history.map(x=>btn('pair','第'+(x.chapter+1)+'段　'+esc(t.chapters[x.chapter].title)+icon('next'),t.key,
         'otPage',' data-serial="'+x.serial+'"')).join('')
-      let content=''
+      let above=head,scene,content=''
       if(past||live){
         const {answer,choice,ending}=O.view(s,r)
         const respond=answer&&page.part!=='lines'
-        const e=O.scene(s,r,respond?'reply':'lines')
+        scene=O.scene(s,r,respond?'reply':'lines')
         const how=answer&&({here:'你在现场说',phone:'你的消息',note:'你的便签'})[answer.how]
-        content=(past?'<small>第'+(E.day(r.at)+1)+'天 · '+E.clock(r.at)+' · 手账回放</small>':journey(s,r))+
-          BayOutingMotion.scene(s,e)+'<section class="otPanel"><b>第'+(n+1)+'段 · '+esc(chapter.title)+'</b>'+
+        above+=past?'<small>第'+(E.day(r.at)+1)+'天 · '+E.clock(r.at)+' · 手账回放</small>':journey(s,r)
+        content='<section class="otPanel"><b>第'+(n+1)+'段 · '+esc(chapter.title)+'</b>'+
           (answer?'<div class="otActions">'+btn('part','听开头',t.key,'',' data-part="lines" aria-pressed="'+(!respond)+'"')+
             btn('part','听回应',t.key,'',' data-part="reply" aria-pressed="'+!!respond+'"')+'</div>':'')+
-          (respond?'<p class="otMine">'+how+'　'+esc(choice.say)+'</p>':'')+lines(s,t,e.lines)+'</section>'+
+          (respond?'<p class="otMine">'+how+'　'+esc(choice.say)+'</p>':'')+lines(s,t,scene.lines)+'</section>'+
           (live&&!answer?choices(s,t,n,r):'')+
           (past?'<section class="otPanel otLetter"><b>照片背面</b>'+lines(s,t,[ending.post,ending.comment])+
             '<b>后来她们还记得</b>'+lines(s,t,ending.recall)+'</section>':'')
       }else if(chapter){
         const words=known?chapter.lines:t.invite
-        const preview={kind:'outing',key:t.key,who:t.ids,place:t.place,time:s.now,lines:words}
-        content=(r?journey(s,r):'')+
-          '<small class="otTag">'+(known?'第'+(n+1)+'段 · 话题预览':'邀约预览')+'</small>'+BayOutingMotion.scene(s,preview)+
-          '<section class="otPanel"><b>'+esc(chapter.title)+'</b>'+lines(s,t,words)+'</section>'+
+        scene={kind:'outing',key:t.key,who:t.ids,place:t.place,time:s.now,lines:words}
+        above+=(r?journey(s,r):'')+
+          '<small class="otTag">'+(known?'第'+(n+1)+'段 · 话题预览':'邀约预览')+'</small>'
+        content='<section class="otPanel"><b>'+esc(chapter.title)+'</b>'+lines(s,t,words)+'</section>'+
           (known?controls(s,t)+choices(s,t,n,r):meeting(s,t))
       }else content='<p class="phEmpty">三次见面都记在这里了。选一段再听听吧。</p>'
-      return head+content+
+      const below=content+
         (entries?'<h3>她们的手账</h3><div class="otPairs">'+entries+'</div>':'')+
         (past&&O.remaining(s,t)?btn('pair','回到下一段'+icon('next'),t.key,'otEntry'):'')+
         (O.reward(s,t.key)?picture(s,t,!history.length):'')
+      // A new chapter, reply, outfit or lighting change needs its own
+      // painting. The minute number itself is not a new performance.
+      const key=scene&&JSON.stringify([t.key,n,r?.serial,live,past,scene.lines,
+        scene.outfits||t.ids.map(id=>s.dressers?.[id]&&E.dressing.current(s,id)),
+        E.real.daylight(scene.time),t.place==='track'&&E.weather(s,scene.time)])
+      const prior=playing.get(list)
+      // Reading scrollTop after the town changed forces a layout. A
+      // running scene with identical copy needs no DOM work at all.
+      const same=!first&&prior&&prior.key===key
+      if(same&&above===prior.above&&below===prior.below)return
+      const top=first?page.top||0:list.scrollTop
+      if(same){
+        const view=list.firstElementChild
+        if(above!==prior.above)view.firstElementChild.innerHTML=above
+        if(below!==prior.below)view.lastElementChild.innerHTML=below
+      }else{
+        list.innerHTML='<div class="otView"><div class="otCopy">'+above+'</div>'+
+          (scene?BayOutingMotion.scene(s,scene):'')+'<div class="otCopy">'+below+'</div></div>'
+      }
+      list.scrollTop=top
+      playing.set(list,{key,above,below})
     }
     function render(s,page,first){
       const list=box.querySelector('#phList')
@@ -203,11 +227,13 @@
       }
       const stamp=[s.now,s.commands.length,page.key,page.serial,page.part].join('/')
       if(!first&&page.stamp===stamp)return
-      const top=first?page.top||0:list.scrollTop
-      list.innerHTML='<div class="otView">'+(page.screen==='outings'?index(s):
-        page.screen==='outingBook'?album(s):pair(s,page))+'</div>'
+      if(page.screen==='outingPair')pair(s,page,list,first)
+      else{
+        const top=first?page.top||0:list.scrollTop
+        list.innerHTML='<div class="otView">'+(page.screen==='outings'?index(s):album(s))+'</div>'
+        list.scrollTop=top
+      }
       page.stamp=stamp
-      list.scrollTop=top
     }
     function click(button){
       const data=button.dataset,op=data.outing,key=data.key

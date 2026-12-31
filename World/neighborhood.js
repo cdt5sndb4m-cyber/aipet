@@ -301,14 +301,51 @@
     focus(C.sites[C.zones[n].market||'zhonglou1'],true)
     control('all')
   }
+  // A small phone covers the street during a two-person conversation.
+  // Keep the header current without rebuilding every hidden shop and
+  // pedestrian on each minute. One refresh catches up to the latest state
+  // before the street is exposed. Never queue a snapshot or an old route.
+  const narrow=root.matchMedia?.('(max-width:430px) and (max-height:940px)')
+  let covered
+  function behindPair(){
+    const phone=$('handset')
+    return narrow?.matches&&phone?.open&&phone.dataset.screen==='outingPair'
+  }
+  function leavingPair(event){
+    if(event.newState!=='closed')return
+    // Native dialog dismissal lays out the page to restore focus. Skip
+    // just the two outgoing layers during that synchronous operation.
+    town.classList.add('replacingPins')
+    queueMicrotask(()=>town.classList.remove('replacingPins'))
+  }
+  function uncover(){
+    if(covered&&!behindPair())render(sceneState,sceneSelected)
+  }
   function render(s,selected,browse=false){
-    sceneState=s;sceneSelected=selected
-    glass=null
-    showFigures=null
     const a=s.actors[selected],weather=E.weather(s),rain=weather==='雨'
     const map=$('map'),light=BayScenery.phase(s.now%1440)
     $('time').textContent=E.real.label(s)
     $('weather').textContent=weather+' · '+(rain?'雨天慢行':'栖澜市')
+    if(!browse&&!watch&&!s.player.trip&&!a?.travel&&sceneState===s&&sceneSelected===selected&&
+       behindPair()&&light===map.dataset.light&&rain===map.classList.contains('rain')){
+      if(!covered){
+        covered=new root.MutationObserver(uncover)
+        covered.observe($('handset'),{attributes:true,attributeFilter:['open','data-screen']})
+        $('handset').addEventListener('beforetoggle',leavingPair)
+        root.addEventListener('resize',uncover)
+      }
+      return
+    }
+    if(covered){
+      covered.disconnect()
+      covered=null
+      $('handset').removeEventListener('beforetoggle',leavingPair)
+      town.classList.remove('replacingPins')
+      root.removeEventListener('resize',uncover)
+    }
+    sceneState=s;sceneSelected=selected
+    glass=null
+    showFigures=null
     map.dataset.light=light
     map.classList.toggle('night',light==='night')
     // A body:has() night selector invalidates the scene on every change

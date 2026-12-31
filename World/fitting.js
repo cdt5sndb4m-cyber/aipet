@@ -101,20 +101,55 @@
       timer=null
       spin.textContent='原装走路'
     }
+    const reduced=root.matchMedia?.('(prefers-reduced-motion: reduce)')
+    function selectPose(walking){
+      for(const el of dialog.querySelectorAll('[data-pose]'))el.setAttribute('aria-pressed',el.dataset.pose===task)
+      if(spin){
+        mark(walking)
+        dialog.querySelector('button[data-greet]').hidden=!walking||reduced?.matches
+      }
+    }
     function walk(n,animate=false){
       paired=false
       heading=n
+      task='approach'
       const stride=stage.querySelector('[data-stride]')
       if(stride){
         root.BayMotion.orient(stride,n,animate)
-        mark(true)
+        selectPose(true)
         return
       }
       T.slots.forEach((key,i)=>picks[key].value=row[i])
       picks.rearHair.value=-1
       picks.ornament.value=0
-      task='approach'
-      update()
+      update(true)
+    }
+    function answer(line,play=true){
+      if(paired||!express)return
+      const svg=stage.querySelector('svg')
+      if(!svg||svg.dataset.reaction||!svg.querySelector('[data-motion=talk] [data-attention]'))return
+      const words=line||svg.dataset.mirrorLine||express.mirrorLine(id)
+      svg.dataset.mirrorLine=words
+      note.textContent='「'+words+'」'
+      if(play)express.play(svg,id,'listen',words)
+    }
+    function pose(next){
+      if(task===next){
+        // Once a phrase has ended, replay just the face on demand.
+        if(next==='chat')answer()
+        return
+      }
+      const stride=stage.querySelector('[data-stride]')
+      task=next
+      if(task!=='dine'&&task!=='chat')paired=false
+      if(stride&&next==='approach')return walk(heading,true)
+      if(!stride||paired||next==='dine'||reduced?.matches)return update(true)
+      // Announce the player's choice now, then finish the turn on the
+      // existing gait. A newer direction cancels this particular arrival.
+      selectPose(false)
+      root.BayMotion.orient(stride,0,true,false,()=>{
+        if(dialog.open&&stride.isConnected)update(true)
+      })
     }
     function crop(){
       if(!paired)root.BayPuppet.frameFigure(stage.querySelector('svg'),picks.crop.value)
@@ -122,7 +157,66 @@
     function mark(active){
       for(const el of dialog.querySelectorAll('[data-heading]'))el.setAttribute('aria-pressed',active&&Number(el.dataset.heading)===heading)
     }
-    function update(){
+    // Only the same painted joints have a continuous coordinate space.
+    // Let each one settle into its new live animation. No duplicate figure
+    // or per-frame JS, including when the toe was still off the ground.
+    const bones='[data-painting]:not([data-lower-original]) [data-bone]'
+    function carry(){
+      if(paired||task==='dine'||reduced?.matches||!stage.animate||
+        stage.querySelector('.bay-seated,[data-waving]'))return
+      const before=Array.from(stage.querySelectorAll(bones),el=>
+        [el.dataset.bone,getComputedStyle(el).transform])
+      if(!before.length)return
+      const period=()=>parseFloat(stage.querySelector('[data-motion=walk]')?.style.getPropertyValue('--cast-period'))
+      const step=period()
+      return ()=>{
+        const after=stage.querySelectorAll(bones)
+        if(before.length!==after.length||before.some(([bone],i)=>bone!==after[i].dataset.bone))return
+        const duration=Math.round((step||period()||1080)*.17)
+        // Measure before writing. Add the difference to each *moving*
+        // joint so the last frame has exactly the live gait underneath it.
+        const targets=Array.from(after,part=>getComputedStyle(part).transform)
+        const matrix=s=>s==='none'?new DOMMatrix():new DOMMatrix(s)
+        const additive=root.DOMMatrix&&root.KeyframeEffect&&'composite' in KeyframeEffect.prototype
+        before.forEach(([bone,from],i)=>{
+          const to=targets[i]
+          if(from===to)return
+          const transform=additive?String(matrix(to).inverse().multiply(matrix(from))):from
+          after[i].animate([{transform},{transform:additive?'none':to}],{
+            composite:additive?'add':'replace',
+            duration:duration+(bone==='skirt'||bone==='elbow'?48:0),
+            easing:'cubic-bezier(.22,.52,.34,1)'
+          })
+        })
+      }
+    }
+
+    // DS has a separate sprite strip. Keep the current pose while its
+    // first step and turn load. Re-read the player's latest selection at
+    // completion, even if they changed direction or closed the mirror.
+    let warming=false
+    function prepareStep(){
+      selectPose(false)
+      mark(true)
+      if(warming)return
+      warming=true
+      const load=src=>{
+        const image=new Image()
+        image.src=src
+        return image.decode()
+      }
+      const done=ok=>{
+        warming=false
+        if(!dialog.open||task!=='approach'||paired)return
+        if(!ok){stop();task='wait'}
+        update(true,ok)
+        if(!ok)note.textContent='走路画面暂时没载入，可以再试一次。'
+      }
+      Promise.all(['shen_stride.png','shen_turn.png','shen_lids.png'].map(load))
+        .then(()=>done(true),()=>done(false))
+    }
+    function update(moving=false,prepared=false){
+      const settle=moving&&!(id==='shen'&&task==='approach')&&carry()
       const suit={...original}
       for(const key of T.slots){
         const index=Number(picks[key].value),g=T.product(key,index)
@@ -144,21 +238,34 @@
         stage.innerHTML=root.BayMotion.windowSeat(p,self,task)
         note.textContent=(staff||s.roster[id]).name+'和'+s.player.name+'的同桌预览，不扣金币。'
       }else{
-        stage.innerHTML=root.BayMotion.draw(p,{task,heading},true)
+        const frame=root.BayMotion.draw(p,{task,heading:moving&&!reduced?.matches?0:heading},true)
+        if(!prepared&&id==='shen'&&frame.includes('data-stride="shen"')&&Image.prototype.decode)return prepareStep()
+        const reply=task==='chat'&&express?.mirrorLine(id,!!stage.querySelector('[data-stride]'))
+        stage.innerHTML=frame
         crop()
+        // A pose change starts with both feet down. Reset the gesture,
+        // never the independent blink inherited from the document clock.
+        const action=stage.querySelector('[data-motion]')
+        if(moving&&action&&(task==='chat'&&express||stage.querySelector(bones)))
+          action.style.setProperty('--beat','0ms')
         note.textContent=hint
+        if(reply)answer(reply,moving)
       }
-      if(spin){
-        const walking=!!stage.querySelector('[data-stride]')
-        mark(walking)
-        dialog.querySelector('button[data-greet]').hidden=!walking||root.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const stride=stage.querySelector('[data-stride]')
+      selectPose(!!stride)
+      if(settle)settle()
+      if(moving&&stride&&heading&&!reduced?.matches){
+        const aim=heading
+        root.requestAnimationFrame(()=>{
+          if(stride.isConnected&&task==='approach'&&heading===aim)root.BayMotion.orient(stride,aim,true)
+        })
       }
-      for(const el of dialog.querySelectorAll('[data-pose]'))el.setAttribute('aria-pressed',el.dataset.pose===task)
     }
     const cue=dialog.querySelector('[data-cue]')
     let preview
     function showMood(mood){
-      const line=express.sample(id,mood),svg=stage.querySelector('svg')
+      const line=mood==='listen'?express.mirrorLine(id):express.sample(id,mood)
+      const svg=stage.querySelector('svg')
       express.play(svg,id,mood,line,true)
       for(const b of dialog.querySelectorAll('[data-mood]'))b.setAttribute('aria-pressed',b.dataset.mood===mood)
       dialog.querySelector('.studioWords').textContent=line?'「'+line+'」':'眨一下眼，再看看你。'
@@ -246,11 +353,7 @@
           if(index===0)stop()
         },1250)
       }
-      else if(d.pose){
-        task=d.pose
-        if(task!=='dine'&&task!=='chat')paired=false
-        update()
-      }
+      else if(d.pose)pose(d.pose)
     })
     dialog.addEventListener('close',()=>{
       stop()

@@ -93,6 +93,11 @@
 .underGlass .present .outingPair[data-company]{--actor:17cqw}
 .underGlass .present .outingPair .outingGuest b{display:none}
 
+#town.replacingPins :is(#pins,#streetShops){display:none}
+/* Reveal both friends together once the two side paintings can be
+   drawn. A failed sheet falls back to the actor's complete front. */
+[data-scene=outing] [data-no-angles=loading],
+.outingStage:has([data-no-angles=loading]) :is(.outingFigure,.outingLines){visibility:hidden}
 .outingSay{display:none}
 [data-outing] [data-joint=head]{transform-origin:var(--neck)}
 [data-outing] [data-joint=chest]{transform-origin:var(--waist)}

@@ -55,6 +55,9 @@ async function studio(p){
       for(const [n] of BayMotion.angles){
         el('angles').querySelector('button[value="'+n+'"]').click()
         check(actor.dataset.camera===String(n),id+' camera '+n)
+        const start=performance.now()
+        while(actor.dataset.noAngles==='loading'&&performance.now()-start<2000)await next()
+        check(!actor.hasAttribute('data-no-angles'),id+' missing painting '+n)
         const side=actor.querySelector('.cast-side'),front=actor.querySelector('.cast-front')
         check(getComputedStyle(n?side:front).visibility==='visible',id+' hidden '+n)
         check(getComputedStyle(n?front:side).visibility==='hidden',id+' doubled '+n)
@@ -329,15 +332,57 @@ async function mirror(p,reduced){
       BayFitting.mirror(s,id)
       const dialog=document.querySelector('.lookStudio[open]'),stage=dialog?.querySelector('.lookStage')
       if(!stage||dialog.querySelectorAll('[data-heading]').length!==8)return 'compass'
+      const crop=dialog.querySelector('select[name=crop]')
+      const lens=name=>{
+        crop.value=name
+        crop.dispatchEvent(new Event('change',{bubbles:true}))
+        return stage.querySelector('svg').getAttribute('viewBox')
+      }
+      const full=stage.querySelector('svg').getAttribute('viewBox')
+      const shoulder=lens('neck')
+      const [,top,width,height]=shoulder.split(' ').map(Number)
+      if(top>1||top< -2||width!==height||width<45||width>65)return 'shoulder frame '+shoulder
+      if(lens('full')!==full)return 'lost full frame'
+      if(!reduced){
+        // Compare the last live joint transforms with the actual first
+        // sample of each new pose. An animation can exist yet lose its
+        // first frame to a CSS animation installed in the same task.
+        const joints=()=>Array.from(stage.querySelectorAll('[data-painting] [data-bone]'),part=>{
+          const value=getComputedStyle(part).transform
+          const m=value==='none'?new DOMMatrix():new DOMMatrix(value)
+          return [m.a,m.b,m.c,m.d,m.e,m.f]
+        })
+        const wait=async ms=>{
+          const t=performance.now()
+          while(performance.now()-t<ms)await new Promise(requestAnimationFrame)
+        }
+        dialog.querySelector('[data-heading="0"]').click()
+        await wait(360)
+        for(const action of ['wait','chat','approach','chat']){
+          const old=joints()
+          dialog.querySelector('[data-pose="'+action+'"]').click()
+          const current=joints()
+          if(!old.length||current.length!==old.length)return 'missing bones '+action
+          if(old.some((row,i)=>row.some((v,j)=>Math.abs(v-current[i][j])>(j<4 ? .0003 : .04))))
+            return 'jump on first frame of '+action
+          await wait(action==='approach'?410:285)
+        }
+      }
       dialog.querySelector('[data-heading="-3"]').click()
       const actor=stage.querySelector('[data-stride]')
-      if(actor?.dataset.camera!=='-3'||actor.dataset.stride!==id)return 'side'
-      const crop=dialog.querySelector('select[name=crop]')
-      crop.value='neck'
-      crop.dispatchEvent(new Event('change',{bubbles:true}))
-      if(!actor.isConnected)return 'crop reset'
-      crop.value='full'
-      crop.dispatchEvent(new Event('change',{bubbles:true}))
+      if(actor?.dataset.stride!==id)return 'no stride'
+      const firstClock=actor.querySelector('.cast-clock').getAnimations()[0]
+      const start=performance.now(),seen=new Set()
+      if(reduced&&actor.dataset.camera!=='-3')return 'reduced turn delayed'
+      while((actor.dataset.facing!=='-3'||actor.dataset.noAngles==='loading')&&performance.now()-start<2000){
+        seen.add(actor.dataset.camera)
+        await new Promise(requestAnimationFrame)
+      }
+      if(!reduced&&(!['0','-1','-2'].every(n=>seen.has(n))||
+        firstClock!==actor.querySelector('.cast-clock').getAnimations()[0]))return 'skipped turn'
+      if(actor.dataset.camera!=='-3'||getComputedStyle(actor.querySelector('.cast-side')).visibility!=='visible')return 'side'
+      if(lens('neck')!==shoulder||!actor.isConnected)return 'crop reset or reframed in turn'
+      if(lens('full')!==full)return 'full frame changed in turn'
       const wave=dialog.querySelector('button[data-greet]')
       if(wave.hidden!==reduced)return 'greet control'
       if(reduced){

@@ -48,6 +48,28 @@ test('每位原画角色有自己的语气、停顿、视线和笑眼，眨眼�
   assert.equal(X.track('qwen','constructor'),null)
 })
 
+test('试衣镜里停下脚步有自己的回答，预览台词不变成私聊回信',()=>{
+  const turns=new Set()
+  for(const id of A.roster){
+    const standing=X.mirrorLine(id),answer=X.mirrorLine(id,true)
+    assert.ok(standing&&answer)
+    if(M.directional(id)){
+      assert.notEqual(answer,standing,id)
+      turns.add(answer)
+    }
+    for(const words of [standing,answer]){
+      const cue=X.track(id,'listen',words)
+      assert.ok(cue.start>0&&cue.mouth.some(([,n])=>n>0))
+      assert.equal(cue.mouth.at(-1)[1],0)
+      assert.ok(cue.eye.every(([,n])=>n!==9))
+    }
+  }
+  assert.equal(turns.size,13)
+  assert.equal(X.mirrorLine('__proto__',true),'')
+  assert.equal(X.shortReply('qwen','陪陪我'),X.sample('qwen','listen'))
+  assert.notEqual(X.mirrorLine('qwen'),X.shortReply('qwen','陪陪我'))
+})
+
 test('同一句问法、赞美、陪伴和报喜由各人接话，疑问、否定和旁白不误会成夸她',()=>{
   for(const [text,mood] of [['怎么做呢？','think'],['你今天真好看','shy'],['我有点难过，陪陪我','listen'],['哈哈，好消息！','joy']]){
     const responses=A.roster.map(id=>X.shortReply(id,text))

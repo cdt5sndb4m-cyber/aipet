@@ -76,6 +76,25 @@
   }
   const has=id=>Object.hasOwn(actors,id)
   const sample=(id,mood)=>has(id)&&Object.hasOwn(buttons,mood)?actors[id][4+Object.keys(buttons).indexOf(mood)]||'':''
+  // A preview can refer to the step we just saw or to a prop still
+  // in hand. Keep these separate from saved replies and their replay.
+  const onReturn={
+    gpt:'跟上来，下一段我带路。',
+    claude:'嗯？我听见你叫我了。',qwen:'嗯？又想考我啦？',
+    glm:'我听见了。少了个逗号？',kimi:'慢半步，正好和你并排。',
+    gemini:'回头这张，拍到了吗？',yuanbao:'铃铛响得比我还快！',
+    wenxin:'等我看一眼你身后的光。',grok:'还以为你要跟我赛跑呢。',
+    doubao:'哈，脚步声也踩准了！',qianqian:'等一等，别踩到这根线。',
+    wenwen:'到！这回我听清啦。',shen:'我走快了？来，一起走。'
+  }
+  const listening={
+    qwen:'说吧，给你扇点风。',kimi:'嗯，后半句呢？',
+    wenxin:'边听边画，可以吗？',qianqian:'这个结不急。你先说。'
+  }
+  function mirrorLine(id,walking=false){
+    if(!has(id))return ''
+    return walking&&onReturn[id]||listening[id]||sample(id,'listen')
+  }
   function feeling(text='',reply=''){
     const line=String(text).normalize('NFKC').trim()
       .replace(/「[^」]*」|“[^”]*”|《[^》]*》|"[^"]*"/g,' ')
@@ -264,7 +283,7 @@
     const svg=container?.querySelector('svg[data-original="'+id+'"]')
     if(svg)play(svg,id,feeling(text,answer),answer)
   }
-  const api={buttons,has,feeling,sample,shortReply,track,portrait,play,stop,reply}
+  const api={buttons,has,feeling,sample,mirrorLine,shortReply,track,portrait,play,stop,reply}
   if(node)module.exports=api
   else root.BayExpression=api
 })(globalThis)

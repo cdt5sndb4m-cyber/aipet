@@ -11,6 +11,7 @@
   --paper:#fffcf4;--sea:#176451;--edge:#dfeae4;background:#f0f5f2
 }
 .otView{display:grid;grid-template-columns:minmax(0,1fr);gap:11px;padding:7px 1px 15px}
+.otView>.otCopy{display:contents}
 #phList .otView h3{padding:4px 3px 0;margin:0;font-size:15px}
 .otView b,.otView small,.otEntry small{display:block}
 .otView b{font-size:15px;line-height:1.5;font-weight:650;letter-spacing:.015em}

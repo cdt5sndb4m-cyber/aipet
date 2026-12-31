@@ -2,6 +2,13 @@
    A snapshot, sleeping card or list of friends has no extra running clocks. */
 .respondGlow{opacity:0;pointer-events:none}
 @media(prefers-reduced-motion:no-preference){
+  /* Keep the live painting at the mirror's resolution through a pose
+     change, instead of scaling cached head and sleeve layers. */
+  .lookStage:not(.windowSeat)>svg:has([data-painting]){will-change:contents}
+  /* A single caption in the mirror has an end. Do not restart the
+     alternating two-speaker mouth cycle after the last syllable. */
+  svg[data-mirror-line]:not([data-reaction]) .lip-film{animation:none;--vowel:0}
+  svg[data-mirror-line] [data-motion=talk] [data-attention]{--regard:eyes-rest;--span:16.2s}
   [data-reaction] .eye-film{
     animation:var(--cue-eyes) var(--cue-length) steps(1,end) both,
       eyes-blink var(--pulse) steps(1,end) calc(var(--eye-time,var(--beat,0ms)) + var(--stagger)) infinite
@@ -53,6 +60,20 @@
 .lookStudio.cueMode .studioWords{
   display:grid;align-items:center;box-sizing:border-box;margin:.7em 0;
   min-height:3.25em;text-align:center;line-height:1.55;font-size:16px;color:#204650
+}
+/* Keep a spoken line, the controls and the figure in the same view on
+   short portrait screens. Leave the touch buttons at their usual height. */
+@media(min-width:320px) and (max-width:510px) and (max-height:660px){
+  dialog.lookStudio:not(.cueMode){padding-block:8px}
+  .lookStudio:not(.cueMode) .studioTitle strong{font-size:16px}
+  .lookStudio:not(.cueMode) .lookRoom{gap:4px;margin:5px 0 6px}
+  .lookStudio:not(.cueMode) .lookStage:not(.windowSeat){min-height:clamp(174px,95vh - 324px,39vh);min-height:clamp(174px,95dvh - 324px,39dvh)}
+  .lookStudio .lookChoices{row-gap:4px}
+  .lookStudio .lookChoices select{margin-top:1px;padding-block:5px}
+  .lookStudio .lookCompass{margin-bottom:5px}
+  .lookStudio:not(.cueMode) .studioNote{margin-top:5px;padding-top:5px;gap:3px;box-sizing:content-box;min-height:49px}
+  .lookStudio:not(.cueMode) .studioNote button{padding-inline:5px}
+  .lookStudio:not(.cueMode) .studioNote small{min-width:0;flex-basis:0;line-height:1.35}
 }
 @media(max-width:400px){
   .lookStudio .studioMoods button{font-size:13px}

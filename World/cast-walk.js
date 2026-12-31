@@ -277,7 +277,7 @@
     const style=phase+';--cast-period:'+period+'ms;--cast-lift:'+round(lift*.35)+'px'+
       ';--cast-flex:'+round(lift*.24)+'deg;--cast-follow:'+follow+'deg'
     return '<g data-motion="walk" data-task="'+(p.task||'')+'" style="'+style+'">'+
-      '<g data-stride="'+id+'" data-facing="'+n+'" data-camera="'+view+'"'+route+'>'+
+      '<g data-stride="'+id+'" data-facing="'+n+'" data-camera="'+view+'"'+route+(view?pending():'')+'>'+
       '<g class="cast-clock"></g><g class="cast-front"'+(a[2]>b[2]?' data-swapped=""':'')+'>'+front+'</g>'+
       '<g class="cast-side" data-cell="'+Math.abs(view)+'" style="'+A.blinkTiming(id)+'">'+side(id,view)+'</g></g></g>'
   }
@@ -327,7 +327,7 @@
     for(const node of w.parts)node.setAttribute('transform',at[node.dataset.joint])
   }
   function attach(el){
-    if(walkers.has(el))return
+    if(walkers.has(el)||el.dataset.camera==='0'&&!el.dataset.bends)return
     const clock=el.querySelector('.cast-clock')?.getAnimations?.()[0]
     if(!clock)return
     const {delay,duration}=clock.effect.getTiming()
@@ -350,11 +350,57 @@
       if(el)el.dataset.noAngles=''
     },true)
   }
+  // A street walker or outing may start already facing sideways. The
+  // client inserts markup synchronously. Resolve the new group by its own
+  // id, without observing or scanning the rest of the town.
+  // A minute tick can replace the room while the same sheet is already
+  // on screen. Do not blank it during the new decode promise. Keep only
+  // the last successful node id per actor, never images or detached rooms.
+  const shown=new Map()
+  function pending(actor,fallback){
+    if(node)return ''
+    const key='cast-view-'+(++sequence)
+    const last=shown.get(actor)
+    const state=last&&root.document.getElementById(last)?'warm':'loading'
+    queueMicrotask(()=>reveal(root.document.getElementById(key),actor,fallback))
+    return ' id="'+key+'" data-no-angles="'+state+'"'
+  }
+  // Eyes and lining can paint before the heavier side sheet. Keep the
+  // moving front until the sheet behind the cut-outs has actually decoded.
+  // A later camera may already have replaced the image by then.
+  function reveal(el,actor,fallback){
+    const state=el?.dataset.noAngles
+    if(state!=='loading'&&state!=='warm')return
+    const image=el.querySelector('image[href$="_angles.png"]')
+    if(!image)return
+    const done=ok=>{
+      if(!el.isConnected||el.dataset.noAngles!==state||!el.contains(image))return
+      if(ok){
+        delete el.dataset.noAngles
+        if(actor)shown.set(actor,el.id)
+      }else{
+        el.dataset.noAngles=''
+        if(fallback)el.innerHTML=fallback()
+      }
+    }
+    if(image.decode)image.decode().then(()=>done(true),()=>done(false))
+    else{
+      const sheet=new root.Image()
+      sheet.onload=()=>done(true)
+      sheet.onerror=()=>done(false)
+      sheet.src=image.getAttribute('href')
+    }
+  }
   function setCamera(el,n,focus){
     const view=camera(n),layer=el.querySelector('.cast-side')
-    if(view&&+layer.dataset.cell!==Math.abs(view)){
-      layer.innerHTML=side(el.dataset.stride,view)
-      layer.dataset.cell=Math.abs(view)
+    // Start loading on the anticipatory glance, while the front is
+    // still meant to show. Both directions share one sheet.
+    const cell=Math.abs(view)||(!+layer.dataset.cell&&focus!=null?1:0)
+    if(cell&&+layer.dataset.cell!==cell){
+      if(!+layer.dataset.cell)el.dataset.noAngles='loading'
+      layer.innerHTML=side(el.dataset.stride,cell)
+      layer.dataset.cell=cell
+      reveal(el)
     }
     el.dataset.camera=view
     el.dataset.facing=n
@@ -449,7 +495,7 @@
     step()
     return actors[id][7]
   }
-  const api={has,walk,face,greet,frame,solve,camera,side}
+  const api={has,walk,face,greet,frame,solve,camera,side,pending}
   if(node)module.exports=api
   else root.BayCastWalk=api
 })(globalThis)

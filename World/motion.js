@@ -302,7 +302,7 @@
     if(focus===null)el.style.removeProperty('--shen-turn')
     else el.style.setProperty('--shen-turn',focus)
   }
-  function orient(el,n,animate=false,greet=false){
+  function orient(el,n,animate=false,greet=false,arrived){
     if(!isFacing(n))return
     if(greet&&greetings.has(el))return
     greetings.get(el)?.()
@@ -317,6 +317,7 @@
     function arrive(){
       showAngle(el,n)
       if(greet&&!reduced?.matches&&n===0)wave(el)
+      arrived?.()
     }
     if(!plan.length)return arrive()
     // Follow the existing stride clock. Pausing the mirror pauses the turn

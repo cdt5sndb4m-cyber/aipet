@@ -83,7 +83,9 @@ async function mirror(browser,reduced){
         const value=(node,key)=>+getComputedStyle(node).getPropertyValue(key)
         for(const [mood,name] of Object.entries(BayExpression.buttons)){
           box.querySelector('[data-mood="'+mood+'"]').click()
-          const plan=BayExpression.track(id,mood,BayExpression.sample(id,mood))
+          const words=mood==='listen'?BayExpression.mirrorLine(id):BayExpression.sample(id,mood)
+          if(words&&!box.querySelector('.studioWords').textContent.includes(words))fail([id,'caption'])
+          const plan=BayExpression.track(id,mood,words)
           if(svg.dataset.reaction!==mood)fail([id,name,'not triggered'])
           const clocks=stage.getAnimations({subtree:true})
           if(low){
@@ -108,10 +110,25 @@ async function mirror(browser,reduced){
         }
         box.querySelector('[data-cue]').click()
         if(!box.querySelector('[data-pose=wait][aria-pressed=true]')||stage.querySelector('[data-reaction]'))fail([id,'return'])
+        const lens=box.querySelector('[name=crop]')
+        lens.value='neck'
+        lens.dispatchEvent(new Event('change',{bubbles:true}))
+        const frame=stage.querySelector('svg').getAttribute('viewBox')
+        const [,top,width,height]=frame.split(' ').map(Number)
+        if(top>1||top< -2||width!==height||width<45||width>65)fail([id,'shoulders',frame])
+        box.querySelector('[data-pose=chat]').click()
+        const reply=stage.querySelector('svg[data-mirror-line]')
+        if(reply?.getAttribute('viewBox')!==frame)fail([id,'reframed on speech'])
+        if(!reply||reply.dataset.mirrorLine!==BayExpression.mirrorLine(id)||
+           !box.querySelector('.studioNote small').textContent.includes(reply.dataset.mirrorLine))fail([id,'solo line'])
+        if(low){
+          if(stage.getAnimations({subtree:true}).length)fail([id,'moving reply'])
+        }else if(reply.dataset.reaction!=='listen'||
+          !reply.querySelector('.lip-film').getAnimations().some(a=>a.animationName.endsWith('-lips')))fail([id,'no solo speech'])
         box.querySelector('[data-exit]').click()
         if(before!==JSON.stringify(sample))fail([id,'save'])
       }
-      return {low,phrases}
+      return {low,phrases,solo:list.length}
     },ids)
     assert.deepEqual(errors,[])
     console.log(result)

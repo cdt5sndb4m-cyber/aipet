@@ -177,7 +177,7 @@
       [62,66.5,71].map(x=>'<circle cx="'+x+'" cy="9.6" r="1.1" fill="#60413e"/>').join('')+'</g>'
     return sheet+P.group('data-motion="talk" data-scene="outing" data-outing="'+q.key+'" data-position="'+side+
       '" data-regard="partner" style="--beat:-'+age+'ms;--meeting-time:-'+age+'ms;--eye-time:-'+Math.round(root.document?.timeline?.currentTime||0)+'ms'+style+extra+'"',
-      P.group('class="bay-facing" transform="'+turn+'"',paint()+dot))
+      P.group('class="bay-facing" transform="'+turn+'"'+(angled?cast.pending(id,()=>art.rest()+dot):''),paint()+dot))
   }
 
   function caption(q,names){
