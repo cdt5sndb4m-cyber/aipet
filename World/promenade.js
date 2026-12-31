@@ -11,7 +11,7 @@
     if(!D.valid(e.site)||!Array.isArray(e.sitters)||e.sitters.length!==2)return ''
     clock(e.at)
     const time=Math.floor(e.at/60000+480)%1440
-    const view='<img class="photo-scene" alt="" src="'+BayScenery.print(C.sites[e.site],time)+'">'
+    const view='<img class="photo-scene" alt="" '+BayScenery.still(C.sites[e.site],time)+'>'
     return `<figure class="souvenir"><div>${view}<div class="sitters">${e.sitters.map(face).join('')}</div></div>
       <figcaption>${C.sites[e.site].address} · ${clock(e.at)}<br>${e.sitters.map(m=>m.name).join(' & ')} · ${C.sites[e.site].title}</figcaption></figure>`
   }
@@ -294,6 +294,7 @@
         BayBusView.mount(street,area,()=>480+(r.now+Math.min(4000,performance.now()-received))/60000,false,r.town.transit,null,guests,camera)
       }
     }
+    BayScenery.ready?.then(()=>{if(last&&map.isConnected)draw(last)})
     function draw(r){
       if(!r)return
       for(const m of r.members)if(!D.check(m)||typeof m.id!=='string'||!/^[A-Za-z0-9_-]{1,64}$/.test(m.id))throw Error('服务端位置无效')

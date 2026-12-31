@@ -1,6 +1,7 @@
 // Run with the local, flat development assets. Mobile checks exercise real
 // Chromium touch events in a new context, never an installed game profile.
 'use strict'
+const openSaved=require('./open_saved.cjs')
 const {chromium}=require('playwright')
 const path=require('node:path')
 const {pathToFileURL}=require('node:url')
@@ -21,9 +22,7 @@ async function open(browser,save,width=1260){
   p.on('pageerror',e=>failures.push(e.message))
   await p.clock.install({time:new Date(state.wallTime-20000)})
   await p.clock.pauseAt(new Date(state.wallTime+2000))
-  await p.goto(file)
-  await p.evaluate(([key,s])=>localStorage.setItem(key,s),[key,save])
-  await p.reload()
+  await openSaved(p,file,key,save)
   const d=p.locator('#dialog')
   let minute=state.now
   async function move(t){
@@ -271,6 +270,7 @@ async function shared(browser){
 // full tile. Allow subpixel antialiasing, never a missing roof or lamp.
 async function edges(browser){
   const {p}=await open(browser,active(937,2))
+  assert.equal(await p.evaluate(()=>BayScenery.ready),true)
   const errors=await p.evaluate(()=>{
     const results=[]
     const canvas=(w,h)=>Object.assign(document.createElement('canvas'),{width:w,height:h})

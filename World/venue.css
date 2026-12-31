@@ -90,6 +90,7 @@
 .room .present [data-zoom-art=""] b{color:#562b1d;background:#ffd67b}
 /* 身处同一排的玩家和街坊共用落脚线和身高。狭窄过道保留较小的站位。 */
 .room .present:not(.aisle) .clerk{width:clamp(64px,21cqw,126px)}
+.room:not(.underGlass) .present.lounge:not(:has(>:nth-child(3))) .clerk{width:min(30cqw,184px)}
 /* 两个柜台之间给玩家和一位街坊各留一个完整站位。更多访客可横滑。 */
 .room:has([data-spot=mail],[data-spot=accounts],[data-spot=pierGoods]) .present:not(.aisle):has(>:nth-child(2)){
   left:27%;right:27%;padding-inline:0;scroll-snap-type:x proximity

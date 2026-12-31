@@ -2,6 +2,7 @@
 // All geometry uses the room's existing 480 × 256 floor coordinates.
 (function(root){
   'use strict'
+  const daylight=(typeof module==='object'?require('./time'):root.createBayTime).daylight
   const ferry=typeof module==='object'?require('./ferry'):root.BayFerry
   const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
   const path=(d,fill,w=0,c='#482f26')=>'<path d="'+d+'" fill="'+fill+'" stroke="'+c+'" stroke-width="'+w+'"/>'
@@ -81,9 +82,9 @@
       box(171,114,16,3,'#563924')+spot(179,113,6,3,tint('steel'))+spot(179,110,1.5,1.8,'#ffce79')+'</g>'
   }
   function room(t,rain,stock,feature){
-    const night=t<330||t>=1140
+    const phase=daylight(t),night=phase==='night'
     const sheet='<image width="480" height="512" y="'+(night?-256:0)+'" href="scene-bookshop.png" preserveAspectRatio="none"/>'
-    const tone=rain?'#2632572e':night?'':t<435||t>=1010?'#ec7d2721':''
+    const tone=rain?'#2632572e':phase==='dawn'?'#af759d32':phase==='dusk'?'#ec7d2721':''
     const drops=rain?repeat(32,i=>trace('M'+(111+(i*29)%91)+' '+(34+i*11%87)+'l-2 5','#fbf6e48f',.75)):''
     const panel=feature?.cut?'<g class="bookProjector">'+
       box(338,22,83,65,'#172929')+box(339,23,81,63,'#1d3336')+
@@ -111,7 +112,7 @@
       'class="pictureWindow" aria-hidden="true" data-show="'+state+'"'))
   }
   function outside(t,rain,stock,feature){
-    const night=t<330||t>=1140,show=feature?.cut
+    const night=daylight(t)==='night',show=feature?.cut
     const trim=(x,w)=>box(x,0,w,204,tint('panels'))+
       box(x+1,1,1.2,202,'#f6c6877a')+box(x+w-2,1,2,204,'#11182e73')
     const wall=box(0,0,480,256,night?'#1c2736':'#c9ab7d')+

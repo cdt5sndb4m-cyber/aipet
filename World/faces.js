@@ -570,7 +570,8 @@
     const trousers=bottom===2||bottom===6
     const uniform=(!player.dressed||player.uniform)&&typeof resident?.index==='number'?player.id:''
     const model=typeof resident?.index==='string'?resident.index:''
-    const outfit=atelier.wardrobe({id,model,set,coat,bottom,shoes,f,uniform,tailored,skinFilter:(art,source)=>toneSkin(skin,art,source),
+    const jaw=resident?.jaw?.(!!rig)||[0,resident?36:34.7]
+    const outfit=atelier.wardrobe({id,model,set,coat,bottom,shoes,f,uniform,tailored,jaw,skinFilter:(art,source)=>toneSkin(skin,art,source),
       color:player.companion?.color??(resident&&Number.isInteger(resident.index)?resident.tint:null),
       rearHair:player.rearHair,ornament:player.ornament})
     const signatureTop=set&&coat===set[0]&&!(player.rearHair>=0)
@@ -597,6 +598,10 @@
       fixedMantle:!!outfit.custom,
       get back(){return (model?outfit.back:atChest(motif?.back))+(outfit.custom?.lining||'')+outfit.train},
       get hairBack(){
+        if(resident?.rear&&!(player.rearHair>=0)){
+          const locks=rig&&resident.tilt?puppet.move('rotate('+resident.tilt+' 50 67)',resident.rear):resident.rear
+          return '<g data-hair-back="'+atelier.designs[model][4]+'">'+headLayer(locks)+'</g>'
+        }
         if(model||resident&&player.rearHair!=null)return outfit.hair
         if(resident)return ''
         if(layered){
@@ -622,6 +627,7 @@
       get lower(){return trousers?part.pants(0)+part.pants(1)+outfit.hem:outfit.hem},
       flared:bottom>0&&bottom%2===1||id==='doubao',
       get hem(){return outfit.hem},
+      get lap(){return outfit.lap},
       get jacket(){
         const straps=bag?atChest(piece('carry',[bag],b=>carry(b,bag,c))):''
         const nape=outfit.custom||outfit.collared?'':atChest(piece('neck',[skin],b=>neck(b,s)))
@@ -638,7 +644,7 @@
           'M30 74V65C30 56.5 46 56.5 46 65V74Z',layer)
       },
       original:painted?()=>puppet.bind(id,outfit.badge):null,
-      originalLower:set&&bottom===set[1]&&shoes===set[2]?seated=>puppet.lowerBody(id,true,seated):null,
+      originalLower:set&&bottom===set[1]&&shoes===set[2]?outfit.originalLower:null,
       rest:()=>painted?part.original():posture.draw(part,stance),
       reach:(x,y)=>posture.reach(part,x,y),
       tableArm:(x,y)=>outfit.custom?outfit.custom.reach(x,y):posture.reach(part,x,y,true),
@@ -661,13 +667,13 @@
       sideLeg:(side,knee=0,toe=0,seated=false,planted=false)=>{
         const leg=outfit.step(planted?0:side),cx=planted||trousers?side?56:44:leg.origin
         const stand=body=>planted?puppet.move('translate('+cx+' 0) scale('+(side?1.21:-1.21)+' 1) translate(-43 0)',body):body
-        const hip=trousers?outfit.thigh(side):stand(leg.thigh)
+        const hip=trousers?(seated?'':outfit.thigh(side)):stand(leg.thigh)
         const shin=trousers?outfit.calf(side):stand(leg.calf)
         const y=trousers?91:leg.joint
         const hinge=(a,py,v)=>'<g transform="rotate('+a+' '+cx+' '+py+')">'+v+'</g>'
         const ankle=place('foot','translate(0 0)',stand(leg.foot))
         const foot='<g class="bay-ankle">'+hinge(toe,trousers?108:leg.bend,ankle)+'</g>'
-        const lap=seated?'<g transform="translate('+cx+' '+y+') scale(1.04 .34) translate(-'+cx+' -'+y+')">'+hip+'</g>':hip
+        const lap=seated&&!trousers?'<g transform="translate('+cx+' '+y+') scale(1.04 .34) translate(-'+cx+' -'+y+')">'+hip+'</g>':hip
         return '<g data-leg="'+side+'" style="--knee:'+cx+'px '+y+'px;--shoe:'+cx+'px '+(trousers?108:leg.bend)+'px">'+lap+
           '<g class="bay-shin">'+hinge(knee,y,trousers?foot+shin:shin+foot)+'</g></g>'
       },

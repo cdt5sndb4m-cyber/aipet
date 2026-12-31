@@ -53,7 +53,7 @@
       kind='street'
       title=travel?'前往'+here.title:'到'+here.title+'了'
       detail=travel?'先看看目的地':q.busy?'刚才那位正忙，先看看这里？':'刚才那位不在了，进门看看？'
-      art='<img alt="" src="'+BayScenery.print(here,s.now%1440,true)+'">'
+      art='<img alt="" '+BayScenery.still(here,s.now%1440,{thumbnail:true})+'>'
     }
     return '<button type="button" class="firstStop" data-first-stop="'+stopKey(s,q)+'" data-stop="'+q.kind+
       '"><span class="stopView '+kind+'" aria-hidden="true">'+art+'</span>'+
@@ -63,7 +63,7 @@
   function dashboard(s,budget=0){
     const p=s.player,known=Object.keys(p.contacts)
     const going=p.trip||p.busy
-    const thumb=site=>'<img alt="" src="'+BayScenery.print(C.sites[site],s.now%1440,true)+'">'
+    const thumb=site=>'<img alt="" '+BayScenery.still(C.sites[site],s.now%1440,{thumbnail:true})+'>'
     const spot=(ref,title,sub)=>{
       const b=C.sites[ref]
       const time=going?'':p.site===ref?'就在这里':P.plan(s,ref).minutes+' 分钟'

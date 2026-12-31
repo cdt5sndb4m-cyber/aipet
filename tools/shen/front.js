@@ -1,6 +1,6 @@
 // The standing portrait leans over and crosses her legs. This forward-facing
 // walk cel has its own level collar, shoulder sockets and eye coordinates.
-function prepareFront(r,{forward,bodice}){
+function prepareFront(r,{forward,bodice},work=true){
   const c=layer(1024,1536)
   c.drawImage(forward,0,0)
   // Use the unobstructed sash, skirt pleats and embroidery under either
@@ -12,6 +12,7 @@ function prepareFront(r,{forward,bodice}){
   c.restore()
   erase(c,'M349 1094L390 1047L425 1055L450 1050L484 1054L513 1060L539 1053L583 1053L607 1068L629 1068L657 1070L686 1110V1536H338Z')
   r.texture('top',c.canvas)
+  if(!work)return
   // A second registration at the belt lets the wardrobe own everything
   // below it. Keep the side locks clear of the removed apron bows.
   const tunic=layer(1024,1536)

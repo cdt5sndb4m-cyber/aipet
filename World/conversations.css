@@ -28,7 +28,8 @@
 .peerView,.peerLandscape{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .peerLandscape{background-size:cover;background-position:center}
 .peerView[data-light=night] .peerLandscape{background-color:#455576;background-blend-mode:multiply}
-.peerView[data-light=late] .peerLandscape{background-color:#ffdfba;background-blend-mode:multiply}
+.peerView[data-light=dawn] .peerLandscape{background-color:#ecdde5;background-blend-mode:multiply}
+.peerView[data-light=dusk] .peerLandscape{background-color:#ffdfba;background-blend-mode:multiply}
 .peerView[data-sky=雨] .peerLandscape{background-color:#93a6bd;background-blend-mode:multiply}
 .peerView[data-venue=pier] .peerLandscape{background-size:100% 201%;background-position:50% 0}
 .peerView[data-venue=pier][data-light=night] .peerLandscape{background-position:50% 100%;background-blend-mode:normal}
@@ -47,7 +48,7 @@
   mask-image:linear-gradient(#000 30%,#000e 40%,#0008 58%,transparent 78%)
 }
 .peerView[data-sky=雨] .stepTide{filter:brightness(.7) saturate(.65)}
-.peerView[data-light=late] .stepTide{filter:sepia(.3) brightness(.85)}
+.peerView[data-light=dusk] .stepTide{filter:sepia(.3) brightness(.85)}
 .stepSpill{opacity:.58}
 .stepTide{background-position:50% 99%;background-color:#081d51;background-blend-mode:normal;box-shadow:inset 0 3px 7px #f3eaac80}
 .stepTide i,.stepTide:after{

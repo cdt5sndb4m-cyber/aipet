@@ -15,6 +15,8 @@
 .hallViewport[data-close=true]{overflow:clip}
 .hallViewport button.hallLens{position:absolute;bottom:10px;right:11px;border:1px solid #ffe8ba61;min-height:40px;
   padding:7px 13px;background:#1c3c40e8;color:#fff8e4;box-shadow:0 2px 5px #63280b26;font-size:13px;font-weight:600}
+.hallScene[data-sky=dawn]{--sun:#9c749a36}
+.hallScene[data-sky=dusk]{--sun:#bd512637}
 .hallScene[data-sky=rain]{--sun:#39576337}
 .hallScene[data-sky=night]{--sun:#1423467a}
 .hallLight{pointer-events:none;position:absolute;inset:0;background:radial-gradient(ellipse 35% 63% at 32% 29%,#ffcf7f34,transparent 56%,var(--sun))}

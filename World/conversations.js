@@ -52,14 +52,15 @@
       '<g class="stepSpill" transform="translate(113 6) scale(.74 .8)" stroke="#defaff" stroke-width="1.6">'+wash+'</g></svg>'
   }
   function backdrop(s,e){
-    const minute=e.time%1440,night=minute<360||minute>=1140,late=minute>=1020&&!night
+    const minute=e.time%1440,pitch=E.real.daylight(e.time),night=pitch==='night'
     const place=e.place,sky=E.weather(s,e.time),wet=sky==='雨'
     const ocean=place==='pier'
     const room=place==='books',clock=place==='plaza'
-    const pitch=night?'night':late?'late':'day'
     const art=ocean?'scene-tideway.png':room?'scene-library.png':clock?'scene-square.png':
       place==='bookshop'?'scene-library.png':place==='cafe'||place==='canteen'||place==='store'?'scene-windowseat.png':
-      BayScenery.print(C.sites[C.venues[place]],minute,false,false,wet)
+      null
+    const image=art?'style="background-image:url('+art+')"':
+      BayScenery.still(C.sites[C.venues[place]],minute,{rain:wet,background:true})
     let spray=''
     if(ocean){
       const tide=e.tide||createBayShifts.gauge(s.timeline.epochDay*1440+e.time,wet)
@@ -71,7 +72,7 @@
       '<path transform="rotate('+minute*6+')" d="M0 1V-8" stroke-width="1.3"/><circle r="1" fill="#e8853f"/></svg>':''
     const umbrella=room&&wet?'<svg class="wetUmbrella" viewBox="0 0 153 500">'+BayPeerMotion.object('umbrella',0,0,153,500)+'</svg>':''
     return '<div class="peerView" aria-hidden="true" data-light="'+pitch+'" data-venue="'+place+'" data-sky="'+sky+'">'+
-      '<div class="peerLandscape" style="background-image:url('+art+')">'+face+spray+(wet?'<i class="peerRain"></i>':'')+'</div>'+
+      '<div class="peerLandscape" '+image+'>'+face+spray+(wet?'<i class="peerRain"></i>':'')+'</div>'+
       umbrella+(e.kind==='review'?'<div class="peerDesk"></div>':'')+'</div>'
   }
   function scene(s,e,age=0,offer=false){

@@ -12,138 +12,134 @@
   const shape=(d,c)=>'<path d="'+d+'" fill="'+c+'"/>'
   const rep=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('')
   const pos=(x,y,s)=>'<g transform="translate('+x+' '+y+')">'+s+'</g>'
-  const dark='#3e2729',brass='#deb067',ivory='#fff1cb'
+  const dark='#3e2729',ivory='#fff1cb'
   const types=['coffee','market','noodles','tea']
   function kind(id){
     return id==='boli92'?'coffee':id==='boli66'?'market':F.food.includes(id)?'noodles':
       id==='dengshou5'||id==='yunshang9'?'tea':''
   }
-  const palettes={
-    coffee:['#522626','#8b402a','#c37947','#9d3738'],
-    market:['#16404c','#246b72','#499e8a','#1e746b'],
-    noodles:['#4c302c','#804330','#b76b43','#273c6b'],
-    tea:['#372d26','#624335','#976343','#24503c']
+
+  function furnishing(b){
+    if(b.bazaar||b.orchard)return 'produce'
+    if(b.kind==='home'||b.kind==='neighbor')return 'kitchen'
+    if(b.id==='zhonglou9')return 'tailor'
+    if(b.id==='tushu12')return 'print'
+    if(b.id==='beike6')return 'surf'
+    return kind(b.id)||'workshop'
   }
   const glass={
     coffee:'M154 143V72C155 33 198 32 250 32S342 34 342 72V143Z',
     tea:'M175 85a65 62 0 1 0 130 0a65 62 0 1 0-130 0',
     noodles:'M0 72L73 84V134H0Z'
   }
-  const bulbs={coffee:[[105,38],[241,32],[378,36]],noodles:[[105,32],[242,32],[380,32]],
-    market:[[101,36],[241,36],[380,36]],tea:[[299,29]]}
+
   let seq=0
-  function wall(theme,minute,rain){
+  function wall(theme,minute,rain,inventory){
     const name='bay-wall-'+(++seq)+'-',i=types.indexOf(theme)
     const cell=[i%2,Math.floor(i/2)]
-    const night=minute<330||minute>=1140,low=minute<435||minute>=1010
+    const phase=(node?require('./time'):root.createBayTime).daylight(minute),night=phase==='night'
     // Register the skirting board behind the standing cashier. Stretch
     // only the vacant floor to the foreground, never a piece of furniture.
     const seam=[337,322,308,305][i],edge=128,scale=edge*466/(256*seam)
     const slice=(top,h,y,height)=>'<svg x="0" y="'+y+'" width="480" height="'+height+'" viewBox="'+
       (cell[0]*836+2)+' '+(cell[1]*471+2+top)+' 832 '+h+'" preserveAspectRatio="none">'+
-      '<image width="1672" height="941" href="scene-arcade.png"/></svg>'
+      '<image width="1672" height="941" href="scene-arcade'+(night?'-evening':'')+'.png"/></svg>'
     const scene=slice(seam,466-seam,edge-.5,256.5-edge)+slice(0,seam,0,edge)
     const view=glass[theme]
-    const bulb=night||low||rain
-    const id=k=>'url(#'+name+k+')'
+    const wash=rain?'#1d41613a':phase==='dawn'?'#a777a728':phase==='dusk'?'#db744629':''
     let exterior=''
-    if(view&&bulb){
-      const dy=theme==='noodles'?-13:0
-      const pane=shape(view,'#fff')
-      const town=night?rep(21,j=>{
-        const x=theme==='noodles'?(j*79)%72:159+j*8
-        return o(x,dy+115+j*67%18,1.1,.7,j%3?ivory:'#ffac4b')
-      }):''
-      const weather=rain?rep(32,j=>line('M'+(j*79%356)+' '+(j*133%154)+'l-3 8','#deeff375',1.2)):''
-      exterior='<defs><clipPath id="'+name+'bay">'+pane+'</clipPath></defs><g clip-path="'+id('bay')+'">'+
-        r(0,0,480,166,night?'#061734dc':rain?'#16456760':'#dd65365e')+town+weather+
-        (night&&!rain?o(225,73,6,6,'#fffad8'):'')+
-        (theme==='coffee'?line('M155 91H345M155 120H345M176 47V142M201 45V142M228 39V142M252 39V142M278 45V142M303 47V142M327 47V142','#461e1ca8',3):'')+'</g>'
+    if(view&&rain){
+      const drops=rep(52,j=>line('M'+(j*79%356)+' '+(j*133%154)+'l-3 8','#deeff398',1.2))
+      exterior='<defs><clipPath id="'+name+'bay">'+shape(view,'#fff')+'</clipPath></defs>'+
+        '<g transform="scale(1 '+scale+')" clip-path="url(#'+name+'bay)">'+
+        r(0,0,480,166,'#23456650')+drops+'</g>'
     }
-    const clock=theme==='coffee'?pos(114.5,58.7*scale,'<g transform="scale(1.11)">'+
-      o(0,0,13,12,dark)+o(0,0,11,11,brass)+o(0,0,10,10,dark)+o(0,0,9,9,ivory)+
-      rep(12,j=>'<g transform="rotate('+j*30+')">'+line('M0 -7.1V-8',dark,.9)+'</g>')+
-      '<g transform="rotate('+minute*.5+')">'+line('M0 0V-4.8',dark,1.6)+'</g>'+
-      '<g transform="rotate('+minute*6+')">'+line('M0 0V-7',dark,1.2)+'</g>'+o(0,0,1,1,brass)+'</g>'):''
-    const glow=bulb?'<defs><radialGradient id="'+name+'lamp"><stop stop-color="#ffde9a" stop-opacity=".68"/>'+
-      '<stop offset="1" stop-color="#ffc16f" stop-opacity="0"/></radialGradient></defs>'+
-      bulbs[theme].map(([x,y])=>o(x,y+14,68,62,id('lamp'))+o(x,y,9,3,'#fff2bb')).join(''):''
-    return '<svg class="backdrop" viewBox="0 0 480 256" aria-hidden="true" data-wall="'+theme+'">'+
-      scene+(bulb?r(0,0,480,256,night?'#100f413d':rain?'#11384a29':'#ea591525'):'')+
-      '<g transform="scale(1 '+scale+')">'+exterior+glow+'</g>'+clock+'</svg>'
+    const clock=theme==='coffee'?dial(114.5,58.7*scale,minute):''
+    return '<svg class="backdrop" viewBox="0 0 480 256" aria-hidden="true" data-wall="'+theme+'" data-light="'+phase+'">'+
+      scene+(wash?r(0,0,480,256,wash):'')+exterior+clock+
+      (Number.isInteger(inventory)?cabinet(theme,inventory):'')+'</svg>'
   }
-  // Keep the lip at 121 and the shelf at x=360. The sleeve solver and
-  // order delivery path use those two edges even at street scale.
-  function rail(theme){
-    const [a,b,c]=palettes[theme]
-    function strip(x,y,w){
-      const n=w>120?4:1,k=(w-7)/n
-      return pos(x,y,o(w/2,32,w*.52,4,'#2f181a66')+r(0,0,w,32,a,1)+r(2,2,w-4,24,b)+
-        rep(n,i=>pos(4+i*k,5,r(0,0,k-2,19,a)+r(1,1,k-4,17,c)+r(2,3,k-6,15,b)+
-          line('M5 14V6H'+(k-8)+'M6 16H'+(k-7),a,.85)+
-          line('M5 13V6H'+(k-8),brass,.65)))+
-        r(0,26,w,2,brass)+r(-3,-3,w+6,6,a,2)+r(-2,-2,w+4,2.4,c,1)+r(-1,-2,w+2,.9,ivory))
-    }
-    return strip(31,123,210)+strip(301,129,56)
+  function dial(x,y,minute){
+    return pos(x,y,prop('dial',-15,-15,30,30)+
+      '<g data-clock="'+minute+'" transform="rotate('+minute*.5+')">'+line('M0 1V-6',dark,1.65)+'</g>'+
+      '<g transform="rotate('+minute*6+')">'+line('M0 1V-9',dark,1.1)+'</g>'+o(0,0,1.3,1.3,'#ac4937'))
+  }
+  // The same original watercolours furnish homes, service windows and full
+  // rooms. Separate slices keep the edge of each worktop in front of a
+  // standing figure while cups, tools and hands stay above the top.
+  const parts={
+    counter:['joinery',18,52,1218,51],rail:['joinery',18,100,1218,262],
+    oak:['joinery',14,421,1226,84],table:['joinery',14,502,1226,232],
+    green:['joinery',35,771,233,455],rose:['joinery',327,771,236,455],
+    vase:['joinery',591,860,230,370],lemon:['joinery',844,741,398,489],
+    case:['provisions',26,54,389,330],crate:['provisions',433,100,395,276],
+    drawer:['provisions',861,55,368,333],bread:['provisions',17,471,391,303],
+    parcel:['provisions',443,490,367,282],tin:['provisions',892,445,307,353],
+    greens:['provisions',14,850,394,366],tomato:['provisions',453,875,344,325],
+    carrot:['provisions',849,836,381,408],
+    register:['sundries',25,7,392,401],tote:['sundries',447,9,351,396],
+    espresso:['sundries',860,25,380,380],books:['sundries',9,441,402,367],
+    pot:['sundries',418,430,420,363],cup:['sundries',857,474,388,304],
+    board:['sundries',24,830,370,415],bag:['sundries',442,838,376,400],
+    dial:['sundries',851,844,380,386],
+    walnut:['bars',16,77,1222,71],mahogany:['bars',16,145,1222,249],
+    planks:['bars',15,463,1224,90],pine:['bars',15,549,1224,250],
+    marble:['bars',15,860,1224,78],jade:['bars',15,935,1224,249],
+    shellRug:['rugs',17,108,1220,308],starRug:['rugs',17,472,1222,322],
+    runner:['rugs',13,861,1228,326]
+  }
+  function prop(name,x,y,w,h){
+    const [sheet,u,v,a,b]=parts[name]
+    return '<svg x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" viewBox="'+[u,v,a,b].join(' ')+
+      '" overflow="hidden" preserveAspectRatio="none"><image href="scene-'+sheet+'.png" width="1254" height="1254"/></svg>'
+  }
+  const counters={
+    coffee:['walnut','mahogany'],tea:['walnut','mahogany'],print:['walnut','mahogany'],
+    produce:['planks','pine'],workshop:['planks','pine'],surf:['planks','pine'],
+    kitchen:['marble','jade'],market:['marble','jade'],noodles:['marble','jade']
+  }
+  function rail(theme,shop){
+    const extension=shop&&theme!=='tailor'&&theme!=='produce'
+    const front=counters[theme]?.[1]||'rail'
+    return o(136,155,111,5,'#2916214d')+prop(front,26,119,220,39)+
+      (extension?o(375,157,84,4,'#2916214d')+prop(front,294,125,162,34):'')
+  }
+  function dressing(theme){
+    const rug=theme==='tailor'||theme==='workshop'?'starRug':theme==='tea'||theme==='print'?'shellRug':'runner'
+    return prop(rug,93,173,294,64)
+  }
+  function plant(theme){
+    return ['tea','tailor','surf'].includes(theme)?
+      o(437,216,26,4,'#341a2952')+prop('lemon',402,128,72,90):''
   }
   function seat(theme,x,i){
-    const [a,b,c,cloth]=palettes[theme]
-    const slat=rep(5,j=>r(-19+j*9,161,3,27,b,1)+r(-19+j*9,162,1,23,c))
-    return '<g data-fixture="seat'+i+'">'+pos(x,0,
-      o(0,223,32,4,'#321f3677')+[-1,1].map(m=>r(m*21-2,168,5,56,a,1)+r(m*21-1,170,2,47,c)).join('')+
-      slat+r(-25,158,50,9,a,4)+r(-24,159,48,6,b,3)+r(-21,160,42,1,c)+r(-26,196,52,10,a,4)+
-      r(-25,195,50,8,cloth,4)+line('M-21 196H21',brass,1.2))+'</g>'
+    return '<g data-fixture="seat'+i+'">'+o(x,222,25,4,'#341a2947')+
+      prop(i<2?'rose':'green',x-21,152,42,73)+'</g>'
   }
   function top(theme,x){
-    const [a]=palettes[theme]
-    return pos(x,0,o(0,230,84,6,'#30152a4f')+
-      shape('M-77 176H77L85 204H-85Z',a)+shape('M-76 177H76L83 203H-83Z','#d89960')+
-      line('M-76 178H76M-80 196H80','#f9c783',1.3)+line('M-76 184H76M-82 197H82','#9a5533',.7)+
-      r(-20,177,40,25,'#f2d99b')+line('M-17 177V202M17 177V202','#ab4f33',1))
+    return o(x,231,81,6,'#32152646')+prop('oak',x-86,175,172,24.3)
   }
-  function table(theme,x,teal){
-    const [a,b,c,base]=palettes[theme],cloth=teal?'#226064':base
-    return pos(x,0,[-68,60].map(l=>r(l,210,9,18,a,1)+r(l+2,210,2,15,c)).join('')+
-      r(-82,199,164,15,a,4)+r(-80,200,160,11,b,3)+r(-85,198,170,6,a,2)+r(-84,199,168,3,c,1)+r(-82,199,164,1,'#ffe29d')+
-      r(-20,198,40,22,cloth,1)+line('M-18 199V217H18V199',brass)+
-      o(0,198,13,2,'#46212366')+r(-6,187,12,11,'#184c56',3)+r(-4,184,8,12,'#52a195',2)+
-      line('M-3 190V194M-3 185H3','#f5f1b7',1)+
-      line('M0 187L-4 174M1 187L6 176','#456648',1.5)+
-      shape('M1 184Q-13 185 -11 177Q-4 176 1 184M2 183Q7 175 13 179Q10 184 2 183','#42704c')+
-      o(-4,175,4,3.6,'#ffc973')+o(-4,175,1.8,1.8,'#9a5c34')+o(6,176,3.4,3,'#fff9d2')+o(6,176,1.4,1.4,'#f79546'))
+  function table(theme,x){
+    return prop('table',x-86,198,172,36)+o(x,196,12,2.1,'#4c2a2459')+prop('vase',x-12,157,24,40)
   }
   function cabinet(theme,stock){
-    const [a,b,c,cloth]=palettes[theme],n=Math.max(0,Math.min(15,stock|0))
-    const food=theme==='coffee'||theme==='market'
-    const pack=food?o(0,0,6,1.2,'#33201b8a')+
-      (theme==='coffee'?shape('M-6 -3Q-7 -9 -2 -8Q1 -12 4 -8Q7 -8 6 -3Z','#e6963b')+
-        line('M-4 -6L-2 -4M-1 -7L1 -5M2 -7L4 -5','#ffe2a6',1.25)+r(-6,-3,12,2,'#f7dcaa',1):
-        r(-5.8,-9,11.6,9,'#f5f1dc',1)+shape('M-5 -8H5V-3H-5Z','#efa053')+
-          r(-5.7,-8,3,6,'#fcda97')+r(-5.7,-3,11.4,2,cloth)) :
-      o(0,-1,6,1.5,'#271e2499')+r(-5,-9,10,9,'#e9d9b3',2)+r(-6,-9,12,2,cloth,1)+
-        r(-3,-5,6,4,'#c66032',1)+r(-2,-11,4,2,ivory,1)
-    const shelves=rep(3,j=>pos(0,142-j*13,r(361,0,84,2.5,b)+r(362,0,82,.75,'#ffd189')))
-    const goods=rep(n,i=>pos(373+i%5*15,142-13*Math.floor(i/5),pack))
+    const n=Math.max(0,stock|0),tailor=theme==='tailor'
+    const unit=theme==='coffee'?'bread':tailor?'tote':['tea','noodles'].includes(theme)?'tin':'parcel'
+    const pack=tailor?prop(unit,-5,-10,10,11):unit==='tin'?prop(unit,-4,-9.5,8,10):prop(unit,-6,-9.5,12,10)
     const empty=n?'':pos(403,132,r(-16,-7,32,13,ivory,1)+
-      '<text y="3" font-size="9" fill="'+a+'" font-weight="bold" text-anchor="middle">售罄</text>')
-    return '<g data-fixture="shelf" data-units="'+n+'">'+
-      o(403,155,48,5,'#150e454d')+r(359,94,88,63,a,4)+r(361,96,84,56,c,2)+r(363,98,80,48,'#392829')+
-      r(364,98,78,45,'#20353b')+r(365,99,76,2,ivory)+shelves+goods+
-      shape('M364 99H389L369 145H364ZM411 99H422L401 145H390Z','#e6fff623')+r(402,99,1.5,45,'#d7ebdb69')+
-      empty+r(357,144,92,10,a,2)+r(358,144,90,3,brass)+r(360,144,86,.85,ivory)+
-      r(360,147,86,4,b)+r(393,148,19,2,c)+'</g>'
+      '<text y="3" font-size="9" fill="'+dark+'" font-weight="bold" text-anchor="middle">售罄</text>')
+    const goods=rep(Math.min(n,15),i=>pos(373+i%5*15,141-12*Math.floor(i/5),pack))
+    const caseArt=prop('case',355,82,96,76)+goods+empty
+    return '<g data-fixture="shelf" data-units="'+n+'">'+(tailor?
+      '<g transform="translate(166 5) scale(.67 .69)">'+caseArt+'</g>':
+      prop(counters[theme]?.[0]||'counter',294,104,162,24)+o(403,124,48,4,'#150e454d')+
+      '<g transform="translate(0 -32)">'+caseArt+'</g>')+'</g>'
   }
   function ledge(){
-    return shape('M254 84H304L313 105H246Z',dark)+shape('M255 85H303L311 101H248Z','#d99355')+
-      line('M255 86H302M252 91H306M250 98H309','#f5cc89',1.4)+
-      line('M269 86L266 98M294 86L297 98','#a85c39',.8)
+    return prop('counter',245,84,68,20)
   }
   function pastry(){
-    return '<g data-fixture="pastry">'+pos(279,108,
-      o(0,32,34,4,'#30171a55')+[-28,23].map(x=>r(x,15,5,17,dark)+r(x+1,15,2,15,'#af7949')).join('')+r(-29,-5,58,29,dark,3)+r(-26,-3,52,22,'#874631')+
-      r(-24,0,48,15,'#c58953')+r(-23,1,46,14,'#85462e')+
-      r(-32,-8,64,6,'#3f2427',2)+r(-31,-8,62,3,brass,2)+
-      line('M-5 6H5',brass,2))+'</g>'
+    return '<g data-fixture="pastry">'+o(279,136,32,4,'#30171a55')+prop('drawer',245,91,68,48)+'</g>'
   }
   function cups(hand){
     const hold=[[0,32,91],[1.5,32,91],[3,39,76],[4.5,42,76],[5.7,37,78],[7.2,42,76],
@@ -229,20 +225,10 @@
     return '<g data-cafe-work="'+type+'"'+(type==='ticket'?' data-check-seat="'+seat+'"':'')+'>'+
       (type==='cup'?cups(hand):stencil(hand,type,seat))+'</g>'
   }
-  function bar(){
-    return shape('M37 90H120L132 122H28Z','#643728')+
-      shape('M38 91H119L130 121H29Z','#e9a862')+
-      line('M39 93H118M32 119H126','#ffda8b',1.2)+
-      line('M36 99H120M34 110H120M87 92L81 121','#c47947',.65)+lip()
+  function bar(theme){
+    return prop(counters[theme]?.[0]||'counter',26,87,220,35)
   }
-  function lip(){
-    // Beyond the kettle the rear edge runs under the barista's elbows.
-    return shape('M115 99H237L244 122H101Z','#713d28')+shape('M116 101H236L242 120H103Z','#da975c')+
-      line('M117 101H236M108 118H240','#fcd393',1)+
-      line('M116 111H237M176 101L179 120M226 101L230 120','#9f5836',.7)+
-      line('M124 114h21m32 -8h30m-24 2h14','#ffce9169',.8)
-  }
-  const api={kind,wall,rail,seat,top,table,cabinet,ledge,pastry,read,draw,lip,bar}
+  const api={kind,furnishing,wall,rail,dressing,plant,seat,top,table,cabinet,ledge,pastry,read,draw,bar,prop,dial}
   if(node)module.exports=api
   else root.BayArcade=api
 })(globalThis)

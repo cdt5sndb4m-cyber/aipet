@@ -1,14 +1,16 @@
 // Register the limbs once. All paintings are immutable. Put hidden fabric
 // under the articulated hands and the moving hem before uploading textures.
-function clothesForAngles(r,images){
+function clothesForAngles(r,images,key=null){
   const sheets={...images}
   for(const name of ['forward','frontturn','sideturn','quarterback']){
+    if(!images[name])continue
     const c=layer(684,1024)
     c.imageSmoothingQuality='high'
     c.drawImage(images[name],0,0,1024*2/3,1024)
     sheets[name]=c.canvas
   }
   for(const [deg,v] of Object.entries(calves)){
+    if(key!==null&&Number(deg)!==calfAt[key])continue
     const [l,h,top]=v.limb
     const leg=layer(1536,1024)
     // Continue the actual knee cross-section into the hidden thigh. The
@@ -28,6 +30,7 @@ function clothesForAngles(r,images){
     r.texture('shin'+deg,leg.canvas)
   }
   for(const [deg,v] of Object.entries(bodices)){
+    if(key!==null&&Number(deg)!==key)continue
     const body=layer(1536,1024)
     body.drawImage(sheets[v.source],0,0)
     freeBodice(r,body,sheets,Number(deg))

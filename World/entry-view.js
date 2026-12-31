@@ -106,7 +106,7 @@
       '<div class="hallAway">'+steps+'</div></div>'}
   }
   function scene(s,v,pic){
-    const rain=E.weather(s)==='雨',night=s.now%1440>=1120||s.now%1440<360
+    const rain=E.weather(s)==='雨',light=E.real.daylight(s.now)
     const exit=(!v||v.phase==='walking')&&departure(s,q(s,'last'))
     const age=v?.phase==='inside'?elapsed(s,v.opened,v.ms):exit?.door||0
     const out=exit?' data-exit="" style="--leave-age:'+(-exit.age)+'ms;':' style="'
@@ -118,7 +118,7 @@
     const p=pic?s.player.photos.length-1-s.player.photos.indexOf(pic):0
     const plate='<div class="hallDoor">'+door+plaque+'<b>2102</b>'+bellArt+'</div>'
     const glow=ring?'<button class="knockHere" type="button" '+data(s,'open')+' aria-label="开门请'+name(s,v.id)+'进来"></button>':''
-    return '<div class="hallScene" data-sky="'+(night?'night':rain?'rain':'day')+'" data-phase="'+(v?.phase||'quiet')+
+    return '<div class="hallScene" data-sky="'+(rain&&light!=='night'?'rain':light)+'" data-phase="'+(v?.phase||'quiet')+
       '"'+out+'--door-age:-'+age+'ms'+pace+'">'+
       '<div class="hallLight"></div>'+
       '<button type="button" data-photos="" data-page-index="'+p+'" class="hallFrame'+(pic?'':' blank')+

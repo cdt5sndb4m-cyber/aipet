@@ -1,4 +1,5 @@
 'use strict'
+const openSaved=require('./open_saved.cjs')
 // Isolated Chromium clock and test save. No command changes the real game clock.
 const path=require('node:path')
 const assert=require('node:assert/strict')
@@ -16,9 +17,7 @@ async function setup(browser,time,commands=K.album,seed=2,reducedMotion='no-pref
   const save=K.sample(time,commands,seed),wall=JSON.parse(save).wallTime
   await p.clock.install({time:new Date(wall-20000)})
   await p.clock.pauseAt(new Date(wall+500))
-  await p.goto(url)
-  await p.evaluate(([k,v])=>localStorage.setItem(k,v),[key,save])
-  await p.reload()
+  await openSaved(p,url,key,save)
   const d=p.locator('#dialog')
   const read=async()=>E.load(await p.evaluate(k=>localStorage.getItem(k),key)).state
   const move=async t=>{

@@ -82,17 +82,29 @@ function painter(canvas){
   }
   const ibos=new Map(),buf=new Float32Array(5*32768)
   const textures={}
-  function texture(name,source,unit=0,dynamic=false){
+  // In the live mirror only the texels used by this pose need GPU space.
+  // Keep the exporter's source coordinates on every control point.
+  function texture(name,source,unit=0,dynamic=false,box=null){
     gl.activeTexture(gl.TEXTURE0+unit)
     let tex=textures[name]
     if(!tex){
-      tex=textures[name]={id:gl.createTexture(),width:source.width,height:source.height}
+      const [x,y,width,height]=box||[0,0,source.width,source.height]
+      tex=textures[name]={id:gl.createTexture(),x,y,width,height}
       gl.bindTexture(gl.TEXTURE_2D,tex.id)
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,dynamic?gl.LINEAR:gl.LINEAR_MIPMAP_LINEAR)
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source)
+      if(box){
+        gl.pixelStorei(gl.UNPACK_SKIP_PIXELS,x)
+        gl.pixelStorei(gl.UNPACK_SKIP_ROWS,y)
+        try{
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,source)
+        }finally{
+          gl.pixelStorei(gl.UNPACK_SKIP_PIXELS,0)
+          gl.pixelStorei(gl.UNPACK_SKIP_ROWS,0)
+        }
+      }else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source)
       if(!dynamic)gl.generateMipmap(gl.TEXTURE_2D)
     }else{
       gl.bindTexture(gl.TEXTURE_2D,tex.id)
@@ -118,7 +130,9 @@ function painter(canvas){
       for(let i=0;i<=n;i++){
         const s=i/n,x=mix(l,r,s)
         const p=project(x,y,s,v)
-        buf[cursor++]=p[0];buf[cursor++]=p[1];buf[cursor++]=x/tex.width;buf[cursor++]=y/tex.height;buf[cursor++]=p[2]??1
+        buf[cursor++]=p[0];buf[cursor++]=p[1]
+        buf[cursor++]=(x-tex.x)/tex.width;buf[cursor++]=(y-tex.y)/tex.height
+        buf[cursor++]=p[2]??1
       }
     }
     gl.bufferSubData(gl.ARRAY_BUFFER,0,buf,0,cursor)
@@ -139,5 +153,11 @@ function painter(canvas){
     gl.bindTexture(gl.TEXTURE_2D,tex.id)
     gl.drawElements(gl.TRIANGLES,6*n*m,gl.UNSIGNED_SHORT,0)
   }
-  return {texture,begin,grid,quad,gl,time:t=>gl.uniform2f(tide,t,0)}
+  function clearTextures(keep=[]){
+    for(const [name,tex] of Object.entries(textures))if(!keep.includes(name)){
+      gl.deleteTexture(tex.id)
+      delete textures[name]
+    }
+  }
+  return {texture,begin,grid,quad,gl,clearTextures,time:t=>gl.uniform2f(tide,t,0)}
 }

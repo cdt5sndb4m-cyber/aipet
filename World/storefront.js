@@ -36,7 +36,7 @@
     const pot=b.id===trail.shop&&s.timeline?{tea:crew.some(n=>n.id===trail.keeper.id&&n.mode==='work')?
       (trail.returnVisit(s)||trail.atStall(s)&&s.player.tea?.met?.at===s.now?'shown':'ready'):'away'}:null
     const scene=hearth||BayVenue.render(b,s.now%1440,rain,stock,cast,ms,
-      true,used,s.floor?.retail[b.id]?.rack,shipment,desk,leftovers,b.id===E.film.shop?BayFilm.feature(s):pot)
+      true,used,s.floor?.retail[b.id]?.rack,shipment,desk,leftovers,b.id===E.film.shop?BayFilm.feature(s):pot,room.key)
     return {cast,hearth,scene,live,crew,freight,there,desk,used,leftovers,ms}
   }
   const streets=Object.values(C.sites).filter(b=>!!BayArcade.kind(b.id))

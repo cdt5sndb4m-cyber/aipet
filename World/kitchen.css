@@ -33,7 +33,7 @@
 /* The clip uses SVG world units. Detached portraits restore the lower
    body and their own freestanding countertop. */
 :is(.portraitViewer,.clerkPortrait,.bayRecipe,#facePreview,.lookStage) .stationBody>g{clip-path:none}
-.windowSeat.homeScene[data-light=sunset] .boothScene{background:#ffe5c8}
+.windowSeat.homeScene[data-light=dusk] .boothScene{background:#ffe5c8}
 [data-own-meal]>summary{background:#e4efe2}
 .homeScene .body-sprite>img{object-fit:contain}
 .teaStream,.kitchenSample,.kitchenSteam,.kitchenToss,.kitchenLeaf{opacity:0}

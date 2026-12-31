@@ -75,6 +75,12 @@
 .bay-leg-b{transform-origin:56px 67px}
 .bay-arm-a{transform-origin:39px 45px}
 .bay-arm-b{transform-origin:61px 45px}
+/* Keep the full figure in a single paint pass when a dyed costume is
+   enlarged. The standing torso is nested inside both the balance and the
+   breathing transform. Promoting either to a separate cached surface can
+   drop the whole head and collar on a new pose, just as on a step. */
+svg:is([data-look],[data-folk],[data-wearing],[data-rig]):has([data-motion=walk],[data-stance]){will-change:contents}
+[data-stance] :is(.bay-balance,.bay-breath){will-change:contents}
 [data-motion=walk] .bay-body{will-change:contents;transform-origin:50px 67px;animation:bay-step .45s ease-in-out infinite}
 [data-motion=walk] .bay-head{animation:bay-walk-glance .45s ease-in-out infinite}
 [data-motion=walk] .bay-hem{animation:bay-swirl .9s ease-in-out infinite}

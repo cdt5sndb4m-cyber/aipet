@@ -480,15 +480,16 @@
         if (rejection) { message(a,t,rejection);return rejection }
         const wasBooked=!!a.date
         a.date={at,place,needsConfirmation:a.caution}
-        if (a.mode==='rest') a.next=Math.min(a.next,at-api.minutes(s,a.place,place,a))
         const line=p.yes+'。'+when+'见。'+(a.caution?'你出门前记得先确认。':'')
         message(a,t,line)
         log(s,wasBooked?'reschedule':'book',[a.id],p.name+'和你'+(wasBooked?'改约':'约好')+'，'+when+'见')
+        api.scheduleDate(s,a)
         return line
       }
       case 'confirm':
         if (!a.date?.needsConfirmation) throw Error('没有需要确认的约定')
         a.date.needsConfirmation=false;message(a,t,'好，我会按时出门。')
+        api.scheduleDate(s,a)
         return '已确认'
       case 'cancel':
         if (!a.date || a.mode==='wait' || a.travel?.task==='appointment') throw Error('暂无可以取消的安排')
@@ -639,6 +640,10 @@
   }
   const command=(s,input)=>{
     if(s.timeline)api.real.sync(s)
+    // Validate the absolute day the player saw, after clock sync. Old
+    // recordings still resolve their slot from the recorded input minute.
+    if(input?.type==='invite'&&input.expectedAt!==undefined&&input.expectedAt!==upcoming(s,input.minute))
+      throw Error('原时段已不足半小时，请重新选择见面时间。')
     const gesture=['raiseCup','acquaint','teapot','lantern'].includes(input?.type)||input?.type==='door'&&['pin','open','inscribe','bye'].includes(input.step)
     return record(s,gesture?{...input,ms:Date.now()%60000}:input)
   }

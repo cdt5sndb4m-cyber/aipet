@@ -99,7 +99,7 @@ dialog:has(.visitFriends),dialog:has(#visitList){width:min(485px,95vw)}
 dialog:has(.visitFriends) #dialogInner,dialog:has(#visitList) #dialogInner{gap:10px;padding:16px}
 dialog:has(.visitFriends) p[hidden]{display:none}
 dialog:has(.visitFriends) .bayRecipe{margin:2px 0}
-#transitMap{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:8;overflow:visible}
+#transitMap{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;overflow:visible}
 #transitMap .busItem{pointer-events:visiblePainted;cursor:pointer}
 #following{position:absolute;z-index:17;left:50%;top:calc(135px + env(safe-area-inset-top));transform:translateX(-50%);background:#123846ed;color:#ffefc1;border:1px solid #a9d7c2;box-shadow:0 3px 10px #13303355;pointer-events:auto;font-size:14px;white-space:nowrap;max-width:96%;overflow:hidden;text-overflow:ellipsis}
 #following[hidden]{display:none}
@@ -200,6 +200,11 @@ dialog:has(.busSchedule) #dialogInner{padding:16px;gap:10px}
 .letterPeek svg+svg{margin-left:-11px;background:#f0e1f5}
 .letterPeek svg:last-child{background:#ffe1c4}
 .letterLink>span:first-child{padding-bottom:7px}
+#journal{container:journal / inline-size}
+@container journal (max-width:330px){
+  .letterLink{font-size:13px;padding-inline:9px}
+  .letterPeek svg.originalArt{width:34px;height:34px}
+}
 @media(max-width:305px){.letterPeek svg:last-child{display:none}}
 dialog:has(.letterBoard){width:min(860px,96vw);max-height:95vh}
 dialog:has(.letterBoard) #dialogInner{padding:16px;gap:10px}

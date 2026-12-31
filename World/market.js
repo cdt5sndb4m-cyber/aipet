@@ -29,11 +29,10 @@
       ${s.batch?'<small>已配料 '+esc(s.batch)+' 份 · 等待上架</small>':''}
       ${s.note?'<strong>'+esc(s.note)+'</strong>':''}</div>`
   }
-  function scene(sea){
-    const sky='<circle cx="107" cy="19" r="11" fill="#ffedab"/><path d="M0 38L30 17L48 28L72 12L120 35L146 19V61H0" fill="#559691"/>'
-    const fields='<path d="M0 37Q19 25 54 34T144 30V68H0" fill="#81aa5c"/><path d="M0 45Q39 31 72 42T144 34V70H0" fill="#d4ba57"/><path d="M0 52Q32 38 92 50T144 44V70H0" fill="#3e8656"/><path d="M0 61Q40 49 88 58T145 51" fill="none" stroke="#9ebe58" stroke-width="6"/><path d="M31 22H53V36H31Z" fill="#ffe6ae"/><path d="M25 23L42 10L59 23Z" fill="#b55339"/><path d="M39 27h6v9h-6" fill="#894b36"/>'
-    const boat='<path d="M0 34H144V68H0" fill="#307b94"/><path d="M6 44H30M11 56H41M91 43H119M83 58H138" stroke="#8dd3c3" stroke-width="3"/><path d="M58 9V44" stroke="#563948" stroke-width="3"/><path d="M61 11L82 35H61Z" fill="#fff2cb"/><path d="M53 19V35H39Z" fill="#f1b250"/><path d="M28 38H89L77 49H39Z" fill="#b14a34"/><path d="M31 40H85" stroke="#ffe1a0" stroke-width="3"/>'
-    return `<svg viewBox="0 0 144 66" aria-hidden="true"><path fill="${sea?'#9cd6d5':'#a9dacc'}" d="M0 0H144V66H0Z"/>${sky}${sea?boat:fields}</svg>`
+  // Both local and shared markets use the currently active supplier pair.
+  function scene(sea,alternate){
+    const x=sea?894:7,y=alternate?450:6
+    return `<svg viewBox="${x} ${y} 873 431" aria-hidden="true" overflow="hidden"><image href="scene-harvest.png" width="1774" height="887"/></svg>`
   }
   function manifest(pier){
     const q=X.readPier(pier)
@@ -53,7 +52,7 @@
     const link=site=>`${online?'data-stop-at':'data-site'}="${site}"`
     const boxes=cargo.reduce((a,b)=>a+b.units,0)
     const loaded=cargo.filter(b=>b.loaded).reduce((a,b)=>a+b.units,0)
-    const farms=X.sources[report.source===1?1:0].map((id,i)=>`<button ${link(id)}>${scene(i)}<span>${X.raw[i]} <b>${esc(origin[i])} 包</b></span>
+    const farms=X.sources[report.source===1?1:0].map((id,i)=>`<button ${link(id)}>${scene(i,report.source===1)}<span>${X.raw[i]} <b>${esc(origin[i])} 包</b></span>
         <small>${X.roles[i][0]} · ${report.source===1?label(id):i?'渡轮码头':'云上梯田'}</small></button>`).join('')
     const log=history.slice(-3).reverse().map(e=>`<small><time>${clock(e.at).slice(0,5)}</time>${esc(e.text)}</small>`).join('')
     return `<section class="baySupply">

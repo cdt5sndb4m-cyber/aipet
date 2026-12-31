@@ -1,6 +1,12 @@
 // 墙钟只在设备边界读取，回放永远使用已经记录的世界分钟。
 (function(root){
   'use strict'
+  // Presentation only. The same world minute lights the map, counters,
+  // doorway and saved conversations. Work and sleep use their own clocks.
+  function daylight(minutes){
+    const t=(minutes%1440+1440)%1440
+    return t<330||t>=1140?'night':t<435?'dawn':t<1010?'day':'dusk'
+  }
   function realtime(E,advance){
     const day=1440, minute=60000, east=480
     const begin=Date.now(), mono=performance.now()
@@ -44,8 +50,9 @@
       const date=new Date(wall(s)+east*minute).toISOString()
       return date.slice(5,10).replace('-','月')+'日 '+date.slice(11,16)
     }
-    return {fresh,sync,wall,label}
+    return {fresh,sync,wall,label,daylight}
   }
+  realtime.daylight=daylight
   if(typeof module==='object')module.exports=realtime
   else root.createBayTime=realtime
 })(globalThis)

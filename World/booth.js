@@ -87,7 +87,7 @@
       '<ellipse cx="50" cy="67" rx="12" ry="2.1" fill="#48252632"/>'+
       '<g transform="'+(i?'translate(100 0) scale(-1 1)':'')+'">'+faces.atChest(food.plate(item))+'</g></svg>'
   }
-  const lighting=minute=>minute<360||minute>=1140?'night':minute<450||minute>=1020?'sunset':'day'
+  const lighting=(node?require('./time'):root.createBayTime).daylight
   function service(site,cast,minute,rain,used=[],host,leftovers={},ms=Date.now()){
     const light=lighting(minute)
     return arrange(site,cast).map(({index,places})=>{

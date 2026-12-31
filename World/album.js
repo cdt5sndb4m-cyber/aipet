@@ -20,7 +20,11 @@
   function print(s,pic){
     const {id,site,player,sky,time,stock,wall,rack}=pic
     const b=C.sites[site],other=s.roster[id]
-    const scene=BayRoomArt(b,time%1440,sky==='雨',stock,false,wall,rack)
+    // Rebuild the empty set with the stock as it was at the shutter.
+    // Nobody from today's shift should appear behind the two sitters.
+    const scene=b.kind==='shop'||b.bazaar||b.orchard?
+      BayVenue.render(b,time%1440,sky==='雨',stock,[],wall,false,[],rack):
+      BayRoomArt(b,time%1440,sky==='雨',stock,false,wall,rack)
     const body=BayFitting.person(s,id,pic)
     const friend=body?F.draw(body):'<img alt="" src="'+other.picture+'">'
     return {body,html:`<span class="photoScene">${scene}</span>

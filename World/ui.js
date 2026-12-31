@@ -86,7 +86,8 @@
         return street.finishSip()
       }
       persist();render(document.activeElement?.id==='draft')
-      if(!lantern.refresh()&&!tea.refresh()&&!hall.refresh()&&!friends.refresh())street.refresh()
+      if(dialog.open&&$('invite'))refreshInvite()
+      else if(!lantern.refresh()&&!tea.refresh()&&!hall.refresh()&&!friends.refresh())street.refresh()
     }catch(err){
       if($('sync').textContent!=='请检查设备时间')notify(err.message)
       $('sync').textContent='请检查设备时间'
@@ -128,9 +129,8 @@
   function card(p,pose){
     if(p.picture)return '<img alt="" src="'+p.picture+'">'
     const model=p.model||p.id
-    if(!p.custom)return BayFolk.illustration(model,pose==='px_head')
-    const visitor=BayFitting.person(state,p.id)||BayIdentity.local(p)
-    if(visitor)return BayFaces.draw(visitor,pose==='px_head')
+    const live=BayFitting.portrait(state,p,pose==='px_head')
+    if(live)return live
     return '<img alt="" style="filter:hue-rotate('+(p.tint||0)+'deg)" src="'+model+'_idle.png">'
   }
   function atDoor(a,p,age){
@@ -153,18 +153,22 @@
       '<button type="button" class="heroArt" data-zoom-art aria-label="放大查看'+p.name+'的立绘">'+card(p,'idle')+'</button></div>'
   }
   function drawMap() {
-    const hour=Math.floor(state.now%1440/60), rain=E.weather(state)==='雨'
-    $('map').className='map'+(hour<6||hour>=19?' night':'')+(rain?' rain':'')
-    $('time').textContent=E.real.label(state)
     $('sync').textContent='东八区 · 实时'
     $('sync').classList.remove('alert')
-    $('weather').textContent=E.weather(state)+' · '+(rain?'雨天慢行':'栖澜市')
     BayView.render(state,selected)
     $('people').innerHTML='<button data-action="outside" class="myself">我 · 出门</button>'+BayEntry.bell(state)+Object.keys(state.player.contacts).map(id=>`<button class="${state.actors[id].date?'booked':''}" aria-pressed="${id===selected}" data-person="${id}">${card(state.roster[id],'px_head')}<span>${state.roster[id].name}</span></button>`).join('')
     const dates=state.ids.filter(id=>state.actors[id].date).sort((a,b)=>state.actors[a].date.at-state.actors[b].date.at)
     const next=dates.length?state.actors[dates[0]]:null
-    $('forecast').toggleAttribute('data-meeting',!!next)
-    $('forecast').textContent=next?state.roster[next.id].name+' · '+E.stamp(next.date.at)+' · '+places[next.date.place].name+(next.date.needsConfirmation?' · 待确认':''):P.describe(state,state.now+Date.now()%60000/60000)
+    const forecast=$('forecast')
+    forecast.toggleAttribute('data-meeting',!!next)
+    if(next){
+      const status=next.mode==='wait'?'等到 '+E.clock(next.next):next.date.needsConfirmation?'待确认':E.stamp(next.date.at)
+      let link=forecast.querySelector('button')
+      if(!link){link=document.createElement('button');forecast.replaceChildren(link)}
+      link.dataset.person=next.id
+      link.textContent=status+' · '+state.roster[next.id].name+' · '+places[next.date.place].name+' ›'
+      link.setAttribute('aria-label','查看约定，'+state.roster[next.id].name+'，'+E.stamp(next.date.at)+'，'+places[next.date.place].name+'，'+status)
+    }else forecast.textContent=P.describe(state,state.now+Date.now()%60000/60000)
     if(win) win.postMessage(selected?{kind:'pet',id:state.roster[selected].model||selected,picture:state.roster[selected].picture||null,caption:state.roster[selected].name+' · '+E.location(state,selected)}:{kind:'player'})
   }
   function events(rows) {
@@ -193,13 +197,54 @@
       a.travel?.task==='appointment'?'<small>已经出发，等她抵达后就能见面。</small>':
         (a.date.needsConfirmation?button('confirm','确认出发',true):'')+button('invite','改期')+button('cancel','取消约定')
     const to=E.city.venues[a.date.place]
-    let route=''
+    let route=a.mode==='wait'?'<small>她到了，等到 '+E.clock(a.next)+'。碰面后点「赴约」。</small>':''
     if(!a.date.needsConfirmation&&a.mode!=='wait'&&!state.player.busy&&!state.player.trip&&state.player.site!==to){
       const walk=P.plan(state,to)
       const when=walk.arrival>a.date.at?'现在出发会迟到':'建议最迟 '+E.stamp(P.leaveBy(state,to,a.date.at))+' 出发'
       route='<small>'+when+'</small><button data-depart="'+to+'">前往约定地点 · '+walk.minutes+' 分钟</button>'
     }
     return '<div class="prom"><strong>'+E.stamp(a.date.at)+' · '+places[a.date.place].name+'</strong>'+route+'<div class="actions">'+controls+'</div></div>'
+  }
+  function inviteTimes(){
+    return E.slots.map(minute=>({minute,at:E.upcoming(state,minute)})).sort((a,b)=>a.at-b.at)
+      .map(({minute,at})=>'<option value="'+minute+'" data-at="'+at+'">'+E.stamp(at)+'</option>').join('')
+  }
+  function refreshInvite(){
+    const when=$('when'),place=$('where').value,slot=when.selectedOptions[0]
+    if(!slot?.value)return
+    const at=Number(slot.dataset.at)
+    if(at!==E.upcoming(state,Number(slot.value))){
+      when.innerHTML='<option value="" selected disabled>重新选择时间</option>'+inviteTimes()
+      $('inviteRoute').textContent=E.stamp(at)+' 已不足半小时，邀请还没发出。'
+      $('invite').querySelector('button').disabled=true
+      return
+    }
+    // A different slot can expire while the selected date remains valid.
+    if([...when.options].some(o=>o.value&&Number(o.dataset.at)!==E.upcoming(state,Number(o.value)))){
+      const choice=when.value
+      when.innerHTML=inviteTimes()
+      when.value=choice
+    }
+    const to=E.city.venues[place],p=state.player
+    let hint
+    if(p.trip||p.busy)hint='当前行程结束后再看步行路线。'
+    else if(p.site===to)hint='你就在这里。'
+    else{
+      const walk=P.plan(state,to)
+      hint='现在步行 '+walk.minutes+' 分钟，'+(walk.arrival>at?'可能迟到。':'最迟 '+E.stamp(P.leaveBy(state,to,at))+' 出发。')
+    }
+    $('inviteRoute').textContent=E.city.sites[to].address+' · '+hint
+    $('invite').querySelector('button').disabled=false
+    $('error').textContent=''
+  }
+  function openInvite(place,minute){
+    modal('邀请'+state.roster[selected].name,'<form id="invite"><label>见面地点<select id="where">'+E.safePlace.map(k=>'<option value="'+k+'">'+places[k].name+'</option>').join('')+'</select></label>'+
+      '<label>时间<select id="when" required>'+inviteTimes()+'</select></label><div class="prom" id="inviteRoute" role="status"></div>'+
+      '<small>至少提前半小时。她会先看自己的工作和作息，再决定能不能来。</small><button class="primary">发出邀请</button></form>')
+    if(place)$('where').value=place
+    if(minute)$('when').value=String(minute)
+    $('invite').onchange=refreshInvite
+    refreshInvite()
   }
   function details(a,p) {
     const n=E.needs(state,a)
@@ -290,12 +335,12 @@
     const supply=state.floor?.supply
     const n=E.city.area(P.locate(state).point)||1
     const fair=E.city.zones[n].market
-    return '<div class="subhead"><h2>街坊小店</h2><small>点产地看收成，点餐馆查用料、在途食材和现价。</small></div>'+
+    return '<div class="subhead"><h2 class="keepsake shop">街坊小店</h2><small>点产地看收成，点餐馆查用料、在途食材和现价。</small></div>'+
       (supply?`<button class="entry-row" data-site="${fair}"><span><b>${E.city.sites[fair].title} · 时蔬 ${state.groceries.rows[n].stock} 篮</b><small>随身 ${state.player.greens||0} 篮 · 买菜后回家做饭</small></span>›</button>`:'')+
       (supply?BayMarket.board(BaySupply.report(supply,state.now),state.floor.fund,E.clock):'')+
-      '<div class="street-index">'+counters.map(b=>{
+      '<div class="street-index storeIndex">'+counters.map(b=>{
         const sale=E.counter(state,b.id)
-        return `<button class="entry-row" data-site="${b.id}"><span>${b.title} · ${sale.staff?sale.staff.name+'当班':'已打烊'}
+        return `<button class="entry-row" data-site="${b.id}"><img alt="" ${BayScenery.still(b,state.now%1440,{thumbnail:true})}><span>${b.title} · ${sale.staff?sale.staff.name+'当班':'已打烊'}
            <small>${b.address} · ${sale.item} ${sale.price} 金币${sale.supply?.alt?' · 换菜':''}</small></span>
            <span class="sales">余 ${sale.stock} 份<small>累计收入 ${sale.sales}</small></span></button>`
       }).join('')+'</div><div><h3>最近的交易</h3>'+events(state.events.filter(e=>(e.kind==='sale'||e.kind==='delivery')&&e.who.every(id=>P.known(state,id))).slice(-9).reverse())+'</div>'
@@ -316,9 +361,14 @@
     if ($('messages')) $('messages').scrollTop=$('messages').scrollHeight
   }
   const dialog=$('dialog')
+  const emblems=new Map([
+    ['街坊与店员','crew'],['新居民入住','crew'],['我的口袋','pocket'],['城市公交','mapBook'],
+    ['街坊闲聊','chatIcon'],['街角留言板','chatIcon'],['我的街景手账','journalIcon']
+  ])
   dialog.addEventListener('cancel',e=>{if(switching)e.preventDefault()})
   function modal(title,body) {
     $('dialogInner').innerHTML='<div class="detail"><h2>'+title+'</h2>'+button('close','关闭')+'</div>'+body+'<div class="warn" role="alert" id="error"></div>'
+    if(emblems.has(title))$('dialogInner').querySelector('h2').classList.add('keepsake',emblems.get(title))
     if (!dialog.open) dialog.showModal()
   }
   function error(e) {
@@ -401,8 +451,7 @@
     const place=E.safePlace.find(k=>text.includes(places[k].name) || text.includes(places[k].name.slice(-3)))
     const minute=E.slots.find(m=>text.includes(E.clock(m)))
     if(!peer && place && minute && /见|约|去|一起/.test(text)){
-      clear();actions.invite()
-      $('where').value=place; $('when').value=String(minute)
+      clear();openInvite(place,minute)
       return
     }
     const status=act('chat',{text,online:!!active},id)
@@ -479,11 +528,9 @@
     proposal:()=>{
       const v=state.actors[selected].messages.at(-1)?.proposal
       if(!v||v.at!==E.upcoming(state,v.minute))throw Error('建议已过期')
-      actions.invite();$('where').value=v.place;$('when').value=String(v.minute)
+      openInvite(v.place,v.minute)
     },
-    invite:()=>{
-      modal('邀请'+state.roster[selected].name,'<form id="invite"><label>见面地点<select id="where">'+E.safePlace.map(k=>'<option value="'+k+'">'+places[k].name+'</option>').join('')+'</select></label><label>时间<select id="when">'+E.slots.slice().sort((a,b)=>E.upcoming(state,a)-E.upcoming(state,b)).map(m=>'<option value="'+m+'">'+E.stamp(E.upcoming(state,m))+'</option>').join('')+'</select></label><small>至少提前半小时。她会先看自己的工作和作息，再决定能不能来。</small><button class="primary">发出邀请</button></form>')
-    },
+    invite:openInvite,
     note:()=>modal('只让'+state.roster[selected].name+'记住','<form id="note"><textarea id="memo" rows="4" maxlength="200" placeholder="例如，我明早九点有面试，今晚不想再练了。">'+esc(state.actors[selected].note)+'</textarea><small>留空保存可清除。模型开启后，这条记忆会随你给她发的私聊发送至所选服务。</small><button class="primary">保存</button></form>'),
     model:()=>modal('仅为'+state.roster[selected].name+'配置','<form id="model"><small>只有发私信时才会发送这位居民的设定、近期对话、个人备忘、经历、玩家名字、称呼、代词、她见过的穿搭、最近一张双人照的文字摘要、一起下厨的菜品和菜钱、她亲眼看过的速写或片尾、她参与的借画答复、你为她介绍的朋友与公共场合的后续往来、她最近的完稿和当时的评语、点心台的口感卡、她看过的门口合照、窗边见闻和你是否告诉过她那次挥手、可约时段。请仅使用可信 HTTPS 服务。配置只留在本次会话，换档会清空。</small><label>协议<select id="protocol"><option value="agent">居民智能体 · bay-agent/1</option><option value="chat">兼容 Chat Completions</option></select></label><label>完整接口地址<input id="endpoint" type="url" required placeholder="https://…/reply"></label><label>模型名（Chat Completions 必填）<input id="modelName" autocomplete="off"></label><label>API Key（可选）<input type="password" id="secret" autocomplete="off"></label><button class="primary">本次启用</button>'+button('offline','切回本地回复')+'</form>'),
     offline:()=>{stopReply(selected);models.delete(selected);dialog.close();render()},
@@ -502,7 +549,13 @@
       switch(e.target.id) {
         case 'avatar':act('avatar',BayCreator.read(e.target));plaza.leave();break
         case 'settle':street.settle();return
-        case 'invite':notify(act('invite',{minute:Number($('when').value),place:$('where').value}));break
+        case 'invite':{
+          const slot=$('when').selectedOptions[0]
+          if(!slot?.value)return
+          try{notify(act('invite',{minute:Number(slot.value),expectedAt:Number(slot.dataset.at),place:$('where').value}))}
+          catch(err){refreshInvite();throw err}
+          break
+        }
         case 'compose':send($('draft').value).catch(error);return
         case 'mealCompose':send($('mealDraft').value,e.target.dataset.peer).catch(error);return
         case 'note':notify(act('note',{text:$('memo').value}));break
@@ -575,7 +628,10 @@
       }
       if(d.actorFit)return BayFitting.mirror(state,d.actorFit)
       if(street.click({...d,selected}))return
-      if(d.person)choose(d.person)
+      if(d.person){
+        choose(d.person)
+        if(el.closest('#forecast'))$('panel').querySelector('.prom')?.scrollIntoView({block:'nearest'})
+      }
       else if(d.tab){tab=d.tab;journalDay=null;$('journal').scrollTop=0;render()}
       else if(d.day!==undefined){journalDay=Number(d.day);render()}
       else if(d.route!==undefined){
@@ -613,7 +669,9 @@
     }catch(err){locked=true;state=E.real.fresh();notify('读档失败，已暂停保存。'+err.message)}
     render();persist()
     if(!locked&&!state.player.look)actions.rename()
-    window.addEventListener('resize',drawMap)
+    // The map's ResizeObserver moves the camera and updates visible
+    // sprites. Rebuilding every actor here also restarts their gestures.
+    if(!window.ResizeObserver)window.addEventListener('resize',drawMap)
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()})
     window.addEventListener('focus',tick)
     setInterval(tick,1000)

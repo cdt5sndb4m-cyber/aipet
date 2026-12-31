@@ -30,7 +30,7 @@
 </head>
 <body>
 <header>
-  <div class="brand"><svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true"><rect width="36" height="36" rx="12" fill="#184c54"/><circle cx="23" cy="11" r="4" fill="#f4c782"/><path d="M6 22q6-8 12-2t12-2M6 28q6-8 12-2t12-2" fill="none" stroke="#d4ebe2" stroke-width="2" stroke-linecap="round"/></svg><h1>海湾生活</h1></div>
+  <div class="brand"><h1>海湾生活</h1></div>
   <div class="clock"><strong id="time"></strong><span id="weather"></span></div>
   <button id="settings" class="quiet" title="存档与设置" aria-label="存档与设置"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h6m5 0h7M3 12h11m4 0h3M3 18h3m5 0h10"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></button>
   <button id="fold" aria-controls="journal" aria-expanded="true">收起手账</button>
@@ -38,23 +38,39 @@
 <div id="saveAlert" role="alert" hidden>进度还没保存。请先导出，再检查本机空间。 <button data-action="saveHelp">打开存档</button></div>
 <main>
   <section class="island">
-    <div class="map" id="map">
+    <div class="map" id="map" style="--night-sky:url(#bayStarlight);--night-portraits:url(#bayLamplight)">
+      <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">
+        <defs>
+          <filter id="bayStarlight" color-interpolation-filters="sRGB">
+            <feColorMatrix values=".60 .035 .02 .045 0  .02 .636 .035 .058 0  .015 .055 .72 .086 0  0 0 0 1 0"/>
+          </filter>
+          <filter id="bayLamplight" color-interpolation-filters="sRGB">
+            <feColorMatrix values=".75 .025 .01 .056 0  .02 .71 .024 .06 0  .02 .03 .755 .078 0  0 0 0 1 0"/>
+          </filter>
+          <radialGradient id="bayStreetLamp">
+            <stop stop-color="#fff8c5" stop-opacity=".96"/>
+            <stop offset=".22" stop-color="#ffe294" stop-opacity=".68"/>
+            <stop offset=".56" stop-color="#ffb654" stop-opacity=".26"/>
+            <stop offset="1" stop-color="#ff9e3b" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+      </svg>
       <button id="following" data-unfollow hidden></button>
       <div id="viewport"><div id="town"><div id="terrain"></div><div id="streetShops"></div><div id="pins"></div><svg id="transitMap" viewBox="0 0 2320 1390"></svg></div></div>
-      <button id="directory" data-action="directory"><svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15"/></svg>城市地图</button>
+      <button id="directory" data-action="directory">城市地图</button>
       <div class="compass"><button data-map="plus" aria-label="放大">＋</button><button data-map="minus" aria-label="缩小">−</button><button data-map="all">街区</button><button data-map="focus">定位</button></div>
       <div id="forecast"></div>
       <div id="teaMoment" aria-live="polite" hidden></div>
     </div>
     <div class="livebar"><span id="sync">东八区 · 实时</span>
-      <button data-action="gather"><svg viewBox="0 0 24 24"><path d="M21 11a9 8 0 0 1-9 8l-3-.4-6 2.4 1.8-5.3A9 8 0 1 1 21 11zM7 11h.5m4 0h.5m4 0h.5"/></svg>街坊闲聊</button>
-      <button data-action="plaza" class="primary"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M3 12h18"/></svg>联机街区</button>
+      <button data-action="gather">街坊闲聊</button>
+      <button data-action="plaza" class="primary">联机街区</button>
     </div>
     <div class="people" id="people" aria-label="我认识的人"></div>
     <div class="residents">
-      <button data-action="newcomer"><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 20v-2a7 5 0 0 1 14 0v2m0-12h6m-3-3v6"/></svg>新居民</button>
-      <button data-action="neighbors"><svg viewBox="0 0 24 24"><path d="M3 4h18l1 6q-2 5-5 1-3 4-5 0-3 4-5 0-2 3-5-1zM4 13v7h16v-7M9 20v-5h5v5M8 4l-1 7m9-7 1 7"/></svg>街坊与店员</button>
-      <button data-action="bag"><svg viewBox="0 0 24 24"><path d="M9 5V3h6v2M4 10a8 5 0 0 1 16 0v10H4zM8 20v-6h8v6m-6-10h4"/></svg>我的口袋</button>
+      <button data-action="newcomer">新居民</button>
+      <button data-action="neighbors">街坊与店员</button>
+      <button data-action="bag">我的口袋</button>
     </div>
   </section>
   <section class="paper" id="journal">
@@ -66,6 +82,6 @@
 <input type="file" id="importFile" accept=".json,.aipet,application/json" hidden>
 <div role="status" id="notice" hidden></div>
 <script src="catalog.js"></script><script src="identity.js"></script><script src="voices.js"></script>
-<script src="addresses.js"></script><script src="geography.js"></script><script src="city.js"></script><script src="fixtures.js"></script><script src="routes.js"></script><script src="transit.js"></script><script src="supper.js"></script><script src="groceries.js"></script><script src="supply.js"></script><script src="shifts.js"></script><script src="handoff.js"></script><script src="daily.js"></script><script src="week.js"></script><script src="presence.js"></script><script src="doorstep.js"></script><script src="tea-trail.js"></script><script src="lantern.js"></script><script src="archive.js"></script><script src="agents.js"></script><script src="sketches.js"></script><script src="time.js"></script><script src="attention.js"></script><script src="plates.js"></script><script src="folk.js"></script><script src="hair.js"></script><script src="tailor.js"></script><script src="puppet.js"></script><script src="couture.js"></script><script src="atelier.js"></script><script src="posture.js"></script><script src="gaze.js"></script><script src="faces.js"></script><script src="portrait.js"></script><script src="postcards.js"></script><script src="hands.js"></script><script src="bread-board.js"></script><script src="bakery.js"></script><script src="bread-table.js"></script><script src="meals.js"></script><script src="shift-art.js"></script><script src="prep.js"></script><script src="cookware.js"></script><script src="ferry.js"></script><script src="crate.js"></script><script src="arcade.js"></script><script src="work-pages.js"></script><script src="friendship.js"></script><script src="peer-acting.js"></script><script src="hall-acting.js"></script><script src="peer-motion.js"></script><script src="tea-acting.js"></script><script src="lantern-acting.js"></script><script src="motion.js"></script><script src="social.js"></script><script src="wardrobe.js"></script><script src="short-film.js"></script><script src="bread-note.js"></script><script src="engine.js"></script><script src="encounters.js"></script><script src="potluck.js"></script><script src="day-plan.js"></script><script src="session.js"></script><script src="scenery.js"></script><script src="market.js"></script><script src="transit-view.js"></script><script src="fitting.js"></script><script src="neighborhood.js"></script><script src="coast.js"></script><script src="bookshop.js"></script><script src="room-art.js"></script><script src="venue.js"></script><script src="booth.js"></script><script src="atlas.js"></script><script src="kitchen.js"></script><script src="cafe-view.js"></script><script src="blue-counter.js"></script><script src="projection.js"></script><script src="film-room.js"></script><script src="storefront.js"></script><script src="folio-reader.js"></script><script src="conversations.js"></script><script src="streets.js"></script><script src="explore.js"></script><script src="creator.js"></script><script src="district.js"></script><script src="commons.js"></script><script src="promenade.js"></script><script src="plaza.js"></script><script src="album.js"></script><script src="entry-view.js"></script><script src="tea-view.js"></script><script src="lantern-view.js"></script><script src="local-save.js"></script><script src="ui.js"></script>
+<script src="addresses.js"></script><script src="geography.js"></script><script src="city.js"></script><script src="fixtures.js"></script><script src="routes.js"></script><script src="transit.js"></script><script src="supper.js"></script><script src="groceries.js"></script><script src="supply.js"></script><script src="shifts.js"></script><script src="handoff.js"></script><script src="daily.js"></script><script src="week.js"></script><script src="presence.js"></script><script src="doorstep.js"></script><script src="tea-trail.js"></script><script src="lantern.js"></script><script src="archive.js"></script><script src="agents.js"></script><script src="sketches.js"></script><script src="time.js"></script><script src="attention.js"></script><script src="plates.js"></script><script src="folk.js"></script><script src="hair.js"></script><script src="tailor.js"></script><script src="puppet.js"></script><script src="couture.js"></script><script src="atelier.js"></script><script src="posture.js"></script><script src="gaze.js"></script><script src="faces.js"></script><script src="portrait.js"></script><script src="postcards.js"></script><script src="hands.js"></script><script src="bread-board.js"></script><script src="bakery.js"></script><script src="bread-table.js"></script><script src="meals.js"></script><script src="shift-art.js"></script><script src="prep.js"></script><script src="cookware.js"></script><script src="ferry.js"></script><script src="crate.js"></script><script src="arcade.js"></script><script src="work-pages.js"></script><script src="friendship.js"></script><script src="peer-acting.js"></script><script src="hall-acting.js"></script><script src="peer-motion.js"></script><script src="tea-acting.js"></script><script src="lantern-acting.js"></script><script src="motion.js"></script><script src="social.js"></script><script src="wardrobe.js"></script><script src="short-film.js"></script><script src="bread-note.js"></script><script src="engine.js"></script><script src="encounters.js"></script><script src="potluck.js"></script><script src="day-plan.js"></script><script src="session.js"></script><script src="landscape.js"></script><script src="scenery.js"></script><script src="market.js"></script><script src="transit-view.js"></script><script src="fitting.js"></script><script src="neighborhood.js"></script><script src="coast.js"></script><script src="bookshop.js"></script><script src="room-art.js"></script><script src="venue.js"></script><script src="booth.js"></script><script src="atlas.js"></script><script src="kitchen.js"></script><script src="cafe-view.js"></script><script src="blue-counter.js"></script><script src="projection.js"></script><script src="film-room.js"></script><script src="storefront.js"></script><script src="folio-reader.js"></script><script src="conversations.js"></script><script src="streets.js"></script><script src="explore.js"></script><script src="creator.js"></script><script src="district.js"></script><script src="commons.js"></script><script src="promenade.js"></script><script src="plaza.js"></script><script src="album.js"></script><script src="entry-view.js"></script><script src="tea-view.js"></script><script src="lantern-view.js"></script><script src="local-save.js"></script><script src="ui.js"></script>
 </body>
 </html>

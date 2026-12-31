@@ -27,7 +27,8 @@
 .cafeStage>button>svg{left:15.45%;width:69.1%;height:auto;max-height:none;overflow:visible}
 .portraitViewer>svg:has([data-bread-board]){overflow:visible}
 .cafeWall[data-sky=night] image{filter:saturate(.74) brightness(.65)}
-.cafeWall[data-sky=low] image{filter:sepia(.31) saturate(1.16) brightness(.93)}
+.cafeWall[data-sky=dawn] image{filter:saturate(.92) brightness(.94)}
+.cafeWall[data-sky=dusk] image{filter:sepia(.31) saturate(1.16) brightness(.93)}
 .cafeWall[data-sky=rain] image{filter:saturate(.77) brightness(.88)}
 .cafeCaption{display:flex;align-items:baseline;padding:9px 14px;gap:11px;font-size:14px}
 .cafeCaption b{color:#ffd891;letter-spacing:.04em;font-variant-numeric:tabular-nums}

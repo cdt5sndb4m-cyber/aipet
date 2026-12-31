@@ -337,6 +337,8 @@ internal sealed class TownWindow : Form
                     await core.ExecuteScriptAsync("document.querySelector('[data-map=focus]').click()");
                     foreach (var place in new [] { "boli88", "boli92", "boli66", "chaoxi21" })
                     {
+                        if (place=="boli66")
+                            await core.ExecuteScriptAsync("BayView.focus(BayCity.sites.boli66,true);BayView.control('plus')");
                         await core.ExecuteScriptAsync($"document.querySelector('#terrain [data-site={place}]').dispatchEvent(new MouseEvent('click',{{bubbles:true}}))");
                         result = await core.ExecuteScriptAsync("!!document.querySelector('dialog[open] .room .backdrop')");
                         if (result!="true") throw new Exception("Room art failed "+place);
@@ -344,10 +346,18 @@ internal sealed class TownWindow : Form
                         {
                             result=await core.ExecuteScriptAsync("""
                               (() => {
-                                const indoor=document.querySelector('dialog[open] .tenant.staffer [data-task]')
-                                const clerk=indoor?.closest('[data-npc]')?.dataset.npc
-                                return !!clerk&&document.querySelector('#pins [data-npc="'+clerk+'"] [data-task]')?.dataset.task===indoor.dataset.task
-                                  &&!!document.querySelector('dialog[open] [data-fixture=shelf]')
+                                // The clerk now works behind the glass. A second street pin
+                                // for the same person would be a duplicate, not a match.
+                                const room=document.querySelector('dialog[open] .room')
+                                const glass=document.querySelector('#streetShops [data-shop=boli66] .underGlass')
+                                const onDuty=BayCity.onDuty('boli66',JSON.parse(localStorage.getItem('aipet.bay.v1')).now)
+                                const clerk=room.querySelector('.tenant.staffer[data-npc="'+onDuty.id+'"]')
+                                const outside=[...glass.querySelectorAll('.tenant.staffer')].filter(n=>n.querySelector('b')?.textContent===onDuty.name)
+                                const task=clerk?.querySelector('[data-task]')?.dataset.task
+                                const shelf=q=>q.querySelector('[data-fixture=shelf]')?.dataset.units
+                                return !!task&&outside.length===1&&outside[0].querySelector('[data-task]')?.dataset.task===task
+                                  &&outside[0].dataset.spot===clerk.dataset.spot&&shelf(room)!=null&&shelf(room)===shelf(glass)
+                                  &&!document.querySelector('#pins [data-npc="'+onDuty.id+'"]')
                               })()
                               """);
                             if(result!="true")throw new Exception("Storekeeper in map and room");

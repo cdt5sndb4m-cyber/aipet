@@ -4,7 +4,7 @@ import plistlib
 import re
 import struct
 
-from pack_world import ROOT, resources
+from pack_world import ROOT, resources, packed_name
 
 
 def png_size(path):
@@ -21,9 +21,10 @@ def check():
     for path in files:
         if not path.is_file() or not path.stat().st_size:
             raise ValueError(f"Missing or empty resource: {path}")
-        if path.name in names:
-            raise ValueError(f"Duplicate resource: {path.name}")
-        names.add(path.name)
+        name = packed_name(path)
+        if name in names:
+            raise ValueError(f"Duplicate resource: {name}")
+        names.add(name)
         if path.suffix == ".png":
             png_size(path)
 

@@ -59,66 +59,27 @@
   const box=(x,y,w,h,c,r=1)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`
   const oval=(x,y,w,h,c)=>`<ellipse cx="${x}" cy="${y}" rx="${w}" ry="${h}" fill="${c}"/>`
   const svg=(name,body)=>`<svg class="furniture ${name}" viewBox="0 0 480 256" aria-hidden="true">${body}</svg>`
-  const wood='#70393a',gold='#ffc274',ink='#302638',cream='#ffeac0',slate='#35626b'
-  function equipment(kind,cooking,theme,tea){
-    let art=''
+  const wood='#70393a',cream='#ffeac0',slate='#35626b'
+  function equipment(kind,cooking,theme,tea,bench){
+    // The serving edge is at y=121. Let each active cook bring their own
+    // pan so an idle stove never shows through a moving one.
+    let art=arcade.bar(theme)
     if(kind==='stove'||kind==='brew'){
-      // The rear lip meets the cook's waist at y = 147 - 68 × .84.
-      // A working cook supplies the stove and its load as one assembly.
-      art=theme?arcade.bar():'<path d="M37 90H235L244 122H28Z" fill="#c47644" stroke="#743a2e" stroke-width="2"/>'+
-        '<path d="M37 91H235L243 121H29Z" fill="#ebad69"/>'+
-        '<path d="M36 99H237M34 110H240M87 92L81 121M177 92L184 121" stroke="#ba663b" opacity=".42"/>'+
-        '<path d="M40 93H231M32 119H238" stroke="#ffe3a0" stroke-width="1.3"/>'
       if(!cooking&&tea){
         const kettle=typeof module==='object'?require('./tea-acting'):root.BayTeaActing
         if(tea!=='away')art+=kettle.counter(tea==='shown')
       }else if(!cooking&&cook)art+='<g transform="translate(94 147) scale(.84) translate(-50 -122) translate(50 39) scale(.64 .82) translate(-50 -64)">'+
         cook.idle(kind)+'</g>'
+      if(theme==='coffee'&&!bench)art+=arcade.prop('espresso',31,63,43,44)
     }else{
-      art=box(31,145,82,7,ink)+oval(42,156,5,5,ink)+oval(103,156,5,5,ink)+box(33,107,6,43,'#93beba')+
-        box(41,115,55,30,wood)+box(43,117,51,26,'#de9256')+box(62,117,12,15,cream)+box(48,137,13,3,wood)+(theme?arcade.lip():'')
+      art+=arcade.prop('register',44,73,36,36)
+      if(theme==='market')art+=arcade.prop('bag',151,81,25,28)
+      if(theme==='tailor')art+=arcade.prop('tote',111,72,32,38)
+      if(theme==='print')art+=arcade.prop('books',110,82,37,27)
+      if(theme==='surf')art+=arcade.prop('board',130,67,36,44)
+      if(theme==='workshop')art+=arcade.prop('parcel',132,90,25,19)
     }
     return `<g data-fixture="${kind}">${art}</g>`
-  }
-  function shelf(stock,bags){
-    const count=Math.max(0,Math.min(15,stock))
-    let goods=''
-    for(let i=0;i<count;i++){
-      const x=366+i%5*15,y=142-14*Math.floor(i/5)
-      if(bags){
-        goods+=oval(x+7,y-10,4,4,cream)+oval(x+7,y-10,2.6,2.6,ink)+box(x,y-10,14,11,'#ffedc9',1)+box(x,y-1,14,2,'#2f9494')+
-          oval(x+6,y-5,3.5,2.3,'#395f90')+box(x+9,y-7,2,2,'#395f90')+oval(x+5,y-5,.65,.65,cream)
-        continue
-      }
-      goods+=box(x,y-12,14,13,wood)+box(x+1,y-11,12,11,['#ed9256','#f1bd66','#65a79e'][i%3])+box(x+5,y-11,4,5,cream)
-    }
-    return `<g data-fixture="shelf" data-units="${count}">${box(360,97,86,55,wood,3)+box(363,100,80,46,ink)+
-      box(356,145,94,7,gold)+goods+box(358,149,91,4,'#aa6645')}</g>`
-  }
-  function worktop(kind,shop){
-    const start=31
-    const strip=(x,y,w)=>box(x,y,w,30,wood,2)+box(x+3,y+3,w-6,25,'#a25a40')+
-      Array.from({length:Math.floor((w-6)/15)},(_,i)=>box(x+4+15*i,y+5,12,22,'#bd7346')).join('')+
-      box(x-3,y-2,w+6,6,gold,2)+box(x-3,y-2,w+6,2,cream)
-    return strip(start,123,241-start)+(shop?strip(301,129,56):'')
-  }
-  function chair(x,i){
-    return `<g data-fixture="seat${i}">${oval(x,223,32,5,'#321f3655')+box(x-26,167,52,52,wood,6)+
-      box(x-22,171,44,30,'#d58d4d',4)+box(x-23,196,46,10,'#347176',3)+box(x-24,203,6,22,wood)+box(x+18,203,6,22,wood)}</g>`
-  }
-  function tabletop(x){
-    return '<path d="M'+(x-77)+' 177h154l7 26h-168Z" fill="#a75636" stroke="#70393a" stroke-width="2"/>'+
-      '<path d="M'+(x-76)+' 178h152l6 24h-164Z" fill="#efb767"/>'+
-      box(x-21,178,42,23,'#faf0d0')+
-      box(x-76,183,152,1,'#ffdfa0')+box(x-80,194,160,1,'#cb7843')
-  }
-  function table(x,teal){
-    const cloth=teal?'#247074':'#ae4240'
-    return box(x-69,212,10,14,wood)+box(x+59,212,10,14,wood)+
-      box(x-84,200,168,17,wood,5)+box(x-84,198,168,10,gold,4)+box(x-78,201,156,4,'#e39156')+
-      box(x-23,198,46,23,cloth,2)+box(x-23,215,46,2,cream)+
-      oval(x,200,15,3,'#692a38')+box(x-7,188,14,12,'#7dd0b6',4)+box(x-5,184,10,5,slate)+
-      oval(x-5,183,6,4,'#89b655')+oval(x+4,182,5,6,'#568c58')+oval(x,179,4,4,'#ffbd52')
   }
   // 只有固定坐标表内的工位可进入 DOM。来宾和未分配工位的人保持可横向浏览。
   // Match the room's facing even when the visitor opens a separate card.
@@ -133,11 +94,15 @@
     const motion=typeof module==='object'?require('./motion'):root.BayMotion
     return motion.draw(person,{...state,minute,left:facing(state)},true)
   }
-  function render(b,t,rain,stock,cast,ms,local=true,dirty=[],rack=null,shipment=null,desk=null,leftovers={},feature=null){
-    const theme=arcade?.kind(b.id)
+  function render(b,t,rain,stock,cast,ms,local=true,dirty=[],rack=null,shipment=null,desk=null,leftovers={},feature=null,roomKey=null){
+    const theme=arcade.kind(b.id)
+    const produce=b.bazaar||b.orchard
+    const furnishing=arcade.furnishing(b)
     const bookshop=b.id==='chaoxi11'&&!!books
     const home=b.kind==='home'||b.kind==='neighbor',shop=b.kind==='shop'||b.bazaar||b.orchard
-    const seated=F.food.includes(b.id)||home
+    const cooking=home&&cast.some(({state})=>[state.spot,state.from].some(spot=>
+      spot==='stove'||spot==='kettle'||spot==='seat0'||spot==='seat1'))
+    const seated=F.food.includes(b.id)||cooking
     const kitchen=home?'stove':F.takes(b.id)
     const age=Number.isFinite(ms)?Math.floor(ms%60000):0
     const blocks=floor(shop,seated,F.tables(b.id)>1)
@@ -177,19 +142,25 @@
     }
     if(bookshop)back=books.stand(stock)
     else if(shop||seated){
-      if(!b.bazaar&&!b.orchard)back=equipment(kitchen,cast.some(({state:p})=>p.spot===kitchen&&(p.task==='cook'||p.task==='pour')),theme,feature?.tea)
-      if(shop&&!b.bazaar&&!b.orchard)back+=theme?arcade.cabinet(theme,stock):shelf(stock||0,b.id==='zhonglou9')
+      const active=cast.some(({state:p})=>p.spot===kitchen&&(p.task==='cook'||p.task==='pour'))
+      const bench=cast.some(({state:p})=>p.spot==='bench'||p.from==='bench')
+      if(!seated&&!produce){
+        back+=arcade.dressing(furnishing)
+        front+=arcade.plant(furnishing)
+      }
+      back+=produce?arcade.bar(furnishing):equipment(kitchen,active,furnishing,feature?.tea,bench)
+      if(shop&&!produce)back+=arcade.cabinet(furnishing,stock)
     }
     const testing=b.id==='boli92'&&cast.some(c=>c.state.spot==='pastry')
     if(testing)back+=arcade.ledge()
     if(seated){
       for(let i=0;i<F.tables(b.id)*2;i++){
         const x=marks['seat'+i][0]
-        back+=theme?arcade.seat(theme,x,i):chair(x,i)
+        back+=arcade.seat(theme,x,i)
       }
       for(const x of F.tables(b.id)>1?[106,373]:[106]){
-        back+=theme?arcade.top(theme,x):oval(x,233,84,6,'#34162a55')+tabletop(x)
-        front+=theme?arcade.table(theme,x,x>200):table(x,x>200)
+        back+=arcade.top(theme,x)
+        front+=arcade.table(theme,x)
       }
       for(let i=0;i<F.tables(b.id)*2;i++){
         const x=marks['seat'+i][0]
@@ -200,8 +171,7 @@
           const n=i?x-21:x+21
           front+='<g transform="translate('+n+' 190) scale(.54 .69) translate(-90 -88)">'+cook.tableCup()+cook.setting({tool:tea.state.setting})+'</g>'
         }else if(chatting&&chatting.state.mode!=='meal'){
-          front+=oval(x,201,13,3,'#783629')+box(x-8,186,16,15,cream,4)+
-            oval(x,186,8,3,cream)+oval(x,186,6,2,'#b16331')+box(x-8,195,16,3,'#258581')
+          front+=oval(x,201,13,3,'#78362969')+arcade.prop('cup',x-12,182,24,19)
         }else if(chatting){
           front+='<g data-dish="'+i+'">'+oval(x,202,21,5,'#6e3428')+oval(x,199,19,5,cream)+
             box(x-14,189,28,11,'#22807c',5)+oval(x,189,15,5,cream)+oval(x,189,12,3,'#d4823a')+
@@ -228,7 +198,7 @@
       const placed=typeof spot==='string'&&Object.hasOwn(marks,spot)&&spot!=='entry'
       const draw=(props,p)=>`<${tag} ${link||''} ${props}>${art(p)}<b>${name}</b></${tag}>`
       if(!placed){
-        visitors+=draw('',state)
+        visitors+=draw('',{...state,indoors:true})
         continue
       }
       const [x,y]=exchange&&spot==='pierGoods'?[336,210]:marks[spot],walking=typeof from==='string'&&Object.hasOwn(marks,from)
@@ -276,17 +246,17 @@
       }
       const working=!walking&&['stove','brew','kettle'].includes(spot)
       const serving=spot.startsWith('tray')||walking&&from.startsWith('tray')
-      actors+=draw(`class="tenant ${chair?'diner':'staffer'} ${walking?'crossing':''} ${serving?'server':''}${working?' working':''}" data-spot="${spot}" style="${style}"`,{...state,site:b.id,minute:t,left,indoors:true,course,subminute:age})
+      actors+=draw(`class="tenant ${chair?'diner':'staffer'} ${walking?'crossing':''} ${serving?'server':''}${working?' working':''}" data-spot="${spot}" style="${style}"`,{...state,site:b.id,minute:t,left,indoors:true,worktop:shop&&!bookshop,course,subminute:age})
     }
     if(bookshop&&(t<600||t>=1200)){
       return books.outside(t,rain,stock,feature)+'<div class="present">'+visitors+'</div>'
     }
     const inset=testing?svg('pastryDesk',arcade.pastry()):''
     const counter=bookshop?svg('worktop',books.counter(t,feature?.sample,cast.some(c=>c.state.mode==='folio'))):
-      shop||seated?svg('worktop',theme?arcade.rail(theme):worktop(kitchen,shop)):''
-    const room=bookshop?books.room(t,rain,stock,feature):theme?arcade.wall(theme,t,rain):BayRoomArt(b,t,rain,stock,local,ms,rack)
+      shop||seated?svg('worktop',arcade.rail(furnishing,shop)):''
+    const room=bookshop?books.room(t,rain,stock,feature):theme?arcade.wall(theme,t,rain):BayRoomArt(b,t,rain,stock,local,ms,rack,{roomKey,cooking,live:true})
     return (css?'<style>'+css+'</style>':'')+room+svg('behind',back)+actors+inset+counter+svg('infront',front)+
-      `<div class="present ${home?'living':seated?'aisle':''}">${visitors}</div>`
+      `<div class="present ${cooking?'living':home?'lounge':seated?'aisle':''}">${visitors}</div>`
   }
   const api={render,marks,floor,path,clear,portrait}
   if(typeof module==='object')module.exports=api

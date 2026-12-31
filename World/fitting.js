@@ -9,7 +9,23 @@
     const current=snapshot||E.dressing.current(s,id)
     return T.fit(base,current.suit,F,current.uniform)
   }
-  const names=(suit,id)=>T.names(suit,F,id).join(' · ')
+  // The contact rail and the full card are live views. Photographs
+  // intentionally use person(s,id,snapshot) instead.
+  function portrait(s,p,bust=false){
+    const current=E.dressing.current(s,p.id)
+    const row=!p.custom&&T.signature(p.id)
+    if(row&&(!current||T.slots.every((slot,i)=>current.suit[slot]===row[i]))){
+      return BayFolk.illustration(p.id,bust)
+    }
+    const dressed=person(s,p.id,current)||BayIdentity.local(p)
+    return dressed?F.draw(dressed,bust):''
+  }
+  function names(suit,id,uniform=false){
+    const labels=T.names(suit,F,id)
+    const work=uniform&&root.BayAtelier.uniformName(id)
+    if(work)labels[0]=work
+    return labels.join(' · ')
+  }
   function summary(s,id){
     const w=s.dressers?.[id]
     if(!w)return ''
@@ -23,7 +39,7 @@
     }).join('')
     const actor=person(s,id)
     return `<details class="theirClothes">
-      <summary>随身衣柜 · ${T.styles[w.style]}<small>${now.sky}天 · ${T.occasions[now.occasion]}　${names(now.suit,id)}</small></summary>
+      <summary>随身衣柜 · ${T.styles[w.style]}<small>${now.sky}天 · ${T.occasions[now.occasion]}　${names(now.suit,id,now.uniform)}</small></summary>
       ${actor?'<button type="button" class="outfitToday" data-zoom-art aria-label="放大今日穿搭">'+F.draw(actor)+'<span>今日穿搭　⤢</span></button>':''}
       ${actor&&(T.signature(id)||C.staff.some(n=>n.id===id))?'<button type="button" class="lookTry" data-actor-fit="'+id+'">试造型</button>':''}
       <div class="tailorHistory">${pieces||'<small>还没有添置新衣，今天穿的是自带款。</small>'}</div>
@@ -47,9 +63,11 @@
     const field=(label,key,options)=>'<label>'+label+'<select name="'+key+'">'+
       options.map(([value,name])=>'<option value="'+value+'">'+name+'</option>').join('')+'</select></label>'
     const original=E.dressing.current(s,id).suit
+    const work=actor.uniform&&root.BayAtelier.uniformName(id)
     const clothes=T.slots.map((key,i)=>{
       const base=row?row[i]:original[key]
       const items=[[base,row?row[i+3]:F.options[key][base]]]
+      if(key==='coat'&&work)items.unshift([-1,work])
       for(const g of T.goods)if(g.key===key&&g.index!==base)items.push([g.index,g.item])
       return field(['上衣','下装','鞋履'][i],key,items)
     }).join('')
@@ -59,6 +77,7 @@
       '<div class="lookRoom"><div class="lookStage"></div><div class="lookChoices">'+clothes+
       field('后发','rearHair',hair.map((v,i)=>[i-1,v]))+
       field('发饰','ornament',['无','缎带','星星','花朵'].map((v,i)=>[i,v]))+
+      field('取景','crop',[['full','全身'],['neck','肩颈'],['waist','腰身']])+
       '</div></div>'+compass+'<div class="lookActions">'+Object.entries(action).map(([k,v])=>
         '<button type="button" data-pose="'+k+'">'+v+'</button>').join('')+'</div>'+
       '<div class="studioNote"><small>仅预览，不扣金币，保留今日穿搭。</small>'+
@@ -92,6 +111,9 @@
       task='approach'
       update()
     }
+    function crop(){
+      if(!paired)root.BayPuppet.frameFigure(stage.querySelector('svg'),picks.crop.value)
+    }
     function mark(active){
       for(const el of dialog.querySelectorAll('[data-heading]'))el.setAttribute('aria-pressed',active&&Number(el.dataset.heading)===heading)
     }
@@ -99,10 +121,11 @@
       const suit={...original}
       for(const key of T.slots){
         const index=Number(picks[key].value),g=T.product(key,index)
+        if(key==='coat'&&work&&index===-1)continue
         suit[key]=index
         if(g&&index!==original[key])suit[g.tone]=g.color
       }
-      const p=T.fit(actor,suit,F,actor.uniform&&suit.coat===original.coat)
+      const p=T.fit(actor,suit,F,!!work&&picks.coat.value==='-1')
       p.rearHair=Number(picks.rearHair.value)
       p.ornament=Number(picks.ornament.value)
       dialog.classList.toggle('together',paired)
@@ -116,7 +139,8 @@
         stage.innerHTML=root.BayMotion.windowSeat(p,self,task)
         note.textContent=(staff||s.roster[id]).name+'和'+s.player.name+'的同桌预览，不扣金币。'
       }else{
-        stage.innerHTML=root.BayMotion.draw(p,{task,heading})
+        stage.innerHTML=root.BayMotion.draw(p,{task,heading},true)
+        crop()
         note.textContent=hint
       }
       if(spin){
@@ -129,13 +153,19 @@
     function reset(){
       paired=false
       for(const key of T.slots)picks[key].value=original[key]
+      if(work)picks.coat.value=-1
       picks.rearHair.value=-1
       picks.ornament.value=0
+      picks.crop.value='full'
       heading=2
       task='wait'
       update()
     }
-    dialog.addEventListener('change',()=>{stop();update()})
+    dialog.addEventListener('change',e=>{
+      if(e.target===picks.crop){crop();return}
+      stop()
+      update()
+    })
     dialog.addEventListener('click',e=>{
       e.stopPropagation()
       const d=e.target.closest('button')?.dataset
@@ -215,5 +245,5 @@
       <small>${offer.staff?'<button data-npc="'+offer.staff.id+'">秀姐当班</button>':'营业时间 09:30–19:30'} · 营业额 ${offer.sales} 枚 ${next?' · '+E.clock(next.end)+' 上架新衣':''}</small>
     </section>`
   }
-  root.BayFitting={person,names,store,summary,preview,mirror}
+  root.BayFitting={person,portrait,names,store,summary,preview,mirror}
 })(globalThis)

@@ -1,4 +1,5 @@
 'use strict'
+const openSaved=require('./open_saved.cjs')
 // Use throwaway browser profiles. Only these tests can move their own
 // clock. The game accepts no time or venue from the tea prompt.
 const path=require('node:path')
@@ -16,9 +17,7 @@ async function setup(browser,time,commands,ms=100,reducedMotion='no-preference')
   const save=K.save(time,commands),wall=JSON.parse(save).wallTime
   await p.clock.install({time:new Date(wall-10000)})
   await p.clock.pauseAt(new Date(wall+ms))
-  await p.goto(url)
-  await p.evaluate(([k,v])=>localStorage.setItem(k,v),[key,save])
-  await p.reload()
+  await openSaved(p,url,key,save)
   const d=p.locator('#dialog'),cue=p.locator('#teaMoment .teaPrompt')
   const read=async()=>E.load(await p.evaluate(k=>localStorage.getItem(k),key)).state
   const pass=async n=>{

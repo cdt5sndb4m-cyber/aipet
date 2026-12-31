@@ -86,7 +86,43 @@ button.shopPeek,button.shopPeek:hover{
 #viewport.closeStreet #pins .pin b{font-size:10px;margin-top:0}
 #viewport.closeStreet .shopRoster,#viewport.closeStreet .justHere{font-size:8px}
 #viewport.closeStreet #paintedTown{image-rendering:auto}
-.night .glassShop{box-shadow:0 1px 11px #ffc45a80,2px 3px 0 #211632}
+/* The street canvas has its own sky wash. Only tint artwork drawn on
+   top of it. Signs, route text and touch targets are on separate layers. */
+#map{
+  --street-art:none;--street-people:none;--street-window:none;--street-lamps:0
+}
+#map.rain{
+  --street-art:brightness(.82) saturate(.82);
+  --street-people:brightness(.92) saturate(.9);
+  --street-window:brightness(.94);--street-lamps:.32
+}
+#map[data-light="dawn"]{
+  --street-art:sepia(.12) brightness(.88);
+  --street-people:sepia(.09) brightness(.93);
+  --street-window:brightness(.94);--street-lamps:.42
+}
+#map[data-light="dusk"]{
+  --street-art:sepia(.22) brightness(.9) saturate(1.1);
+  --street-people:sepia(.14) brightness(.96);
+  --street-window:sepia(.09) brightness(.94);--street-lamps:.64
+}
+#map.night{
+  --street-art:var(--night-sky,brightness(.69));
+  --street-people:var(--night-portraits,brightness(.81));
+  --street-window:brightness(.84) saturate(.93);--street-lamps:1
+}
+#map.night.rain{
+  --street-art:var(--night-sky,brightness(.69)) brightness(.88);
+  --street-people:var(--night-portraits,brightness(.81)) brightness(.94)
+}
+#map #pins .pin:not(.inFlat) :is(.clerk,.body-sprite>img,.walking),
+#map .busItem .streetTraveller{filter:var(--street-people)}
+#map #streetShops :is(.underGlass,.casement,.shopValance){filter:var(--street-window)}
+#map .busItem .streetVehicle{filter:var(--street-art)}
+#map .streetLamp{opacity:var(--street-lamps);pointer-events:none}
+#map .streetPool{opacity:calc(var(--street-lamps)*.46);pointer-events:none}
+#map.rain .streetPool{opacity:var(--street-lamps)}
+#map.night .glassShop{box-shadow:0 6px 16px #ef984048,1px 4px 5px #0c0f28ab}
 .night .market .underGlass{box-shadow:0 1px 5px #87f2d9ad}
 .casement{position:absolute;inset:0 0 auto;width:100%;height:106%;overflow:visible;pointer-events:none;z-index:1}
 .night .porchLamp{filter:drop-shadow(0 1px 2px #ffab33)}

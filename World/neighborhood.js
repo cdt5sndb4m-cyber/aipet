@@ -47,7 +47,7 @@
   }
   setArea(0)
   const visible=()=>$('map').clientWidth
-  let overview=false,watch=null,ticker
+  let overview=false,watch=null,ticker,framed=null
   const bus=BayTransit,display=BayBusView
   function unwatch(){
     watch=null
@@ -93,7 +93,7 @@
   let settle,focusTile
   function highResolution(w,h,base){
     clearTimeout(settle)
-    if(z<1.55||!sceneState||watch||!base?.dataset.light){
+    if(z*(root.devicePixelRatio||1)<1.2||overview||!sceneState||watch||!base?.dataset.light){
       focusTile?.remove()
       focusTile=null
       return
@@ -157,11 +157,22 @@
     }
     town.style.transform=`translate(${x}px,${y}px) scale(${z})`
     highResolution(w,h,base)
-    view.classList.toggle('far',z<.43)
+    view.classList.toggle('far',z<.6)
     view.classList.toggle('streetOverview',z<.69)
     view.classList.toggle('closeStreet',z>=2)
     glass?.(-x/z,-y/z,w/z,h/z,z)
     showFigures?.(-x/z,-y/z,w/z,h/z,z)
+  }
+  // Auto framing follows a location through rotation and resizing. Preserve a
+  // manually chosen scale and centre separately. The street marker extends
+  // below the doorway, so leave room for its feet and label above the address.
+  function compose(pt){
+    const {w,h,min}=layout()
+    z=Math.max(.84,min,Math.min(1.24,w/608,h/390))
+    const foot=$('forecast').offsetTop||h-(w<=610?126:108)
+    const mid=Math.min(h*.51,Math.max(94+22*z,foot-72*z-6))
+    x=w/2-pt.x*z
+    y=mid-pt.y*z
   }
   function focus(pt,zoom=false,redraw=true){
     const n=C.area(pt)
@@ -171,13 +182,18 @@
     }
     pt=C.project(pt,n)
     overview=false
-    if(!z || zoom)z=Math.max(.84,Math.min(1.24,visible()/608))
-    x=visible()/2-pt.x*z;y=view.clientHeight*.51-pt.y*z
+    if(!z||zoom||framed){
+      framed=pt
+      compose(pt)
+    }else{
+      x=visible()/2-pt.x*z;y=view.clientHeight*.51-pt.y*z
+    }
     // render() calls camera after painting adjacent streets. Clamping
     // against a blank first tile here would put the player at its edge.
     if(redraw)camera()
   }
   function zoom(by,mx=visible()/2,my=view.clientHeight/2){
+    framed=null
     overview=by===0
     const next=Math.min(maxZoom,Math.max(layout().min,z*by))
     x=mx-(mx-x)*next/z;y=my-(my-y)*next/z;z=next;camera()
@@ -195,6 +211,7 @@
     return {x:(a.x+b.x)/2-rect.left,y:(a.y+b.y)/2-rect.top,span:Math.max(4,Math.hypot(b.x-a.x,b.y-a.y))}
   }
   function recenter(){
+    framed=null
     const city=C.zones[area],next=C.area({x:city.x+(visible()/2-x)/z,y:city.y+(view.clientHeight/2-y)/z})
     if(next!==area&&sceneState){
       const dx=C.zones[next].x-city.x,dy=C.zones[next].y-city.y
@@ -259,7 +276,7 @@
   function control(cmd,s,id){
     unwatch()
     if(cmd==='focus')focus(E.presence.locate(s,id||'player').point,true)
-    else if(cmd==='all'){overview=true;x=(visible()-C.width*layout().min)/2;y=(view.clientHeight-C.height*layout().min)/2;camera()}
+    else if(cmd==='all'){framed=null;overview=true;x=(visible()-C.width*layout().min)/2;y=(view.clientHeight-C.height*layout().min)/2;camera()}
     else zoom(cmd==='plus'?1.4:1/1.4)
   }
   function preview(n){
@@ -270,7 +287,13 @@
     sceneState=s;sceneSelected=selected
     glass=null
     showFigures=null
-    const a=s.actors[selected],rain=E.weather(s)==='雨'
+    const a=s.actors[selected],weather=E.weather(s),rain=weather==='雨'
+    const map=$('map'),light=BayScenery.phase(s.now%1440)
+    $('time').textContent=E.real.label(s)
+    $('weather').textContent=weather+' · '+(rain?'雨天慢行':'栖澜市')
+    map.dataset.light=light
+    map.classList.toggle('night',light==='night')
+    map.classList.toggle('rain',rain)
     const me=E.presence.locate(s).point,trip=s.player.trip
     const target=a?C.position(s,a):me
     if(!browse&&!watch){
@@ -383,10 +406,23 @@
     BayMotion.follow($('pins'),tracks.map(fn=>()=>C.project(fn(),area)))
   }
   let lastW=0,lastH=0
+  BayScenery.ready?.then(()=>{
+    const base=$('paintedTown')
+    if(!sceneState||!base)return
+    BayScenery.paint(base,sceneState.now%1440,E.weather(sceneState)==='雨',area)
+    BayScenery.reveal()
+    camera()
+  })
   if(root.ResizeObserver)new ResizeObserver(()=>{
     const {w,h}=layout()
-    if(lastW&&z){
-      x+=(w-lastW)/2;y+=(h-lastH)/2
+    if(framed&&w&&h){
+      compose(framed)
+      camera()
+    }else if(lastW&&z){
+      const next=overview?layout().min:Math.max(layout().min,z)
+      x=w/2-(lastW/2-x)*next/z
+      y=h/2-(lastH/2-y)*next/z
+      z=next
       camera()
     }
     lastW=w;lastH=h

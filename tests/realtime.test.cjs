@@ -1163,7 +1163,8 @@ test('翻到另一位居民的照片还原当时的钟面、潮水和穿搭，�
   visit('chaoxi21','shen')
   const vm=require('node:vm'),fs=require('node:fs')
   const ui=vm.createContext({BayWorld:e,BayCity:e.city,BayFaces:F,BayTailor:require('../World/tailor'),
-    BayIdentity:require('../World/identity'),createBayShifts:require('../World/shifts')})
+    BayIdentity:require('../World/identity'),createBayShifts:require('../World/shifts'),
+    BayVenue:require('../World/venue'),BayArcade:require('../World/arcade'),BayBookshop:require('../World/bookshop')})
   for(const file of ['scenery','coast','room-art','fitting','album']){
     vm.runInContext(fs.readFileSync(require.resolve('../World/'+file),'utf8'),ui)
   }

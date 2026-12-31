@@ -474,7 +474,8 @@
     const chair=()=>art.cutout('wear-tableware',[140,668,490,1220],50,83,49,76)
     const furniture=part=>group('bay-furniture',part)
     const eyes=group('bay-head',art.atHead(art.headFor(p.sip!=null?'eat':p.prep?'talk':action)))
-    const torso=art.originalLower?art.jacket:seated&&art.flared?'<g transform="translate(50 57) scale(1.04 .72) translate(-50 -57)">'+art.hem+'</g>'+art.jacket:
+    const torso=art.originalLower?art.jacket:seated&&art.trousers?art.lap+art.jacket:
+      seated&&art.flared?'<g transform="translate(50 57) scale(1.04 .72) translate(-50 -57)">'+art.hem+'</g>'+art.jacket:
       action==='walk'&&art.flared?group('bay-hem',art.hem)+art.jacket:art.torso
     const cup=p.teaSet?(p.sip==null?cookware.tableCup(p.half):'')+
       (action==='eat'?'':cookware.setting(p.setting||p.meal)):''
@@ -655,8 +656,11 @@
       const ms=Number.isFinite(state.subminute)?Math.min(59999,Math.max(0,Math.round(state.subminute))):t%60000
       p.subminute=p.desk.type==='crumbNote'?ms:minute%3*60000+ms
     }
-    p.behind=!!state.indoors&&!!arcade?.kind(state.site)&&!state.from&&
-      (p.desk||p.spot==='bench'||p.spot==='till'&&p.task==='serve')
+    // The same counter occludes the torso at rest and at work. The
+    // moving forearms and their props are drawn over the serving edge.
+    p.behind=!!state.indoors&&!state.from&&(
+      arcade?.kind(state.site)&&(p.desk||p.spot==='bench'||p.spot==='till'&&p.task==='serve')||
+      state.worktop&&['till','dock','shelf'].includes(p.spot))
     p.counter=p.behind&&state.counter===true&&!!(p.batch||p.desk)
     p.blueBox=state.blueBox===true&&['carry','place'].includes(p.task)
     if(p.blueBox){

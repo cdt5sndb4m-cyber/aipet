@@ -50,11 +50,11 @@
   }
   let sequence=0
   function wall(s){
-    const t=s.now%1440,night=t>=1140||t<330,low=t>=1010||t<435,rain=E.weather(s)==='雨'
+    const t=s.now%1440,phase=E.real.daylight(t),night=phase==='night',low=phase!=='day',rain=E.weather(s)==='雨'
     const glass='patisserie-'+(++sequence)
     const hour=width=>'<path d="M0 9V-'+(width===9?44:60)+'" stroke="#3e2922" stroke-width="'+width+'" stroke-linecap="round" transform="rotate('+
       (width===9?t*.5:t*6)+')"/>'
-    const sky=night?'#091838ea':rain?'#13456463':low?'#ff743635':'none'
+    const sky=night?'#091838ea':rain?'#13456463':phase==='dawn'?'#9c759c37':low?'#ff743635':'none'
     const ms=Date.now()%60000
     const drops=rain?Array.from({length:58},(_,j)=>'<path d="M'+(j*47%404)+' '+(j*157%713-135)+'l-9 '+(19+10*(j%3))+
       '" stroke="#ecf9ff9c" stroke-width="'+(2+j%2)+'" stroke-linecap="round" style="--rain:-'+
@@ -65,7 +65,7 @@
       '<radialGradient id="'+glass+'-lamp"><stop stop-color="#ffe2a4" stop-opacity=".75"/>'+
       '<stop offset="1" stop-color="#ffbf5e" stop-opacity="0"/></radialGradient></defs>'
     const light=low||rain?'<ellipse cx="397" cy="236" rx="243" ry="215" fill="url(#'+glass+'-lamp)"/>':''
-    return '<svg class="cafeWall" aria-hidden="true" viewBox="0 0 1536 1024" data-sky="'+(night?'night':rain?'rain':low?'low':'day')+'">'+
+    return '<svg class="cafeWall" aria-hidden="true" viewBox="0 0 1536 1024" data-sky="'+(rain&&!night?'rain':phase)+'">'+
       '<image width="1536" height="1024" href="scene-patisserie.png"/>'+pane+
       '<g clip-path="url(#'+glass+')"><rect width="372" height="589" fill="'+sky+'"/>'+town+
       '<g class="bakeryRain">'+drops+'</g><path d="M155 0L147 580M265 51L259 575M0 264L363 264M0 381L363 381" stroke="#294443af" stroke-width="10"/></g>'+

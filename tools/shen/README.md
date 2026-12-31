@@ -1,6 +1,15 @@
 # 小鲸的步态、招手和码头工作
 
-游戏随包读取[主方向](../../World/art/shen_stride.png)、[转身](../../World/art/shen_turn.png)和[表情](../../World/art/shen_lids.png)三张透明图集。打招呼时再请求[挥手](../../World/art/shen_hello.png)图集。源稿和 WebGL 预览只在制作动作时使用，正常运行和三端打包都不依赖这个美术工具。
+游戏随包读取[主方向](../../World/art/shen_stride.png)、[转身](../../World/art/shen_turn.png)和[表情](../../World/art/shen_lids.png)三张透明图集。打招呼时再请求[挥手](../../World/art/shen_hello.png)图集。街道、全身和普通室内动作沿用这些图集。放大试衣镜里的原装走路动作时，游戏和离线试衣间共用本目录的 WebGL 2 绘制代码。
+
+## 试衣镜近景
+
+在 Windows 包打开 `character_studio.html`，选择小鲸、走路、肩颈或腰身。可以暂停、下一帧、左右转 15° 或打招呼。游戏内也可从小鲸的动态试衣镜选择「原装走路」，切换取景。
+
+- `tools/pack_world.py` 把绘制模块与 [lens.js](lens.js) 合成 `shen-lens.js`，把原稿分成 11 份 `shen-view-*.js`。使用离线链接时，图像也能交给 WebGL 读取。启动游戏和查看全身时都不请求这些文件。
+- 放大时，步态、朝向、眼神和挥手沿用 SVG 动画的当前帧。图集继续计时，只有在原画已解码、纹理上传完成并绘出对应姿态后才隐藏。转身中短暂停留的方向沿用图集。每次只准备当前方向，用网格的取样边界限制纹理大小，最多保留 5 份角度资源。
+- 回到全身、换人或关闭镜子会释放近景上下文。设备缺少 WebGL 2、图片加载失败或显卡上下文丢失时，仍能看见图集动作。减少动态效果时保留静止帧。
+- 在仓库根目录运行 `python tools/pack_world.py`，然后使用 `node tools/shen/lens_check.cjs` 对照 24 个方向和挥手动作，检查取景边缘、纹理上传量、丢失上下文、坏图回退和窗口缩放。`node tools/studio_check.cjs --archive` 验收打包后的离线试衣间。
 
 ## 装一车海产
 

@@ -51,7 +51,7 @@
     if(!F.atShop(s)||!clips(s))return ''
     const r=rOf(s),shared=F.screening(r),{cut}=feature(s)
     if(!atDesk(s))return '<button class="streetScreen" data-film-page="window" aria-label="站在橱窗前，看《码头的一天》最后三秒"><span>看最后三秒　▶</span></button>'
-    const night=s.now%1440<420||s.now%1440>=1140
+    const night=E.real.daylight(s.now)==='night'
     return '<button class="shopScreen" data-film-page="window" data-night="'+night+'">'+
       '<span class="glassIntro"><b>潮汐书屋</b><small>橱窗放映</small></span>'+
       A.still(s,cut,shared?r.credit:null)+'<span class="glassEnd">《码头的一天》<small>看最后三秒　▶</small></span></button>'

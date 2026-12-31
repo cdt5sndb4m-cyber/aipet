@@ -244,6 +244,15 @@
     if (task==='visit' || practicing) encounter(s,a)
     if (task==='visit' && s.now>=s.cityAt)offerHelp(s,a)
   }
+  // A cross-district walk can use every minute before an appointment.
+  // Dispatch it now. The next event must always be in the future, even
+  // when replaying a save made in the minute the invitation was accepted.
+  function scheduleDate(s,a){
+    if(a.mode!=='rest')return
+    const leave=a.date.at-minutes(s,a.place,a.date.place,a)
+    if(leave<=s.now&&!a.date.needsConfirmation)return choose(s,a)
+    a.next=Math.min(a.next,Math.max(leave,s.now+1))
+  }
   function choose(s,a) {
     const t=s.now, p=s.roster[a.id], base=a.day*DAY
     const {hunger,energy}=needs(s,a)
@@ -489,7 +498,7 @@
     return advance(s,startAt)
   }
   const groceries=node?require('./groceries.js'):root.BayGroceries
-  const api={groceries,create,city,moveIn,welcome,advance,needs,weather,clock,stamp,day,location,open,minutes,freeAt,log,message,encounter,buy,set,pair,own,DAY}
+  const api={groceries,create,city,moveIn,welcome,advance,needs,weather,clock,stamp,day,location,open,minutes,freeAt,scheduleDate,log,message,encounter,buy,set,pair,own,DAY}
   api.dressing=(node?require('./wardrobe.js'):root.createBayWardrobe)(api,roll)
   api.bread=(node?require('./bread-note.js'):root.createBreadNote)(api)
   api.daily=(node?require('./daily.js'):root.createBayDaily)({...api,roll,places,off:(s,id,d)=>week.isOff(s,id,d)})

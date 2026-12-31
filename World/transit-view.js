@@ -2,51 +2,88 @@
   'use strict'
   const B=BayTransit,C=BayCity,clock=BayWorld.clock
   const rect=(x,y,w,h,c,r=2)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`
-  const ink='#193843',paper='#fff3cb',gold='#ffc84c',glass='#436780'
+  const ink='#193843',paper='#fff3cb',gold='#ffc84c'
   const text=(x,y,s,color=paper,size=14)=>`<text x="${x}" y="${y}" font-size="${size}" font-weight="bold" font-family="Microsoft YaHei,sans-serif" text-anchor="middle" fill="${color}">${s}</text>`
+  // Coordinates in scene-transit.png. The lamp moves with the painting
+  // inside the same source rectangle, including when the bus is mirrored.
+  function lamp(x,y,rx,ry,strength=1){
+    return '<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="url(#bayStreetLamp)" opacity="'+strength+'"/>'
+  }
+  const shelterLamp=lamp(940,856,127,125,.83)+lamp(942,856,36,44)+lamp(939,1024,182,89,.36)
+  const headlights=lamp(168,1026,109,102,.68)+lamp(462,1026,109,102,.68)+
+    lamp(168,1026,38,36)+lamp(462,1026,38,36)
+  const sidelights=lamp(1184,366,77,71,.9)+lamp(72,367,61,64,.43)
+  // Paint the pools before the body. Only the bulbs sit above the
+  // vehicle. All coordinates are in the original artist's space.
+  const stopPool=lamp(931,1192,286,68,.85)+lamp(948,1218,121,101,.48)
+  const frontPool=lamp(167,1251,161,97,.44)+lamp(461,1251,161,97,.44)+
+    lamp(167,1314,113,177,.28)+lamp(460,1314,113,177,.28)
+  const sidePool=lamp(1251,552,315,78,.89)+lamp(71,545,172,63,.43)
+  function sprite(part,x,y,w,h,lights,pool){
+    const [u,v,a,b]=part.split(' ').map(Number)
+    const layer=(kind,ink)=>`<g class="${kind}" opacity="0" pointer-events="none" transform="translate(${x} ${y}) scale(${w/a} ${h/b}) translate(${-u} ${-v})">${ink}</g>`
+    return layer('streetPool',pool)+
+      `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${part}" overflow="hidden" preserveAspectRatio="none">`+
+      '<image class="streetVehicle" width="1254" height="1254" href="scene-transit.png"/></svg>'+
+      layer('streetLamp',lights)
+  }
+  const shelters=new Map()
+  function platform(axis,n){
+    const key=axis+n
+    if(shelters.has(key))return shelters.get(key)
+    // A shelter may change pavements, but its road stop, bus trajectory and
+    // boarding queues stay fixed. Prefer open space beside the same curb.
+    const stop=C.stops[key],z=C.zones[n],tile=C.tile(n)
+    const occupied=Object.values(tile.sites).map(b=>[b.x+z.x,b.y+z.y,Math.min(65,b.lotWidth/2),BayScenery.height(b)])
+    const signs=tile.streets.map(r=>[r.sign.x+(r===tile.streets[4]?132:0),r.sign.y+C.geography.widths[r.type]/2+29,66,27])
+    const bounds=occupied.concat(signs)
+    let best,score=Infinity
+    for(const scale of [.69,.6,.52])for(const side of [1,-1]){
+      for(let shift=-160;shift<=160;shift+=20)for(const distance of [72,64,52,84,96,108,120,44]){
+        let cost=Math.abs(shift)+Math.abs(distance-72)+Math.max(0,64-distance)*3+450*(.69-scale)+(side<0?4:0)
+        if(cost>=score)continue
+        const x=stop.x+(axis==='h'?shift:side*distance)
+        const y=stop.y+(axis==='h'?side*distance:shift)+55*scale
+        for(const [a,b,w,h] of bounds){
+          const dx=Math.min(a+w,x+66*scale)-Math.max(a-w,x-66*scale)
+          const dy=Math.min(b+9,y+5)-Math.max(b-h,y-118*scale)
+          if(dx>0&&dy>0)cost+=200+dx*dy
+        }
+        if(cost<score){score=cost;best={x,y,scale}}
+      }
+    }
+    shelters.set(key,best)
+    return best
+  }
   function shelter(l,n){
-    const body=l.axis==='h'?'#206f70':'#97502e'
-    return `<ellipse cx="0" cy="0" rx="66" ry="9" fill="#16333c66"/>`+
-      rect(-58,-70,112,65,ink,4)+rect(-54,-65,104,48,'#b5dbd0')+
-      rect(-50,-62,32,39,paper)+rect(-46,-57,24,5,body)+rect(-46,-48,19,3,ink)+rect(-46,-40,21,3,ink)+
-      rect(-7,-63,4,43,ink)+rect(-7,-24,54,6,'#c57241')+rect(-8,-16,57,6,'#eaae58')+
-      rect(-64,-91,128,26,ink,6)+rect(-60,-88,120,20,body,5)+text(0,-73,l.id+' '+C.zones[n].name)+
-      rect(-65,-66,130,6,gold)+rect(53,-55,6,55,ink)+rect(44,-63,26,25,ink,9)+text(57,-45,'站',gold,16)
+    const body=l.axis==='h'?'#235a53':'#944c35'
+    return '<ellipse cx="0" cy="1" rx="56" ry="7" fill="#3d292747"/>'+
+      sprite('609 618 624 602',-58,-105,116,108,shelterLamp,stopPool)+
+      rect(-60,-116,120,25,'#795034',6)+rect(-58,-114,116,21,'#ebce8d',5)+
+      rect(-56,-112,112,17,body,4)+text(0,-98,l.id+' '+C.zones[n].name,paper,15)
   }
   function face(w,x,y,size){
     const player=w.dressed||w.ix===undefined?w:{id:'city'+w.ix,...C.appearance(w.ix)}
-    return BayFaces.draw(player,true).replace('<svg ',`<svg x="${x}" y="${y}" width="${size}" height="${size}" `)
+    return '<g class="streetTraveller">'+BayFaces.draw(player,true).replace('<svg ',`<svg x="${x}" y="${y}" width="${size}" height="${size}" `)+'</g>'
   }
   function coach(b,aboard){
-    const {run,vertical,open}=b,main=vertical?'#c35f36':'#167e78'
-    const wheel=x=>`<circle cx="${x}" cy="-6" r="13" fill="#132935"/><circle cx="${x}" cy="-6" r="6" fill="#c0caca"/><circle cx="${x}" cy="-6" r="3" fill="#627d82"/>`
-    const light=(x,y)=>rect(x,y,10,6,'#fff6ae')+rect(x-4,y-3,18,13,'#ffe27b38',6)
-    const direction=vertical?(run.dir>0?'南':'北'):(run.dir>0?'东':'西')
-    const riders=aboard.slice(0,3).map((p,i)=>face(p.who,-66+32*i,-53,30)).join('')
-    const sign=run.line+' '+direction
+    const {run,vertical,open}=b
+    const dir=vertical?(run.dir>0?'南':'北'):(run.dir>0?'东':'西')
+    const sign=run.line+' '+dir
+    // Only the body is reflected. Faces and destination always read upright.
+    const passengers=(centers,top,size)=>aboard.slice(0,centers.length)
+      .map((p,i)=>face(p.who,centers[i]-size/2,top,size)).join('')
+    const plate=y=>rect(-35,y,70,21,'#623b27',5)+rect(-34,y+1,68,19,'#ffe6af',4)+
+      rect(-32,y+2,64,17,ink,3)+text(0,y+15,sign,paper,14)
     if(vertical){
-      const front=rect(-39,-108,78,110,ink,12)+rect(-36,-105,72,98,main,9)+
-        rect(-34,-101,68,30,'#fdd895',7)+rect(-26,-98,52,17,'#97b9b5')+
-        rect(-31,-94,62,6,'#cadbd1')+rect(-36,-74,72,56,paper,4)+rect(-32,-70,64,46,ink,4)+
-        rect(-30,-54,60,28,glass)+text(0,-57,sign,gold,13)+
-        aboard.slice(0,2).map((p,i)=>face(p.who,-29+29*i,-54,28)).join('')+
-        rect(-3,-51,3,25,ink)+rect(-39,-7,78,6,'#395061')+light(-28,-18)+light(18,-18)+
-        rect(-10,-17,20,8,gold)+rect(-46,-51,8,14,ink)+rect(38,-51,8,14,ink)
-      return `<ellipse cx="1" cy="-2" rx="46" ry="10" fill="#15263870"/>`+front+
-        (open?rect(36,-36,17,29,ink)+rect(39,-15,13,5,gold):'')
+      return '<ellipse cx="0" cy="-1" rx="48" ry="9" fill="#3427314f"/>'+
+        sprite('48 644 532 573',-49,-106,98,109,headlights,frontPool)+passengers([-15,15],-80,24)+
+        plate(-121)+(open?rect(40,-46,13,38,ink,3)+rect(41,-18,11,5,gold):'')
     }
-    const body=rect(-80,-68,160,66,ink,10)+rect(-77,-65,154,60,paper,9)+
-      rect(-76,-60,151,40,ink,4)+rect(-68,-54,94,29,glass)+rect(52,-53,21,29,glass)+
-      (open?rect(30,-51,19,46,'#102631')+rect(31,-15,17,4,gold)+rect(31,-9,17,3,'#fff2b0'):
-        rect(30,-52,19,43,'#72959a')+rect(38,-53,3,45,ink))+
-      rect(-76,-20,103,13,main)+rect(52,-20,24,13,main)+rect(-75,-20,101,3,gold)+
-      rect(-47,-73,80,7,ink)+rect(-44,-73,74,4,'#ccd8c9')+rect(-26,-13,31,3,paper)+
-      rect(-82,-8,11,6,ink)+rect(70,-8,13,6,ink)+light(66,-18)+rect(-77,-18,6,6,'#f2613a')+
-      rect(75,-55,9,16,ink)+wheel(-50)+wheel(50)+rect(52,-51,19,4,'#b2d9da')+
-      rect(-40,-54,4,30,ink)+rect(-8,-54,4,30,ink)
-    return `<ellipse cx="0" cy="-1" rx="87" ry="11" fill="#10253966"/><g transform="scale(${run.dir} 1)">${body}</g>`+
-      `<g transform="translate(${b.left?42:0} 0)">${riders}</g>`+
-      rect(-34,-84,68,22,ink,5)+text(0,-68,sign,gold,16)
+    const door=open?rect(29,-67,22,56,'#26363c')+rect(30,-23,20,5,'#c88545')+rect(30,-15,20,4,'#ffdc90'):''
+    return '<ellipse cx="0" cy="0" rx="93" ry="9" fill="#34273148"/>'+
+      `<g transform="scale(${run.dir} 1)">${sprite('45 61 1167 498',-92,-84,184,87,sidelights,sidePool)}${door}</g>`+
+      passengers(b.left?[60,24,-10]:[-60,-24,10],-64,21)+plate(-99)
   }
   const badge=(s,top,active=false)=>{
     const w=Math.max(52,s.length*15+14)
@@ -58,9 +95,9 @@
     const own=p=>p.id===-1||p.guest&&p.who.me
     const nameOf=p=>own(p)?'我':p.who.name
     for(const axis of ['h','v']){
-      const l=B.lineFor(n,axis),stop=C.stops[axis+n]
-      items.push({key:axis+n,x:stop.x+(axis==='h'?-87:66),y:stop.y+(axis==='h'?82:9),
-        click:`data-bus="${n}"`,art:()=>'<g transform="scale(.69)">'+shelter(l,n)+'</g>'})
+      const l=B.lineFor(n,axis),p=platform(axis,n)
+      items.push({key:axis+n,...p,
+        click:`data-bus="${n}"`,art:()=>'<g transform="scale('+p.scale+')">'+shelter(l,n)+'</g>'})
     }
     for(const b of B.buses(t,n,360)){
       const list=moving.filter(p=>p.point.run===b.run.id)
@@ -69,10 +106,11 @@
       const tag=list.map(nameOf)
       const name=tag.length?tag.slice(0,2).join(' · ')+(tag.length>2?' 等'+tag.length+'人':''):''
       const load=used===B.capacity?'满座':used+'/'+B.capacity
-      const top=b.vertical?-136:-109
+      const top=b.vertical?-122:-112
       const key=b.run.id+'/'+Number(b.open)+'/'+name+'/'+load+'/'+list.map(a=>a.id).join('.')
       items.push({...b,key,click:`data-watch="b${b.run.id}" data-load="${used}"`,
-        art:()=>coach(b,list)+(name?badge(name+'　'+load,top,true):used?badge('上车 · '+load,top):'')})
+        art:()=>'<g transform="scale('+(b.vertical?.79:.87)+')">'+coach(b,list)+'</g>'+
+          (name?badge(name+'　'+load,top,true):used?badge('上车 · '+load,top):'')})
     }
     // 同行的人在同一路口并肩走，共用一条姓名牌，保留每个人自己的点击区域。
     const clusters=[]
@@ -96,7 +134,7 @@
       const last=i===list.length-1
       items.push({x:x+dx,y:y+Math.floor(i/6)*92,key:'p'+p.id+q.mode+!!q.left+sign+dx+last,
         click:p.guest?'':`data-watch="${mine?'me':'r'+p.id}"`,
-        art:()=>BayMotion.draw(who,{task:standing?'wait':'approach',left:!!q.left}).replace('<svg ','<svg x="-31" y="-71" width="62" height="76" ')+
+        art:()=>'<g class="streetTraveller">'+BayMotion.draw(who,{task:standing?'wait':'approach',left:!!q.left}).replace('<svg ','<svg x="-31" y="-71" width="62" height="76" ')+'</g>'+
           (compact?rect(-24,2,48,20,q.full?'#9e3f29':ink,6)+text(0,17,sign,paper,13):
             last?`<g transform="translate(${-dx} 0)">${badge(sign,3,list.some(own))}</g>`:'')})
     }
@@ -292,5 +330,5 @@
         <small>${C.zones[l.from].name} → ${C.zones[l.to].name}　${l.axis==='hv'?'换乘一次':'直达'} ›</small></button>`).join('')}
       <button data-action="directory">换个街区</button></section>`
   }
-  root.BayBusView={mount,entities,draw,target,board,detail,option,itinerary,linesOf,diagram,overlay}
+  root.BayBusView={platform,mount,entities,draw,target,board,detail,option,itinerary,linesOf,diagram,overlay}
 })(globalThis)
