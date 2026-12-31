@@ -1,0 +1,80 @@
+/* 页边悄悄话 */
+.quickLines{display:flex;flex-wrap:wrap;gap:6px}
+.quickLines button{
+  flex:auto;min-height:36px;padding:6px 8px;font-size:13px;background:#fff8e7;
+  color:#245a50;border:1px solid #cdcfaf;border-radius:18px
+}
+.quickLines button:hover{background:#ffedba}
+button.asideLink{
+  width:100%;min-width:0;display:flex;align-items:center;gap:10px;padding:10px 12px;
+  border:1px solid #e9d2a6;background:linear-gradient(115deg,#ffe8b6,#fff7e3);text-align:left;color:#674421
+}
+.asideLink>svg{width:38px;flex:none;transform:rotate(-6deg)}
+.asideLink small{display:block;font-weight:400;font-size:13px;color:#6c5842}
+.asideLink b{font-size:14px}
+.asideLink i{font-style:normal;font-size:23px;margin-left:auto}
+.asideLink[data-stage=ready]{background:#e0f1de;border-color:#bbd8bf;color:#24584a}
+.asideLink[data-stage=ready] small{color:#386453}
+.asideLink:hover{border-color:#b58645}
+#dialog:has(.asidePage){width:min(504px,96vw);max-width:none;max-height:94vh;max-height:94dvh}
+#dialogInner:has(.asidePage){gap:12px;padding:14px 18px 17px;min-width:0}
+#dialogInner:has(.asidePage) .warn:empty{display:none}
+.asidePage{min-width:0;display:grid;gap:13px}
+.asideScene{
+  position:relative;overflow:hidden;isolation:isolate;aspect-ratio:1.68;border-radius:15px;
+  box-shadow:0 1px 3px #50321740;background:#98c9ca
+}
+.asideScene .photoScene{filter:saturate(.82)}
+.asideScene:after{
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(164deg,transparent 54%,#2c243032 69%,#122538d6)
+}
+.asideActor{position:absolute;inset:0;filter:drop-shadow(1px 3px 3px #3217274a)}
+.asideActor>svg{position:absolute;top:1%;left:30%;width:97%;max-width:none;transform:translateX(-50%);height:auto}
+.asideTitle{display:grid;position:absolute;right:5%;bottom:6%;text-align:right;color:#fffbed;z-index:2;text-shadow:0 1px 5px #201731}
+.asideTitle b{font-size:clamp(17px,4.8vw,23px);letter-spacing:.04em}
+.asideTitle small{color:#fff6dc;font-size:12px}
+.asidePaper{
+  position:absolute;width:37%;top:11%;right:6%;z-index:2;transform:rotate(5deg);background:#fff6d8;
+  background-image:repeating-linear-gradient(0deg,#68959930 0 1px,transparent 1px 16px);
+  box-shadow:1px 4px 7px #26171050;display:grid;justify-items:center;padding:3% 1% 2%;color:#704531
+}
+.asidePaper:before{
+  content:"";position:absolute;top:-6%;height:15%;width:50%;background:repeating-linear-gradient(55deg,#df946488 0 5px,#f6ca87a8 5px 10px);
+  transform:rotate(-10deg)
+}
+.asidePaper b{font-size:clamp(12px,3.4vw,16px);font-family:KaiTi,STKaiti,serif}
+.asidePaper .marginSketch{width:85%}
+.asideStory{display:grid;gap:8px}
+.asideVoice{display:flex;gap:12px;align-items:baseline;line-height:1.65}
+.asideVoice b{white-space:nowrap;color:var(--ink);font-size:14px}
+.asideReply{background:#e3efe7;color:#28594e;border-radius:13px 13px 3px 13px;justify-self:end;font-size:14px;padding:6px 12px}
+.asideLater{color:#6c5842;font-size:14px;border-left:3px solid #dec098;padding-inline:10px}
+.asidePick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.asidePick button{
+  padding:8px 5px;display:flex;gap:6px;align-items:center;justify-content:center;
+  background:#fff0cb;color:#643f20;border:1px solid #dfc594;box-shadow:inset 0 -2px #f2d49a
+}
+.asidePick button:hover{background:#ffe2a0}
+.asidePick .marginSketch{width:30%;max-width:54px;flex:none}
+.asideFoot{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.asideFoot small{font-size:12px}
+.asideTurn{padding:7px 10px;font-size:13px;flex:none;color:var(--ink)}
+@media(max-width:420px){
+  #dialogInner:has(.asidePage){padding:11px 13px 14px}
+  .asidePick button{font-size:14px;flex-direction:column;gap:2px}
+  .asideVoice{gap:8px}
+}
+@media(max-width:365px){
+  .asideScene{aspect-ratio:1.43}
+  .asideTitle{bottom:4%}
+  .asideTitle b{font-size:15px}
+  .asidePaper{width:39%;line-height:1.3}
+  .asidePaper b{font-size:11px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .asidePaper{animation:paper-settle .4s ease-out}
+  .asidePaper .marginExtra{animation:ink-arrive .65s ease-out}
+  @keyframes paper-settle{from{opacity:0;transform:translateY(-8px) rotate(10deg)}}
+  @keyframes ink-arrive{from{opacity:0}to{opacity:1}}
+}

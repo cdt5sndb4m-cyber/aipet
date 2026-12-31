@@ -3,6 +3,7 @@
   const node=typeof module==='object'
   const api=node?require('./engine.js'):root.BayWorld
   const base=node?require('./catalog.js'):root.BayCatalog
+  api.smallTalk=node?require('./small-talk.js'):root.BaySmallTalk
   const X=node?require('./supply.js'):root.BaySupply
   const H=node?require('./handoff.js'):root.BayHandoff
   const kitchen=node?require('./fixtures.js'):root.BayFixtures
@@ -16,7 +17,7 @@
   api.dayPlan=(node?require('./day-plan.js'):root.createDayPlan)(api)
   const redacted='（旧备忘已移除）'
   const safePlace=['store','cafe','pier','canteen','books']
-  const privateTypes=['note','chat','answer']
+  const privateTypes=['note','chat','answer','whisper']
   const slots=[480,735,1110,1290,1410]
   const lessonMinutes=25
   function lessonConflict(s,id) {
@@ -61,12 +62,14 @@
     const introductions=api.friendship.memory(s,id),work=api.friendship.lastWork(s,id)
     const bread=api.bread.memory(s,id),frame=api.doorstep.memory(s,id)
     const lamp=api.lantern.witness(s,id)
+    const whisper=api.whispers.memory(s,id)
     return {speaker:s.roster[id].name, player:s.player.name, playerAddress:P.callName(s.player), playerPronoun:P.pronoun(s.player),
       acquaintance:s.player.contacts[id]?.since??null, time:stamp(s.now), weather:weather(s), where:location(s,id),
       ...(meal?{homeMeal:meal}:{}),
       ...(bread?{breadCard:bread}:{}),
       ...(frame?{hallPhoto:frame}:{}),
       ...(lamp?{windowLight:lamp}:{}),
+      ...(whisper?{whisper}:{}),
       ...(film?{shortFilm:film}:{}),
       ...(introductions.length?{introductions}:{}),
       ...(work?{lastWork:work}:{}),
@@ -122,6 +125,10 @@
       if(a.id==='gpt')return '收到，'+f.playerAddress+'。要聊多久？我先把翅膀收好。'
       return f.playerAddress+'，'+(a.id==='glm'?'我在。说吧。':a.id==='yuanbao'?'叮铃！我在，你说。':'你好呀。'+(a.reason?'我刚才在'+a.reason+'。':''))
     }
+    const whisper=api.whispers.reply(s,a,text)
+    if(whisper)return whisper
+    const small=base.star(s.roster[a.id])&&api.smallTalk.reply(a,text)
+    if(small)return small
     const social=api.friendship.comment(s,a,text)||api.friendship.reply(s,a,text)
     if(social)return social
     const light=api.lantern.reply(s,a.id,text)
@@ -453,6 +460,7 @@
     if(c.type==='introduce')return P.introduce(s,c.id)
     if(!legacy&&!P.known(s,c.id))throw Error('还不认识，先在镇上当面打个招呼吧。')
     switch(c.type) {
+      case 'whisper':return api.whispers.apply(s,a,c)
       case 'acquaint':return api.friendship.introduce(s,c)
       case 'potluck':return potluck.invite(s,c.id,c.recipe,c.repeat)
       case 'mealTalk':return potluck.talk(s,c.id,c.topic)
@@ -496,12 +504,17 @@
         a.date=null;message(a,t,'好，那我自己安排了。')
         log(s,'cancel',[a.id],p.name+'和你取消了原来的约定')
         return '已取消，不影响关系'
-      case 'attend': case 'miss':
+      case 'attend': case 'miss':{
         if (a.mode!=='wait' || !a.date) throw Error('还没到碰面时间')
         if(!legacy&&c.type==='attend')P.requireHere(s,a.id)
         socialize(s,a,c.type,legacy)
-        if(!legacy&&c.type==='attend')P.engage(s,a,'attend')
-        return a.messages.at(-1).text
+        const result=a.messages.at(-1).text
+        if(!legacy&&c.type==='attend'){
+          P.engage(s,a,'attend')
+          api.whispers.meet(s,a)
+        }
+        return result
+      }
       case 'share':
         if (a.portions<2 || a.mode!=='holding') throw Error('她现在没在家留饭')
         if(!legacy)P.requireHere(s,a.id)
@@ -594,7 +607,10 @@
     else if(c.type==='mealTalk')c.topic=input.topic
     else if(c.type==='raiseCup')c.ms=input.ms
     else if(town&&c.type!=='publish')c.site=input.site
-    if (privateTypes.includes(c.type)) {
+    if(c.type==='whisper'){
+      c.step=input.step
+      if(input.pick!==undefined)c.pick=input.pick
+    }else if (privateTypes.includes(c.type)) {
       if (typeof input.text!=='string' || input.text.length>(c.type==='note'?200:1500)) throw Error('文字过长')
       c.text=input.text.trim()
       if (!c.text && c.type!=='note') throw Error('消息为空')

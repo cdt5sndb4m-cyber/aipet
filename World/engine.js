@@ -362,6 +362,7 @@
       a.practiced=true; a.skill++; a.effort+=4
       log(s,'skill',[a.id],p.name+'完成了第 '+a.skill+' 次「'+p.goal+'」')
       week.progress(s,a)
+      api.whispers.practice(s,a)
       // 卡片只取相识后亲历的一次练习。备忘、聊天和模型回复都不能触发投递。
       if(s.correspondents&&s.actors.yuanbao&&s.actors.wenxin&&!a.postcard&&catalog.star(p)&&api.presence.known(s,a.id)){
         a.postcard={written:t,place:a.place,practice:a.skill}
@@ -504,6 +505,7 @@
   api.daily=(node?require('./daily.js'):root.createBayDaily)({...api,roll,places,off:(s,id,d)=>week.isOff(s,id,d)})
   api.social=(node?require('./social.js'):root.createBaySocial)({...api,roll},catalog)
   api.presence=(node?require('./presence.js'):root.createBayPresence)(api)
+  api.whispers=(node?require('./whispers.js'):root.createBayWhispers)(api,catalog)
   api.teaTrail=(node?require('./tea-trail.js'):root.createTeaTrail)(api)
   api.lantern=(node?require('./lantern.js'):root.createWindowLantern)(api)
   api.doorstep=(node?require('./doorstep.js'):root.createDoorstep)(api)
