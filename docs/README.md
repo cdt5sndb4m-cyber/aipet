@@ -6,11 +6,13 @@
 
 [从哪里打开](海湾生活试用.md#从哪里打开) · [你的第一天](海湾生活试用.md#你的第一天) · [第一次出门图解](第一次出门.md) · [点心台](点心台.md) · [请朋友来家里](进门第一眼.md) · [路上见](路上见.md) · [那扇窗的两边](路上见.md#那扇窗的两边) · [沿河散步](海湾生活试用.md#沿河走一段) · [聊天、隐私和换设备](海湾生活试用.md#聊天隐私和换设备)
 
-| 平台 | 运行与构建 |
+[下载三端测试包](https://github.com/cdt5sndb4m-cyber/aipet/releases/latest) · [查看构建状态](https://github.com/cdt5sndb4m-cyber/aipet/actions/workflows/build-ipa.yml) · [本地构建](海湾生活试用.md#维护和验证)
+
+| 平台 | 安装与运行 |
 | --- | --- |
-| [Windows x64](../clients/windows) | 解压后打开 `Windows/BayTown.exe`，需要 .NET 10 桌面运行时和 WebView2。 |
-| [Android 9+](../clients/android) | 使用较新的系统 WebView。可用[构建脚本](../tools/build_android.py)生成测试 APK。 |
-| [iOS 17+](../clients/ios) | [下载测试包](https://github.com/cdt5sndb4m-cyber/aipet/releases/latest)后自行签名。可在 [GitHub Actions](https://github.com/cdt5sndb4m-cyber/aipet/actions/workflows/build-ipa.yml) 查看构建状态。 |
+| [Windows x64](../clients/windows) | 双击 `BayTown-Windows-x64.msi` 安装。内含 .NET 10 桌面运行时，需要 Edge WebView2。 |
+| [Android 9+](../clients/android) | 安装 `BayTown-Android.apk`，使用较新的系统 WebView。 |
+| [iOS 17+](../clients/ios) | 下载 `BayTown-unsigned.ipa`，自行签名后安装。 |
 
 ## 联机与智能体
 

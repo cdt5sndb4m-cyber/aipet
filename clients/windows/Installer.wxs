@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="海湾生活" Manufacturer="BayTown" Version="$(var.GameVersion)"
+           Language="2052" Codepage="936" InstallerVersion="500" Scope="perUser"
+           UpgradeCode="F8A4837A-0854-48D7-AB24-1CED2EAEBF76" ProductCode="$(var.ProductId)">
+    <SummaryInformation Description="海湾生活 $(var.GameVersion) Windows x64" Codepage="936" />
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="已安装更新版本的海湾生活。请先卸载较新的版本。" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="medium" />
+    <Property Id="ARPCOMMENTS" Value="海湾生活 $(var.GameVersion) · Windows x64" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/cdt5sndb4m-cyber/aipet" />
+    <Property Id="ARPPRODUCTICON" Value="BayGameIcon" />
+    <Icon Id="BayGameIcon" SourceFile="runtime\BayTown.exe" />
+    <Launch Condition="Installed OR VersionNT64" Message="请在 64 位 Windows 系统中安装海湾生活。" />
+
+    <!-- 存档位于 AIPet\BayTown，安装与卸载仅管理这里列明的文件。 -->
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="INSTALLFOLDER" Name="BayTown" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="Shortcut_ProgramMenuFolder" Guid="$(var.MenuId)">
+        <Shortcut Id="Game_ProgramMenuFolder" Name="海湾生活" Description="海湾生活 $(var.GameVersion)"
+                  Target="[INSTALLFOLDER]BayTown.exe" WorkingDirectory="INSTALLFOLDER" Icon="BayGameIcon" />
+        <RegistryValue Root="HKCU" Key="Software\BayTown\Installer" Name="Shortcut_ProgramMenuFolder"
+                       Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+    <StandardDirectory Id="DesktopFolder">
+      <Component Id="Shortcut_DesktopFolder" Guid="$(var.DesktopId)">
+        <Shortcut Id="Game_DesktopFolder" Name="海湾生活" Description="海湾生活 $(var.GameVersion)"
+                  Target="[INSTALLFOLDER]BayTown.exe" WorkingDirectory="INSTALLFOLDER" Icon="BayGameIcon" />
+        <RegistryValue Root="HKCU" Key="Software\BayTown\Installer" Name="Shortcut_DesktopFolder"
+                       Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+    <Feature Id="Complete" Title="海湾生活" Level="1">
+      <ComponentGroupRef Id="BayFiles" />
+      <ComponentRef Id="Shortcut_ProgramMenuFolder" />
+      <ComponentRef Id="Shortcut_DesktopFolder" />
+    </Feature>
+
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <UI>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg"
+               Order="10" Condition="NOT Installed" />
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg"
+               Order="10" Condition="1" />
+    </UI>
+  </Package>
+</Wix>

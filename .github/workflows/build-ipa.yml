@@ -1,4 +1,4 @@
-name: Build BayTown IPA
+name: Build BayTown installers
 
 on:
   push:
@@ -6,6 +6,14 @@ on:
     paths:
       - 'World/**'
       - 'clients/ios/**'
+      - 'clients/windows/**'
+      - 'clients/android/**'
+      - 'tools/shen/**'
+      - 'tools/build_android.py'
+      - 'tools/get_android_tools.ps1'
+      - 'tools/build_windows_msi.py'
+      - 'tools/package_trial.py'
+      - 'tools/release_retention.py'
       - 'project.yml'
       - 'tools/pack_world.py'
       - 'tools/check_assets.py'
@@ -19,14 +27,28 @@ on:
         default: macos-26-intel
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  RELEASE_GUIDE: |
+    [本次源码](https://github.com/${{ github.repository }}/commit/${{ github.sha }})
+
+    请按下方已有附件选择平台，升级前请在「存档与设置」导出海湾生活存档。
+
+    - Windows x64 · `BayTown-Windows-x64.msi`，双击安装。内含 .NET 10 桌面运行时，需系统安装 Edge WebView2。安装包未做代码签名。
+    - Android 9 及以上 · `BayTown-Android.apk`，使用固定的测试签名，需较新的系统 WebView。
+    - iOS 17 及以上 · `BayTown-unsigned.ipa`，安装前需要自行签名。
 
 jobs:
   build:
+    permissions:
+      contents: write
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - run: python3 tools/check_assets.py
       - name: 核对试玩版本和 XcodeGen 版本
         id: versions
@@ -82,12 +104,9 @@ jobs:
         with:
           tag_name: baytown-ios-${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: "海湾生活 ${{ steps.versions.outputs.world }} · iOS #${{ github.run_number }}"
-          body: |
-            试玩版本 ${{ steps.versions.outputs.world }} · [本次源码](https://github.com/${{ github.repository }}/commit/${{ github.sha }})
-
-            适用于 iOS 17 及以上的未签名测试包。安装前需要自行签名。
-            启动后直接进入海湾生活。升级前请在「存档与设置」导出海湾生活存档。
+          name: "海湾生活 ${{ steps.versions.outputs.world }} · 测试包 #${{ github.run_number }}"
+          body: ${{ env.RELEASE_GUIDE }}
+          fail_on_unmatched_files: true
           files: BayTown-unsigned.ipa
 
       # 备用归档服务超时时，已通过校验的主分支安装包仍可从 Releases 下载。
@@ -98,3 +117,90 @@ jobs:
           name: BayTown-unsigned-ipa
           path: BayTown-unsigned.ipa
           retention-days: 30
+
+  installers:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+      NUGET_PACKAGES: ${{ github.workspace }}\build\packages
+    outputs:
+      world: ${{ steps.version.outputs.world }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: 核对 Windows、安卓版本和三端资源
+        id: version
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -c "import sys; sys.path.insert(0, 'tools'); from release_retention import native_version, ROOT; print('world=' + native_version(ROOT))" >> $env:GITHUB_OUTPUT
+          python tools/check_assets.py
+          python -B tools/test_release_retention.py
+      - name: 下载并核对 Android 构建工具
+        run: ./tools/get_android_tools.ps1
+      - name: 构建 APK 并验证测试签名
+        env:
+          BAYTOWN_ANDROID_DEBUG_P12: ${{ secrets.BAYTOWN_ANDROID_DEBUG_P12 }}
+        run: python tools/build_android.py --release
+      - name: 构建桌面客户端并逐文件核对两端资源
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet publish clients/windows/BayTown.csproj -c Release -r win-x64 --self-contained false --artifacts-path build/trial-obj -o build/Windows
+          python tools/package_trial.py
+      - name: 生成并解包校验 Windows 安装程序
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet publish clients/windows/BayTown.csproj -c Release -r win-x64 --self-contained true --artifacts-path build/msi/obj-publish -o build/msi/runtime
+          dotnet tool install wix --tool-path build/msi/tools --version 5.0.2 --allow-roll-forward
+          Push-Location build/msi
+          ./tools/wix.exe extension add WixToolset.UI.wixext/5.0.2
+          Pop-Location
+          python -B tools/build_windows_msi.py
+          New-Item -ItemType Directory -Path build/github-release | Out-Null
+          Copy-Item -LiteralPath build/msi/BayTown-Windows-x64.msi -Destination build/github-release/
+          Copy-Item -LiteralPath build/BayTown-debug.apk -Destination build/github-release/BayTown-Android.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: BayTown-installers
+          path: build/github-release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          overwrite: true
+
+  # 等 iOS 发布步骤结束后再写同一条 Release，避免两端同时创建标签。
+  # iOS 构建失败时仍可单独发布已通过校验的 MSI 和 APK。
+  publish-installers:
+    needs: [build, installers]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.installers.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: BayTown-installers
+          path: publish
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: baytown-ios-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: "海湾生活 ${{ needs.installers.outputs.world }} · 测试包 #${{ github.run_number }}"
+          body: ${{ env.RELEASE_GUIDE }}
+          fail_on_unmatched_files: true
+          files: |
+            publish/BayTown-Windows-x64.msi
+            publish/BayTown-Android.apk
