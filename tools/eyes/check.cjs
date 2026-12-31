@@ -15,7 +15,7 @@ async function check(page){
   await page.goto(file)
   const cast=mailbox()
   const result=await page.evaluate(async()=>{
-    const {profiles}=BayCatalog,A=BayAttention,F=BayFaces,M=BayMotion
+    const {characters:profiles}=BayCatalog,A=BayAttention,F=BayFaces,M=BayMotion
     const check=(ok,name)=>{if(!ok)throw Error(name)}
     const N=A.neighbors
     for(const [url,layout,rows] of [['cast_eyes.png',A,A.roster.length],['cast_lips.png',A.mouth,A.roster.length],

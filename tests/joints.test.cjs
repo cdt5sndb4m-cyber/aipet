@@ -9,7 +9,7 @@ test('换鞋和换上衣取同一张完整下装，站、走、坐都不会给�
   const previous=['gpt','shen','gemini','grok','qwen','claude','kimi','glm']
   for(const id of models){
     const [jacket,bottom,shoes]=T.signature(id)
-    const cell=newPaint.includes(id)?'harborhems-'+newPaint.indexOf(id):'skirts-'+previous.indexOf(id)
+    const cell=id==='qianqian'?'sisters-4':id==='wenwen'?'sisters-5':newPaint.includes(id)?'harborhems-'+newPaint.indexOf(id):'skirts-'+previous.indexOf(id)
     for(const [coat,boots] of [[5,shoes],[jacket,3],[5,3]]){
       const wearing=T.fit(I.local({id}),{coat,bottom,shoes:boots},F)
       for(const pose of [{task:'wait'},{task:'chat'},{mode:'walk'},{task:'dine'}]){
@@ -74,7 +74,7 @@ test('裁掉原服装或手指时只引用本人的脸，双人同屏的轮廓�
     assert.equal(head.split('data-jaw="'+id+'"').length,2,id)
     assert.doesNotMatch(K.illustration(id),/bay-art-|data-jaw|<use /)
     assert.doesNotMatch(K.illustration(id,true),/bay-art-|data-jaw|<use /)
-    const patch=['grok','yuanbao','wandeng'].includes(id)
+    const patch=id==='wandeng'
     assert.equal(head.includes('id="'+clip+'-cheek"'),patch,id)
     assert.equal(head.includes('mask="url(#'+clip+'-cheek)"'),patch,id)
     assert.equal(head.includes('<use href="#'+clip+'-art"'),patch,id)
@@ -138,7 +138,7 @@ test('穿本人上衣时依下巴定位领口，衣腰和领口不随换鞋或�
         assert.ok(cloth.startsWith('data-piece="'+piece+'" transform="'+placement+'"'),id)
         const [,at,sy]=placement.match(/translate\([-\d.]+ ([\d.]+)\) scale\([\d.]+ ([\d.]+)\)/).map(Number)
         const height=+cloth.match(/<rect [^>]*height="([\d.]+)"/)[1]
-        const waist=piece.startsWith('jackets')?63:piece==='coats-11'?69:66
+        const waist=piece.startsWith('sisters-')?62:piece.startsWith('jackets')?63:piece==='coats-11'?69:66
         assert.ok(Math.abs(at+height*sy-waist)<.001,id)
         assert.ok(at>=34.6&&at<=37.15,id)
         positions.add(at)

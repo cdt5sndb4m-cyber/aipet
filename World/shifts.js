@@ -57,8 +57,9 @@
         }
       }
       if(a.id==='tangli')mix(s,a)
+      if(a.id==='qianqian')a.shiftNote={at:s.now,text:'打开了今天要修的地方志，先量折页的纸边。'}
       if(s.player.breadCard&&(a.id==='tangli'||a.id==='kimi'))bread.overlap(s)
-      if(a.id==='chengxi'||a.id==='wandeng'){
+      if(a.id==='chengxi'||a.id==='wenwen'||a.id==='wandeng'){
         a.checkAt=Math.min(a.finish-1,s.now+8)
         if(a.checkAt>s.now)schedule(s,a.checkAt,'inspection',a.id)
       }
@@ -75,11 +76,12 @@
           '给 '+cards.length+' 张明信片盖好了邮戳，放进钟楼的取信格了。'}
         log(s,'post',[id],s.roster[id].name+a.shiftNote.text,{place:a.place})
       }else if(kind==='inspection'){
-        if(!onDuty(a,id==='chengxi'?'pier':'light')||a.checkAt!==s.now)return
+        if(!onDuty(a,id==='wandeng'?'light':'pier')||a.checkAt!==s.now)return
         const wet=weather(s)==='雨'
         // 游戏水尺按东八区日期连续涨落，约十二小时二十五分钟一周期。
         const {level:step,rising}=gauge(s.timeline.epochDay*1440+s.now,wet)
-        const text=id==='chengxi'?'海水到石阶第 '+step+' 级，'+(rising?'还在往上涨。':'正慢慢往下退。'):
+        const text=id==='wenwen'?'望远镜里，水线在第 '+step+' 级台阶。'+(rising?'还在涨！你猜下一朵浪能再够高一点吗？':'在退潮啦！这回能看见几只小螺呢？'):
+          id==='chengxi'?'海水到石阶第 '+step+' 级，'+(rising?'还在往上涨。':'正慢慢往下退。'):
           ['防波堤','码头','外海','入港处'][Math.floor((s.now%1440-s.roster[id].start)/60)%4]+
           (wet?'的灯罩沾了雨水，擦干后又看清了两次闪光。':'的灯连闪两下，隔了三秒又亮了。')
         a.shiftNote={at:s.now,text}
@@ -191,6 +193,7 @@
       if(a.place==='cafe'&&s.floor&&['gemini','kimi'].includes(a.id))return cafeDesk(s,a)
       if(a.id==='shen')return port(s,a)
       if(a.id==='gpt')return {spot:'accounts',task:'write',label:'在钟楼旁核对街区的账本'}
+      if(a.id==='qianqian')return {task:'write',label:'图书馆修整地方志的折页，先量好纸边再下剪'}
       if(a.id==='wenxin'||a.id==='yuanbao')return correspondence(s,a)
       if(a.id==='tangli'){
         const b=loaf(s),spot='bench'
@@ -212,6 +215,7 @@
         return {spot,task:'write',desk:done?'tasting':'ledger',label:done?'记录试烤口感':'核对谷蔬到货单，整理试烤配方'}
       }
       const working=a.checkAt-s.now<=8&&a.checkAt<a.finish
+      if(a.id==='wenwen')return {task:working?'scope':'write',label:working?'码头用小望远镜找水线':'码头画下石阶上的潮痕'}
       if(a.id==='chengxi')return {spot:'rail',task:working?'scope':'write',label:working?'用望远镜对准水尺':'记录水位，画下石阶旁的礁石'}
       if(a.id==='wandeng')return {spot:'lantern',task:working?'light':'write',label:working?'提起星灯，核对闪光间隔':'往夜航图上标记路口'}
     }

@@ -4,7 +4,7 @@ import plistlib
 import re
 import struct
 
-from pack_world import ROOT, resources, packed_name
+from pack_world import CAST, ENSEMBLE, MASTERS, ROOT, resources, packed_name
 
 
 def png_size(path):
@@ -18,6 +18,18 @@ def png_size(path):
 def check():
     files = resources()
     names = set()
+    # These PNGs are addressed by pixel coordinates in the puppet rigs.
+    # Validate the actual selected plate, including old square art kept for
+    # Claude and Qwen. A correct filename alone won't catch a swapped atlas.
+    square, tall = (1254, 1254), (1024, 1536)
+    rgba = {f"{key}_angles.png": tall for key in CAST}
+    rgba.update({f"{key}_idle.png": square if key in ("gpt", "claude", "qwen") else tall
+                 for key in CAST})
+    rgba.update({"cast_eyes.png": (3320, 16 * 144), "cast_lips.png": (384, 16 * 80),
+                 "wear-sisters.png": square, "wear-curls.png": square})
+    sizes = {**rgba, "scene-folio-sisters.png": (1536, 1024), "scene-phone.png": tall}
+    sizes.update({f"scene-group-{key}.png": (1536, 1024)
+                  for key in ("fans", "moon", "run", "ink")})
     for path in files:
         if not path.is_file() or not path.stat().st_size:
             raise ValueError(f"Missing or empty resource: {path}")
@@ -26,7 +38,18 @@ def check():
             raise ValueError(f"Duplicate resource: {name}")
         names.add(name)
         if path.suffix == ".png":
-            png_size(path)
+            size = png_size(path)
+            if name in sizes and size != sizes[name]:
+                raise ValueError(f"Unexpected plate size {size} for {path}, expected {sizes[name]}")
+            if name in rgba:
+                with path.open("rb") as image:
+                    image.seek(24)
+                    if image.read(2) != bytes((8, 6)):
+                        raise ValueError(f"Expected an 8-bit RGBA plate: {path}")
+            if name in MASTERS and path.parent != ENSEMBLE:
+                raise ValueError(f"Obsolete source selected: {path}")
+    if missing := sizes.keys() - names:
+        raise ValueError(f"Missing plates: {sorted(missing)}")
 
     # Android's WebView serves files from a flat virtual origin.
     activity = (ROOT / "clients/android/MainActivity.java").read_text(encoding="utf-8")

@@ -4,7 +4,7 @@ const fs=require('node:fs')
 const C=require('../World/city.js')
 const D=require('../World/district.js')
 const W=require('../World/identity.js')
-const natives=new Set(Object.values(require('../World/catalog.js').profiles).map(p=>p.name))
+const natives=new Set(Object.values(require('../World/catalog.js').characters).map(p=>p.name))
 const faces=require('../World/faces.js')
 const portraits=require('./portrait.cjs')
 const version='0.18.0'
@@ -70,7 +70,8 @@ function createHarness({endpoint='http://127.0.0.1:8787/v1/room',code,name='小�
   const entry={action:'join',name,coat:coat??body.coat,look:faces.validate(look??body.look)}
   if(![0,1,2,3].includes(entry.coat))throw Error('外套无效')
   // 旧社区没有专属装扮，仍给出独立名字与旧版可见的外套、发饰。
-  const plain={action:'join',name:natives.has(name)?name+'·2':name,coat:color%4,
+  // 老房间仍保留白龙的旧名，新房间同时保留新旧称呼。
+  const plain={action:'join',name:natives.has(name)||W.resolve(name)==='gpt'?name+'·2':name,coat:color%4,
     look:{...faces.classic(entry.look),extra:[3,2,3,1,2,1][W.marks.indexOf(mark)]}}
   if(!legacy)entry.companion={model,color,mark,...(picture?{picture:portraits.encode(picture),
     hairColor:hairColor??faces.palettes.color[entry.look.color]}:{})}

@@ -8,7 +8,8 @@ const A=require('../../World/attention.js')
 const rigs=require('./rigs.cjs')
 const shapes=require('./lips.cjs')
 const directory=path.resolve(__dirname,'../../World')
-const portrait=id=>['chengxi','tangli','wandeng','yuanbao','wenxin'].includes(id)?'portraits':'art'
+const portrait=id=>['chengxi','tangli','wandeng'].includes(id)?'portraits':
+  ['shen','claude','qwen'].includes(id)?'art':'ensemble'
 
 async function main(){
   const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined})
@@ -29,10 +30,17 @@ async function main(){
       const src='data:image/png;base64,'+fs.readFileSync(input).toString('base64')
       const rig=roots[id].concat(rigs.contours[id]),fringe=rigs.fringe[id],poses=rigs.poses
       await page.evaluate(async({src,rig,id,row,fringe,poses,columns,width,height,inset,anchor,size,shape})=>{
-        const img=new Image()
-        img.src=src
-        await img.decode()
-        if(img.naturalWidth!==1254||img.naturalHeight!==1254)throw Error('Check painting size: '+id)
+        const source=new Image()
+        source.src=src
+        await source.decode()
+        // Mirror the SVG image's xMidYMid meet in the common 1254 px square.
+        let img=source
+        if(source.naturalWidth!==1254||source.naturalHeight!==1254){
+          if(source.naturalWidth*3!==source.naturalHeight*2)throw Error('Check painting size: '+id)
+          img=document.createElement('canvas')
+          img.width=img.height=1254
+          img.getContext('2d').drawImage(source,209,0,836,1254)
+        }
         const lips=speech.getContext('2d')
         for(let k=0;k<size.columns;k++){
           const u=size.width*k,v=size.height*row

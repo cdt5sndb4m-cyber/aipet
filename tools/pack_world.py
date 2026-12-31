@@ -8,6 +8,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 WORLD = ROOT / "World"
 PAINTINGS = WORLD / "paintings"
+# Portrait sources are retained alongside the pixel sprites as design
+# references. Only the current painting is shipped under each runtime name.
+ENSEMBLE = WORLD / "ensemble"
+CAST = ("gpt", "yuanbao", "wenxin", "gemini", "claude", "qwen", "grok",
+        "kimi", "glm", "doubao", "qianqian", "wenwen")
+MASTERS = {f"{name}_idle.png" for name in CAST if name not in ("claude", "qwen")}
 SHEN = ROOT / "tools/shen"
 POSES = SHEN / "poses"
 # Mirror close-ups reuse the atlas exporter's rig. Keep scripts and source
@@ -43,13 +49,15 @@ def resources():
     page.feed((WORLD / "index.html").read_text(encoding="utf-8"))
     page.close()
     files = [WORLD / name for name in page.files]
-    files.extend(sorted((WORLD / "art").glob("*.png")))
+    files.extend(p for p in sorted((WORLD / "art").glob("*.png")) if p.name not in MASTERS)
+    files.extend(ENSEMBLE / name for name in sorted(MASTERS))
+    files.extend(ENSEMBLE / f"{name}_angles.png" for name in CAST)
     # The foyer uses the exact same unoccluded forward painting as the
     # walk generator. Keep just one source of truth for its shoulder pins.
     files.append(POSES / "bodice.png")
     files.append(SHEN / "lens.js")
     files.extend(POSES / f"{name}.png" for name in VIEWS)
-    for character in ("chengxi", "tangli", "wandeng", "yuanbao", "wenxin"):
+    for character in ("chengxi", "tangli", "wandeng"):
         files.append(WORLD / "portraits" / (character + "_idle.png"))
     files.append(WORLD / "portraits" / "look-hair.png")
     files.extend(sorted((WORLD / "portraits").glob("folk-*.png")))

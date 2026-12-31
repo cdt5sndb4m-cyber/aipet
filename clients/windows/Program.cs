@@ -245,7 +245,7 @@ internal sealed class TownWindow : Form
                           walker.className='pin resident'
                           walker.innerHTML=BayView.sprite({id:'gpt'},'walk')
                           document.querySelector('#pins').append(walker)
-                          // 街上的小G会按天气、场合自行换鞋。分别检查当日穿搭和原装的骨骼。
+                          // 街上的小谷会按天气、场合自行换鞋。分别检查当日穿搭和原装的骨骼。
                           const active=walker.querySelector('[data-rig=gpt] [data-motion=walk]')
                           const steps=active?.querySelectorAll('.bay-shin .bay-ankle .figure-foot')
                           const live=active?.querySelector('.figure-head image[href="gpt_idle.png"]')&&

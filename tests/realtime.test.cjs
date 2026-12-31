@@ -505,7 +505,7 @@ test('跨天明信片由练习、实际到岗、配画和盖戳触发。可中�
   const meet=id=>e.command(s,{type:'introduce',id})
   const collect=()=>e.command(s,{type:'collectMail',site:'zhonglou1'})
   until(490);go('zhonglou1');meet('yuanbao');meet('gpt')
-  assert.match(s.actors.gpt.messages.at(-1).text,/小G.*ChatGPT/)
+  assert.match(s.actors.gpt.messages.at(-1).text,/小谷.*ChatGPT/)
   assert.match(e.reply(s,s.actors.gpt,'跑步的时候呢'),/龙翼/)
   assert.match(e.reply(s,s.actors.gpt,'现在在忙吗'),/账本/)
   assert.throws(collect,/取信格/)

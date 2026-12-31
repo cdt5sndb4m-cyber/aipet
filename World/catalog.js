@@ -22,7 +22,7 @@
     qwen:   ['小千',7,23,'books',525,785,'整理地方志','pier','画海港速写','cafe','那就说定了'],
     gemini: ['小双',9,24,'cafe',665,945,'在咖啡馆值班','light','拍云的照片','canteen','好呀，等我！'],
     claude: ['小克',7,23,'books',570,855,'修补旧书','cafe','写阅读札记','cafe','好，我会准时到'],
-    gpt:    ['小G',6,23,'plaza',475,805,'核对街区账目','track','跑步训练','canteen','已记下'],
+    gpt:    ['小谷',6,23,'plaza',475,805,'核对街区账目','track','跑步训练','canteen','已记下'],
     kimi:   ['小月',11,26,'cafe',795,1035,'试做明日甜点','light','记月相','store','嗯，我来'],
     glm:    ['小谱',12,27,'home',1200,1390,'校对出版社的稿子','books','解数独','store','可行'],
     doubao: ['小豆',8,25,'plaza',630,895,'给小店拍宣传片','pier','剪海湾短片','store','好！那说好了哦']
@@ -77,6 +77,24 @@
       lesson:'给钟声的余韵留一块空白',followup:'试着在你说的地方停笔了。留白那一段，像是钟声还在水面上走。',
       bio:'戴红梳和白鹤羽的写字人。偏爱水墨，话少，喜欢留意一条街上的声音，再把它画下来。'}
   ]
+  // 玩家接来小千的家人后才有这两位住户。她们有独立的周作品，
+  // 不加入创建居民的公用模板。
+  const sisters=[
+    {id:'qianqian',name:'小千千',home:'zhonglou5_505',wake:390,sleep:1365,
+      work:'books',start:550,end:810,job:'在图书馆修整地方志的折页',hobby:'plaza',goal:'把街声剪成一册纸艺小样',
+      food:'cafe',yes:'好，这一页夹上书签就走',
+      lesson:'把每声钟响之间的空隙也标出来',followup:'我照你说的留了空，纸一展开，钟声就有长有短了。留了一张给你。',
+      bio:'你是小千的二妹，已经成年。青绿色短发挽着侧髻，扇穗上有亲手剪的纸花。在大学图书馆修整折页，手巧细心，喜欢先动手试一小片。家里在老港开制扇铺，日子小康，旺季全家搭手，淡季精打细算。你习惯把能用的边角纸留下来，给惦记的人做小东西。',
+      intro:'我叫小千千，在家排第二。你听，钟响了几下？我想把每一声都剪进这条扇穗里。',
+      topic:'扇穗|剪纸|纸艺|折页|街声|纸花|侧髻',answer:'先别剪断，留这么细的一点。嗯，往两边轻轻一拉，整条街的窗子就连起来了。'},
+    {id:'wenwen',name:'小问问',home:'chaoxi7_305',wake:335,sleep:1310,
+      work:'pier',start:435,end:730,job:'在码头观测潮水',hobby:'books',goal:'研究海潮在石阶上留下的痕迹',
+      food:'canteen',yes:'说定啦！我把小望远镜带上',
+      lesson:'把同一级石阶涨潮和退潮的样子画在一起',followup:'叠起来看真有用！看这两个小点，退潮时才看得见。你猜是什么？两只小螺！',
+      bio:'你是小千的幺妹，已经成年。粉紫色双丸子头，随身带一架折叠小望远镜。在码头做潮汐观察员，外向好奇，爱拿眼前的新发现追问一句，也愿意认真听答案。家里在老港开制扇铺，日子小康，旺季忙，淡季要精打细算。你的第一架望远镜就是淡季自己攒钱买的。',
+      intro:'我是小问问，家里最小的。借你我的小望远镜！你看那排石阶，猜猜哪一级最先被浪花碰到？',
+      topic:'望远镜|退潮|涨潮|海潮|潮汐|双丸子|螺壳',answer:'望远镜折起来就这么一点大。来，往左看！水退了，石头上那一串小白点会不会是螺呀？'}
+  ]
   // 公开的拟人形象与私下交换的昵称分开。顺序只影响留言板，不参与日程或随机数。
   const stars={
     shen:{label:'DeepSeek',tag:'DS',motif:'鲸鲨女仆',aliases:['深度求索'],
@@ -84,10 +102,10 @@
       intro:'我叫小鲸。大家也叫我 DS，DeepSeek 那只蓝尾巴的鲸鲨。别急，慢慢说，我在听。',
       topic:/鱼鳍|尾巴|鲸鲨|鱼箱|菜谱|白斑/,answer:'尾巴上的白点？小时候我把它们连成星座。低头数着数着，就忘了自己还在数鱼箱……',
       card:'要是把海浪也写进菜谱，一定是「小火，慢慢熬」。等汤暖了，分你一碗。'},
-    gpt:{label:'ChatGPT',tag:'GPT',motif:'银翼白龙',
-      note:'跑一圈只算两只脚落地的距离。翅膀？收起来了，欢迎监督。',
-      intro:'我是小G，ChatGPT 白龙。名字记下了。还有件事，跑步的时候不许替我数翅膀扇了几次。',
-      topic:/龙角|翅膀|白龙|跑步|步频|账本/,answer:'已确认，龙翼会替我省掉半圈力气。所以训练的时候我把它们收好。嗯，逆风也算。',
+    gpt:{label:'ChatGPT',tag:'GPT',motif:'银翼白龙',aliases:[roster.gpt.name,'小G'],
+      note:'钟楼的账本上，数字从不出格。训练本上嘛，偶尔会画一条很长的龙尾巴。',
+      intro:'我叫小谷，ChatGPT 的银翼白龙。钟楼的账归我管。下次去操场，第一圈我陪你。',
+      topic:/龙翼|翅膀|白龙|跑步|步频/,answer:'跑步时我会收好龙翼。你定步频，我跑外圈。迎风那段，换我在前面。',
       card:'训练表上多留了一栏，叫「边跑边说话还能笑出来」。这项得两个人才能测。'},
     yuanbao:{label:'腾讯元宝',tag:'元宝',motif:'招财猫邮差',aliases:['Yuanbao'],
       note:'铃一响，钟楼的信就分好啦。看见金色猫耳了吗？',
@@ -141,7 +159,9 @@
     return star(p)?.intro.replaceAll(profiles[p.id].name,p.name)||p.intro
   }
   const profiles={...roster,...Object.fromEntries([...arrivals,...correspondents].map(p=>[p.id,p]))}
-  const catalog = { places, roster, ids, arrivals, correspondents, profiles, stars, star, introduction, shops: Object.keys(places).filter(k => places[k].item) }
+  // The sisters have individual art but are not appearance or job templates.
+  const characters={...profiles,...Object.fromEntries(sisters.map(p=>[p.id,p]))}
+  const catalog = { places, characters, roster, ids, arrivals, correspondents, sisters, profiles, stars, star, introduction, shops: Object.keys(places).filter(k => places[k].item) }
   if (typeof module === 'object') module.exports = catalog
   else root.BayCatalog = catalog
 })(globalThis)

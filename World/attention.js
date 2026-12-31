@@ -1,30 +1,33 @@
-// Every eye cell is a transparent patch on the 1254 px painting, never a
+// Every eye cell is a transparent patch in the common 1254 px square, never a
 // second portrait. Apply it before any crop, neck pivot or facing transform.
 (function(root){
   'use strict'
   const roots={
     shen:[457,167],
-    gpt:[457,215],
-    yuanbao:[443,258],
-    wenxin:[515,268],
-    gemini:[453,192],
-    grok:[470,134],
-    kimi:[439,133],
-    doubao:[425,127],
+    gpt:[486,131],
+    yuanbao:[464,216],
+    wenxin:[519,210],
+    gemini:[469,229],
+    grok:[494,163],
+    kimi:[458,158],
+    doubao:[450,138],
     chengxi:[442,184],
     tangli:[458,226],
     wandeng:[456,177],
     qwen:[447,117],
     claude:[442,100],
-    glm:[445,184]
+    glm:[459,187],
+    qianqian:[458,96],
+    wenwen:[464,113]
   }
   const width=332,height=144,columns=10,inset=8
   // The same anchor positions the mouth drawing and the tip of a spoon.
   const lips={
-    shen:[654,303],gpt:[648,358],yuanbao:[637,414],wenxin:[721,409],
-    gemini:[642,330],grok:[658,263],kimi:[628,264],doubao:[615,266],
+    shen:[654,303],gpt:[663,250],yuanbao:[648,349],wenxin:[705,333],
+    gemini:[655,357],grok:[678,278],kimi:[643,277],doubao:[638,266],
     chengxi:[641,330],tangli:[658,386],wandeng:[641,329],
-    qwen:[641,244],claude:[635,227],glm:[638,312]
+    qwen:[641,244],claude:[635,227],glm:[643,309],
+    qianqian:[635,202],wenwen:[652,220]
   }
   // Face index follows the two 4 × 4 portrait sheets. All four entries
   // are in source pixels: eye-window centre, then the actual mouth.

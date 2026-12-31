@@ -6,6 +6,7 @@
   const puppet=typeof module==='object'?require('./puppet.js'):root.BayPuppet
   const plates=typeof module==='object'?require('./plates.js').plates:root.BayPlates.plates
   const sheets={
+    sisters:[[78,92,358,519],[676,92,1000,560],[393,110,581,572],[1023,110,1198,589],[4,613,624,1210],[625,626,1248,1199]],
     // Each centre lies in the gap between the trouser legs. Both pieces
     // include their own waistband, fly, side pockets and rolled ankle.
     docktrousers:[[103,50,581,1202],[686,50,1126,1202]],
@@ -23,6 +24,7 @@
   }
   // 衣料、袖型、裙摆、鞋袜、后发。负数上装用 coats，下装用 harborhems。
   const designs={
+    qianqian:[-2,1,5,0,null],wenwen:[4,8,4,8,null],
     gpt:[0,6,0,5,0],shen:[1,7,1,1,1],gemini:[2,8,2,7,2],grok:[3,9,3,6,3],
     qwen:[4,8,4,8,4],claude:[5,10,5,9,5],kimi:[6,8,6,1,0],glm:[7,7,7,1,6],doubao:[8,11,-6,2,7],
     yuanbao:[-2,1,-3,9,null],wenxin:[-11,10,-2,4,6],chengxi:[-10,7,-4,0,8],
@@ -127,6 +129,7 @@
   // collar) so the throat replaces the lining, never a bow or a brooch.
   // Coordinates are relative to the full illustrator's sheet.
   const sockets={
+    sisters:[[166,103,'Q220 120 273 103',273,103],[789,103,'Q839 120 888 103',888,103]],
     jackets:[
       [165,22,'Q172 29 199 34Q211 36 215 50L220 36L224 50Q227 37 239 33Q263 29 273 21',273,21],
       [591,26,'Q598 36 619 46Q626 49 627 58L630 46L632 58Q635 48 641 45Q658 36 665 26',665,26],
@@ -149,6 +152,7 @@
   // clearance from the chin. The point of a folded V or notch can sit
   // lower than the opening. Measure the neckline between the lapels.
   const opening={
+    sisters:[[111,2.77],[111,2.8]],
     jackets:[[45,2.92],[53,2.8],[50,2.79],[457,2.96],[457,2.96],
       [454,2.7],[885,2.92],[887,2.87],[875,2.65]],
     coats:{1:[46,2.81],9:[990,3.02],10:[989,3.48],11:[984,2.82]}
@@ -191,9 +195,12 @@
     const {tint,definitions}=fabric(tailored)
     const row=designs[id],top=row&&coat===set[0],hem=row&&bottom===set[1],sole=row&&shoes===set[2]
     const staff=uniforms[uniform]
+    const sister=id==='qianqian'?0:id==='wenwen'?1:-1
     const jacket=top?row[0]:-1-(staff??coat)
-    const kind=jacket>=0?'jackets':'coats',number=jacket>=0?jacket:-1-jacket
+    const kind=top&&sister>=0?'sisters':jacket>=0?'jackets':'coats'
+    const number=kind==='sisters'?sister:jacket>=0?jacket:-1-jacket
     const sleeve=top?row[1]:[0,1,2,3,4,2,5,5,10][number]
+    const arm=(...args)=>kind==='sisters'?tile('sisters',sister+2,...args):tile('sleeves',sleeve,...args)
     const foot=sole?row[3]:shoes
     const trousers=bottom===2||bottom===6
     const natural=!!top||staff!=null
@@ -233,11 +240,12 @@
     // and replacement boots share this exact hem and its pivot.
     function signatureHem(seated=false){
       const i=row[2]
-      const [w,h]=i<0?harborFits[-1-i]:skirtFits[i]
+      const [w,h]=sister>=0?[53,sister?34:36]:i<0?harborFits[-1-i]:skirtFits[i]
       // Keep the waistband fitted in both poses. Only the painted
       // fabric is foreshortened between the hip and the fixed ankle.
       const height=seated?1+(h-1)*46/62:h
-      const art=tile(i<0?'harborhems':'skirts',i<0?-1-i:i,50-w/2,56,w,height)
+      const art=sister>=0?tile('sisters',sister+4,50-w/2,56,w,height):
+        tile(i<0?'harborhems':'skirts',i<0?-1-i:i,50-w/2,56,w,height)
       // The bakery apron has full bows at its sides. Their folded ends
       // disappear behind the apron, following the edge of its pocket.
       const cut=id==='tangli'?puppet.clip('M42 55H58Q65 64 68 72L80 82V110H20V82L32 72Q35 64 42 55Z',art):art
@@ -263,8 +271,8 @@
       get clip(){return [1,2,3].includes(ornament)?tile('hands',ornament+5,60,26,16,15):''},
       get upper(){
         if(custom)return custom.chest
-        const w=kind==='jackets'?[24,27,24,24,25,23,27,24,24][number]:[26,32,29,24,28,25,28,29,29,34,24,29][number]
-        const waist=38+(kind==='jackets'?25:[0,4,5,6,7,8,11].includes(number)?31:28)
+        const w=kind==='sisters'?25:kind==='jackets'?[24,27,24,24,25,23,27,24,24][number]:[26,32,29,24,28,25,28,29,29,34,24,29][number]
+        const waist=38+(kind==='sisters'?24:kind==='jackets'?25:[0,4,5,6,7,8,11].includes(number)?31:28)
         const at=collared?fitTop(kind,number,waist,jaw?.[1]??36):38
         const h=waist-at
         const cloth=tile(kind,number,50-w/2,at,w,h,dye)
@@ -299,11 +307,11 @@
       },
       thigh:side=>pant(67,93.2,side),
       calf:side=>pant(88.7,110,side),
-      get sleeve(){return tile('sleeves',sleeve,32.8,40,10.8,32,dye)},
+      get sleeve(){return arm(32.8,40,10.8,32,dye)},
       gesture(part){
         const wide=sleeve===3||sleeve>=6
-        if(part==='shoulder')return tile('sleeves',sleeve,31,56.5,14,18.9,dye,0,.61)
-        if(part==='cuff')return tile('sleeves',sleeve,wide?31.5:32,58.1,wide?13:12,13.4,dye,.478,1)
+        if(part==='shoulder')return arm(31,56.5,14,18.9,dye,0,.61)
+        if(part==='cuff')return arm(wide?31.5:32,58.1,wide?13:12,13.4,dye,.478,1)
         const glove=top&&['gpt','qwen','kimi'].includes(id)
         const wave=part==='palm',i=part==='cup'?2:(glove?3:0)+Number(wave)
         return tile('hands',i,wave?33.6:34.8,69.6,wave?8.8:6.3,wave?11:9,glove?'':skinFilter)

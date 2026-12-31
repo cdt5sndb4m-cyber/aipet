@@ -29,8 +29,9 @@
       const friends=facts.introductions?'introductions 是玩家当面介绍的朋友。first 记录第一次碰面，later 只在确实又碰面后出现，不要猜测对方私下的想法或下次的约定。':''
       const work=facts.lastWork?'lastWork 是你最新的完稿，和本周还在做的项目可能不同。margin.note 是当时看草稿时朋友说的话，不能当成那位朋友现在的回答。':''
       const whisper=facts.whisper?'whisper 是你和玩家的页边悄悄话。pick 是玩家的原话。只有 finished 才表示练习结束、添完了画。met、where 和 remark 只在追问后实际赴约才有。不要猜还没画的内容，不要把画中情景当成真的约会。':''
+      const hands=facts.handwork?'handwork 是你与玩家私下玩「搭把手」时最近完成的小样。只记得当时样子，不能据此推断真实收支、投递、制作、放映、维修、邀约或其他工作进度。':''
       return JSON.parse(JSON.stringify({protocol,actorId:id,requestId:[id,s.now,s.commands.length].join('-'),
-        persona:identity+persona+'\n'+address+clothes+meal+hall+lamp+bread+film+friends+work+whisper,facts,offers}))
+        persona:identity+persona+E.circle.persona(s,id)+'\n'+address+clothes+meal+hall+lamp+bread+film+friends+work+whisper+hands,facts,offers}))
     }
     function validate(packet,value){
       if(!value||value.protocol!==protocol||value.actorId!==packet.actorId||value.requestId!==packet.requestId||

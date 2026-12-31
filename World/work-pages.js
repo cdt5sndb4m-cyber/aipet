@@ -18,7 +18,9 @@
     tangli:[20,'#ab5135','要赶早班的话，拿着一路走会掉渣吗？'],
     yuanbao:[22,'#a55337','两枚戳挨着摆，会不会看出别的东西？'],
     wenxin:[24,'#4a5956','声音停下来的地方，能不能留一点白？'],
-    wandeng:[26,'#573e76','不熟路的人，天黑了要找哪个记号？']
+    wandeng:[26,'#573e76','不熟路的人，天黑了要找哪个记号？'],
+    qianqian:[28,'#24715e','纸叠起来以后，最长的那一声藏在哪一折？'],
+    wenwen:[30,'#a44065','再等一等，退潮时会不会多看见一点？']
   }
   // Location on the open spread, margin note from a reader, small
   // detail the author can point out later. Coordinates are percentages.
@@ -50,7 +52,11 @@
     [31,68,'雨落到茶杯里的声音，也能画吗？','水滴刚好碰到茶面，晕开了一圈。'],
     [77,34,'钟声已经过去了，最后一笔就停在这里吧。','看最右边，笔锋慢慢断开了。'],
     [20.2,11.9,'在图边上标三个点呢？这样我也能跟着数。','沿着塔顶那道光，数一数纸边的三个金点。'],
-    [79,69,'码头拐角那里暗，路牌能不能反一点光？','右边的木牌上，有一道亮边。']
+    [79,69,'码头拐角那里暗，路牌能不能反一点光？','右边的木牌上，有一道亮边。'],
+    [83.3,58,'右边这扇窗，能留条缝让猫探头吗？','右边窗子里有只橘猫。看它的爪子，刚好搭在窗台上。'],
+    [74.9,84,'把纸燕留在穗尾，试试看它能飞多久？','顺着纸穗找到末端。那只金色小燕子，是用扇面剩下的一角剪的。'],
+    [75.3,66,'浮标往上走时，这圈红绳会不会松开？','水面上那圈红绳还松着呢。你说，再涨多高才会把它拉直？'],
+    [31.8,74.4,'海星旁边的两只小白螺，也一起画上吧？','看左下角！海星旁边有两只白螺。它们挨得那么近，是不是也在说悄悄话？']
   ]
   const theme=name=>Object.prototype.hasOwnProperty.call(themes,name)?themes[name]:null
   function plate(owner,route){
@@ -61,6 +67,10 @@
   }
   const note=(owner,route)=>plate(owner,route)?.note||theme(owner)?.[2]||'你想从哪一页开始讲？'
   function source(n){
+    if(n>=28){
+      const i=n-28
+      return ['folio-sisters',i%2*768+5,Math.floor(i/2)*512+5,758,502]
+    }
     if(n===26)return ['manuscripts',538,592,508,382]
     const i=n===27?26:n
     const file=['harbor','window','oldtown'][Math.floor(i/9)]

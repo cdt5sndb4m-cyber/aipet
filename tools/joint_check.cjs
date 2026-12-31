@@ -15,7 +15,7 @@ const cols=zoom?4:8,W=zoom?292:152,H=zoom?200:132
 async function mount(page,start,pose){
   return page.evaluate(async({start,pose,W,H,cols,zoom})=>{
     const F=BayFaces,M=BayMotion,T=BayTailor
-    const stars=Object.values(BayCatalog.profiles).map(p=>BayIdentity.local(p))
+    const stars=Object.values(BayCatalog.characters).map(p=>BayIdentity.local(p))
     const people=stars.concat(
       ['player','player'].map((id,i)=>({id,coat:i,look:{...F.wardrobe,skin:i*3,frame:i}})),
       Array.from({length:32},(_,i)=>({id:'city'+i,...BayCity.appearance(i)})),
@@ -42,7 +42,15 @@ async function mount(page,start,pose){
       const seat=svg.querySelector('.bay-seated')?16:0
       const original=svg.querySelector('[data-painting]:not([data-lower-original])')?.dataset.painting
       let cx=50,cy=36+seat
-      if(original){
+      // A side view uses a different painting. The front plate is still in
+      // the DOM, but its jaw no longer coincides with the visible neck.
+      const stride=svg.querySelector('[data-stride][data-camera]:not([data-no-angles])')
+      const camera=Math.abs(Number(stride?.dataset.camera))
+      if(camera){
+        const {neck,sole,top}=BayCastGuides[stride.dataset.stride][camera-1]
+        cx=50
+        cy=117.8+(neck-sole)*116/(sole-top)
+      }else if(original){
         const [x,y]=BayPlates.plates[original].neck
         cx=50+(x-150)*.393
         if(svg.querySelector('.bay-facing')?.getAttribute('transform')?.includes('scale(-1'))cx=100-cx
@@ -50,8 +58,9 @@ async function mount(page,start,pose){
       }
       if(svg.matches('.paintedPortrait')){
         const [x,y]=BayPlates.plates[p.id].neck
-        portrait=1254/300/.393
-        cx=x*1254/300
+        // BayPortrait draws both square and tall plates in a 300-unit frame.
+        portrait=1/.393
+        cx=x
         cy=y*.393
       }
       const k=zoom?10:4
@@ -70,18 +79,18 @@ async function mount(page,start,pose){
 // expose the background in an area that was opaque in the original.
 async function originalJaws(page){
   const w=180,h=116
-  await page.setViewportSize({width:w*7,height:h*4})
+  await page.setViewportSize({width:w*8,height:h*4})
   const ids=await page.evaluate(async({w,h})=>{
     const grid=document.querySelector('#proof')
     grid.replaceChildren()
-    grid.style.gridTemplateColumns='repeat(7,'+w+'px)'
+    grid.style.gridTemplateColumns='repeat(8,'+w+'px)'
     grid.style.gridAutoRows=h+'px'
     const rule=document.createElement('style')
     rule.textContent='#proof *{animation:none!important}#proof [data-bone=neck]{--bay-rise:-.62px!important;--bay-lean:.68deg!important}'
     document.head.append(rule)
     const ids=Object.keys(BayPlates.plates)
     for(let row=0;row<2;row++)for(let pose=0;pose<2;pose++){
-      for(const id of ids.slice(row*7,row*7+7)){
+      for(const id of ids.slice(row*8,row*8+8)){
         const [x,y]=BayPlates.plates[id].neck
         const el=document.createElement('figure')
         const part=pose?BayPuppet.bind(id,''):'<g transform="translate(50 1) scale(.393) translate(-150 0)">'+BayPuppet.image(id+'_idle')+'</g>'
@@ -101,7 +110,7 @@ async function originalJaws(page){
     const data=ctx.getImageData(0,0,c.width,c.height).data
     const leaks=[]
     for(let i=0;i<ids.length;i++){
-      const cx=i%7*w+w/2,cy=Math.floor(i/7)*2*h+h/2
+      const cx=i%8*w+w/2,cy=Math.floor(i/8)*2*h+h/2
       let count=0
       for(let y=cy-25;y<cy+20;y++)for(let x=cx-36;x<cx+36;x++){
         const a=(y*c.width+x)*4,b=a+h*c.width*4
@@ -113,16 +122,16 @@ async function originalJaws(page){
   },{image:png.toString('base64'),ids,w,h})
 }
 async function costumes(page){
-  await page.setViewportSize({width:1400,height:916})
+  await page.setViewportSize({width:1600,height:916})
   const count=await page.evaluate(async()=>{
     const grid=document.querySelector('#proof')
     grid.replaceChildren()
-    grid.style.cssText+=';grid-template-columns:repeat(7,200px);grid-auto-rows:229px;background:#d9e6d6'
+    grid.style.cssText+=';grid-template-columns:repeat(8,200px);grid-auto-rows:229px;background:#d9e6d6'
     const ids=Object.keys(BayPlates.plates)
-    for(let row=0;row<4;row++)for(let n=0;n<7;n++){
-      const i=row%2*7+n,id=ids[i],fig=document.createElement('figure')
+    for(let row=0;row<4;row++)for(let n=0;n<8;n++){
+      const i=row%2*8+n,id=ids[i],fig=document.createElement('figure')
       const coat=(i+Math.floor(row/2)*3+4)%6
-      const person=BayTailor.fit(BayIdentity.local(BayCatalog.profiles[id]),{...BayFaces.wardrobe,coat,bottom:2,frame:i%3},BayFaces)
+      const person=BayTailor.fit(BayIdentity.local(BayCatalog.characters[id]),{...BayFaces.wardrobe,coat,bottom:2,frame:i%3},BayFaces)
       fig.innerHTML=BayMotion.draw(person,{task:row<2?'wait':'chat',partner:'player',indoors:true},true)
       const svg=fig.firstElementChild
       svg.setAttribute('viewBox','21 -1 58 66.41')
@@ -137,7 +146,7 @@ async function costumes(page){
     }
     return grid.querySelectorAll('figure').length
   })
-  assert.equal(count,28)
+  assert.equal(count,32)
   await page.screenshot({path:path.join(dir,'bay-joints-'+(before?'before-':'')+'costumes.png')})
 }
 async function inspectCuts(page){
@@ -175,6 +184,8 @@ async function run(browser){
   const page=await browser.newPage({viewport:{width:W*cols,height:H*4}})
   const errors=[],gaps=[]
   page.on('pageerror',e=>errors.push(e.stack))
+  page.setDefaultTimeout(120000)
+  await page.addInitScript(()=>{window.setInterval=()=>0})
   await page.goto(url)
   assert.deepEqual(errors,[])
   assert.ok(await page.evaluate(()=>!!window.BayFolk&&!!window.BayFaces))
@@ -182,7 +193,7 @@ async function run(browser){
     document.body.insertAdjacentHTML('beforeend','<div id="proof" style="z-index:99999"></div>')
     for(const d of document.querySelectorAll('dialog[open]'))d.close()
     const style=document.createElement('style')
-    style.textContent='html,body{margin:0!important;padding:0!important;display:block!important;width:100%!important;height:100%!important;background:#00ffff!important}#proof{position:fixed;inset:0;display:grid;gap:0;grid-template-columns:repeat('+cols+','+W+'px);grid-auto-rows:'+H+'px;background:#00ffff}#proof figure{position:relative;margin:0;overflow:hidden}#proof figure>svg{display:block;width:100%;height:100%}#proof small{position:absolute;left:1px;bottom:1px;background:#102633;color:white;font:12px monospace}'
+    style.textContent='main,header{display:none!important}html,body{margin:0!important;padding:0!important;display:block!important;width:100%!important;height:100%!important;background:#00ffff!important}#proof{position:fixed;inset:0;display:grid;gap:0;grid-template-columns:repeat('+cols+','+W+'px);grid-auto-rows:'+H+'px;background:#00ffff}#proof figure{position:relative;margin:0;overflow:hidden}#proof figure>svg{display:block;width:100%;height:100%}#proof small{position:absolute;left:1px;bottom:1px;background:#102633;color:white;font:12px monospace}'
     document.head.append(style)
   },{cols,W,H})
   if(process.argv.includes('--cuts'))return inspectCuts(page)
@@ -254,7 +265,7 @@ async function run(browser){
   console.log(count+' poses, '+gaps.length+' sheets with gaps',gaps)
   assert.deepEqual(errors,[])
   if(!before){
-    if(!process.argv.includes('--turn'))assert.equal(count,zoom?208:728)
+    if(!process.argv.includes('--turn'))assert.equal(count,zoom?216:756)
     assert.deepEqual(gaps,[])
     assert.deepEqual(leaks,[])
     assert.deepEqual(collars,[])

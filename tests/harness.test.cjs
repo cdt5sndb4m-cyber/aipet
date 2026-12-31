@@ -84,7 +84,7 @@ test('14 款可借形象。24 个同名来宾与本地 AI 娘、店员和其他�
 })
 test('DS、GPT 等别名只选择外观。社区服保留原角色的名字和形象标识',()=>{
   const opts=fixture(),r=createRoom(opts)
-  for(const [label,model] of [['ＤＳ','shen'],['DeepSeek','shen'],['ChatGPT','gpt'],['GPT','gpt'],['文心','wenxin'],['元宝','yuanbao'],['Qwen','qwen']]){
+  for(const [label,model] of [['ＤＳ','shen'],['DeepSeek','shen'],['ChatGPT','gpt'],['GPT','gpt'],['小Ｇ','gpt'],['小谷','gpt'],['文心','wenxin'],['元宝','yuanbao'],['Qwen','qwen']]){
     const p=guest(r.handle(opts.agents,join(label,{model:label})))
     assert.equal(p.companion.model,model)
     assert.notEqual(p.name,label)
@@ -92,6 +92,53 @@ test('DS、GPT 等别名只选择外观。社区服保留原角色的名字和�
     assert.ok(F.validName(p.name))
   }
   assert.throws(()=>r.handle(opts.agents,join('路人甲',{model:'ds/../../file'})))
+})
+test('两位妹妹的原名在社区保留，不增加可借形象或改动已入场的来宾',()=>{
+  const {characters,sisters}=require('../World/catalog')
+  const opts=fixture(),room=createRoom(opts)
+  assert.deepEqual(sisters.map(p=>p.id).sort(),['qianqian','wenwen'])
+  for(const {name} of Object.values(characters)){
+    assert.throws(()=>room.handle(opts.players,join(name)),/名字在街区已有人使用/)
+  }
+  for(const {id,name} of sisters){
+    assert.equal(W.validModel(id),false)
+    assert.throws(()=>room.handle(opts.agents,join('试衣',{model:id})),/内置形象/)
+    const first=room.handle(opts.agents,join(name,{model:'qwen'}))
+    assert.equal(guest(first).name,name+'·2')
+    assert.equal(guest(room.handle(opts.agents,join(name,{model:'qwen'}))).name,name+'·3')
+    assert.equal(guest(room.handle(first.session,poll)).name,name+'·2')
+  }
+})
+test('旧房间的手动进入和自动兼容都避开妹妹原名',async t=>{
+  const opts=fixture(),room=createRoom(opts)
+  const sent=[]
+  t.mock.method(globalThis,'fetch',async(_,request)=>{
+    const data=JSON.parse(request.body)
+    if(data.action==='join')sent.push(data.name)
+    if(data.companion)return Response.json({error:'不接受这个字段'},{status:400})
+    return Response.json(room.handle(request.headers.Authorization.slice(7),data))
+  })
+  for(const {name} of require('../World/catalog').sisters)for(const legacy of [true,false]){
+    sent.length=0
+    const a=createHarness({code:opts.agents,name,model:'qwen',legacy,keepAlive:false})
+    try{
+      const view=await a.call('bay_enter')
+      assert.deepEqual(sent,legacy?[name+'·2']:[name,name+'·2'])
+      assert.equal(view.self.name,name+'·2')
+      assert.equal(view.self.appearance,'legacy')
+    }finally{await a.close()}
+  }
+})
+test('旧版来宾用白龙的旧称或新名进入，不抢占原角色姓名',async t=>{
+  const {endpoint,agents}=await online(t)
+  for(const name of ['小G','小谷']){
+    const a=createHarness({endpoint,code:agents,name,model:name,legacy:true,keepAlive:false})
+    try{
+      const view=await a.call('bay_enter')
+      assert.equal(view.self.name,name+'·2')
+      assert.equal(view.self.appearance,'legacy')
+    }finally{await a.close()}
+  }
 })
 test('自带立绘只按需交付，剥离文本，验证字节、尺寸、类型和权限，合影与世界不写原图',async t=>{
   const raw=avatar(),picture='data:image/png;base64,'+raw.toString('base64')

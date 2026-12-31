@@ -43,7 +43,16 @@
     if(kind==='meet'||kind==='play'||kind==='talk'||kind==='review')api.friendship.remember(s,event)
     return event
   }
+  // 同一分钟里可以连续收发，也可能挤掉最早的一条。序号在回放时重建，
+  // 不写进居民资料、会话正文、对话服务请求或存档。
+  const delivery=new WeakMap()
+  let messageOrder=0
+  function messageCursor(a){
+    return delivery.has(a)?{...delivery.get(a)}:{incoming:a.messages.filter(m=>m.role==='assistant').length,order:0}
+  }
   function message(a,t,text,role='assistant') {
+    const incoming=messageCursor(a).incoming+Number(role==='assistant')
+    delivery.set(a,{incoming,order:++messageOrder})
     a.messages.push({time:t,role,text})
     if (a.messages.length>60) a.messages.shift()
   }
@@ -112,6 +121,7 @@
       a.follow=null
     }
     set(a,'free','home',s.now+1,'刚起床')
+    if(a.handwork)api.handwork.wake(s,a)
     if (s.now>=s.cityAt) for (const id of s.ids) {
       const other=s.actors[id]
       if(other.favor?.id===a.id && ['rest','free'].includes(other.mode)) offerHelp(s,other)
@@ -257,7 +267,7 @@
     const t=s.now, p=s.roster[a.id], base=a.day*DAY
     const {hunger,energy}=needs(s,a)
     // 跨区住宅不能沿用老城的短途预算，往返太远时把空闲时间留在家里。
-    const distant=p.custom&&city.sites[city.doors[p.home].site].zone!==0
+    const distant=p.home&&(p.custom||catalog.sisters.some(r=>r.id===a.id))&&city.sites[city.doors[p.home].site].zone!==0
     const travel=distant?minutes(s,'home','store',a):minutes(s,'home','store')
     const start=duty(s,a)
     const leaveForWork=start-minutes(s,a.place,p.work,a)
@@ -469,28 +479,56 @@
     log(s,'move',[id],p.name+'入住了'+city.address(city.doors[p.home]))
     if(p.custom)message(a,s.now,'你好，我是'+p.name+'。刚搬到'+city.sites[city.doors[p.home].site].address+'，以后多关照。')
   }
-  function welcome(s,group='arrivals'){
-    if(s[group]||!['arrivals','correspondents'].includes(group))return
-    const batch=catalog[group]
+  function availableName(base,taken){
+    let name=base
+    for(let n=2;taken.has(name);n++)name=base+'·'+n
+    return name
+  }
+  function placements(s,batch){
     const taken=new Set([s.player.name,...s.ids.map(id=>s.roster[id].name)])
+    const planned=[]
+    const vacant=k=>!city.occupied(s,k)&&!planned.some(r=>r.home===k)
     for(const p of batch){
-      let name=p.name
-      for(let n=2;taken.has(name);n++)name=p.name+'·'+n
+      const name=availableName(p.name,taken)
       // 不占用其他新邻居的原定门牌。同楼已满，优先在原街区另找近处。
       const room=city.doors[p.home]
-      const nearby=city.vacancies.filter(k=>city.doors[k].site===room.site)
-      const spare=city.vacancies.filter(k=>!batch.some(r=>r.home===k))
-      const home=[p.home,...nearby,...spare].find(k=>!city.occupied(s,k))
+      const home=city.vacancies.includes(p.home)&&vacant(p.home)?p.home:
+        city.vacancies.find(k=>city.doors[k].site===room.site&&vacant(k))||
+        city.vacancies.find(k=>!batch.some(r=>r.home===k)&&vacant(k))
       if(!home)continue
       taken.add(name)
-      moveIn(s,{...p,home,name,...(p.intro?{intro:p.intro.replaceAll(p.name,name)}:{})})
+      planned.push({...p,home,name,...(p.intro?{intro:p.intro.replaceAll(p.name,name)}:{})})
     }
-    s[group]={start:s.now,count:s.commands.length}
+    return planned
   }
-  function create(seed=77,weekStart=0,cityAt=0,startAt=1300) {
+  function canWelcomeSisters(s){
+    return !!(s.timeline&&s.tailoring&&s.player.look&&!s.sisters&&!catalog.sisters.some(p=>s.actors[p.id])&&
+      placements(s,catalog.sisters).length===catalog.sisters.length)
+  }
+  function welcome(s,group='arrivals'){
+    const family=group==='sisters'
+    if(family){
+      if(s.sisters||catalog.sisters.some(p=>s.actors[p.id]))throw Error('两位妹妹已经搬来了。')
+      if(!s.timeline||!s.tailoring||!s.player.look)throw Error('请先创建你的角色，再接她们来住。')
+    }else if(s[group]||!['arrivals','correspondents'].includes(group))return
+    const batch=catalog[group],planned=placements(s,batch)
+    // 先核齐两把钥匙，任一人无房时，住户、衣柜和公共账目都不变。
+    if(family&&planned.length!==batch.length)throw Error('需要两间空房，才能接两位妹妹一起入住。')
+    for(const p of planned)moveIn(s,p)
+    s[group]={start:s.now,count:s.commands.length}
+    if(family){
+      const [second,youngest]=planned
+      for(const [a,b] of [['qwen',second.id],['qwen',youngest.id],[second.id,youngest.id]])s.bonds[pair(a,b)]=5
+      return second.name+'和'+youngest.name+'搬来了。见到她们，记得打个招呼。'
+    }
+  }
+  function create(seed=77,weekStart=0,cityAt=0,startAt=1300,savedNames) {
     if (!Number.isInteger(seed) || seed<1 || seed>0x7fffffff) throw Error('世界种子无效')
     if (!Number.isSafeInteger(weekStart) || weekStart<0 || weekStart>3651) throw Error('周计划时间无效')
     const s={seed,weekStart,cityAt,ids:[...catalog.ids],roster:{...catalog.roster},player:api.presence.player(),migration:null,now:Math.min(startAt,240),serial:0,events:[],delivery:300,actors:{},stores:{},bonds:{'glm/kimi':5},commands:[]}
+    const dragon=s.roster.gpt
+    if(savedNames?.has(dragon.name))
+      s.roster.gpt={...dragon,name:availableName(dragon.name,savedNames)}
     for(const k of shops) s.stores[k]={stock:0,received:0,sold:0,sales:0,today:0}
     for(const id of s.ids) {
       const a=s.actors[id]=actor(id)
@@ -499,13 +537,16 @@
     return advance(s,startAt)
   }
   const groceries=node?require('./groceries.js'):root.BayGroceries
-  const api={groceries,create,city,moveIn,welcome,advance,needs,weather,clock,stamp,day,location,open,minutes,freeAt,scheduleDate,log,message,encounter,buy,set,pair,own,DAY}
+  const api={groceries,create,city,moveIn,welcome,canWelcomeSisters,advance,needs,weather,clock,stamp,day,location,open,minutes,freeAt,scheduleDate,log,message,messageCursor,encounter,buy,set,pair,own,DAY}
   api.dressing=(node?require('./wardrobe.js'):root.createBayWardrobe)(api,roll)
   api.bread=(node?require('./bread-note.js'):root.createBreadNote)(api)
   api.daily=(node?require('./daily.js'):root.createBayDaily)({...api,roll,places,off:(s,id,d)=>week.isOff(s,id,d)})
+  api.circle=(node?require('./circle.js'):root.createBayCircle)(api,catalog,roll)
   api.social=(node?require('./social.js'):root.createBaySocial)({...api,roll},catalog)
   api.presence=(node?require('./presence.js'):root.createBayPresence)(api)
+  api.groups=(node?require('./groups.js'):root.createBayGroups)(api)
   api.whispers=(node?require('./whispers.js'):root.createBayWhispers)(api,catalog)
+  api.handwork=(node?require('./hands-on.js'):root.createBayHands)(api,catalog,roll)
   api.teaTrail=(node?require('./tea-trail.js'):root.createTeaTrail)(api)
   api.lantern=(node?require('./lantern.js'):root.createWindowLantern)(api)
   api.doorstep=(node?require('./doorstep.js'):root.createDoorstep)(api)

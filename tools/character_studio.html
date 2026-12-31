@@ -6,6 +6,7 @@
 <base href="../build/world/">
 <title>海湾生活 · 角色试衣间</title>
 <link rel="stylesheet" href="motion.css">
+<link rel="stylesheet" href="cast-walk.css">
 <link rel="stylesheet" href="kitchen.css">
 <link rel="stylesheet" href="attention.css">
 <style>
@@ -97,7 +98,7 @@ button:disabled{opacity:.5;cursor:default}
     <label id="district" hidden>外区居民编号　0 至 1700<input id="index" type="number" min="0" max="1700" step="1" value="20"></label>
     <div id="pose" role="group" aria-label="动作"></div>
     <div id="angles" role="group" aria-label="行走方向" hidden></div>
-    <button id="greet" hidden>和小鲸打招呼</button>
+    <button id="greet" hidden>打招呼</button>
     <div class="options">
       <label>上衣<select id="coat"></select></label>
       <label>下装<select id="bottom"></select></label>
@@ -116,12 +117,12 @@ button:disabled{opacity:.5;cursor:default}
 <script src="addresses.js"></script><script src="geography.js"></script><script src="city.js"></script>
 <script src="attention.js"></script><script src="plates.js"></script><script src="folk.js"></script><script src="hair.js"></script><script src="tailor.js"></script>
 <script src="puppet.js"></script><script src="couture.js"></script><script src="atelier.js"></script><script src="posture.js"></script><script src="gaze.js"></script><script src="faces.js"></script>
-<script src="postcards.js"></script><script src="bakery.js"></script><script src="meals.js"></script><script src="hands.js"></script><script src="shift-art.js"></script><script src="prep.js"></script><script src="cookware.js"></script><script src="motion.js"></script>
+<script src="postcards.js"></script><script src="bakery.js"></script><script src="meals.js"></script><script src="hands.js"></script><script src="shift-art.js"></script><script src="prep.js"></script><script src="cookware.js"></script><script src="cast-guides.js"></script><script src="cast-walk.js"></script><script src="motion.js"></script>
 <script>
 'use strict'
 if(window.BayMotion&&window.BayCity){
   const by=id=>document.getElementById(id)
-  const F=BayFaces,T=BayTailor,profiles=BayCatalog.profiles
+  const F=BayFaces,T=BayTailor,{sisters,characters:profiles}=BayCatalog
   const who=by('who'),stage=by('stage'),mode=by('compare'),hair=by('hair')
   const tasks={wait:'站姿',approach:'走路',chat:'交谈',dine:'用餐',cook:'下厨',carry:'搬货',pour:'倒茶',write:'写字'}
   const list=(control,items)=>control.replaceChildren(...items.map(([key,title])=>new Option(title,key)))
@@ -131,7 +132,8 @@ if(window.BayMotion&&window.BayCity){
     list(g,rows)
     who.append(g)
   }
-  group('海湾居民',Object.values(profiles).map(p=>[p.id,p.name+' · '+(BayCatalog.stars[p.id]?.label||p.goal)]))
+  group('海湾居民',Object.values(BayCatalog.profiles).map(p=>[p.id,p.name+' · '+(BayCatalog.stars[p.id]?.label||p.goal)]))
+  group('小千的妹妹',sisters.map(p=>[p.id,p.name+' · '+(p.id==='qianqian'?'折页修整':'潮汐观察')]))
   group('玩家和街坊',[['player','玩家 · 自定义外形'],['outer','外区街坊']])
   group('店员',BayCity.staff.map(n=>[n.id,n.name+' · '+BayCity.sites[n.site].title]))
   group('供货员',Array.from({length:4},(_,i)=>['supply'+i,'供货员 '+(i+1)]))
@@ -142,11 +144,15 @@ if(window.BayMotion&&window.BayCity){
     by('angles').hidden=!sprite
     by('greet').hidden=!sprite||by('pause').disabled
     if(!sprite)return
+    const person=profiles[sprite.dataset.stride]
+    by('greet').textContent='和'+person.name+'打招呼'
+    for(const button of by('angles').querySelectorAll('.fine'))button.hidden=person.id!=='shen'
+    if(person.id!=='shen')n=BayMotion.headingAt(3*Math.round(n))
     heading=n
     BayMotion.orient(sprite,n,greet||animate&&!paused,greet)
     for(const el of by('angles').querySelectorAll('button[value]'))el.setAttribute('aria-pressed',el.value===String(n))
     const label=BayMotion.angles.find(([v])=>v===n)?.[2]||((n>0?'右':'左')+Math.abs(n)*45+'°')
-    by('label').textContent=profiles.shen.name+'　·　走路　/　'+label
+    by('label').textContent=person.name+'　·　走路　/　'+label
   }
   for(const [n,arrow,name] of BayMotion.angles){
     const b=document.createElement('button')
@@ -267,8 +273,11 @@ if(window.BayMotion&&window.BayCity){
       paused=true
       freeze()
       const animations=stage.getAnimations({subtree:true})
-      const stride=animations.find(a=>a.animationName==='shen-stride')
-      if(stride)for(const a of animations)a.currentTime+=stride.effect.getTiming().duration/12
+      const stride=animations.find(a=>a.animationName==='shen-stride'||a.animationName==='cast-cycle')
+      if(stride){
+        const dt=stride.effect.getTiming().duration/(stride.animationName==='cast-cycle'?24:12)
+        for(const a of animations)a.currentTime+=dt
+      }
       return
     }
     showJoints=!showJoints

@@ -1,14 +1,18 @@
 // 特邀角色使用专属原画。玩家和店员在衣橱、名片与场景里共用 BayFaces。
 (function(root){
   'use strict'
-  function draw(companion,bust=false){
+  function source(companion){
     if(!root.BayIdentity.valid(companion)||companion.model==='custom')throw Error('专属形象无效')
-    const model=companion.model
-    let box=['chengxi','tangli','wandeng'].includes(model)?'300 -6 670 1266':'0 0 1254 1254'
-    if(bust)box=({chengxi:'250 -4 664 565',tangli:'229 -4 677 587',wandeng:'323 -6 615 533',yuanbao:'213 -8 760 628',wenxin:'211 -4 728 634'})[model]||'200 32 854 712'
-    const [x,y,w,h]=box.split(' ').map(Number)
-    return '<svg xmlns="http://www.w3.org/2000/svg" class="paintedPortrait" aria-hidden="true" viewBox="'+box+'">'+
-      '<image href="'+model+'_idle.png" width="1254" height="1254"/>'+root.BayIdentity.pin(companion,x+w*.8,y+h*.22,w*.096)+'</svg>'
+    return companion.model+'_idle.png'
+  }
+  function draw(companion,bust=false){
+    const src=source(companion)
+    const box=root.BayFolk?.frame(companion.model,bust)||[0,0,300,300]
+    const [x,y,w,h]=box
+    // 小头像的徽章移到肩侧，给角、耳朵和发饰留出位置。
+    const pin=root.BayIdentity.pin(companion,x+w*(bust ? .79 : .83),y+h*(bust ? .79 : .17),w*.084)
+    return '<svg xmlns="http://www.w3.org/2000/svg" class="paintedPortrait" aria-hidden="true" viewBox="'+box.join(' ')+'">'+
+      '<image href="'+src+'" width="300" height="300" preserveAspectRatio="xMidYMin meet"/>'+pin+'</svg>'
   }
 
   // The room may refresh while its close-up stays open. Give local paint
@@ -71,8 +75,9 @@
     if(live||figure?.dataset.original||figure?.dataset.wearing){
       const copy=independent(figure)
       // A transient greeting belongs to the live view, not the still painting.
-      copy.querySelector('[data-greet]')?.remove()
+      for(const greeting of copy.querySelectorAll('[data-greet]'))greeting.remove()
       copy.removeAttribute('data-waving')
+      for(const part of copy.querySelectorAll('[data-waving]'))part.removeAttribute('data-waving')
       dialog.append(copy)
     }else if(figure?.dataset.folk){
       dialog.innerHTML=root.BayFaces.draw({id:figure.dataset.folk,look:root.BayFaces.defaults,coat:0})
@@ -127,5 +132,5 @@
     const button=e.target.closest('button[data-zoom-art]')
     if(button)expand(button)
   })
-  root.BayPortrait={draw}
+  root.BayPortrait={draw,source}
 })(globalThis)

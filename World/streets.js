@@ -4,7 +4,7 @@
   const P=E.presence,G=E.groceries,S=G.supper
   const $=id=>document.getElementById(id)
   const siteButton=b=>`<button data-site="${b.id}">${b.title}<small>${b.address}</small></button>`
-  function roadIndex(query,n,limit=24){
+  function roadIndex(query,n,limit=24,neighbors=''){
     const rows=[]
     for(const r of query?C.streets:C.zones[n].roads){
       const list=r.sites.map(k=>C.sites[k]).filter(b=>
@@ -16,7 +16,7 @@
       }
       rows.push(`<details ${query?'open':''}><summary>${r.name}　·　${r.block}</summary><p>${r.note}</p><div class="address-grid">${list.map(siteButton).join('')}</div></details>`)
     }
-    return rows.join('')||'<small>没有找到门牌。</small>'
+    return neighbors+rows.join('')||'<small>没有找到门牌或街坊。</small>'
   }
   function streets({state,modal,act,choose,notice,esc,afterTravel,chatInfo}){
     const rain=()=>E.weather(state())==='雨'
@@ -54,7 +54,7 @@
     function directory(){
       const s=state(),here=C.area(P.locate(s).point)
       let n=V.area()
-      modal('栖澜市',`<input type="search" id="finder" placeholder="搜索全市街道、店名或门牌" aria-label="查门牌">
+      modal('栖澜市',`<input type="search" id="finder" placeholder="搜索街坊姓名、街道、店名或门牌" aria-label="查门牌和街坊">
         <div id="atlas"></div><div id="roadIndex" class="street-index"></div>`)
       const atlas=$('atlas'),index=$('roadIndex'),finder=$('finder')
       function draw(){
@@ -87,26 +87,29 @@
       }
       index.onclick=e=>{
         const limit=e.target.dataset.more
-        if(limit)index.innerHTML=roadIndex(finder.value.trim(),n,Number(limit))
+        if(limit)index.innerHTML=roadIndex(finder.value.trim(),n,Number(limit),BayNeighborStories.search(s,finder.value))
       }
       finder.oninput=()=>{
         const query=finder.value.trim()
         atlas.hidden=!!query
-        index.innerHTML=roadIndex(query,n)
+        index.innerHTML=roadIndex(query,n,24,BayNeighborStories.search(s,query))
         index.scrollTop=0
       }
       draw()
     }
     // A familiar face in the same public room can wave back. Never interrupt
     // a shift, a meal, a conversation or a trip to show a different outfit.
-    function canWave(s,room){
-      const a=s.actors.shen,p=s.player
-      if(!a||!room||a.travel||a.place==='home'||!P.known(s,'shen')||p.busy||p.trip||p.room!==room||
+    function canWave(s,room,id){
+      const person=s.roster[id]
+      if(!BayMotion.directional(id)||!person||person.custom||person.picture)return false
+      const a=s.actors[id],p=s.player
+      if(!a||!room||a.travel||a.place==='home'||!P.known(s,id)||p.busy||p.trip||p.room!==room||
         root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return false
-      const at=P.locate(s,'shen')
-      if(at.site!==p.site||at.room!==room||at.task||!['rest','practice','wait','peerWait'].includes(BayMotion.local(s,a).mode))return false
-      const suit=E.dressing.current(s,'shen')?.suit
-      const row=BayTailor.signature('shen')
+      const at=P.locate(s,id)
+      if(at.site!==p.site||at.room!==room||at.task||E.daily.actor(s,a).task||
+        !['rest','practice','wait','peerWait'].includes(BayMotion.local(s,a).mode))return false
+      const suit=E.dressing.current(s,id)?.suit
+      const row=BayTailor.signature(id)
       return !suit||BayTailor.slots.every((key,i)=>suit[key]===row[i])
     }
     function inside(b,key){
@@ -134,7 +137,8 @@
       const strangers=there?live.filter(id=>!P.known(s,id)&&P.hint(s,id).publicNow):[]
       const welcome=strangers.includes(guest)?greeting(guest):''
       const greet=strangers.filter(id=>id!==guest).map(greeting).join('')
-      const wave=canWave(s,room.key)?'<button data-wave="'+room.key+'">向小鲸挥手</button>':''
+      const wave=live.filter(id=>canWave(s,room.key,id)).map(id=>
+        `<button data-wave="${room.key}" data-wave-id="${id}">向${esc(s.roster[id].name)}挥手</button>`).join('')
       const photos=live.filter(id=>!E.encounters.reason(s,id)).map(id=>
         `<button data-shutter="${id}">和${s.roster[id].name}拍照</button>`).join('')
       const street=b.id===E.film.shop&&!C.onDuty(b.id,s.now)
@@ -167,7 +171,7 @@
       const give=!minutes&&s.player.greens&&G.accepts(s.groceries,z.n,i)
       return `${h.parcel?'<small>你留的菜在门口，等街坊回家收下。</small>':''}
         ${give?`<button class="primary" data-give="${p.room}">在门口留一篮菜</button>`:''}
-        <div class="visitFriends">${list||'<small>还没有结识街坊。</small>'}</div>`
+        <div class="visitFriends">${list||'<small>还没在集市和街坊聊过。</small>'}</div>`
     }
     function nextDoor(s,z){
       if(!s.player.greens||s.player.site!==z.market)return ''
@@ -256,7 +260,8 @@
         <small>请客 ${h.given} 次 · 受邀吃饭 ${h.received} 次 · 你送来 ${h.presents} 篮</small>
         ${link?`<button data-commuter="${link.id}">查看跨区通勤表</button>`:''}
         ${friends(s,z,i,minutes)}
-        <button data-site="${z.market}">看看附近的集市</button> <button data-dinners>街坊晚饭</button></section>`:''
+        <button data-site="${z.market}">看看附近的集市</button> <button data-dinners>街坊晚饭</button></section>
+        ${BayNeighborStories.render(BayNeighborStories.resident(s,z,i))}`:''
       const kitchen=BayKitchen.home(s,room)
       const social=person&&P.known(s,person)&&!busy?
         '<button data-plan-meal="'+person+'">带菜来'+s.roster[person].name+'家做饭</button>':
@@ -283,12 +288,14 @@
     }
     function letters(page='stars',top=0){
       const s=state(),stars=Object.keys(B.stars).filter(id=>s.actors[id])
-      const folk=B.arrivals.map(p=>p.id).filter(id=>s.actors[id])
+      const folk=B.arrivals.concat(B.sisters).map(p=>p.id).filter(id=>s.actors[id])
       const mail=E.daily.shifts.mail(s),ready=mail.filter(c=>c.posted!=null&&c.claimed==null)
       const tabs=[['stars','AI 娘',stars.length],['locals','街坊',folk.length],['mail','钟楼信箱',ready.length||'']]
       if(!tabs.some(([k])=>k===page))page='stars'
       const nav=tabs.map(([k,title,count])=>`<button data-letters="${k}" aria-pressed="${k===page}">${title} <b>${count}</b></button>`).join('')
       const copy={
+        qianqian:['折页修整师','要挑一根丝线吗？我正打算给姐姐的扇子换个穗子。'],
+        wenwen:['潮汐观察员','你有没有试过，从望远镜的另一头看码头？'],
         chengxi:['码头观测员','今早的潮水退到第几级台阶了？我留了半页纸，等你来画。'],
         tangli:['面包试烤师','我在试做辫子面包。先吃脆边，还是先揪软心？'],
         wandeng:['夜航灯巡检员','黄围巾，圆眼镜。看见星灯晃两下，就是我在打招呼。']
@@ -335,7 +342,7 @@
         '点纸条看公共门牌，走到她身边打招呼。'+(page==='stars'?'这里是非官方拟人角色，聊天默认在本地运行。':'')
       const rows=box?inbox():(page==='stars'?stars:folk).map(card).join('')
       modal('街角留言板',`<nav class="letterTabs">${nav}</nav><small>${instruction}</small>
-        <section class="letterBoard" data-page="${page}">${rows}</section>`)
+        <section class="letterBoard" data-page="${page}">${box?'':BayCircleView.post(s)}${rows}</section>`)
       $('dialog').querySelector('.letterBoard').scrollTop=top
     }
     function cardFace(id){
@@ -391,7 +398,7 @@
         return `<button data-npc="${n.id}" class="folkCard"><span class="crewPortrait"><img alt="" ${BayScenery.still(C.sites[n.site],s.now%1440,{thumbnail:true})}>${V.citizen(n,st)}</span><span><b>${n.name}</b><small>${C.sites[n.site].title}</small>
           <small>${E.clock(n.start)}–${E.clock(n.end)}</small></span><em>${st.label}</em></button>`
       })
-      modal('街坊与店员','<small>老城 · '+E.clock(s.now)+'　点开查看班次、约饭和最近的经历。</small><div id="crewList">'+list.join('')+'</div>'+
+      modal('街坊与店员','<small>老城 · '+E.clock(s.now)+'　点开看班次，听听家里和街坊的故事。</small><div id="crewList">'+list.join('')+BayNeighborStories.crewCards(s)+'</div>'+
         (s.arrivals?'<button data-letters>街角留言板 · AI 娘和街坊　›</button>':''))
     }
     function npc(id){
@@ -421,6 +428,7 @@
         ${BayFitting.summary(s,id)}
         ${s.floor?.wallets?'<small>随身 '+s.floor.wallets[id]+' 枚 · 交班结算工钱与食宿</small>':''}
         ${table}
+        ${BayNeighborStories.render(BayNeighborStories.worker(s,id))}
         ${st.partner||st.mode==='meal'||st.mode==='shop'||st.mode==='queue'?`<button data-site="${st.site}" class="primary">看看现场 · ${C.sites[st.site].title}</button>`:
           st.point?'<button data-action="close" class="primary">在街上看</button>':''}
         <button data-site="${ref}">去店里看看</button>
@@ -593,13 +601,25 @@
         else notice(line)
         // A firstWord portrait owns the greeting. Do not superimpose a
         // second wave when the player caught her speaking to someone else.
-        if(!hello&&d.meet==='shen')BayMotion.wave($('panel').querySelector('.heroArt [data-original="shen"]'))
+        if(!hello&&BayMotion.directional(d.meet))
+          BayMotion.wave($('panel').querySelector('.heroArt [data-original="'+d.meet+'"]'))
       }
       else if(d.wave){
-        if(canWave(state(),d.wave)){
-          const actor=$('dialog').querySelector('.room [data-person="shen"] svg[data-rig="shen"]')
-          actor?.closest('button').scrollIntoView({block:'nearest',inline:'nearest'})
-          BayMotion.wave(actor)
+        const id=d.waveId??'shen',s=state()
+        if(canWave(s,d.wave,id)){
+          const actor=$('dialog').querySelector('.room [data-person="'+id+'"] svg[data-rig="'+id+'"]')
+          actor?.closest('button')?.scrollIntoView({block:'nearest',inline:'nearest'})
+          const line=BayMotion.wave(actor)
+          if(line){
+            const room=actor.closest('.room')
+            room.querySelector('.castReply')?.remove()
+            const reply=document.createElement('span')
+            reply.className='castReply'
+            reply.setAttribute('role','status')
+            reply.textContent=s.roster[id].name+'「'+line+'」'
+            room.append(reply)
+            reply.addEventListener('animationend',()=>reply.remove(),{once:true})
+          }
         }
       }
       else if(d.sketch){
@@ -641,9 +661,16 @@
         afterTravel();visit(site,d.give,line)
       }
       else if(d.site)visit(d.site)
-      else if(d.room)visit(C.doors[d.room].site,d.room)
+      else if(d.room){
+        visit(C.doors[d.room].site,d.room)
+        if(d.neighborRef!==undefined)$('dialog').querySelector('[data-neighbor]')?.scrollIntoView({block:'start'})
+      }
       else if(d.map)V.control(d.map,state(),d.selected)
-      else if(d.npc)npc(d.npc)
+      else if(d.npc||d.supplier){
+        if(d.npc)npc(d.npc)
+        else BayNeighborStories.supplier(state(),d.supplier,modal)
+        $('dialog').scrollTop=0
+      }
       else if(d.vacant)newcomer(d.vacant)
       else if(d.job){
         const line=act(d.job,{site:d.ref})
@@ -820,6 +847,11 @@
         const top=$('crewList').scrollTop
         neighbors()
         $('crewList').scrollTop=top
+      }
+      else if($('dialog').querySelector('[data-supply-portrait]')){
+        const top=$('dialog').scrollTop
+        BayNeighborStories.supplier(state(),$('dialog').querySelector('[data-supply-portrait]').dataset.supplyPortrait,modal)
+        $('dialog').scrollTop=top
       }
       else if($('dialog').querySelector('[data-crew]'))npc($('dialog').querySelector('[data-crew]').dataset.crew)
     }

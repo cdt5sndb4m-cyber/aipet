@@ -62,16 +62,10 @@
   }
   // 正面与背面有不同的覆盖顺序。后腿穿过前腿的部分用同色衬片向膝后延长。
   const crossing={
-    gpt:'M144 201L148 207L143 222L137 243L131 235Z',
     shen:'M141 209L154 211L145 239L134 236Z',
-    gemini:'M144 187L157 189L143 218L135 213Z',
-    grok:'M157 171L173 171L151 230L139 227Z',
-    qwen:'M156 182L161 201L145 229L136 222Z',
-    kimi:'M145 204L154 206L140 234L130 233Z',
-    glm:'M144 208L151 210L143 229Q137 234 133 232Z',
-    doubao:'M129 171L149 177L140 210Q136 218 129 221Z'
+    qwen:'M156 182L161 201L145 229L136 222Z'
   }
-  const stockings={gpt:'#d7a59e',shen:'#d59790',gemini:'#de9c98',grok:'#44303a',qwen:'#373043',kimi:'#d7b9ba',glm:'#d9bfc1',doubao:'#d9a193'}
+  const stockings={shen:'#d59790',qwen:'#373043'}
   // Both costume atlases have their own scales. Work in the actor's
   // coordinates, then project only the finished curves onto the source.
   // The outfit owns the lower seam. The jaw owns the top and its shadow.
@@ -123,15 +117,17 @@
   }
   // Keep a narrow painted overlap, not a matching pair of cut edges.
   // A union of translated inverse paths only removes the part inside all
-  // four cuts. This works on bent sleeves too, without a second bitmap,
+  // the cuts. This works on bent sleeves too, without a second bitmap,
   // a filter on the face, or scaling the anatomy about the shoulder.
-  function behindSleeve(paint,joint){
+  function behindSleeve(paint,joint,margin){
     const id='bay-paint-'+(++serial)+'-armhole'
-    const hole=bounds+joint[4]
-    // An axial offset also reaches between fingertips on a raised hand.
-    const edges=[[-2,0],[2,0],[0,-2],[0,2]]
-    const reserve=edges.map(([u,v])=>'<path transform="translate('+u+' '+v+')" clip-rule="evenodd" d="'+hole+'"/>').join('')
-    return '<defs><clipPath id="'+id+'">'+reserve+'</clipPath></defs>'+
+    const hole='<path id="'+id+'-cut" clip-rule="evenodd" d="'+bounds+joint[4]+'"/>'
+    // The cuffs travel farther. Sample diagonals too, so a gap between
+    // two fingertips or a pointed fold does not fall between the offsets.
+    const d=Math.round(margin/Math.SQRT2*1000)/1000
+    const edges=[[-margin,0],[margin,0],[0,-margin],[0,margin],[-d,-d],[d,d],[-d,d],[d,-d]]
+    const reserve=edges.map(([u,v])=>'<use href="#'+id+'-cut" x="'+u+'" y="'+v+'"/>').join('')
+    return '<defs><clipPath id="'+id+'">'+hole+reserve+'</clipPath></defs>'+
       group('clip-path="url(#'+id+')"',paint)
   }
   function bind(id,ornament){
@@ -142,7 +138,7 @@
     const [cx,cy]=p.neck
     const under=clip('M'+(cx-35)+' '+(cy-13)+'h70v32h-70Z',src)
     const shoulder=under+clip(p.head,src,true)
-    const upper=clip(seam,p.arms.reduce(behindSleeve,shoulder))
+    const upper=clip(seam,p.arms.reduce((body,joint)=>behindSleeve(body,joint,2),shoulder))
     const lower=lowerBody(id)
     const head=pin('neck',p.neck,group('class="figure-head"',clip(p.head,src+attention.eyes(id)+attention.speech(id),false,1+2.8/cy)+ornament))
     const arms=p.arms.map(a=>arm(src,a))
@@ -153,14 +149,13 @@
 
   const fill=(d,c)=>'<path fill="'+c+'" d="'+d+'"/>'
   // 每张原画最后一层布料的下缘。鞋抬起后不留下鞋底或袜缘的细线。
-  const ends={gpt:285,shen:230,gemini:223,grok:261,qwen:249,claude:275,kimi:274,glm:239,
-    doubao:238,yuanbao:230,wenxin:291,chengxi:221,tangli:262,wandeng:248}
+  const ends={shen:230,qwen:249,claude:275,chengxi:221,tangli:262,wandeng:248}
   // Retain the original crossed legs, boots and independent ankle
   // pivots. The separate garment sits in front, with its own waist
   // pivot in figure space. Seated feet still land on the same floor.
   // Off-centre stances balance the basket, mail bag or long trailing
   // overskirt in the illustration. Rebalance only the separate outfit.
-  const hipOrigin={wenxin:147,chengxi:151,yuanbao:144,glm:153,kimi:153,gpt:144}
+  const hipOrigin={chengxi:151}
   function lowerBody(id,garment='',seated=false){
     const p=plates[id],src=image(id+'_idle'),[x,y]=p.waist
     // The overlap is part of the back thigh. A stationary patch peeks
@@ -169,13 +164,17 @@
     const feet=p.legs.map((l,i)=>limb(src,l,i?'b':'a',[x+(i?9:-9),y+12],1,i?'':under)).join('')
     if(garment){
       const rise=seated?73:57,scale=(119-rise)/(300-y)
-      const waist=hipOrigin[id]??x
+      const waist=p.center??hipOrigin[id]??x
       const joints=move('translate(50 '+rise+') scale('+Math.min(.43,62/(300-y))+' '+scale+') translate(-'+waist+' -'+y+')',feet)
       const skirt=pin('skirt',[50,57],garment)
       const apron=seated?move('translate(0 16)',skirt):skirt
       return group('data-painting="'+id+'" data-lower-original="'+id+'"',joints+apron)
     }
-    const skirt=omit(clip(windowAt(y-1,ends[id]),src),[...p.arms.map(a=>a[4]),...p.legs.map(l=>l[4])])
+    // At the waist the sleeve and the pleats can swing in opposite
+    // directions. Keep a little more of the original cloth under the
+    // cuffs here than at the shoulder, without changing the leg cuts.
+    const pleats=omit(clip(windowAt(y-2.5,p.hem??ends[id]),src),p.legs.map(l=>l[4]))
+    const skirt=p.arms.reduce((body,joint)=>behindSleeve(body,joint,3),pleats)
     const [a,b,color]=p.lining
     const lining=p.legs.map((l,i)=>{
       const edge=i?b:a

@@ -32,7 +32,7 @@
       const key=pair(...e.who)
       const row=((s.links??={})[key]??={})
       if(e.kind==='meet'){
-        if(!s.bonds[key]&&!row.first)row.first=e
+        if(!s.bonds[key]&&!row.first&&(e.opening||!E.circle.tied(...e.who)))row.first=e
         return
       }
       // Only public appearance and the two drawings already on the table
@@ -49,7 +49,12 @@
         })
         const [one,two]=e.drafts
         const title=d=>d.route==null?'这张练习稿':'《'+d.title+'》'
-        e.lines=['想看看你的'+title(two)+'。','给。我也想翻翻你的'+title(one)+'。',two.note,one.note]
+        const [first,second]=e.who
+        const ask=first==='qianqian'?'我把纸边压平了。能翻翻你的'+title(two)+'吗？':
+          first==='wenwen'?'快给我看看你的'+title(two)+'！我能先猜猜吗？':'想看看你的'+title(two)+'。'
+        const offer=second==='qianqian'?'给，沿折痕打开。我也看看你的'+title(one)+'。':
+          second==='wenwen'?'给你！那你的'+title(one)+'里藏着什么呀？':'给。我也想翻翻你的'+title(one)+'。'
+        e.lines=[ask,offer,two.note,one.note]
         row.review=e
       }
       row.latest=e
@@ -120,6 +125,9 @@
         const event=active(s,id)
         if(event&&event.who.every(k=>ids.includes(k)))return {id,other:event.who.find(k=>k!==id),event}
         for(const other of ids.slice(i+1)){
+          // Do not offer to introduce old friends. Previously recorded
+          // introductions still replay through propose() exactly as issued.
+          if(E.circle.tied(id,other))continue
           const q=propose(s,id,other)
           if(q)wants.push(q)
         }
@@ -145,6 +153,10 @@
       (e.winner?'。'+s.roster[e.winner].name+'赢了。':'。平手。')
     function answer(s,id,other,topic,e){
       if(id===other||!s.ids.includes(id)||!s.ids.includes(other)||!P.known(s,id)||!P.known(s,other))return ''
+      if(topic==='first'&&E.circle.tied(id,other)){
+        const story=E.circle.first(s,id,other)
+        if(story)return story
+      }
       const row=s.links?.[pair(id,other)]
       if(!row)return ''
       const first=row.first,peer=s.roster[other].name

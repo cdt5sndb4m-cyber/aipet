@@ -4,7 +4,7 @@
   const X=BaySupply,C=BayCity
   const label=site=>Object.hasOwn(C.sites,site)?C.sites[site].title:'途中'
   const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-  function crew(workers,online=false){
+  function crew(workers,online=false,includeResting=false){
     if(!workers)return []
     if(!Array.isArray(workers)||workers.length!==4)throw Error('供货人员无效')
     return workers.map((p,i)=>{
@@ -17,7 +17,7 @@
             until-since!==C.duration(C.route(from,to),false)*60000&&online)throw Error('配送行程无效')
       }else if(!Object.hasOwn(C.sites,p.site))throw Error('采购地点无效')
       return {...p,name,role,coat:[2,3,1,0][i],look:{...BayFaces.defaults,shape:i%3,extra:(i+2)%4,hair:(3-i),skin:i%3,color:i}}
-    }).filter(p=>p.mode!=='rest')
+    }).filter(p=>includeResting||p.mode!=='rest')
   }
   function local(s){
     return s.floor?.supply?crew(X.people(s.floor.supply,s.now)):[]
@@ -63,6 +63,7 @@
       <small>${trip?clock(trip.until).slice(0,5)+' 到达 · ':''}${boxes?'已取 '+esc(loaded)+' / '+esc(boxes)+' 包':'采购员苏棠 · 累计 '+esc(report.runs)+' 趟'}</small></div>
       <button class="bayDepot" ${link('xingang70')}>新港仓库 · 可领谷蔬 ${esc(report.depot)} 包 <b>›</b></button>
       <div class="supplyNotes">${log||'<small>清晨 04:05 第一批收成入库。</small>'}</div>
+      ${online?'':root.BayNeighborStories?.freightLinks()||''}
       <details><summary>收支与运单</summary>
         <small>累计采购和运费 ${esc(report.paid)} 枚，租金与餐费回流 ${esc(report.returned)} 枚。</small>
         ${workers.map((p,i)=>`<small>${X.roles[i][0]} · ${X.roles[i][1]} · ${esc(p.label)} · ${esc(p.cash)} 枚</small>`).join('')}

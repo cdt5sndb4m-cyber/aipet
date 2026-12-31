@@ -12,11 +12,12 @@ const T=require('../World/tailor')
 const W=require('../World/identity')
 const {contours,poses,fringe}=require('../tools/eyes/rigs.cjs')
 const shapes=require('../tools/eyes/lips.cjs')
-const actor=id=>W.local(B.profiles[id])
+const cast=B.characters
+const actor=id=>W.local(cast[id])
 const count=(s,word)=>s.split(word).length-1
 
 test('每幅原画只有一对视线和一条唇线，图集与导出坐标一致',()=>{
-  const ids=Object.keys(B.profiles).sort()
+  const ids=Object.keys(cast).sort()
   for(const set of [A.roots,A.lips,contours,fringe,shapes])assert.deepEqual(Object.keys(set).sort(),ids)
   assert.equal(poses.length,A.columns+1)
   for(const [png,layout] of [['cast_eyes',A],['cast_lips',A.mouth]]){
@@ -38,7 +39,7 @@ test('每幅原画只有一对视线和一条唇线，图集与导出坐标一�
       }
     }
     assert.doesNotMatch(K.illustration(id),/cast_eyes|cast_lips/)
-    assert.ok(!W.local({...B.profiles[id],picture:'external.png'}))
+    assert.ok(!W.local({...cast[id],picture:'external.png'}))
   }
   for(const key of ['custom','__proto__','toString','x" <style>']){
     assert.equal(A.eyes(key),'')

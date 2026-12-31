@@ -432,7 +432,8 @@ async function plates(browser){
     const panels=[]
     for(const [id,plan] of Object.entries(BayWorld.week.plans))for(const route of [0,1]){
       const piece={time:1,route,title:plan[3][route][0],reveal:plan[3][route][4]}
-      const sample={player:{contacts:{[id]:{}}},actors:{[id]:{id,album:[piece]}},ids:[id],roster:BayCatalog.profiles}
+      const author=BayCatalog.profiles[id]||BayCatalog.sisters.find(p=>p.id===id)
+      const sample={player:{contacts:{[id]:{}}},actors:{[id]:{id,album:[piece]}},ids:[id],roster:{[id]:author}}
       const button=document.createElement('button')
       button.dataset.work=id
       button.dataset.print='1'
@@ -457,9 +458,9 @@ async function plates(browser){
     dialog.close()
     return panels
   })
-  assert.equal(new Set(report).size,28)
+  assert.equal(new Set(report).size,32)
   await p.close()
-  console.log('28 reduced-motion illustrations at full size and detail zoom')
+  console.log('32 reduced-motion illustrations at full size and detail zoom')
 }
 async function streets(browser){
   for(const [minute,seed,actions,kind,site] of [

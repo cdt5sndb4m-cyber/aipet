@@ -77,7 +77,11 @@
           viewer.showModal()
         }
       }
-      if(!custom)img.src=c.model+'_idle.png'
+      if(!custom){
+        // 窄屏卡片原本会额外放大方图。竖版原画已经接近满高，保持整张等比可见。
+        img.style.transform='none'
+        img.src=BayPortrait.source(c)
+      }
       else if(portrait)portrait(m.id).then(url=>{if(active===key)img.src=url}).catch(failed)
       else failed()
     }
