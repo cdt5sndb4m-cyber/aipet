@@ -44,6 +44,8 @@
   const neighbors={width:208,height:84,columns:10,mouth:{width:84,height:60,columns:4},marks:neighborMarks}
   const mouth={width:96,height:80,columns:4}
   const roster=Object.keys(roots)
+  const blink=seed=>'--pulse:'+(12.7+(seed*13%37)/10).toFixed(1)+'s;--stagger:-'+(seed*2297%9781)+'ms'
+  const blinkTiming=id=>Object.hasOwn(roots,id)?blink(roster.indexOf(id)):''
   let serial=0
   // Work in the coordinate system of the actual image. Only the original
   // cast is rescaled from 1254 to 300. Folk heads use raw atlas pixels.
@@ -51,7 +53,7 @@
     const clip='bay-'+kind+'-'+(++serial)
     const {width:w,height:h,columns:cols}=layout
     const eye=kind==='eyes'
-    const style=eye?'--window:'+w+'px;--pulse:'+(12.7+(seed*13%37)/10).toFixed(1)+'s;--stagger:-'+(seed*2297%9781)+'ms':
+    const style=eye?'--window:'+w+'px;'+blink(seed):
       '--strip:'+w+'px'
     return '<g data-'+(eye?'attention':'speech')+'="'+id+'" transform="'+scale+'translate('+x+' '+y+')">'+
       '<defs><clipPath id="'+clip+'"><rect width="'+w+'" height="'+h+'"/></clipPath></defs>'+
@@ -86,7 +88,7 @@
     return film(id,'eyes','folk-eyes',row,neighborMarks.length,neighbors,x-w/2,y-h/2,phase)+
       film(id,'speech','folk-lips',row,neighborMarks.length,m,mx-m.width/2,my-m.height/2,phase)
   }
-  const api={eyes,roots,roster,width,height,columns,inset,lips,mouth,speech,neighbors,resident,landing,atDoor}
+  const api={eyes,roots,roster,width,height,columns,inset,lips,mouth,speech,neighbors,resident,landing,atDoor,blinkTiming}
   if(typeof module==='object')module.exports=api
   else root.BayAttention=api
 })(globalThis)

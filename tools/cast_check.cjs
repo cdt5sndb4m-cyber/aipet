@@ -38,6 +38,12 @@ async function studio(p){
       check(actor?.dataset.stride===id&&clock,'missing '+id)
       await clock.ready
       check(clock.playState==='paused','selection resumed '+id)
+      const blink=part=>actor.querySelector(part).getAnimations().find(a=>a.animationName==='eyes-blink')
+      const lids=blink('.cast-side'),frontLids=blink('.cast-front .eye-film')
+      check(lids&&frontLids&&lids.playState==='paused','blink clock '+id)
+      const {duration:pulse,delay:stagger}=lids.effect.getTiming()
+      const frontTiming=frontLids.effect.getTiming()
+      check(pulse===frontTiming.duration&&stagger===frontTiming.delay,'blink phase '+id)
       const sister=BayCatalog.sisters.find(p=>p.id===id)
       const person=BayCatalog.characters[id]
       if(sister)check(el('who').selectedOptions[0].parentElement.label==='小千的妹妹','sister group '+id)
@@ -55,6 +61,40 @@ async function studio(p){
         if(n){
           check(side.dataset.cell===String(Math.abs(n)),'atlas '+id)
           check((new DOMMatrix(getComputedStyle(side).transform).a===-1)===(n<0),'mirror '+id)
+          check(blink('.cast-side')===lids&&lids.playState==='paused','turn reset blink '+id)
+          const patch=side.querySelector('[data-lids]')
+          check(!!patch===(Math.abs(n)<=2),'misplaced blink '+id+' '+n)
+          if(patch){
+            const saved=lids.currentTime
+            for(const [phase,col] of [[.194,6],[.198,7],[.203,8],[.24,0]]){
+              lids.currentTime=stagger+pulse*(Math.ceil(-stagger/pulse)+1+phase)
+              const style=getComputedStyle(patch)
+              check(+style.getPropertyValue('--lid')===col,'blink frame '+id+' '+col)
+              const film=patch.querySelector('image')
+              if(film){
+                const index=col||+style.getPropertyValue('--road-eye')
+                const x=new DOMMatrix(getComputedStyle(film).transform).e
+                check(index>0&&x===(1-index)*BayAttention.width,'eye atlas '+id+' '+col)
+              }else{
+                const closed=getComputedStyle(patch.querySelector('.cast-shut')).opacity
+                check(+style.opacity===Number(!!col)&&+closed===Number(col===7),'lash '+id+' '+col)
+              }
+            }
+            lids.currentTime=saved
+          }
+          if(n===2){
+            // Sample three times between each pair of studio stops.
+            const saved=clock.currentTime,{duration,delay}=clock.effect.getTiming()
+            const foot=actor.querySelector('[data-joint=shoe1]'),samples=new Set()
+            for(let k=0;k<72;k++){
+              clock.currentTime=delay+duration*(Math.ceil(-delay/duration)+1+k/72)
+              BayMotion.orient(actor,n)
+              samples.add(foot.getAttribute('transform'))
+            }
+            check(samples.size===72,'duplicate step '+id+' '+samples.size)
+            clock.currentTime=saved
+            BayMotion.orient(actor,n)
+          }
         }else{
           // A real front step needs two independent CSS clocks half a
           // cycle apart. Inspect both soles at the same point in time.
@@ -108,7 +148,7 @@ async function studio(p){
 
 async function street(p){
   const count=await p.evaluate(async ids=>{
-    const layer=document.body.appendChild(document.createElement('div'))
+    const layer=document.getElementById('pins').appendChild(document.createElement('div'))
     layer.style='position:fixed;z-index:5000;inset:0;background:#dae8de;display:grid;grid-template-columns:repeat(5,1fr)'
     const person=id=>BayIdentity.local(BayCatalog.characters[id])
     layer.innerHTML=ids.map(id=>'<div data-route>'+BayMotion.draw(person(id),{mode:'walk'},true)+'</div>').join('')
@@ -125,16 +165,30 @@ async function street(p){
     const initial=shoes()
     await wait(()=>shoes().every((v,i)=>v!==initial[i]))
     const clocks=actors.map(a=>a.querySelector('.cast-clock').getAnimations()[0])
-    let direction=0
-    const move=ids.map((id,i)=>()=>{
-      const t=performance.now()*.01
-      return {x:i*200+(direction?t:-t),y:direction?t:-t,left:!direction}
+    let direction=0,jump=0
+    const move=ids.map((id,i)=>{
+      let t=i*200
+      return ()=>{
+        t+=direction?2:-2
+        return {x:t+jump,y:t,left:!direction}
+      }
     })
+    const pins=[...layer.querySelectorAll('[data-route]')]
     BayMotion.follow(layer,move)
+    if(pins.some(p=>p.hasAttribute('data-glide')))throw Error('initial placement animated')
     await wait(()=>actors.every(a=>a.dataset.camera==='-3'))
+    await wait(()=>pins.every(p=>p.hasAttribute('data-glide')))
+    for(const pin of pins){
+      const style=getComputedStyle(pin)
+      if(!style.transitionProperty.includes('left')||!style.transitionProperty.includes('top')||
+        parseFloat(style.transitionDuration)<=0)throw Error('street transition missing')
+    }
     direction=1
     await wait(()=>actors.every(a=>a.dataset.camera==='1'))
     if(actors.some((a,i)=>a.querySelector('.cast-clock').getAnimations()[0]!==clocks[i]))throw Error('clock replaced')
+    jump=80
+    await wait(()=>pins.every(p=>!p.hasAttribute('data-glide')))
+    await wait(()=>pins.every(p=>p.hasAttribute('data-glide')))
     BayMotion.follow(layer,[])
     layer.remove()
     return actors.length
@@ -214,11 +268,16 @@ async function greetings(p){
       const arms=Array.from(greeting.querySelectorAll('[data-bone=shoulder]'))
       const start=arms.map(arm=>arm.style.transform)
       await bubble.ready
-      await new Promise(resolve=>setTimeout(resolve,800))
-      await new Promise(requestAnimationFrame)
-      const bounds=reply.getBoundingClientRect(),scene=reply.closest('.room').getBoundingClientRect()
-      if(Number(getComputedStyle(reply).opacity)<.9||bounds.left<scene.left||bounds.right>scene.right||
-        bounds.top<scene.top||bounds.bottom>scene.bottom)throw Error('room reply invisible or clipped '+id)
+      // CSS starts rendering before .ready resolves on a busy layout. Use
+      // the bubble's own elapsed time, not an extra delay from the callback.
+      const roomBox=reply.closest('.room')
+      while(bubble.currentTime<800&&reply.isConnected&&bubble.playState==='running')
+        await new Promise(requestAnimationFrame)
+      const bounds=reply.getBoundingClientRect(),scene=roomBox.getBoundingClientRect()
+      const opacity=Number(getComputedStyle(reply).opacity)
+      if(!reply.isConnected||opacity<.9||bounds.left<scene.left||bounds.right>scene.right||
+        bounds.top<scene.top||bounds.bottom>scene.bottom)throw Error('room reply invisible or clipped '+id+' '+
+          JSON.stringify({time:bubble.currentTime,opacity,visible:reply.isConnected,bounds,scene}))
       if(greeting.isConnected&&arms.some((arm,i)=>arm.style.transform.includes('rotate(')&&arm.style.transform!==start[i]))
         moving.push(id)
     }
@@ -281,6 +340,9 @@ async function mirror(p,reduced){
       if(wave.hidden!==reduced)return 'greet control'
       if(reduced){
         if(stage.getAnimations({subtree:true}).length)return 'reduced clock'
+        dialog.querySelector('[data-heading="1"]').click()
+        const patch=actor.querySelector('[data-lids]')
+        if(!patch||getComputedStyle(patch).display!=='none')return 'reduced expression'
         dialog.querySelector('[data-heading="4"]').click()
         if(actor.dataset.camera!=='4')return 'reduced turn'
       }else{
@@ -316,7 +378,7 @@ async function run(){
     page.on('pageerror',e=>errors.push(e.stack))
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,150))})
     await studio(page)
-    console.log('Offline studio:',actors.length*8,'directions, pause, crop, step and greet')
+    console.log('Offline studio:',actors.length*8,'directions, blink, pause, crop, 72 samples per stride and greet')
     await page.goto(pathToFileURL(path.join(world,'index.html')).href)
     await page.evaluate(()=>{for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close()})
     await street(page)

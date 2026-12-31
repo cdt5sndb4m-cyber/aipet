@@ -25,8 +25,48 @@ internal static class ResidentCheck
         using var image=File.Create("bay-"+name+".png");
         await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,image);
     }
+    // Exercise the real handset and the WebView2 save bridge in the temporary
+    // verification profile. The other checks start from the same new arrival.
+    private static async Task CheckMoments(CoreWebView2 core)
+    {
+        var before=await core.ExecuteScriptAsync("localStorage.getItem('aipet.bay.v1')");
+        await Check(core,"""
+            $('#phone').click()
+            $('#handset [data-go=moments]').click()
+            if(!$('#handset .mmBlank'))throw Error('friends before meeting')
+            $('#handset [data-moment-write]').click()
+            const draft=$('#mmDraft')
+            draft.value='出发前，在海湾拍一张。'
+            draft.dispatchEvent(new Event('input',{bubbles:true}))
+            $('[data-mm-image="self.close"]').click()
+            $('#mmForm [type=submit]').click()
+            const stored=BayWorld.load(localStorage.getItem('aipet.bay.v1'))
+            const post=BayWorld.moments.list(stored.state,'mine').rows[0]
+            if(stored.version!==26||!post.media.close||post.text!==draft.value||
+               BayWorld.save(stored.state).includes(post.text))throw Error('private post')
+            if($('#phList').scrollWidth>$('#phList').clientWidth+1)throw Error('phone width')
+            $('#handset [data-mm-photo]').click()
+            """);
+        await Task.Delay(520);
+        await Check(core,"""
+            const stage=$('.mmViewer[open] .mmStage')
+            if(stage.querySelector('.mmTile img')?.naturalWidth!==1536||!stage.querySelector('.mmClose svg'))
+              throw Error('missing terrace or outfit')
+            """);
+        using(var image=File.Create("bay-native-selfie.png"))
+            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,image);
+        await Check(core,"""
+            $('[data-mm-close]').click()
+            $('[data-mm-remove=post]').click()
+            $('[data-mm-yes=post]').click()
+            if(localStorage.getItem('aipet.bay.v1').includes('出发前，在海湾拍一张。'))throw Error('post removal')
+            $('#handset [data-go=close]').click()
+            """);
+        await Check(core,"window.bayImport("+before+");$('#accept').click()");
+    }
     internal static async Task Capture(CoreWebView2 core, Action<Size> resize)
     {
+        await CheckMoments(core);
         await Check(core, """
             $('[data-letters]').click()
             if(document.querySelectorAll('.letterCard').length!==11||!$('[data-letter=shen]').textContent.includes('DeepSeek')||

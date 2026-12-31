@@ -30,6 +30,12 @@ def check():
     sizes = {**rgba, "scene-folio-sisters.png": (1536, 1024), "scene-phone.png": tall}
     sizes.update({f"scene-group-{key}.png": (1536, 1024)
                   for key in ("fans", "moon", "run", "ink")})
+    sizes.update({f"scene-finder-{key}.png": (1536, 1024)
+                  for key in ("pier", "plaza", "books", "cafe")})
+    sheets = ["bay", "terrace", "keepsakes", "moon", "wharf", "harbor"]
+    sheets.extend(f"life{i}" for i in range(8))
+    sheets.extend(f"card-{place}" for place in ("pier", "plaza", "books", "cafe"))
+    sizes.update({f"scene-moments-{key}.png": (1536, 1024) for key in sheets})
     for path in files:
         if not path.is_file() or not path.stat().st_size:
             raise ValueError(f"Missing or empty resource: {path}")

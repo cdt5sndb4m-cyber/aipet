@@ -4,6 +4,8 @@
 [data-camera="0"] .cast-side,[data-no-angles] .cast-side{visibility:hidden}
 [data-camera^="-"] .cast-side{transform:translateX(100px) scaleX(-1)}
 .cast-far{filter:brightness(.85)}
+[data-lids]{display:none}
+:is(.asleep,.photoPair) [data-lids]{display:none!important}
 @media(prefers-reduced-motion:no-preference){
   .cast-clock{animation:cast-cycle var(--cast-period) linear infinite}
   @keyframes cast-cycle{from,to{transform:none}}
@@ -48,6 +50,36 @@
     50%{transform:rotate(var(--cast-follow))}
   }
   .cast-front .eye-film{--frame:var(--cast-focus,var(--lid,var(--look,0)))}
+  /* The clock belongs to the camera shell. Replacing the side painting
+     in the middle of a turn keeps the original blink in progress. */
+  [data-motion=walk] .cast-side{
+    animation:eyes-blink var(--pulse) steps(1,end) infinite;
+    animation-delay:calc(var(--beat) + var(--stagger))!important
+  }
+  [data-motion=walk] [data-lids]{display:inline}
+  .cast-lashes{
+    filter:blur(.55px);
+    opacity:clamp(0,var(--lid,0) - 5,1);
+    --closed:clamp(0,8 - var(--lid,0),var(--lid,0) - 6)
+  }
+  .cast-shut{opacity:var(--closed)}
+  .cast-lowering{
+    opacity:calc(1 - var(--closed));
+    transform:translateY(calc(clamp(0,var(--lid,0) - 7,1) * -13px))
+  }
+  [data-lids] image{
+    transform:translateX(calc((1 - var(--lid,var(--road-eye,0))) * var(--eye-cell)))
+  }
+  :is([data-stride=qwen],[data-stride=claude]) .cast-side{
+    animation-name:eyes-blink,cast-smile;
+    animation-duration:var(--pulse),10.7s;
+    animation-delay:calc(var(--beat) + var(--stagger)),var(--beat)!important
+  }
+  @keyframes cast-smile{
+    0%,32%,87%,100%{--road-eye:2}
+    18%,65%{--road-eye:10}
+    24%,73%{--road-eye:9}
+  }
   [data-greet]:not([data-greet=""]) :is([data-bone],.eye-film,.lip-film){animation:none!important}
   [data-greet]:not([data-greet=""]) :is([data-attention],[data-speech]){display:inline}
   .castReply{

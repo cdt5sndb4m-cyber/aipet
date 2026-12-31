@@ -17,7 +17,7 @@
   api.dayPlan=(node?require('./day-plan.js'):root.createDayPlan)(api)
   const redacted='（旧备忘已移除）'
   const safePlace=['store','cafe','pier','canteen','books']
-  const privateTypes=['note','chat','answer','whisper','handwork','group']
+  const privateTypes=['note','chat','answer','whisper','handwork','group','moment']
   const slots=[480,735,1110,1290,1410]
   const lessonMinutes=25
   function lessonConflict(s,id) {
@@ -480,6 +480,13 @@
     if(c.type==='sisters')return api.welcome(s,'sisters')
     // 小群只从命令记录重放，不写入私信、居民活动或见面记忆。
     if(c.type==='group')return ''
+    if(c.type==='moment')return api.moments.apply(s,c)
+    if(c.type==='finder'){
+      if(!s.timeline||!s.tailoring||!s.player.look)throw Error('请先进入个人世界。')
+      const shot=api.finder.capture(s,c.id,c.x,c.y)
+      ;(s.player.finder??={})[c.id]=shot
+      return {...shot}
+    }
     if(c.type==='moveIn')return newcomer(s,c)
     if(c.id==='player')return streetAction(s,c)
     const a=s.actors[c.id], p=s.roster[c.id], t=s.now
@@ -593,7 +600,7 @@
       if(['name','go','clock'].includes(input.type))throw Error('实时小镇不支持这项操作')
       if(!s.player.look&&input.type!=='avatar')throw Error('请先创建你的角色')
     }else if(input.type==='avatar')throw Error('此存档尚未切换到实时模式')
-    const town=H.actions.includes(input.type)||['lantern','teapot','door','bread','film','heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','sisters','group','acceptJob','collect','deliver'].includes(input.type)
+    const town=H.actions.includes(input.type)||['lantern','teapot','door','bread','film','heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','sisters','group','moment','acceptJob','collect','deliver'].includes(input.type)
     if(!town && !s.ids.includes(input.id)) throw Error('角色或操作无效')
     const c={time:s.now,id:town?'player':input.id,type:input.type}
     if(c.type==='moveIn'){
@@ -635,8 +642,13 @@
     }
     else if(c.type==='mealTalk')c.topic=input.topic
     else if(c.type==='raiseCup')c.ms=input.ms
-    else if(town&&c.type!=='publish'&&c.type!=='sisters'&&c.type!=='group')c.site=input.site
-    if(c.type==='group')Object.assign(c,api.groups.check(s,input))
+    else if(town&&c.type!=='publish'&&c.type!=='sisters'&&c.type!=='group'&&c.type!=='moment')c.site=input.site
+    if(c.type==='moment')Object.assign(c,api.moments.check(s,input))
+    else if(c.type==='finder'){
+      if(Object.keys(input).some(k=>!['type','id','time','x','y'].includes(k)))throw Error('请在取景框内拍照。')
+      c.x=input.x;c.y=input.y
+    }
+    else if(c.type==='group')Object.assign(c,api.groups.check(s,input))
     else if(c.type==='handwork'){
       if(!Array.isArray(input.moves)||input.moves.length>24)throw Error('请检查这份小样。')
       c.woke=input.woke

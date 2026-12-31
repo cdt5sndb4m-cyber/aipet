@@ -119,6 +119,7 @@
   const circles=BayCircleView.mount({state:()=>state,modal,act,tick,render,notify,
     textFriend:id=>handset.open(id)})
   const handset=BayHandset.mount({state:()=>state,esc,card,drafts,pending,models,quickLines,tick,error,
+    act,travel:site=>street.click({site}),
     pick:(group,round,pick)=>act('group',{group,round,pick},'player'),
     post:(id,text)=>send(text,null,id),
     quick:(id,line)=>{
@@ -398,7 +399,7 @@
       el.hidden=!a&&['week','chat'].includes(el.dataset.tab)
       if(el.dataset.tab==='life')el.textContent=a?'近况':'我的一天'
     }
-    $('panel').innerHTML=!state.player.look&&tab==='life'?'<div class="welcome"><h2>欢迎来到栖澜市</h2><p>先创建角色，再出门认识街坊。</p></div>'+button('rename','创建角色',true):tab==='life'?(a?details(a,p):BayTea.slot(state)+BayTogether.hint(state,state.player.room)+BayExplore(state,outingLimit)):tab==='week'?journal(a,p):tab==='chat'?chat(a,p):tab==='market'?market():
+    $('panel').innerHTML=!state.player.look&&tab==='life'?'<div class="welcome"><h2>欢迎来到栖澜市</h2><p>先创建角色，再出门认识街坊。</p></div>'+button('rename','创建角色',true):tab==='life'?(a?details(a,p):BayTea.slot(state)+BayTogether.hint(state,state.player.room)+BayMomentsView.nearby(state)+BayExplore(state,outingLimit)):tab==='week'?journal(a,p):tab==='chat'?chat(a,p):tab==='market'?market():
       '<div class="subhead"><h2>镇上见闻</h2><small>最近的相遇、工作与生活记录</small></div>'+
       events(state.events.filter(e=>['intro','photo','sketch','publish','meet','review','workpiece','pay','skill','empty','cook','offer','share','kept','supper','potluck','firstBite','bakeNote','breadInk'].includes(e.kind)&&e.who.every(id=>P.known(state,id))).slice(-45).reverse())
     if ($('messages')) $('messages').scrollTop=$('messages').scrollHeight
@@ -422,9 +423,9 @@
     modal('本地存档','<small>东八区 · '+E.real.label(state)+'。离线时小镇照常运转，行程和活动按实际时间结束。旧版存档首次打开时会向前对齐到当前时刻。</small>'+
       (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':
         $('saveAlert').hidden?'':'<p class="warn">最新进度未写入，请先导出存档。</p>')+
-      '<label class="check"><input type="checkbox" id="history"> 同时导出私聊、群聊和私人记忆</label>'+
-      '<small>可读 v1 至 v24。接两位妹妹入住会使用 v23，勾选聊天记录并带上群聊选择时使用 v24。身份和新版外形用 v18，合照用 v19。下厨、翻箱签、借画、口感卡、介绍朋友、挂合照、路上挥手或同行看灯等新操作使用 v20。勾选聊天记录才会导出页边悄悄话和搭把手的小样，分别使用 v21 和 v22。</small>'+
-      '<small>导出文件为明文，包含自定义立绘与设定、身份、约定、合照与背面留言、来访、厨房手记、速写、借画、口感卡、路上挥手、同行看灯和介绍朋友的经历。模型密钥不会导出。</small>'+
+      '<label class="check"><input type="checkbox" id="history"> 同时导出私聊、群聊、朋友圈和私人记忆</label>'+
+      '<small>可读 v1 至 v26。默认保留妹妹入住（v23）和同款照片、明信片（v25）。勾选后再带上页边悄悄话（v21）、搭把手（v22）、群聊（v24）、朋友圈和手机壁纸选择（v26）。</small>'+
+      '<small>导出文件为明文，包含自定义立绘与设定、身份、约定、合照与背面留言、来访、厨房手记、速写、借画、口感卡、路上挥手、同行看灯和介绍朋友的经历。朋友圈只在个人世界显示。模型密钥不会导出。</small>'+
       '<div class="actions">'+button('export','导出存档',true)+button('import','导入存档')+'</div><hr>'+
       '<div class="actions">'+(selected?button('model','智能体设置'):'')+button('new','另开新档')+'</div>'+
       (localStorage.getItem(key+'.previous')?button('restore','查看上次替换前的备份'):''))
@@ -549,7 +550,10 @@
     modal('街坊闲聊','<small>本地居民在公共场所相遇时的交谈和对局。认识后会显示名字。</small>'+BayTogether.papers(state)+'<div class="street-index">'+(html||'暂时没人碰面，等街坊出门再来看看。')+'</div>')
   }
   function album(id='',index=0){
-    modal(id?'和'+state.roster[id].name+'的合照':'双人相册',BayAlbum.view(state,id,index)+BayGroupView.album(state,id))
+    const photos=state.player.photos||[],pic=photos.filter(p=>!id||p.id===id).at(-index-1)
+    const share=pic?'<button type="button" class="mmSharePhoto" data-moment-photo="'+photos.indexOf(pic)+'">发到朋友圈</button>':''
+    modal(id?'和'+state.roster[id].name+'的合照':'双人相册',BayAlbum.view(state,id,index)+share+
+      BayMomentsView.huntLink(state,id)+BayGroupView.album(state,id))
     dialog.scrollTop=0
   }
   const actions={
@@ -650,6 +654,10 @@
         render()
         $('panel').querySelector('[data-outing-limit="'+next+'"]')?.focus({preventScroll:true})
         return
+      }
+      if(d.momentHunt!==undefined||d.momentPhoto!==undefined||d.finder){
+        if(dialog.open)dialog.close()
+        return handset.startFeed({photo:d.momentPhoto,id:d.finder,hunt:d.momentHunt!==undefined})
       }
       if(d.shutter){
         act('photo',{},d.shutter)

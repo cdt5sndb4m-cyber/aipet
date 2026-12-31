@@ -768,12 +768,13 @@
     })
   }
   // 每个视图只维护一组仍在移动的节点，渲染不写入世界时间或存档。
-  const paths=new Map()
+  const paths=new Map(),routeTick=125
   let timer
   function follow(layer,tracks){
     paths.delete(layer)
     if(!tracks.length)return
     const pins=layer.querySelectorAll('[data-route]')
+    layer.style.setProperty('--bay-route-tick',routeTick+'ms')
     const standing=layer.tagName==='g'?
       Array.from(layer.querySelectorAll(':scope > g:not([data-route])'),el=>{
         const m=el.transform.baseVal[0].matrix
@@ -792,6 +793,13 @@
           const {x,y,left}=positions[i]
           if(pin.tagName==='g')pin.setAttribute('transform',`translate(${x} ${y})`)
           else {
+            // Continue between successive street samples. The initial
+            // placement and a jump after a long pause must stay instant.
+            const glide=!!(stride&&previous&&Math.hypot(raw[i].x-previous.x,raw[i].y-previous.y)<16)
+            if(glide!==walker.glide){
+              walker.glide=glide
+              pin.toggleAttribute('data-glide',glide)
+            }
             pin.style.left=x+'px';pin.style.top=y+'px'
             const lane=positions[i].lane
             if(walker.lane!==lane){
@@ -817,7 +825,7 @@
       if(!paths.size){clearInterval(timer);timer=null}
     }
     update()
-    if(!timer&&paths.size)timer=setInterval(update,125)
+    if(!timer&&paths.size)timer=setInterval(update,routeTick)
   }
   function windowSeat(first,second,task){
     return [first,second].map((person,i)=>{
