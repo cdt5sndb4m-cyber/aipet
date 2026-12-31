@@ -9,10 +9,10 @@
     coffee:[152,146],pastry:[279,130],pierTruck:[424,212],shelf:[332,142],entry:[240,231],seat0:[62,222],seat1:[151,222],seat2:[329,222],seat3:[418,222],
     tray0:[98,214],tray1:[115,214],tray2:[365,214],tray3:[382,214]}
   // 以脚底为锚点。柜台背面是操作区，椅背到柜台之间留过道，桌脚挡住前方。
-  function floor(shop,seated,second){
+  function floor(shop,seated,second,sideCounter=true){
     const blocks=[]
     if(shop||seated)blocks.push([23,151,250,167])
-    if(shop)blocks.push([293,151,458,167])
+    if(shop&&sideCounter)blocks.push([293,151,458,167])
     if(seated)for(const x of second?[106,373]:[106]){
       blocks.push([x-91,223,x+91,240])
       for(const dx of [-44,45])blocks.push([x+dx-31,184,x+dx+31,224])
@@ -33,9 +33,9 @@
     })
   }
   const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
-  function path(from,to,blocks){
+  function path(from,to,blocks,pointsByName=marks){
     // 从椅背一侧拉开指定座椅，最后一段才入座。其余椅子始终是障碍物。
-    const start=marks[from],end=marks[to],chair=to.startsWith('seat')
+    const start=pointsByName[from],end=pointsByName[to],chair=to.startsWith('seat')
     const goal=chair?[end[0],181]:end
     const points=[start,goal,...blocks.flatMap(([x,y,r,b])=>[[x,y],[r,y],[r,b],[x,b]])]
     const best=points.map(()=>Infinity),prev=[],seen=new Set()
@@ -105,7 +105,11 @@
     const seated=F.food.includes(b.id)||cooking
     const kitchen=home?'stove':F.takes(b.id)
     const age=Number.isFinite(ms)?Math.floor(ms%60000):0
-    const blocks=floor(shop,seated,F.tables(b.id)>1)
+    // In the tailor's the wardrobe is against the wall, with bare floor
+    // in front of it. Use one foot point for walking in, standing and leaving.
+    const rail=furnishing==='tailor'
+    const positions=rail?{...marks,shelf:[332,162]}:marks
+    const blocks=floor(shop,seated,F.tables(b.id)>1,!rail)
     let back='',front='',actors='',visitors='',css=''
     const exchange=b.id==='chaoxi21'&&shipment?.phase==='load'&&cast.some(p=>p.state.id==='supply3')
     const sender=exchange&&cast.some(p=>p.state.spot==='pierGoods')
@@ -201,7 +205,7 @@
         visitors+=draw('',{...state,indoors:true})
         continue
       }
-      const [x,y]=exchange&&spot==='pierGoods'?[336,210]:marks[spot],walking=typeof from==='string'&&Object.hasOwn(marks,from)
+      const [x,y]=exchange&&spot==='pierGoods'?[336,210]:positions[spot],walking=typeof from==='string'&&Object.hasOwn(marks,from)
       const chair=spot.startsWith('seat')||spot.startsWith('stall')
       const left=facing(state,x)
       let style=`--x:${x/4.8}%;--y:${y/2.56}%;--age:-${age}ms`
@@ -214,12 +218,12 @@
       }
       let course
       if(walking){
-        const line=path(from,spot,blocks)
+        const line=path(from,spot,blocks,positions)
         const length=[0]
         for(let i=1;i<line.length;i++)length.push(length[i-1]+distance(line[i-1],line[i]))
         if(length.at(-1)>0){
           course={line,length}
-          const key=`bay-route-${shop?1:0}-${seated?F.tables(b.id):0}-${from}-${spot}`
+          const key=`bay-route-${rail?'rack':shop?1:0}-${seated?F.tables(b.id):0}-${from}-${spot}`
           style+=';--route:'+key
           // Project the back edge of the worktop into the walking actor.
           // The parcel stays above it. At the bend the clipping rectangle
@@ -231,7 +235,7 @@
             css+='@keyframes '+key+'-pass{'+line.map(([x,y],i)=>{
               const delta=left?x-241:31-x
               const edge=50+delta/scale,end=edge+210/scale
-              const top=122+(90-y)/scale,base=y>=167?top:122+(153-y)/scale
+              const top=122+(87+arcade.rim(furnishing)-y)/scale,base=y>=167?top:122+(153-y)/scale
               const rect=[[edge,top],[end,top],[end,base],[edge,base],[edge,top]]
                 .map(p=>p.map(c=>c.toFixed(2)+'px').join(' ')).join(',')
               // At the chair, feet pass behind the table before sitting.
@@ -246,7 +250,10 @@
       }
       const working=!walking&&['stove','brew','kettle'].includes(spot)
       const serving=spot.startsWith('tray')||walking&&from.startsWith('tray')
-      actors+=draw(`class="tenant ${chair?'diner':'staffer'} ${walking?'crossing':''} ${serving?'server':''}${working?' working':''}" data-spot="${spot}" style="${style}"`,{...state,site:b.id,minute:t,left,indoors:true,worktop:shop&&!bookshop,course,subminute:age})
+      const plane=!walking&&!bookshop&&(shop||seated)?arcade.workSurface(furnishing,spot,y):null
+      const seatCut=seated&&spot.startsWith('seat')?arcade.tableCut(y):null
+      if(plane)style+=';width:'+plane.width+'%'
+      actors+=draw(`class="tenant ${chair?'diner':'staffer'} ${walking?'crossing':''} ${serving?'server':''}${working?' working':''}" data-spot="${spot}" style="${style}"`,{...state,site:b.id,minute:t,left,indoors:true,worktop:!!plane,workEdge:plane?.cut,seatCut,course,subminute:age})
     }
     if(bookshop&&(t<600||t>=1200)){
       return books.outside(t,rain,stock,feature)+'<div class="present">'+visitors+'</div>'
