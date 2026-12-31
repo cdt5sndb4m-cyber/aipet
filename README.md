@@ -30,8 +30,11 @@
 
 个人世界可以离线玩。居民默认使用本地对话，也可以[为每位居民单独接入 AI 模型](docs/居民智能体接口.md)。
 
-- **Windows x64 和 Android 9+**　[本地构建桌面客户端或 APK](docs/海湾生活试用.md#维护和验证)。
-- **iOS 17+**　[下载测试包](https://github.com/cdt5sndb4m-cyber/aipet/releases/latest)，安装前需自行签名。
+在 [GitHub Releases](https://github.com/cdt5sndb4m-cyber/aipet/releases/latest) 的附件中选择对应的安装包。
+
+- **Windows x64**　双击 `BayTown-Windows-x64.msi` 安装，内含 .NET 10 桌面运行时，需 Edge WebView2。安装包未做代码签名。
+- **Android 9+**　安装 `BayTown-Android.apk`，后续版本沿用同一测试签名。
+- **iOS 17+**　下载 `BayTown-unsigned.ipa`，安装前需自行签名。
 
 [第一次进城](docs/海湾生活试用.md#你的第一天) · [第一次出门图解](docs/第一次出门.md) · [换设备或重新签名前备份存档](docs/海湾生活试用.md#聊天隐私和换设备)
 
