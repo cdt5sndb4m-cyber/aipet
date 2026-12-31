@@ -182,6 +182,7 @@
       const activity=Math.max(time,comments.at(-1)?.time||0,mark?.time||0,
         ...(mine?row.likes.map(m=>m.time<=s.now?m.time:0):[]))
       return {key,author,mine,time,text,media,first,liked:!!mark?.liked,likes,comments,activity,
+        ...(row.resident?{difference:E.conversation.difference(row.resident)}:{}),
         suggestions:row.choices?.map(c=>c[0])||[]}
     }
     function recent(s,id){
@@ -260,7 +261,7 @@
       }
       return data
     }
-    function apply(s,c){
+    function apply(s,c,live=false){
       const {op,rev,key,text}=c
       const book=s.player.moments??={rev:0,mine:{},marks:{}}
       book.rev++
@@ -298,8 +299,10 @@
         const msg={time:s.now,no:rev,text,to:c.to}
         const id=c.to||row.author
         if(id!=='player'){
-          const direct=choices(row,c.to).find(x=>x[0]===text)
-          const answer=direct?direct[1]:E.residents.respond(s,row,id,text)||E.cafeMemory.eventReply(s,id,key,text)||voices.answer(id,text,'comment')
+          const direct=choices(row,c.to).find((x,i)=>x[0]===text&&(!row.resident||i<2))
+          const contextual=(live||s.repliesAt!=null)&&E.conversation.publicReply(row,id,text)
+          if(contextual)s.repliesAt??=s.commands.length
+          const answer=direct?direct[1]:contextual||E.residents.respond(s,row,id,text)||E.cafeMemory.eventReply(s,id,key,text)||voices.answer(id,text,'comment')
           msg.reply={time:available(s,id,s.now),id,to:'player',text:answer}
           E.residents.index(s,id,key,rev,msg.reply.time)
         }

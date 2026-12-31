@@ -136,6 +136,7 @@
       const q=a.inbox.at(-1)
       a.inbox=[]
       if(typeof q==='string')message(a,s.now,reply(s,a,q))
+      else if(q.localTalk)api.conversation.deliver(s,a,q.localTalk)
       else if(q.planTalk)api.plans.answer(s,a)
       else if(q.resident)api.residents.deliver(s,a,q.resident)
       else api.cafeMemory.deliver(s,a,q)

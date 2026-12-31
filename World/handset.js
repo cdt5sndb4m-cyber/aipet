@@ -2,6 +2,7 @@
 (function(root){
   'use strict'
   const E=BayWorld,B=BayCatalog
+  const followups=new Set(Object.values(E.conversation.lines))
   const paths={
     close:'M6 6l12 12M6 18L18 6',
     back:'M15 5l-7 7 7 7',
@@ -222,6 +223,7 @@
     function transcript(s,a){
       let html='',last=-1
       for(const m of a.messages){
+        if(!E.conversation.visible(m))continue
         const me=m.role==='user'
         if(m.time-last>=5||last===-1||E.day(last)!==E.day(m.time)){
           html+='<time>'+(E.day(s.now)===E.day(m.time)?E.clock(m.time):E.stamp(m.time))+'</time>'
@@ -235,10 +237,12 @@
     function controls(s,a){
       const id=a.id,v=a.messages.at(-1)?.proposal
       const proposed=v&&!a.date&&E.upcoming(s,v.minute)===v.at
-      const lines=quickLines(a).map(line=>'<button type="button" data-line="'+esc(line)+'">'+esc(line)+'</button>').join('')
+      const choices=quickLines(a),next=choices.filter(line=>followups.has(line))
+      const chip=(line,follow)=>'<button type="button" '+(follow?'data-rs-follow ':'')+'data-line="'+esc(line)+'">'+esc(line)+'</button>'
+      const lines=choices.filter(line=>!next.includes(line)).map(line=>chip(line,false)).join('')
       const work=E.handwork.today(s,id)
       return (proposed?'<button '+to('proposal',id)+'>她提议 · '+E.clock(v.at)+' '+B.places[v.place].name+'</button>':'')+
-        cafe.link(s,id)+
+        next.map(line=>chip(line,true)).join('')+cafe.link(s,id)+
         plans.link(s,id)+
         residents.link(s,id)+
         (work?'<button '+to('work',id)+'>'+(work.at==null?'搭把手':'一起留的小样')+'</button>':'')+

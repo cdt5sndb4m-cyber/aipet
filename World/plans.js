@@ -182,7 +182,7 @@
       // 口味只影响本人推荐的顺序。两种可行地点都能手动选，确认后只记实际地点。
       // 即使后来擦除私信或导出普通档，已同意的行程仍能通过原约束回放。
       const valid=p.options.filter(place=>available(s,a,place,p.at))
-      const first=role.prefer(a,valid)
+      const first=E.conversation.prefer(a,valid)||role.prefer(a,valid)
       return first?[first,...valid.filter(place=>place!==first)]:valid
     }
     function view(s,id){

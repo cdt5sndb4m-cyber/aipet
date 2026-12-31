@@ -113,6 +113,7 @@
       return '<article class="mmPost" data-post-key="'+key+'"><button type="button" class="mmWho" '+
         (mine?'data-tab-feed="mine"':to('profile',author))+' aria-label="'+who(s,author)+(mine?'的动态':'的名片')+'">'+face(s,author)+'</button>'+
         '<div class="mmContent">'+person(s,author)+(text?'<p>'+esc(text)+'</p>':'')+
+        (row.difference?'<p class="rsChange">'+esc(row.difference)+'</p>':'')+
         (media?I.gallery(s,media):'')+find+cafe+resident+
         '<div class="mmPostBar"><time>'+esc(tag(s,time))+'</time>'+trash+
         '<div><button type="button" data-mm-like aria-pressed="'+liked+'" aria-label="'+(liked?'取消赞':'点赞')+'">'+draw('heart')+

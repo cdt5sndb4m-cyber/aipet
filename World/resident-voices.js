@@ -142,7 +142,7 @@
       const line=e.kind==='skill'?'练到第 '+e.number+' 回了！':e.late?'这班辛苦啦。':'忙完了，歇一歇吧。'
       return select(id,'reader',e,[p.reader+line,p.reader+(e.kind==='pay'?'辛苦了。':'「'+topic.practice+'」，下回还想听。')])
     }
-    return {fact,goal,post,comment,sentence,workKey}
+    return {fact,goal,post,comment,sentence,workKey,thought:id=>people[id].thought,practice:id=>people[id].practice}
   }
   const voices={people,dates,create}
   if(typeof module==='object')module.exports=voices

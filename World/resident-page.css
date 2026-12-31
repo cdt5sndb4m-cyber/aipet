@@ -22,6 +22,13 @@
 .rsCard time{margin-left:auto}
 .rsCard p{margin:10px 0;font-size:15px;line-height:1.6}
 .rsIdea{padding-left:10px;border-left:3px solid var(--line)}
+.rsPrivate strong{display:block;font-size:15px;margin-top:8px;color:var(--ink)}
+.rsPrivate small{display:block;color:#4b676b;margin-top:4px}
+#handset .rsCard [data-rs-talk=confirm]{background:transparent;color:#854332}
+#handset .rsCard [data-rs-talk=forget]{background:#8e3d36;color:white}
+#handset .mmContent p.rsChange{margin:7px 0 3px;border-left:3px solid #a1cac1;padding-left:9px;font-size:14px;color:#375a56}
+#handset #phQuick button{-webkit-user-select:none;user-select:none}
+#handset #phQuick [data-rs-follow]{background:#e1f1eb;border-color:#78ac9e;color:#16574e}
 .rsPair{display:flex;gap:7px}
 #handset .rsCard button{width:100%;min-height:42px;padding:8px 10px;margin-top:7px;display:flex;gap:5px;
   align-items:center;justify-content:center;color:var(--ink);background:var(--faint);font-size:14px;border-radius:12px}

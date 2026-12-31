@@ -35,8 +35,12 @@
       const diary=a.diary??={posts:{}}
       const bucket=diary[kind]??={first:at,count:0,visible:0}
       if(bucket.recent?.at>=at)return
+      const previous=bucket.visible?bucket.recent:undefined
       const event={at,kind,sky:E.weather(s,at)}
-      if(job)event.late=Math.max(0,at-a.day*DAY-s.roster[id].end)
+      if(job){
+        event.late=Math.max(0,at-a.day*DAY-s.roster[id].end)
+        if(E.city.venues[a.place]&&!B.places[a.place].private)event.site=loc(a.place)
+      }
       else{
         event.number=a.skill
         if(E.city.venues[a.place])event.spot=loc(a.place)
@@ -53,11 +57,14 @@
       a.lifeGoal={at,kind,path,reason:study?(review.shared?'review':'personal'):sample?'sample':kind}
       if(!known(s,id))return
       bucket.visible++
+      if(previous)bucket.previous=previous
       // 认识的当天先留给自我介绍。此后同一天至多一条，能换题时不连发相同内容。
       const last=diary.posts[diary.published]
       if(day(at)<=day(s.player.contacts[id].since)||last&&
         (day(at)===day(last.at)||last.kind===kind&&at-last.at<2*DAY))return
       const page={...event,path}
+      // 只附上同一人上一次亲历的公开事实，不把私聊、选择或朋友圈正文串进下一页。
+      if(previous)page.previous=previous
       // 同一作息下可能连续几次准点收工。表达适配器不参与发帖决策。
       if(job){
         const signature=voice.workKey(id,page)
@@ -90,7 +97,8 @@
       for(const [a,b] of [both,[both[1],both[0]]]){
         const r=links(a),prior=r.friends[b.id]
         delete r.friends[b.id]
-        r.friends[b.id]={at:e.time,place:e.place,kind:e.kind,count:(prior?.count||0)+1}
+        r.friends[b.id]={at:e.time,place:e.place,kind:e.kind,count:(prior?.count||0)+1,shared}
+        if(prior?.read)r.friends[b.id].read=prior.read
         if(e.kind==='review')r.review={id:b.id,at:e.time,shared}
         if(shared)r.last=b.id
         keep(r.friends,limits.peers)
@@ -107,6 +115,7 @@
         page.peerTime=e.time
         r.read={id:author.id,at:page.at,kind:page.kind,seen:e.time}
         if(page.number!=null)r.read.number=page.number
+        r.friends[author.id].read=r.read
         break
       }
     }
@@ -125,6 +134,7 @@
       const event=s.actors[id].diary?.posts[at]||s.player.moments?.marks[key]?.resident
       if(!event||event.at!==at||event.at<s.player.contacts[id].since)return
       const row={key,author:id,time:at,media:null,...voice.post(id,event),resident:event}
+      if(E.conversation)row.choices.push(...E.conversation.suggestions(row))
       if(event.peer&&known(s,event.peer)&&event.peerTime<=s.now){
         row.peer=event.peer
         row.peerTime=event.peerTime
@@ -155,12 +165,13 @@
       mail.push({key,no,at})
       if(mail.length>limits.mail)mail.shift()
     }
-    function receipt(s,a,kind,key){
+    function receipt(s,a,kind,key,no){
       const feed=s.player.moments
       if(!feed)return
-      const target=key?feed.marks[key]?.comments.filter(c=>c.reply?.id===a.id).map(c=>({key,no:c.no,at:c.reply.time})):a.residentMail
+      const target=key&&kind!=='mine'?feed.marks[key]?.comments.filter(c=>c.reply?.id===a.id).map(c=>({key,no:c.no,at:c.reply.time})):a.residentMail
       let hit
       for(const x of target||[]){
+        if(key&&x.key!==key||no!=null&&x.no!==no)continue
         const mine=x.key.startsWith('player.p')&&Number(x.key.slice(8))===x.no
         if(mine!==(kind==='mine')||x.at>s.now||hit&&(hit.at>x.at||hit.at===x.at&&hit.no>x.no))continue
         const m=mine?feed.mine[x.key]:feed.marks[x.key]?.comments.find(c=>c.no===x.no)
@@ -246,6 +257,8 @@
       const {text,ref}=response(s,a,q)
       const m=message(s,a,text,'assistant')
       if(ref)m.residentRef=ref
+      const focus=E.conversation?.anchor(s,a,q)
+      if(focus)m.focus=focus
     }
     function check(s,input){
       const q=topic(s,input.id,input.text,input.key)
@@ -260,7 +273,7 @@
       deliver(s,a,q)
       return ''
     }
-    return {known,extra,voice,dates:lib.dates,questions,limits,remember,story,recent,respond,index,retract,view,topic,response,check,ask,deliver}
+    return {known,extra,voice,dates:lib.dates,questions,limits,remember,story,recent,respond,index,receipt,retract,view,topic,response,check,ask,deliver}
   }
   if(typeof module==='object')module.exports=create
   else root.createBayResidents=create

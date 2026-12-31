@@ -5,7 +5,7 @@
     // v28 属于独立的出游与表情迭代。接入其回放逻辑后才能合并可读范围。
     const supported=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,29,30]
     const planned=c=>c.type==='plan'||c.type==='planTalk'
-    const resident=c=>c.type==='residentTalk'||planned(c)&&api.residents.extra(c.id)||
+    const resident=c=>c.type==='residentTalk'||c.type==='chat'&&c.localTalk!==undefined||planned(c)&&api.residents.extra(c.id)||
       c.type==='moment'&&typeof c.key==='string'&&c.key.includes('.r')
     const cafe=c=>c.type==='cafe'||c.type==='moment'&&typeof c.key==='string'&&c.key.includes('.b')
     const H=typeof module==='object'?require('./handoff.js'):root.BayHandoff
@@ -56,7 +56,8 @@
       if(commands.some(cafe))version=27
       if(commands.some(planned))version=29
       if(commands.some(resident))version=30
-      return JSON.stringify({format,version,tailoring,arrivals,correspondents,routesAt:s.groceries?.transit.routesAt,socialAt:s.groceries?.socialAt,chain,service,rooms,timeline,migration,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,commands})
+      const repliesAt=personal?s.repliesAt:undefined
+      return JSON.stringify({format,version,tailoring,arrivals,correspondents,routesAt:s.groceries?.transit.routesAt,socialAt:s.groceries?.socialAt,chain,service,rooms,timeline,migration,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,repliesAt,commands})
     }
     function load(raw){
       if(typeof raw!=='string'||raw.length>4000000)throw Error('存档太大')
@@ -116,6 +117,12 @@
         s.socialAt=data.version<10?data.now+1:data.socialAt
         if(!Number.isSafeInteger(s.socialAt)||s.socialAt<0||s.socialAt>data.now+1)throw Error('邻里往来启用时间无效')
       }
+      // 新短评从对应的真实留言开始。只在私人档保留边界，旧留言不因升级而换一套回答。
+      if(data.repliesAt!==undefined){
+        const i=data.repliesAt,c=data.commands[i]
+        if(!data.personal||data.version!==30||!Number.isSafeInteger(i)||c?.type!=='moment'||c.op!=='comment'||
+          typeof c.key!=='string'||!c.key.includes('.r'))throw Error('近况回应的起点无效')
+      }
       for(let i=0;i<=data.commands.length;i++){
         if(i===migration?.count){
           advance(s,migration.time)
@@ -152,7 +159,7 @@
         }
         if(i===data.commands.length)break
         const c=data.commands[i],legacy=!!migration&&i<migration.count
-        if(!c||(!data.personal&&privateTypes.includes(c.type))||
+        if(!c||(!data.personal&&privateTypes.includes(c.type))||(c.localTalk!==undefined&&c.type!=='chat')||
           (legacy&&['introduce','depart','name','sketch','publish'].includes(c.type))||
           (data.version<9&&['greens','supper'].includes(c.type))||
           (data.version<10&&c.type==='leaveGreens')||
@@ -177,6 +184,7 @@
           (data.version<4&&c.type==='contact')||
           (data.version<3&&['moveIn','go','purchase','acceptJob','collect','deliver'].includes(c.type)))throw Error('存档内容与声明不符')
         advance(s,c.time)
+        if(i===data.repliesAt)s.repliesAt=i
         record(s,c,legacy)
       }
       advance(s,data.now)

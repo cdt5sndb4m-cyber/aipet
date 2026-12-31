@@ -188,6 +188,7 @@
       if(ref)m.cafeRef=ref
     }
     function clear(s,a,value){
+      E.conversation?.forgetCafe(s,a)
       // 和普通备忘一样保留操作的分钟与序号，擦掉私人口味证据与引用过它的回答。
       for(let i=s.commands.length-1;i>=0;i--){
         const old=s.commands[i]

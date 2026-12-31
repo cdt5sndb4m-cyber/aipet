@@ -128,6 +128,8 @@
     if(topic)return api.cafeMemory.response(s,a,topic).text
     const resident=!replayChat&&api.residents.topic(s,a.id,text)
     if(resident)return api.residents.response(s,a,resident).text
+    const turn=!replayChat&&api.conversation.preview(s,a,text)
+    if(turn)return turn
     const f=context(s,a.id)
     if(/怎么称呼我|怎么叫我|你叫我什么|我的称呼|我该怎么被称呼/.test(text))return '我叫你“'+f.playerAddress+'”，对吧？'
     if(/我叫什么|我的名字/.test(text))return '你叫'+f.player+'。'+(f.playerAddress!==f.player?'平时我叫你'+f.playerAddress+'。':'')
@@ -472,7 +474,7 @@
     log(s,'sale',[],line,{place:site.place||site.id,paid:price,clerk:staff.id})
     return line
   }
-  function apply(s,c,legacy) {
+  function apply(s,c,legacy,live) {
     if(H.actions.includes(c.type))return H.apply(api,s,c)
     if(c.type==='lantern')return api.lantern.apply(s,c)
     if(c.type==='teapot')return api.teaTrail.apply(s,c)
@@ -508,7 +510,7 @@
     if(c.type==='sisters')return api.welcome(s,'sisters')
     // 小群只从命令记录重放，不写入私信、居民活动或见面记忆。
     if(c.type==='group')return ''
-    if(c.type==='moment')return api.moments.apply(s,c)
+    if(c.type==='moment')return api.moments.apply(s,c,live)
     if(c.type==='finder'){
       if(!s.timeline||!s.tailoring||!s.player.look)throw Error('请先进入个人世界。')
       const shot=api.finder.capture(s,c.id,c.x,c.y)
@@ -585,6 +587,7 @@
         a.note=c.text
         return a.note?'只让'+p.name+'记住了':'已清除这条备忘'
       case 'chat':{
+        if(c.localTalk!==undefined)return api.conversation.ask(s,a,c)
         const here=s.player.busy?.kind==='potluck'&&s.player.busy.id===a.id
         message(a,t,c.text,'user')
         api.lantern.tell(s,a.id,c.text)
@@ -611,7 +614,7 @@
     }
   }
   // 只接受有限的玩家输入。跨端导入时由相同版本的规则重算，存档不能直接写余额或事件。
-  function record(s,input,legacy=false) {
+  function record(s,input,legacy=false,live=false) {
     if (!input || typeof input.type!=='string') throw Error('角色或操作无效')
     if(s.timeline){
       if(['name','go','clock'].includes(input.type))throw Error('实时小镇不支持这项操作')
@@ -660,7 +663,8 @@
     else if(c.type==='mealTalk')c.topic=input.topic
     else if(c.type==='raiseCup')c.ms=input.ms
     else if(town&&c.type!=='publish'&&c.type!=='sisters'&&c.type!=='group'&&c.type!=='moment')c.site=input.site
-    if(c.type==='cafe')Object.assign(c,api.cafeMemory.check(s,input))
+    if(c.type==='chat'&&input.localTalk!==undefined)Object.assign(c,api.conversation.check(s,input))
+    else if(c.type==='cafe')Object.assign(c,api.cafeMemory.check(s,input))
     else if(c.type==='plan')Object.assign(c,api.plans.check(s,input))
     else if(c.type==='residentTalk')Object.assign(c,api.residents.check(s,input))
     else if(c.type==='planTalk'){
@@ -701,7 +705,7 @@
     if (c.type==='invite') { c.place=input.place; c.minute=input.minute }
     if (c.type==='suggest') c.route=input.route
     if(s.commands.length>=20000) throw Error('试用版操作记录已满，请先导出')
-    const result=apply(s,c,legacy)
+    const result=apply(s,c,legacy,live)
     if(c.type==='avatar')encounters.notice(s)
     if(c.type==='introduce'){
       encounters.remember(s,c.id,true)
@@ -734,15 +738,18 @@
       return record(s,{type:'planTalk',id:input.id,text:input.text})
     if(input?.type==='chat'&&!input.online&&api.residents.topic(s,input.id,input.text))
       return record(s,{type:'residentTalk',id:input.id,text:input.text})
+    if(input?.type==='chat'&&!input.online&&input.localTalk===undefined&&api.conversation.topic(s,input.id,input.text))
+      return record(s,{type:'chat',id:input.id,text:api.conversation.stub,online:false,localTalk:input.text})
     // Validate the absolute day the player saw, after clock sync. Old
     // recordings still resolve their slot from the recorded input minute.
     if(input?.type==='invite'&&input.expectedAt!==undefined&&input.expectedAt!==upcoming(s,input.minute))
       throw Error('原时段已不足半小时，请重新选择见面时间。')
     const gesture=['raiseCup','acquaint','teapot','lantern'].includes(input?.type)||input?.type==='door'&&['pin','open','inscribe','bye'].includes(input.step)
-    return record(s,gesture?{...input,ms:Date.now()%60000}:input)
+    return record(s,gesture?{...input,ms:Date.now()%60000}:input,false,true)
   }
   Object.assign(api,{context,reply,command,counter,quote,upcoming,availability,slots,safePlace,lessonConflict,lessonMinutes})
   api.plans=(node?require('./plans.js'):root.createBayPlans)(api,base,book)
+  api.conversation=(node?require('./conversation.js'):root.createBayConversation)(api,base)
   api.agents=(node?require('./agents.js'):root.createBayAgents)(api,base)
   Object.assign(api,(node?require('./archive.js'):root.createBayArchive)(api,record,privateTypes,advance))
   if (node) module.exports=api

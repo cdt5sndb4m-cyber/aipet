@@ -107,7 +107,7 @@
         p.sky==='雨'?'那会儿有雨，约在屋里。':
         a.id==='tangli'&&['empty','gave'].includes(old?.result)?'上回没买齐，这次只带笔和纸。':''
       const n=a.cafeTaste
-      const preference=n?.count===2?'记得你喜欢'+E.bread.name[n.choice]+'。':''
+      const preference=E.conversation.reason(a,where)||(n?.count===2?'记得你喜欢'+E.bread.name[n.choice]+'。':'')
       return {title:person.title,source:source(p.cause,a.id),choicesText:person.choices,
         quote:where?preference+invite(a,p,where):'',prior,reason,hold:hold[p.hold]||'',
         memory:old?(met?facts(a):recall(a)):'',picked:met?old.pick:undefined,

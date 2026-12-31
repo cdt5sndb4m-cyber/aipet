@@ -324,7 +324,7 @@
       '<ol>'+traces+'</ol>'+visit+'</section><div><h3>最近七天</h3><div class="days">'+badges+'</div>'+events(entries)+'</div>'+
       (album?'<section class="album"><h3>作品集</h3>'+album+'</section>':'')
   }
-  const messageList=a=>a.messages.map(m=>'<div class="bubble '+m.role+'">'+esc(m.text)+'<small>'+E.stamp(m.time)+'</small></div>').join('')||
+  const messageList=a=>a.messages.filter(E.conversation.visible).map(m=>'<div class="bubble '+m.role+'">'+esc(m.text)+'<small>'+E.stamp(m.time)+'</small></div>').join('')||
     '<small>可以问问她在哪、最近做了什么，或约个时间见面。</small>'
   const promptFor=a=>a.mode==='sleep'?'她睡了，给她留言…':'给'+state.roster[a.id].name+'发消息…'
   function proposed(a) {
@@ -338,7 +338,7 @@
   }
   function quickLines(a){
     if(models.has(a.id)||pending.has(a.id)||a.mode==='sleep')return []
-    return E.smallTalk.suggestions(a)
+    return [...E.conversation.prompt(state,a),...E.smallTalk.suggestions(a)]
   }
   function refreshChat(){
     const a=state.actors[selected],form=$('compose')
@@ -476,7 +476,7 @@
     tick()
     const speaker=state.actors[id],model=models.get(id)
     const active=model&&speaker.mode!=='sleep'&&!E.cafeMemory.intent(state,id,text)&&!E.plans.topic(state,id,text)&&
-      !E.residents.topic(state,id,text)
+      !E.residents.topic(state,id,text)&&!E.conversation.topic(state,id,text)
     if(peer){
       const b=state.player.busy
       if(b?.kind!=='potluck'||b.id!==peer)throw Error('已经散场了。消息没有发出。')
