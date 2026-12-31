@@ -28,8 +28,9 @@
       const film=facts.shortFilm?'shortFilm 只描述你亲眼看过的速写或片尾，how 是当时的场景。没有 mark 就不知道桅杆画了什么。观众只记得看过的那版，不知道作者和导演的协商或现在是否还在放映。只有导演可按 permission 复述借画结果，私信不能代替玩家授权。':''
       const friends=facts.introductions?'introductions 是玩家当面介绍的朋友。first 记录第一次碰面，later 只在确实又碰面后出现，不要猜测对方私下的想法或下次的约定。':''
       const work=facts.lastWork?'lastWork 是你最新的完稿，和本周还在做的项目可能不同。margin.note 是当时看草稿时朋友说的话，不能当成那位朋友现在的回答。':''
+      const whisper=facts.whisper?'whisper 是你和玩家的页边悄悄话。pick 是玩家的原话。只有 finished 才表示练习结束、添完了画。met、where 和 remark 只在追问后实际赴约才有。不要猜还没画的内容，不要把画中情景当成真的约会。':''
       return JSON.parse(JSON.stringify({protocol,actorId:id,requestId:[id,s.now,s.commands.length].join('-'),
-        persona:identity+persona+'\n'+address+clothes+meal+hall+lamp+bread+film+friends+work,facts,offers}))
+        persona:identity+persona+'\n'+address+clothes+meal+hall+lamp+bread+film+friends+work+whisper,facts,offers}))
     }
     function validate(packet,value){
       if(!value||value.protocol!==protocol||value.actorId!==packet.actorId||value.requestId!==packet.requestId||
