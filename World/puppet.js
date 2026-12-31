@@ -112,10 +112,27 @@
       '" ry="3.39" fill="url(#'+id+'-shade)"/>'
     const pivot='translate('+x+' '+n(y)+') scale('+1/sx+' '+1/sy+') translate(-50 '+-at+')'
     const shade=move(pivot,group('class="bay-head bay-glance" data-jaw-shadow=""',shadow))
+    // A narrow contact shadow follows the fabric, not the nodding chin.
+    // Keep the entire stroke on the skin side of the opening.
+    const contact='<path data-rim-shadow="" d="'+seam+'" fill="none" stroke="#823736" stroke-width="'+n(.62/sy)+
+      '" stroke-linejoin="round" opacity=".17"/>'
     const fill='<path d="'+path+'" fill="url(#'+id+')"/><path d="'+path+'" fill="url(#'+id+'-round)" stroke="#934953" stroke-opacity=".78" stroke-width="'+n(.118/sx)+'"/>'+
-      clip(path,shade)+
+      clip(path,shade+contact)+
       '<path d="'+seam+'" fill="none" stroke="#92534d" stroke-width="'+n(.112/sx)+'" opacity=".55"/>'
     return {glow,fill,seam}
+  }
+  // Keep a narrow painted overlap, not a matching pair of cut edges.
+  // A union of translated inverse paths only removes the part inside all
+  // four cuts. This works on bent sleeves too, without a second bitmap,
+  // a filter on the face, or scaling the anatomy about the shoulder.
+  function behindSleeve(paint,joint){
+    const id='bay-paint-'+(++serial)+'-armhole'
+    const hole=bounds+joint[4]
+    // An axial offset also reaches between fingertips on a raised hand.
+    const edges=[[-2,0],[2,0],[0,-2],[0,2]]
+    const reserve=edges.map(([u,v])=>'<path transform="translate('+u+' '+v+')" clip-rule="evenodd" d="'+hole+'"/>').join('')
+    return '<defs><clipPath id="'+id+'">'+reserve+'</clipPath></defs>'+
+      group('clip-path="url(#'+id+')"',paint)
   }
   function bind(id,ornament){
     const p=plates[id],src=image(id+'_idle'),[,y]=p.waist
@@ -125,7 +142,7 @@
     const [cx,cy]=p.neck
     const under=clip('M'+(cx-35)+' '+(cy-13)+'h70v32h-70Z',src)
     const shoulder=under+clip(p.head,src,true)
-    const upper=clip(seam,omit(shoulder,p.arms.map(a=>a[4])))
+    const upper=clip(seam,p.arms.reduce(behindSleeve,shoulder))
     const lower=lowerBody(id)
     const head=pin('neck',p.neck,group('class="figure-head"',clip(p.head,src+attention.eyes(id)+attention.speech(id),false,1+2.8/cy)+ornament))
     const arms=p.arms.map(a=>arm(src,a))

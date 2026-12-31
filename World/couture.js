@@ -46,12 +46,12 @@
   // Each neckline follows the edge of the shirt in atlas pixels. Leave
   // the ruffle, buckle or hood with the fabric when dyeing darker skin.
   const collars={
-    flyer:[305,21,'L306 30Q324 42 343 30',343,21],
+    flyer:[305,29.8,'Q324 42.2 343 29.8',343,29.8],
     ranger:[886,14,'Q886 19 894 23L903 46L911 24Q920 18 920 14',920,14],
     captain:[310,638,'Q311 645 319 649Q326 652 327 658Q329 650 337 649L344 643',344,637],
     formal:[883,634,'Q883 639 892 642L902 656L912 643Q921 638 921 634',921,634],
     tea:[331,15,'L331 23L341 27L345 34L350 27L359 23',359,14],
-    wool:[895,632,'L895 647Q909 654 923 647',923,632],
+    wool:[894,646.2,'Q909 655.1 924 646.2',924,646.2],
     chef:[325,16,'L326 21Q339 24 343 40L345 40Q348 23 361 20',361,16],
     cargo:[886,14,'L886 22L902 48L917 21',917,14],
     cafe:[331,638,'L331 646Q336 649 342 650L347 658L351 651L362 646',362,638],
@@ -64,9 +64,10 @@
   // clearance below the chin in figure units. For a V this is where it
   // opens up, not the narrow tip behind the tie or the very top of a lapel.
   const opening={
-    captain:[652,1.78],formal:[651,1.92],chef:[32,1.88],cafe:[655,1.88],
-    tea:[31,2.13],marina:[653,2.1],blazer:[23,1.8],
-    rain:[42,3.22],cape:[665,2.81],ranger:[40,2.95]
+    flyer:[36,2.33],wool:[650.65,2.33],
+    captain:[652,2.02],formal:[651,2.02],chef:[32,2.06],cafe:[655,2.31],
+    tea:[31,2.24],marina:[653,2.23],blazer:[23,1.99],
+    rain:[42,2.73],cape:[665,2.81],ranger:[40,2.71]
   }
   function fitCollar(key,top,anchor,factor,chin){
     if(!opening[key])return 0
@@ -75,8 +76,23 @@
     // amount the top edge moves. Keep the sleeve caps inside their seams.
     const drop=rim-top
     const lift=(34.3+drop*factor-chin-clearance)/(1-drop/(anchor-top))
-    const limit=key==='rain'||key==='cape'?3.23:.68
-    return Math.max(-2.08,Math.min(limit,lift))
+    const limit={rain:3.92,cape:3.23,flyer:1.6,wool:1.4,ranger:1.42}[key]??.68
+    return Math.max(key==='formal'?-2.35:-2.08,Math.min(limit,lift))
+  }
+  // The two sweaters include the mannequin's neck in the source image.
+  // Reuse a strip of their own knit under the new throat. This backing
+  // stays with the dyed garment even when the head moves sideways.
+  function backKnit(key,cloth,cell){
+    if(key!=='wool'&&key!=='flyer')return cloth
+    const wool=key==='wool'
+    const hole=wool?'M891 625H927V639L924 646.2Q909 655.1 894 646.2L891 639Z':
+      'M301 4H347L343 30Q324 42.2 305 30Z'
+    const band=wool?'M891 637Q891 630 903 630H915Q927 630 927 637V646Q909 657 891 646Z':
+      'M302 17Q305 11 324 11Q342 11 346 17V29Q324 46 302 29Z'
+    const sample=wool?'translate(0 -22)':'translate(-64.8 -31) scale(1.2 1)'
+    return clip(hole,cloth,true)+
+      '<g data-knit-back="'+key+'">'+clip(band,move(sample,cell()))+
+      '<path d="'+band+'" fill="#442032" fill-opacity=".45" stroke="#4e2936" stroke-width=".7"/></g>'
   }
   let collarSerial=0
   function neckline(key,x,y,scale,factor,frame,skin,cloth,jaw,lift){
@@ -295,7 +311,7 @@
         // A coat or cape covers its sleeve caps. For a tailored shirt
         // only reshape the fabric above the armholes so a change of
         // neck clearance cannot open a gap above the shoulder seam.
-        const anchor=key==='rain'||key==='cape'?waist:key==='formal'?668:sy+7
+        const anchor=key==='rain'||key==='cape'?waist:sy+7
         const lift=fitCollar(key,y,anchor,factor,jaw[1])
         const fit=factor+lift/(anchor-y)
         const joined=lift&&anchor!==waist
@@ -304,7 +320,7 @@
         // the painter's original shorts belongs to the old lower layer.
         const shirt=key==='wool'?clip('M884 769H935L941 791Q910 796 878 791Z',
           move('translate(910 770) scale(1.32 1.6) translate(-910 -756)',cell())):''
-        const panel=dyed(dye,shirt+seam+body)
+        const panel=dyed(dye,shirt+seam+backKnit(key,body,cell))
         const cloth=joined?group('id="'+id+'"',panel):panel
         const coat=neckline(key,x,y,scale,fit,frame,skin,cloth,jaw,lift)
         if(!lift)return chestSpace(coat)

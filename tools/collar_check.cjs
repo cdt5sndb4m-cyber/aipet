@@ -11,9 +11,13 @@ const url=pathToFileURL(path.join(root,'build/world/index.html')).href
 const before=process.argv.includes('--baseline'),sweep=process.argv.includes('--sweep')
 const crowd=process.argv.includes('--crowd')
 const signature=process.argv.includes('--signature')
-const label='bay-collars-'+(crowd?'crowd-':signature?'signature-':'')+(before?'before-':'')
-if(crowd&&signature)throw new Error('Choose --signature or --crowd, not both')
-const geometry={rows:signature?2:5,cols:signature?7:6,k:9,w:216,h:162}
+const profile=process.argv.includes('--profiles')
+const label='bay-collars-'+(crowd?'crowd-':signature?'signature-':profile?'profiles-':'')+(before?'before-':'')
+if([crowd,signature,profile].filter(Boolean).length>1)throw new Error('Select only one group of outfits')
+// Include broad and sloping jaws, the three frames, a uniform and the old extremes.
+const examples=[0,74,104,170,176,62,164,200,218,286,7,77,179,35,36,66,108,138,159,87]
+const geometry=profile?{rows:4,cols:5,k:6,w:252,h:216,examples}:
+  {rows:signature?2:5,cols:signature?7:6,k:9,w:216,h:162}
 async function build(page,start,mode){
   return page.evaluate(async({start,geometry,mode,signature})=>{
     const F=BayFaces,T=BayTailor,M=BayMotion,grid=document.getElementById('swatches')
@@ -40,28 +44,31 @@ async function build(page,start,mode){
       for(let i=32;i<128;i++)people.push({id:'city'+i,...BayCity.appearance(i)})
     }
     grid.replaceChildren()
-    const chunk=people.slice(start,start+geometry.rows*geometry.cols),items=[]
+    const list=geometry.examples?geometry.examples.map(i=>people[i]):people
+    const chunk=list.slice(start,start+geometry.rows*geometry.cols),items=[]
     for(const [i,p] of chunk.entries()){
+      const n=geometry.examples?.[start+i]??start+i
       const box=document.createElement('figure')
       const state={...(mode==='seated'?{task:'dine'}:mode==='walk'?{mode}:mode==='idle'?{task:'wait'}:{task:'chat',partner:'npc1'}),
-        left:!!((start+i)%2)}
+        left:!!(n%2)}
       box.innerHTML=M.draw(p,state,true)
       const svg=box.firstElementChild
-      svg.setAttribute('viewBox',mode==='seated'?'38 43 24 18':'38 27 24 18')
+      const y=mode==='seated'?52:36
+      svg.setAttribute('viewBox',geometry.examples?'29 '+(y-18)+' 42 36':'38 '+(y-9)+' 24 18')
       const kind=svg.querySelector('[data-neckline],[data-collar]')?.dataset
       const name=kind?.neckline||kind?.collar||'original'
-      const title=(start+i)+' '+p.id+' '+name
+      const title=n+' '+p.id+' '+name
       const text=document.createElement('small')
       text.textContent=title
       box.append(text)
       grid.append(box)
-      items.push({id:p.id,n:start+i,kind:name})
+      items.push({id:p.id,n,kind:name})
     }
     const files=new Set(Array.from(grid.querySelectorAll('image'),el=>el.getAttribute('href')))
     await Promise.all([...files].map(async file=>{
       const img=new Image();img.src=file;await img.decode()
     }))
-    return {items,total:people.length}
+    return {items,total:list.length}
   },{start,geometry,mode,signature})
 }
 async function pause(page,at,mark){
@@ -117,10 +124,24 @@ async function inspect(page,items,tag){
           drift=Math.max(drift,Math.hypot(u.x-v.x,u.y-v.y))
         }
       }
-      return {...item,area:round(area/k/k),span:round(span/k),wide:round(wide/k),sky,drift}
+      // The centerline misses holes at the sides, behind a tilted head.
+      const back={wool:[896,633,922,642],flyer:[310,17,338,27],rain:[307,28,341,37]}[item.kind]
+      let rimSky=null
+      if(back){
+        const [x1,y1,x2,y2]=back
+        const m=box.querySelector('[data-neckline]').getScreenCTM()
+        rimSky=0
+        for(let v=y1;v<=y2;v++)for(let u=x1;u<=x2;u++){
+          const x=Math.floor(m.a*u+m.c*v+m.e),y=Math.floor(m.b*u+m.d*v+m.f)
+          if(x<cx-w/2||x>=cx+w/2||y<cy-h/2||y>=cy+h/2)throw Error('Collar outside its viewport')
+          const p=4*(c.width*y+x)
+          if(pixels[p]<65&&pixels[p+1]>212&&pixels[p+2]>212)rimSky++
+        }
+      }
+      return {...item,area:round(area/k/k),span:round(span/k),wide:round(wide/k),sky,rimSky,drift}
     })
   },{image:png.toString('base64'),items,geometry})
-  if(readings.some(row=>row.sky||row.kind!=='original'&&!row.area)){
+  if(readings.some(row=>row.sky||row.rimSky||row.kind!=='original'&&!row.area)){
     // Keep the failed render, even if the next composited frame recovers.
     fs.writeFileSync(path.join(dir,label+tag+'-failed.png'),png)
     await page.evaluate(()=>new Promise(requestAnimationFrame))
@@ -150,7 +171,7 @@ async function run(browser){
     document.head.append(style)
   },geometry)
   const poses=crowd?{idle:[.28,.74,.28]}:sweep?{chat:[0,.046,.153,.226,.248,.579,.712,.811,.92],idle:[.28,.74],walk:[0,.25,.5,.75]}:{chat:[0]}
-  if(signature&&sweep)poses.seated=[0,.25,.5,.75]
+  if(sweep&&!crowd)poses.seated=[0,.25,.5,.75]
   const phases=Object.values(poses).flat()
   for(const [mode,times] of Object.entries(poses)){
     // Exercise repeated mounts of the most heavily dyed player outfits.
@@ -162,9 +183,11 @@ async function run(browser){
         await pause(page,.28,false)
         await page.screenshot({path:path.join(dir,label+'plain.png')})
       }
-      if(mode==='chat'||signature){
+      if(mode==='chat'||signature||profile){
         await pause(page,0,false)
-        await page.screenshot({path:path.join(dir,label+(signature?mode:start)+'.png')})
+        if(profile)await page.locator('#swatches').evaluate(el=>el.style.background='#e8ddc9')
+        await page.screenshot({path:path.join(dir,label+(signature||profile?mode:start)+'.png')})
+        if(profile)await page.locator('#swatches').evaluate(el=>el.style.background='')
       }
       for(const [sample,at] of times.entries()){
         await pause(page,at,true)
@@ -177,6 +200,9 @@ async function run(browser){
   const painted=data.filter(r=>r.kind!=='original')
   const spans=painted.map(r=>r.span)
   const misses=data.filter(r=>r.sky)
+  const rims=data.filter(r=>r.rimSky!==null)
+  const holes=rims.filter(r=>r.rimSky)
+  if(rims.length)console.log(rims.length,'knit and raincoat backs,',holes.length,'with holes')
   const vanished=painted.filter(r=>r.area===0)
   const blocked=painted.filter(r=>r.mode==='chat'&&r.at===0&&r.span<1)
   const drift=painted.filter(r=>r.drift==null||r.drift>.04)
@@ -184,17 +210,25 @@ async function run(browser){
   console.log(data.length,'samples,',misses.length,'with sky at the joint,',blocked.length,'tight at rest')
   console.log('Visible opening in rig coordinates',Math.min(...spans),Math.max(...spans))
   console.log('Tight collars',blocked.map(r=>r.n+':'+r.kind).join(' '))
+  const common=painted.filter(r=>r.mode==='chat'&&r.at===0&&!r.kind.includes('-'))
+  const extremes=common.filter(r=>r.span<2||r.span>3.67)
+  if(common.length)console.log(common.length,'street and everyday outfits,',extremes.length,'outside the fitting range')
   fs.writeFileSync(path.join(dir,label+'metrics.json'),JSON.stringify(data))
   assert.deepEqual(errors,[])
   if(!before){
-    assert.equal(data.length,(crowd?600:signature?14:290)*phases.length)
-    assert.ok(painted.length>=(crowd?600:signature?14:280)*phases.length)
+    assert.equal(data.length,(crowd?600:signature?14:profile?examples.length:290)*phases.length)
+    assert.ok(painted.length>=(crowd?600:signature?14:profile?examples.length:280)*phases.length)
+    if(!profile&&!signature&&!crowd){
+      assert.equal(common.length,276)
+      assert.deepEqual(extremes.slice(0,5),[])
+    }
     if(signature){
       const resting=painted.filter(r=>r.mode==='chat'&&r.at===0)
       assert.equal(resting.length,14)
       assert.deepEqual(resting.filter(r=>r.span<1.85||r.span>3.9),[])
       assert.deepEqual(painted.filter(r=>r.span>4.25).slice(0,4),[])
     }
+    assert.deepEqual(holes.slice(0,5),[])
     assert.deepEqual(drift.slice(0,5),[])
     assert.deepEqual(misses.slice(0,6),[])
     assert.deepEqual(vanished.slice(0,6),[])
