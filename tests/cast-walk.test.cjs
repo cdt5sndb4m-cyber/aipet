@@ -3,6 +3,7 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const path=require('node:path')
 const M=require('../World/motion')
+const A=require('../World/attention')
 const W=require('../World/cast-walk')
 const G=require('../World/cast-guides')
 const C=require('../World/catalog')
@@ -75,6 +76,58 @@ test('步幅、膝盖和衣摆按各自节拍运行，转向时姿态连续且�
   }
   assert.equal(periods.size,actors.length)
   assert.equal(poses.size,actors.length)
+})
+
+test('支撑脚抬起和落地的瞬间，左右脚踝在四个机位的速度都连续',()=>{
+  const dt=1e-6
+  for(const id of actors)for(let n=1;n<=4;n++)for(const leg of [0,1]){
+    for(const t of [0,.57]){
+      const [a,b,c]=[-1,0,1].map(k=>W.solve(id,n,(1+t+k*dt-leg*.5)%1,leg).ankle)
+      const dv=Math.hypot(...a.map((v,j)=>(v+c[j]-2*b[j])/dt))
+      assert.ok(dv<.02,id+' '+[n,leg,t,dv])
+    }
+    for(const h of n===4?[n]:[n,-n]){
+      const poses=new Set()
+      for(let k=0;k<120;k++){
+        const pose=W.frame(id,h,k/120)
+        assert.doesNotMatch(JSON.stringify(pose),/Infinity|NaN|undefined/)
+        poses.add(pose['shoe'+leg])
+      }
+      assert.equal(poses.size,120,id+' '+[h,leg])
+    }
+  }
+})
+
+test('侧身和斜前方共享正面眨眼节拍，闭眼笑角色沿用自己的眼神，背对镜头不画眼睛',()=>{
+  const clocks=new Set()
+  for(const id of actors){
+    const timing=A.blinkTiming(id)
+    clocks.add(timing)
+    assert.match(timing,/^--pulse:[\d.]+s;--stagger:-\d+ms$/)
+    for(const [heading] of M.angles){
+      const html=M.draw(person(id),{mode:'walk',heading})
+      assert.equal(html.split(timing).length,3,id+' '+heading)
+      const side=html.slice(html.indexOf('class="cast-side"'))
+      const n=Math.abs(heading)
+      if(n!==1&&n!==2){
+        assert.doesNotMatch(side,/data-lids|cast_eyes/)
+        continue
+      }
+      const eye=G[id][n-1].eyes
+      assert.ok(side.includes('data-lids="'+id+'"'))
+      if(['qwen','claude'].includes(id)){
+        assert.equal(eye.film.length,3-n)
+        const source='href="cast_eyes.png" y="'+(-A.roster.indexOf(id)*A.height)+'"'
+        assert.equal(side.split(source).length-1,3-n)
+      }else{
+        assert.doesNotMatch(side,/cast_eyes/)
+        assert.equal(eye.marks.length,3-n)
+        for(const key of ['cast-lowering','cast-shut'])assert.equal(side.split(key).length-1,3-n)
+        for(const mark of eye.marks)assert.ok(side.includes(mark.at(-1)))
+      }
+    }
+  }
+  assert.equal(clocks.size,actors.length)
 })
 
 test('后发、头饰、换装、来访者以及工作道具都保留原来的造型',()=>{

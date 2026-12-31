@@ -2,7 +2,7 @@
   'use strict'
   function archive(api,record,privateTypes,advance){
     const format='aipet-bay'
-    const supported=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24]
+    const supported=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26]
     const H=typeof module==='object'?require('./handoff.js'):root.BayHandoff
     const current=c=>c.type==='lantern'||c.type==='teapot'||c.type==='door'||c.type==='bread'||c.type==='acquaint'||c.type==='film'||c.type==='sketch'&&c.mark!==undefined||H.actions.includes(c.type)||['potluck','cancelPotluck','heat','mealTalk','raiseCup','cookNote','pickup'].includes(c.type)||c.type==='supper'&&c.recipe!==undefined
     function save(s,personal=false,wallTime=Date.now()){
@@ -46,6 +46,8 @@
       if(commands.some(c=>c.type==='handwork'))version=22
       if(commands.some(c=>c.type==='sisters'))version=23
       if(commands.some(c=>c.type==='group'))version=24
+      if(commands.some(c=>c.type==='finder'))version=25
+      if(commands.some(c=>c.type==='moment'))version=26
       return JSON.stringify({format,version,tailoring,arrivals,correspondents,routesAt:s.groceries?.transit.routesAt,socialAt:s.groceries?.socialAt,chain,service,rooms,timeline,migration,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,commands})
     }
     function load(raw){
@@ -53,7 +55,7 @@
       const data=JSON.parse(raw)
       if(!data||data.format!==format||!supported.includes(data.version)||!Number.isInteger(data.seed)||
         !Number.isSafeInteger(data.now)||!Array.isArray(data.commands)||data.commands.length>20000||
-        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('仅支持海湾生活 v1 至 v24 存档')
+        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('仅支持海湾生活 v1 至 v26 存档')
       const start=data.version===1?api.day(data.now)+1:data.weekStart
       if(!Number.isSafeInteger(start)||start>api.day(data.now)+1)throw Error('缺少周计划的启用时间')
       const cityAt=data.version>=3?data.cityAt:data.now+1
@@ -153,6 +155,8 @@
           (c.type==='handwork'&&(data.version<22||!s.tailoring||legacy))||
           (c.type==='sisters'&&(data.version<23||!s.tailoring||legacy||c.id!==undefined&&c.id!=='player'))||
           (c.type==='group'&&(data.version<24||!s.tailoring||legacy))||
+          (c.type==='finder'&&(data.version<25||!s.tailoring||legacy))||
+          (c.type==='moment'&&(data.version<26||!s.tailoring||legacy))||
           (c.type==='photo'&&(data.version<19||!s.tailoring||legacy))||
           (data.version<18&&c.type==='avatar'&&(c.identity!==undefined||c.look?.frame!==undefined))||
           (data.version<16&&c.type==='avatar'&&(c.look?.bottom!==undefined||c.closet!==undefined))||

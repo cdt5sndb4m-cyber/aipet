@@ -1,0 +1,121 @@
+/* 横构图始终按原比例显示。窄屏把操作放在图下，横放手机时移到右手边。 */
+#viewfinder{
+  --vf-edge:max(8px,env(safe-area-inset-left),env(safe-area-inset-right));
+  --vf-height:calc(100vh - 20px);
+  --vf-height:calc(100dvh - max(20px,env(safe-area-inset-top) + env(safe-area-inset-bottom) + 12px));
+  --vf-pad:clamp(12px,2.3vw,20px);
+  --vf-ink:#154b49;
+  color:#233f3e;background:#fffaf0;border:1px solid #daccab;border-radius:20px;
+  width:min(966px,calc(100vw - var(--vf-edge) * 2),max(310px,calc((var(--vf-height) - 265px) * 1.5)));
+  max-width:none;max-height:var(--vf-height);margin:auto;padding:0;
+  overscroll-behavior:contain;overflow:auto;box-shadow:0 18px 48px #001c2959;
+  font-size:15px;line-height:1.48;overflow-wrap:anywhere;
+}
+#viewfinder[open]{display:grid;grid-template-columns:minmax(0,1fr)}
+#viewfinder::backdrop{background:#041824dc}
+#viewfinder [hidden]{display:none!important}
+#viewfinder button{
+  min-width:42px;min-height:42px;padding:6px 10px;font-size:14px;line-height:1.35;color:var(--vf-ink);
+  border-radius:12px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;background:#e6efea;font-weight:600;
+}
+#viewfinder button:disabled{cursor:default;opacity:.48}
+#viewfinder button:focus-visible{outline-offset:-3px;outline:3px solid #b45515}
+#viewfinder button:hover:not(:disabled){filter:brightness(.94)}
+#viewfinder .vfHead{display:flex;align-items:center;gap:10px;padding:10px var(--vf-pad)}
+#viewfinder .vfHead>div{flex:1;min-width:0}
+#viewfinder .vfLens{
+  flex:none;width:36px;height:36px;stroke:var(--vf-ink);fill:none;
+  stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+}
+#viewfinder .vfWhere{display:block;color:#796047;font-size:12px;letter-spacing:.07em}
+#viewfinder h2{font:650 20px/1.36 "Songti SC","SimSun",serif;color:var(--vf-ink);letter-spacing:.04em}
+#viewfinder [data-vf=close]{padding:0;border-radius:50%;font:400 25px/1 system-ui;background:#efe7d7}
+#viewfinder .vfPane{position:relative;display:flex;align-items:center;background:#0b2d34;min-width:0}
+#viewfinder .vfStage{
+  position:relative;overflow:hidden;width:100%;aspect-ratio:3/2;isolation:isolate;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;cursor:grab;
+}
+#viewfinder[data-mode=seek] .vfStage{cursor:crosshair}
+#viewfinder .vfStage:focus-visible{outline:3px solid #ffdc87;outline-offset:-3px}
+#viewfinder .vfStage img{
+  display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;
+  transform-origin:0 0;pointer-events:none;
+}
+#viewfinder .vfStage::after{
+  content:"";position:absolute;inset:clamp(7px,1.3vw,15px);pointer-events:none;
+  background:
+    linear-gradient(currentColor 0 0) left top,linear-gradient(currentColor 0 0) left top,
+    linear-gradient(currentColor 0 0) right top,linear-gradient(currentColor 0 0) right top,
+    linear-gradient(currentColor 0 0) right bottom,linear-gradient(currentColor 0 0) right bottom,
+    linear-gradient(currentColor 0 0) left bottom,linear-gradient(currentColor 0 0) left bottom;
+  background-size:14px 2px,2px 14px;background-repeat:no-repeat;
+  color:#fffef0e0;filter:drop-shadow(0 1px 1px #0a2024aa);
+}
+#viewfinder[data-mode=kept] .vfStage::after{display:none}
+#vfKeys{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#viewfinder .vfMark{
+  position:absolute;pointer-events:none;width:41px;height:41px;border:2px solid #fff;
+  border-radius:50%;box-shadow:0 0 0 2px #17323b99,inset 0 0 0 1px #17323b99,0 0 8px #092a3399;
+  transform:translate(-50%,-50%);
+}
+#viewfinder .vfMark[data-kind=guide]{
+  width:clamp(44px,var(--vf-w),92%);height:clamp(44px,var(--vf-h),92%);
+  border:3px dashed #ffec8a;
+}
+#viewfinder .vfMark[data-kind=miss]{width:28px;height:28px;border-style:dashed}
+#viewfinder .vfMark[data-kind=cursor]::before{
+  content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:5px;height:5px;background:#fff;outline:2px solid #152f36;border-radius:50%;
+}
+#viewfinder .vfMark[data-kind=kept]{border:2px solid #ffef95;width:50px;height:50px}
+#viewfinder .vfBody{display:flex;flex-direction:column;gap:11px;padding:10px var(--vf-pad) 14px}
+#viewfinder .vfTools{display:flex;gap:5px;align-items:center}
+#viewfinder .vfTools :is([data-vf=in],[data-vf=out]){font-size:21px;padding:3px 7px}
+#viewfinder [data-vf=reset]{min-width:64px;padding-inline:6px;font-variant-numeric:tabular-nums}
+#viewfinder [data-vf=hint]{margin-left:auto;background:#fae8c5;color:#785221}
+#viewfinder .vfMessage{display:flex;align-items:flex-start;gap:11px}
+#viewfinder .vfPortrait{
+  flex:none;display:grid;width:46px;height:46px;overflow:hidden;border:1px solid #dfd1b3;
+  border-radius:50%;background:#efe7d4;
+}
+#viewfinder .vfPortrait>svg,#viewfinder .vfPortrait>img{width:100%;height:100%;display:block;min-width:0}
+#viewfinder .vfName{display:block;font-size:13px;color:var(--vf-ink);margin:0 0 2px}
+#viewfinder .vfLine{color:#263a35;line-height:1.57}
+#viewfinder #vfNote{font-size:13px;line-height:1.45;color:#615946}
+#viewfinder .vfActions{display:flex;gap:7px;flex:none}
+#viewfinder .vfActions:has([data-vf=go][hidden]){display:none}
+#viewfinder [data-vf=card]{flex:none;background:#fae8c5;color:#724015}
+#viewfinder [data-vf=go]{background:var(--vf-ink);color:#fff;min-height:44px;width:100%;font-size:15px}
+#viewfinder [data-vf=go]:focus-visible{outline-color:#ffe89a}
+#viewfinder[data-mode=kept] .vfLine{font-family:"Kaiti SC","KaiTi",serif;font-size:17px}
+@media(max-width:355px){
+  #viewfinder{--vf-pad:10px;font-size:14px}
+  #viewfinder .vfHead{padding-block:8px}
+  #viewfinder .vfLens{width:26px;height:26px}
+  #viewfinder h2{font-size:18px}
+  #viewfinder .vfPortrait{width:38px;height:38px}
+  #viewfinder .vfBody{gap:9px}
+  #viewfinder [data-vf=hint]{padding-inline:7px}
+}
+@media(max-height:530px) and (min-aspect-ratio:4/3){
+  #viewfinder{
+    --vf-pad:10px;--vf-rail:clamp(206px,35vw,270px);
+    width:min(calc(100vw - var(--vf-edge) * 2),calc(var(--vf-height) * 1.5 + var(--vf-rail)));
+    font-size:14px;border-radius:14px;
+  }
+  #viewfinder[open]{grid-template-columns:minmax(0,1fr) var(--vf-rail);grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+  #viewfinder .vfPane{grid-column:1;grid-row:1/3}
+  #viewfinder .vfLens{display:none}
+  #viewfinder h2{font-size:17px}
+  #viewfinder .vfHead{padding-block:6px;grid-column:2;gap:4px}
+  #viewfinder .vfBody{overflow:auto;overscroll-behavior:contain;grid-column:2;min-height:0;gap:7px;padding-block:4px 9px}
+  #viewfinder .vfPortrait{width:33px;height:33px}
+  #viewfinder .vfMessage{gap:7px}
+  #viewfinder .vfTools{gap:3px;flex-wrap:wrap}
+  #viewfinder .vfTools button{min-width:36px;min-height:38px;padding-inline:5px;font-size:13px}
+  #viewfinder [data-vf=reset]{min-width:49px;padding-inline:4px}
+  #viewfinder[data-mode=kept] .vfLine{font-size:15px}
+  #viewfinder .vfTools [data-vf=hint]{margin-left:0;flex:1;min-width:max-content}
+}
+@media(prefers-reduced-motion:reduce){#viewfinder button{transition:none}}

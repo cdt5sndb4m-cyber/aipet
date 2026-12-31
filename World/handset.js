@@ -14,6 +14,7 @@
     album:'M3 6q0-2 2-2h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2ZM3 17l6-6 5 6m-2-2 4-4 5 5M14 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0Z',
     mail:'M2 7q0-2 2-2h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2ZM3 6l9 8 9-8M3 18l6-6m6 0 6 6',
     street:'M3 15V9l16-6v18ZM3 9q-2 3 0 6m3 1 2 5h3l-2-4M22 10v4',
+    moments:'M12 8c6-9-6-9 0 0m3 2c11 1 5-10 0 0m0 4c5 10 11-1 0 0m-3 2c-6 9 6 9 0 0m-3-2c-11-1-5 10 0 0m0-4c-5-10-11 1 0 0m5 2a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
     send:'M3 4l18 8-18 8 3-8ZM6 12h14',
     star:'M12 2q0 10-10 10 10 0 10 10 0-10 10-10-10 0-10-10Z'
   }
@@ -23,15 +24,16 @@
   const clip=(v,n)=>Array.from(v).slice(0,n).join('')
   const key=v=>v.normalize('NFKC').toLowerCase().replace(/\s/g,'')
   const nearEnd=el=>el.scrollHeight-el.scrollTop-el.clientHeight<18
-  const shortcuts={talk:'栖信',people:'通讯录',plan:'日程',album:'相册',mail:'信箱',street:'街坊闲聊',groups:'小群聊',group:'群聊回放'}
+  const shortcuts={...BayMomentsView.navs,talk:'栖信',people:'通讯录',plan:'日程',album:'相册',mail:'信箱',street:'街坊闲聊',groups:'小群聊',group:'群聊回放'}
   const $=id=>document.getElementById(id)
-  function mount({state,esc,card,drafts,pending,models,post,quickLines,quick,pick,external,tick,error}){
+  function mount({state,esc,card,drafts,pending,models,post,quickLines,quick,pick,external,tick,error,act,travel}){
     const box=$('handset'),launcher=$('phone'),phone=BayPhone.create()
     const route=()=>stack.at(-1)
     let stack=[],toastTimer,frame
     const avatar=p=>'<span class="phFace">'+card(p,'px_head')+'</span>'
     const to=(page,id='')=>'type="button" data-go="'+page+'"'+(id?' data-id="'+id+'"':'')
     const groups=BayGroupView.mount({esc,to,icon,avatar})
+    const moments=BayMomentsView.mount({state,box,to,esc,avatar,icon,route,go,tick,act,refresh,close,travel})
     const shortcut=(k,n)=>'<button '+to(k)+'><i>'+icon(k)+dot(n)+'</i>'+shortcuts[k]+'</button>'
     function when(s,t){
       const age=E.day(s.now)-E.day(t)
@@ -90,11 +92,11 @@
       if(list)page.top=page.screen==='thread'&&nearEnd(list)?null:list.scrollTop
       if($('phSearch'))page.term=$('phSearch').value
     }
-    function go(screen,id){
+    function go(screen,id,data={}){
       savePlace()
       if(screen==='back')stack.pop()
       else if(screen==='home')stack=[{screen}]
-      else stack.push({screen,id})
+      else stack.push({screen,id,...data})
       refresh(true)
     }
     function layout(){
@@ -115,7 +117,8 @@
       }
     }
     function nav(title){
-      return '<div class="phBar">'+(route().screen==='home'?'<strong>栖澜市</strong>':
+      const wallpaper=state().player.look?'<button type="button" data-mm-wallpaper aria-label="换手机壁纸">'+icon('album')+'壁纸</button>':''
+      return '<div class="phBar">'+(route().screen==='home'?'<strong>栖澜市</strong>'+wallpaper:
         '<button '+to('back')+' aria-label="返回">'+icon('back')+'</button><strong id="phTitle">'+esc(title)+'</strong>'+
         '<button '+to('home')+' aria-label="手机桌面">'+icon('home')+'</button>')+
         '<button '+to('close')+' aria-label="收起手机" autofocus>'+icon('close')+'</button></div>'
@@ -134,10 +137,12 @@
           '<span class="phCut">'+esc(clip(r.text||'和她打招呼',75))+'</span></span>'+icon('next')+'</button>'
       }else preview='<button class="phAlert" '+to('meet')+'>'+icon('star')+
         '<span><b>认识新朋友</b><span class="phCut">到街角留言板看看谁在附近</span></span>'+icon('next')+'</button>'
-      return '<div class="phTime"><b>'+now.slice(-5)+'</b><span>'+now.slice(0,-6)+'　·　'+esc(E.weather(s))+'</span></div>'+
+      return BayMomentMedia.background(s)+'<div class="phTime"><b>'+now.slice(-5)+'</b><span>'+now.slice(0,-6)+'　·　'+esc(E.weather(s))+'</span></div>'+
         (!s.sisters?'<button class="phLetter" '+to('family')+'>'+icon('mail')+'小千家的来信'+icon('next')+'</button>':'')+
-        '<div class="phSky"></div>'+preview+
-        '<div class="phDock">'+shortcut('talk',unread)+shortcut('people')+shortcut('plan',datesSoon.length)+shortcut('album')+'</div>'+
+        '<div class="phSky"></div>'+BayMomentsView.nearby(s)+preview+
+        '<div class="phDock">'+shortcut('talk',unread)+shortcut('people')+
+          '<button '+to('moments')+'><i>'+icon('moments')+(moments.fresh(s)?'<b class="mmNew" aria-label="有新动态"></b>':'')+'</i>朋友圈</button>'+
+          shortcut('plan',datesSoon.length)+shortcut('album')+'</div>'+
         '<div class="phLinks"><button '+to('mail')+'>'+icon('mail')+'钟楼信箱'+dot(ready)+'</button>'+
         '<button '+to('street')+'>'+icon('street')+'街坊闲聊</button></div>'
     }
@@ -162,7 +167,8 @@
       if(contacts)rows.sort((a,b)=>a.name.localeCompare(b.name,'zh-CN'))
       const empty=info.rows.length?'没有找到这位朋友':'和街坊当面打过招呼后，就能给她发消息。'
       const showFamily=contacts&&(!query||E.circle.sisterIds.some(k=>key(B.characters[k].name).includes(query)))
-      return (!contacts&&!query?groups.entry(s):'')+
+      return (!contacts&&!query?'<button class="mmLaunch" '+to('moments')+'>'+icon('moments')+'朋友圈'+
+        (moments.fresh(s)?'<b class="mmNew" aria-label="有新动态"></b>':'')+icon('next')+'</button>'+groups.entry(s):'')+
         (rows.map(r=>row(s,r,contacts)).join('')||'<p class="phEmpty">'+empty+'</p>')+
         (showFamily?'<button '+to('family')+' class="phMeet">'+icon('mail')+(s.sisters?'扇铺三姐妹':'小千家的来信')+'</button>':'')+
         '<button class="phMeet" '+to('meet')+'>'+icon('star')+' 去街角认识新朋友</button>'
@@ -191,6 +197,7 @@
         '<div class="phStatus">'+esc(E.location(s,id))+'</div>'+
         '<div class="phPair"><button '+to('thread',id)+'>'+icon('talk')+' 发消息</button><button '+to('life',id)+'>'+icon('home')+' 看近况</button></div>'+
         BayCircleView.phone(s,id)+'<div class="phChoices"><button '+to(a.date?'life':'invite',id)+'>'+(a.date?appointment(s,a):'约她见面')+icon('next')+'</button>'+
+        '<button type="button" data-person-feed="'+id+'">朋友圈'+icon('next')+'</button>'+
         groups.profile(s,id)+(work?'<button '+to('work',id)+'>搭把手'+icon('next')+'</button>':'')+
         (E.whispers.story(s,id)&&(a.whisper||a.mode!=='sleep')?'<button '+to('aside',id)+'>页边悄悄话'+icon('next')+'</button>':'')+
         '<button '+to('model',id)+'>'+(models.has(id)?'管理对话接口':'接入智能体')+icon('next')+'</button></div></div>'
@@ -251,12 +258,13 @@
       if(!s)return
       const info=phone.list(s)
       badge(info)
+      moments.refresh()
       scheduleRead()
       if(!first&&!box.open)return
       const page=route()
       const {screen,id}=page
-      const group=screen==='group'
-      if(id&&!(group?E.groups.catalog():info.rows).some(r=>r.id===id))return go('home')
+      const group=screen==='group',feed=Object.hasOwn(BayMomentsView.navs,screen)
+      if(id&&!feed&&!(group?E.groups.catalog():info.rows).some(r=>r.id===id))return go('home')
       const p=s.roster[id],a=s.actors[id],chat=screen==='thread',listPage=screen==='talk'||screen==='people'
       if(first){
         box.dataset.screen=screen
@@ -268,7 +276,8 @@
         if(listPage)$('phSearch').value=page.term||''
         if(box.open)box.querySelector('.phBar button').focus({preventScroll:true})
       }
-      if(chat)updateThread(s,a,first)
+      if(feed)moments.render(s,page,first)
+      else if(chat)updateThread(s,a,first)
       else if(group){
         const el=$('phList'),foot=$('phReplies'),v=groups.chat(s,id)
         const top=first?page.top:el.scrollTop
@@ -306,6 +315,7 @@
     })
     box.addEventListener('input',e=>{
       e.stopPropagation()
+      if(e.target.id==='mmDraft')return moments.input(e.target)
       if(e.target.id==='phSearch'){
         $('phList').scrollTop=0
         refresh()
@@ -319,6 +329,10 @@
     box.addEventListener('submit',e=>{
       e.preventDefault()
       e.stopPropagation()
+      if(e.target.id==='mmForm'){
+        try{moments.submit()}catch(ex){error(ex)}
+        return
+      }
       if(e.target.id!=='phCompose')return
       post(route().id,$('phDraft').value).catch(error)
     })
@@ -328,6 +342,7 @@
       if(!button||button.type==='submit')return
       const {go:dest,id,line}=button.dataset
       try{
+        if(moments.click(button))return
         if(button.dataset.printGroup){
           BayGroupView.show(state(),button.dataset.printGroup)
         }else if(button.dataset.pick!==undefined&&route()?.screen==='group'){
@@ -345,7 +360,7 @@
           latest()
         }else if(dest==='close')close()
         else if(dest==='latest')latest()
-        else if(['home','back','talk','people','plan','profile','thread','groups','group'].includes(dest)){
+        else if(['home','back','talk','people','plan','profile','thread','groups','group','moments'].includes(dest)){
           const prev=stack.at(-2)
           if(dest==='thread'&&prev?.screen===dest&&id===prev.id)go('back')
           else go(dest,id)
@@ -371,7 +386,14 @@
     root.addEventListener('resize',()=>{layout();scheduleRead()})
     root.visualViewport?.addEventListener('resize',layout)
     root.visualViewport?.addEventListener('scroll',layout)
-    return {open,close,clear,note,refresh,scheduleRead,reset(){close();phone.reset()}}
+    function startFeed({photo,id,hunt}){
+      open()
+      if(photo!=null)moments.compose('pair.'+photo)
+      else if(hunt)go('hunt')
+      else if(id){go('hunt');moments.open(id)}
+      else go('moments')
+    }
+    return {open,close,clear,note,refresh,scheduleRead,startFeed,reset(){moments.reset();close();phone.reset()}}
   }
   root.BayHandset={mount}
 })(globalThis)

@@ -545,6 +545,8 @@
   api.social=(node?require('./social.js'):root.createBaySocial)({...api,roll},catalog)
   api.presence=(node?require('./presence.js'):root.createBayPresence)(api)
   api.groups=(node?require('./groups.js'):root.createBayGroups)(api)
+  api.finder=(node?require('./viewfinder.js'):root.createBayViewfinder)(api)
+  api.moments=(node?require('./moments.js'):root.createBayMoments)(api,roll)
   api.whispers=(node?require('./whispers.js'):root.createBayWhispers)(api,catalog)
   api.handwork=(node?require('./hands-on.js'):root.createBayHands)(api,catalog,roll)
   api.teaTrail=(node?require('./tea-trail.js'):root.createTeaTrail)(api)

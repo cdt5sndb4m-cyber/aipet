@@ -1,0 +1,339 @@
+// 朋友圈复用栖信的返回栈。发帖草稿与私信输入框互相独立，仅当前档在内存里保留。
+(function(root){
+  'use strict'
+  const E=BayWorld,M=E.moments,I=BayMomentMedia,F=E.finder
+  const $=id=>document.getElementById(id)
+  const knownCards=s=>M.contacts(s).map(id=>F.card(s,id)).filter(Boolean)
+  const navs={moments:'朋友圈',wallpaper:'手机壁纸',hunt:'同款取景',publishMoment:'发动态',replyMoment:'写评论',personMoments:'朋友的动态'}
+  const recentMark='aipet.bay.moments.read'
+  const tools={
+    heart:'M12 20S2 14.6 2 8.3A5.3 5.3 0 0 1 12 6a5.3 5.3 0 0 1 10 2.3C22 14.6 12 20 12 20Z',
+    chat:'M6 18l-2 3 .3-4.2C.5 13 .9 5 8 4c8-2 14 1.5 14 7.4C22 17 16 21 6 18ZM8 11.5h.2m3.6 0h.2m3.6 0h.2',
+    photo:'M3 6h4l2-3h6l2 3h4q1 0 1 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 1-2Zm13.2 6.5a4.2 4.2 0 1 1-8.4 0 4.2 4.2 0 1 1 8.4 0ZM19 9h.2',
+    focus:'M3 9V5q0-2 2-2h4m6 0h4q2 0 2 2v4m0 6v4q0 2-2 2h-4m-6 0H5q-2 0-2-2v-4m13-3a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z',
+    plus:'M5 12h14M12 5v14',
+    pin:'M12 22S4.5 14 4.5 9a7.5 7.5 0 1 1 15 0c0 5-7.5 13-7.5 13Zm3-13a3 3 0 1 0-6 0 3 3 0 1 0 6 0Z'
+  }
+  const draw=k=>'<svg class="mmIcon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="'+tools[k]+'"/></svg>'
+  const huntLink=(s,id)=>{
+    const cards=knownCards(s).filter(c=>!id||c.id===id)
+    if(!cards.length)return ''
+    return '<button type="button" data-moment-hunt class="mmAlbumLink">'+draw('focus')+'同款取景 · '+
+      cards.filter(c=>c.found).length+' / '+cards.length+'<span>去看看 ›</span></button>'
+  }
+  function nearby(s){
+    if(!s.player.look||s.player.trip||s.player.busy)return ''
+    const hits=knownCards(s).filter(v=>v.ready)
+    if(!hits.length)return ''
+    return '<button type="button" class="mmNearby" data-finder="'+hits[0].id+'">'+draw('focus')+
+      '<span>这里能拍'+hits[0].name+'的同款<small>'+hits[0].title+(hits.length>1?' · 还有 '+(hits.length-1)+' 条线索':'')+'</small></span><i>›</i></button>'
+  }
+  function mount({state,box,to,esc,avatar,icon,route,go,tick,act,refresh,close,travel}){
+    let draft={text:'',media:''},last=null,stamp=null,saved=null
+    const edits=new Map()
+    const finder=BayFinderView.mount({state,tick,capture:(id,x,y)=>{
+      const result=act('finder',{x,y},id)
+      refresh()
+      return result
+    },travel:(id,site)=>{close();travel(site)},share:id=>compose('find.'+id),postcard})
+    function postcard(place){
+      const s=state(),media='card.'+place
+      I.show(s,M.picture(s,media),'',()=>{if(s===state())compose(media)})
+    }
+    function reset(){
+      finder.close()
+      for(const dlg of document.querySelectorAll('dialog.mmViewer[open]'))dlg.close()
+      last=null;stamp=null;saved=null;draft={text:'',media:''};edits.clear()
+      try{localStorage.removeItem(recentMark)}catch{}
+    }
+    function fresh(s,read=false){
+      if(!s.player.look)return false
+      const cache=[s.seed,s.timeline.epochDay,s.now,s.serial,M.current(s)].join('.')
+      if(!last||stamp!==cache||last.s!==s){
+        const first=M.list(s,'all',0,1).rows[0],reply=M.list(s,'interactions',0,1).rows[0]
+        const mark=[s.seed,s.timeline.epochDay,Object.keys(s.player.contacts).length,first?.time??-1,reply?.activity??-1].join('.')
+        stamp=cache
+        last={s,mark,exists:!!(first||reply)}
+      }
+      if(saved==null)try{saved=localStorage.getItem(recentMark)||''}catch{saved=''}
+      if(read&&saved!==last.mark){
+        saved=last.mark
+        try{localStorage.setItem(recentMark,saved)}catch{}
+      }
+      return last.exists&&saved!==last.mark
+    }
+    const who=(s,id)=>esc(id==='player'?s.player.name:s.roster[id].name)
+    const face=(s,id)=>id==='player'?'<span class="phFace">'+BayFaces.draw(s.player,true)+'</span>':avatar(s.roster[id])
+    const person=(s,id)=>'<button type="button" class="mmBy" data-person-feed="'+id+'">'+who(s,id)+'</button>'
+    const tag=(s,time)=>{
+      const n=E.day(s.now)-E.day(time)
+      if(s.now===time)return '刚刚'
+      if(s.now-time<60)return (s.now-time)+' 分钟前'
+      if(n<2)return (n?'昨天 ':'')+E.clock(time)
+      return E.real.label({timeline:s.timeline,now:time})
+    }
+    function wallpapers(s){
+      const wall=s.player.moments?.wall||'',cards=F.collection(s)
+      const option=(code,title)=>{
+        const v=M.wallpaper(s,code)
+        return '<button type="button" data-wall-choice="'+code+'" aria-pressed="'+(code===wall)+'">'+
+          I.thumbnail(s,v)+'<span>'+esc(title)+'</span></button>'
+      }
+      return '<section class="mmWalls"><h3>灯塔和朋友</h3><p>轻点一张换上壁纸。当面认识朋友后，这里会多出她的生活照。</p>'+
+        '<div>'+option('','海湾灯塔')+M.contacts(s).filter(I.hasLife).map(id=>option('life.'+id,s.roster[id].name)).join('')+'</div>'+
+        '<h3>四人明信片</h3><p>在同一处拍齐四张同款，解锁一张明信片。</p><div class="mmCards">'+
+        cards.map(v=>option('card.'+v.place,v.title)).join('')+'</div>'+
+        '<button type="button" data-moment-hunt>'+draw('focus')+' 去找同款</button></section>'
+    }
+    function cover(s,id){
+      const mine=id==='player'
+      const portrait=I.hasLife(id)?'<button type="button" class="mmPrint" data-life="'+id+'" aria-label="看'+who(s,id)+'的生活照">'+
+        I.thumbnail(s,{kind:'life',id})+'</button>':''
+      return '<div class="mmCover"><div class="mmSky">'+I.bay(s.now,E.weather(s))+'</div>'+
+        portrait+'<button type="button" class="mmOwner" '+(mine?'data-tab-feed="mine"':to('profile',id))+'>'+
+        '<strong>'+who(s,id)+'</strong>'+face(s,id)+'</button></div>'
+    }
+    function stream(s,row){
+      const {key,author,liked,mine,time,text,media,likes,comments}=row
+      const likeHtml=likes.length?'<div class="mmLikes">'+draw('heart')+'<div>'+likes.map(id=>person(s,id)).join('、')+'</div></div>':''
+      const notes=comments.map(m=>{
+        const q=m.id==='player'?'data-mm-remove="'+m.no+'"':'data-reply="'+m.id+'"'
+        const tail=m.waiting?'<small>等她醒来再看</small>':''
+        return '<div class="mmLine">'+person(s,m.id)+(m.to?' 回复 '+person(s,m.to):'')+
+          '<span class="mmPhrase">'+esc(m.text)+'</span>'+tail+'<button type="button" class="mmHit" '+q+
+          ' title="'+(m.id==='player'?'删除这条评论':'回复'+who(s,m.id))+'" aria-label="'+
+          (m.id==='player'?'删除这条评论':'回复'+who(s,m.id))+'"></button></div>'
+      }).join('')
+      const area=likeHtml||notes?'<div class="mmNotes">'+likeHtml+notes+'</div>':''
+      const v=mine?null:F.card(s,author)
+      const find=v&&!v.found&&row.first?'<button type="button" class="mmAt" data-finder="'+author+'">'+draw('focus')+esc(v.title)+' · 找同款</button>':''
+      const trash=mine?'<button type="button" data-mm-remove="post">删除</button>':''
+      return '<article class="mmPost" data-post-key="'+key+'"><button type="button" class="mmWho" '+
+        (mine?'data-tab-feed="mine"':to('profile',author))+' aria-label="'+who(s,author)+(mine?'的动态':'的名片')+'">'+face(s,author)+'</button>'+
+        '<div class="mmContent">'+person(s,author)+(text?'<p>'+esc(text)+'</p>':'')+
+        (media?I.gallery(s,media):'')+find+
+        '<div class="mmPostBar"><time>'+esc(tag(s,time))+'</time>'+trash+
+        '<div><button type="button" data-mm-like aria-pressed="'+liked+'" aria-label="'+(liked?'取消赞':'点赞')+'">'+draw('heart')+
+        (liked?'已赞':'赞')+'</button><button type="button" data-reply="">'+draw('chat')+'评论</button></div></div>'+area+
+        '<div class="mmConfirm" hidden></div></div></article>'
+    }
+    const writeButton=()=>'<button type="button" data-moment-write class="mmPen" aria-label="发动态">'+draw('photo')+'</button>'
+    const pageKey=(s,page)=>[s.now,s.commands.length,page.tab,page.count].join('/')
+    function tail(filter,shown,total){
+      if(shown<total)return '<button type="button" class="mmMore" data-mm-more>再看几条 '+icon('next')+'</button>'
+      const text=filter==='mine'?'以上是我发过的动态':filter==='interactions'?'已经翻到最早的互动了':'朋友最近七天的动态'
+      return shown?'<p class="mmFoot">'+text+'</p>':''
+    }
+    function nextPage(s,page,button){
+      const filter=page.id||page.tab||'all'
+      const count=page.count||6
+      const {rows,total}=M.list(s,filter,count,6)
+      const list=$('phList'),top=list.scrollTop
+      // 旧的合照可能含有大段 SVG。翻页只追加新行，已有头像和照片不必重新解码。
+      page.count=count+rows.length
+      page.stamp=pageKey(s,page)
+      button.outerHTML=rows.map(row=>stream(s,row)).join('')+tail(filter,page.count,total)
+      list.scrollTop=top
+      if(rows.length)list.querySelector('[data-post-key="'+rows[0].key+'"] .mmWho')?.focus({preventScroll:true})
+    }
+    function home(s,page){
+      if(!s.player.look)return '<div class="mmBlank"><h3>搬来海湾，认识新朋友</h3><button '+to('create')+'>创建角色</button></div>'
+      const filter=page.id||page.tab||'all',mine=filter==='mine'
+      const {rows,total}=M.list(s,filter,0,page.count||6)
+      const tabs=page.id?'<div class="mmShort"><button '+to('thread',page.id)+'>发消息</button>'+
+        (F.card(s,page.id)?'<button type="button" data-finder="'+page.id+'">'+draw('focus')+'同款取景</button>':'')+'</div>':
+        '<div class="mmTabs" role="group" aria-label="筛选动态">'+[['all','全部'],['interactions','互动'],['mine','我的']].map(([id,label])=>
+          '<button type="button" data-tab-feed="'+id+'" aria-pressed="'+(id===filter)+'">'+label+'</button>').join('')+
+          '<button type="button" data-moment-hunt>'+draw('focus')+'同款取景</button></div>'
+      const empty=mine?'你的第一条动态，想留给什么？':filter==='interactions'?'赞过、评论过和收到回应的动态会留在这里。':
+        page.id?'还没有新的动态。':'和街坊打过招呼，就能看到她们的日常了。'
+      const tip=rows.length?'':'<section class="mmBlank"><p>'+empty+'</p>'+
+        (!page.id&&filter==='all'?'<button '+to('meet')+'>去认识朋友</button>':'')+
+        (mine?'<button type="button" data-moment-write>发一条动态</button>':'')+'</section>'
+      return cover(s,page.id||'player')+tabs+tip+rows.map(r=>stream(s,r)).join('')+tail(filter,rows.length,total)
+    }
+    function hunts(s){
+      const cards=knownCards(s)
+      if(!cards.length)return '<div class="mmBlank"><p>先去当面认识朋友，她们会把取景线索留在这里。</p><button '+to('meet')+'>去街角看看</button></div>'
+      const n=cards.filter(c=>c.found).length
+      const places=[...new Set(cards.map(c=>c.place))]
+      places.sort((a,b)=>Number(cards.some(c=>c.place===b&&c.ready))-Number(cards.some(c=>c.place===a&&c.ready)))
+      return '<div class="mmHunt"><h3>跟朋友拍同一处风景</h3><p>已拍到 '+n+' / '+cards.length+' 处。到现场后，按朋友的线索在画里点一下。</p>'+
+        '<p>同一处拍满四张，收一张朋友们的明信片。</p>'+places.map(k=>{
+          const subset=cards.filter(c=>c.place===k),first=subset[0],v=F.edition(s,k)
+          const reward=v.ready?'<button type="button" class="mmReward" data-mm-card="'+k+'">'+
+            '<img alt="" src="'+v.image+'"><span>四人明信片<b>《'+v.title+'》</b></span>'+icon('next')+'</button>':
+            (!s.sisters&&(k==='books'||k==='pier')?'<button '+to('family')+' class="mmLetter">还有新朋友，读读小千家的来信 '+icon('next')+'</button>':'')
+          return '<section><div><img alt="" loading="lazy" src="'+first.image+'"><b>'+draw('pin')+first.where+
+            '<span>'+v.count+' / '+v.total+'</span></b></div>'+reward+
+            subset.map(c=>'<button type="button" data-finder="'+c.id+'">'+face(s,c.id)+'<span><b>'+who(s,c.id)+'</b><span class="phCut">'+esc(c.title)+'</span></span>'+
+              '<small class="'+(c.ready?'ready':'')+'">'+(c.found?'看照片':c.ready?'在这里拍':'看线索')+'</small>'+icon('next')+'</button>').join('')+'</section>'
+        }).join('')+'</div>'
+    }
+    const launch=(filter)=>go('moments',null,{tab:filter})
+    function compose(media){
+      if(!state().player.look)return
+      if(media)draft.media=media
+      go('publishMoment')
+    }
+    function form(s,page){
+      const post=page.screen==='publishMoment',data=post?draft:edits.get(page.draft)
+      const v=post?null:M.view(s,page.id)
+      if(!post&&!v)return '<div class="mmBlank">找不到这条动态。</div>'
+      const toName=post?'':who(s,page.target||v.author)
+      const max=post?M.limit:M.shortLimit,t=post?'分享这一刻…':page.target?'回复'+toName+'…':'写下你的评论…'
+      const title=post?'<div class="mmCurrent">'+face(s,'player')+'<strong>'+who(s,'player')+'</strong></div>':
+        '<div class="mmQuoted">'+face(s,page.target||v.author)+'<span><strong>'+toName+'</strong><span>'+esc(page.quote||v.text||I.label(s,v.media))+'</span></span></div>'
+      const picks=post?[]:M.suggestions(s,page.id,page.target)
+      const suggestions=picks.length?'<div class="mmSuggest">'+picks.map((c,i)=>
+        '<button type="button" data-mm-pick="'+i+'">'+esc(c)+'</button>').join('')+'</div>':''
+      return '<form id="mmForm">'+title+'<textarea id="mmDraft" rows="'+(post?'4':'3')+'" aria-label="'+
+        (post?'动态内容':'评论内容')+'" placeholder="'+t+'" maxlength="'+max*2+'">'+esc(data.text)+'</textarea>'+
+        '<div class="mmCount"><small id="mmLength"></small></div>'+suggestions+(post?'<div id="mmAttach"></div>':'')+
+        '<div class="mmSubmit"><small>仅个人世界可见</small><button type="submit">'+(post?'发表':'发送评论')+'</button></div></form>'
+    }
+    function mediaChoices(s,page){
+      const choices=[['self','今日穿搭'],['self.close','近景自拍']]
+      for(const v of F.collection(s))choices.push(['card.'+v.place,v.title])
+      for(const [id,pic] of Object.entries(s.player.finder||{}).reverse())choices.push(['find.'+id,pic.title])
+      for(let i=(s.player.photos?.length||0)-1;i>=0;i--){
+        const q=s.player.photos[i]
+        choices.push(['pair.'+i,'和'+s.roster[q.id].name+' · '+E.clock(q.time)])
+      }
+      const shown=choices.slice(0,page.pics||5)
+      if(draft.media&&!shown.some(c=>c[0]===draft.media))shown.unshift(choices.find(c=>c[0]===draft.media))
+      return '<div class="mmChoice">'+(draft.media?'<div class="mmSelected">'+I.render(s,M.picture(s,draft.media),'data-mm-zoom-draft')+
+        '<button type="button" data-mm-image="" aria-label="移除配图">×</button></div>':'')+
+        '<strong>'+(draft.media?'换张照片':'配一张照片')+'</strong><div class="mmStrip">'+shown.map(([key,name])=>
+          '<button type="button" data-mm-image="'+key+'" aria-pressed="'+(draft.media===key)+'">'+I.render(s,M.picture(s,key))+
+            '<span class="phCut">'+esc(name)+'</span></button>').join('')+
+        (shown.length<choices.length?'<button type="button" data-mm-photos>更多<br>照片 ›</button>':'')+'</div></div>'
+    }
+    function count(){
+      const field=$('mmDraft'),post=route().screen==='publishMoment',n=Array.from(field.value).length,limit=post?M.limit:M.shortLimit
+      $('mmLength').textContent=n+' / '+limit
+      $('mmLength').classList.toggle('mmLong',n>limit)
+      $('mmForm').querySelector('[type=submit]').disabled=n>limit||(!field.value.trim()&&!(post&&draft.media))
+    }
+    function input(target){
+      if(target.id!=='mmDraft')return
+      const page=route()
+      const d=page.screen==='publishMoment'?draft:edits.get(page.draft)
+      d.text=target.value
+      count()
+    }
+    function chooseMedia(s,page){
+      const box=$('mmAttach'),old=box.querySelector('.mmStrip')?.scrollLeft||0
+      box.innerHTML=mediaChoices(s,page)
+      box.querySelector('.mmStrip').scrollLeft=old
+      count()
+    }
+    function render(s,page,first){
+      const list=$('phList'),screen=page.screen
+      if(screen==='replyMoment'||screen==='publishMoment'){
+        if(!first)return
+        list.innerHTML=form(s,page)
+        if($('mmForm')){
+          if(screen==='publishMoment')chooseMedia(s,page)
+          count()
+        }
+        return
+      }
+      const top=first?page.top||0:list.scrollTop
+      if(first&&s.player.look&&screen!=='hunt'&&screen!=='wallpaper'){
+        const bar=box.querySelector('.phBar')
+        bar.insertBefore(Object.assign(document.createElement('span'),{innerHTML:writeButton()}).firstChild,bar.querySelector('[data-go=home]'))
+      }
+      if(screen==='personMoments')$('phTitle').textContent=s.roster[page.id].name+'的动态'
+      if(screen==='moments')fresh(s,true)
+      // 造型 SVG 每次绘制都有新的裁片编号。页面栈只存滚动位置和查询条件。
+      const stamp=pageKey(s,page)
+      if(!first&&page.stamp===stamp)return
+      list.innerHTML=screen==='hunt'?hunts(s):screen==='wallpaper'?wallpapers(s):home(s,page)
+      page.stamp=stamp
+      list.scrollTop=top
+    }
+    function send(action){
+      const s=state()
+      return act('moment',{...action,rev:M.current(s)},'player')
+    }
+    function submit(){
+      const page=route()
+      tick()
+      if(route()!==page)return
+      if(page.screen==='publishMoment'){
+        send({op:'post',...draft})
+        draft={text:'',media:''}
+        go('back')
+        if(route()?.screen!=='moments')launch('mine')
+        else{
+          Object.assign(route(),{tab:route().tab==='mine'?'mine':'all',count:6})
+          refresh()
+          $('phList').scrollTop=0
+        }
+        $('phList').querySelector('.mmPost')?.classList.add('mmSent')
+      }else{
+        const data=edits.get(page.draft)
+        send({op:'comment',key:page.id,text:data.text,to:page.target})
+        edits.delete(page.draft)
+        go('back')
+        const posted=$('phList').querySelector('[data-post-key="'+page.id+'"] .mmNotes')
+        if(posted)posted.scrollIntoView({block:'nearest'})
+      }
+    }
+    function click(btn){
+      const d=btn.dataset,page=route(),s=state()
+      const area=btn.closest('[data-post-key]'),key=area?.dataset.postKey
+      if(d.mmWallpaper!==undefined)go('wallpaper')
+      else if(d.wallChoice!==undefined){
+        if(d.wallChoice!==(s.player.moments?.wall||''))send({op:'wall',media:d.wallChoice})
+        go('home')
+      }else if(d.life)I.show(s,{kind:'object',id:d.life,life:true},'life')
+      else if(d.finder)finder.open(d.finder)
+      else if(d.mmCard)postcard(d.mmCard)
+      else if(d.momentHunt!==undefined)go('hunt')
+      else if(d.momentWrite!==undefined)compose()
+      else if(d.personFeed)d.personFeed==='player'?launch('mine'):go('personMoments',d.personFeed)
+      else if(d.tabFeed){
+        if(page.screen!=='moments')launch(d.tabFeed)
+        else{page.tab=d.tabFeed;page.count=6;refresh();$('phList').scrollTop=0}
+      }else if(d.mmMore!==undefined){
+        nextPage(s,page,btn)
+      }else if(d.mmPhoto!==undefined)I.show(s,M.view(s,key).media,d.mmPhoto)
+      else if(d.mmLike!==undefined){
+        send({op:'like',key,on:btn.getAttribute('aria-pressed')!=='true'})
+        refresh()
+        const el=$('phList').querySelector('[data-post-key="'+key+'"] [data-mm-like]')
+        el?.classList.add('mmPulse')
+        el?.focus({preventScroll:true})
+      }else if(d.reply!==undefined){
+        const target=d.reply,slot=key+'/'+target
+        if(!edits.has(slot))edits.set(slot,{text:''})
+        go('replyMoment',key,{target,draft:slot,quote:target?btn.closest('.mmLine').querySelector('.mmPhrase').textContent:''})
+      }else if(d.mmPick!==undefined){
+        const field=$('mmDraft')
+        field.value=M.suggestions(s,page.id,page.target)[Number(d.mmPick)]
+        input(field)
+        field.focus()
+      }else if(d.mmRemove!==undefined){
+        const div=area.querySelector('.mmConfirm')
+        div.hidden=false
+        div.innerHTML='<span>删除这条'+(d.mmRemove==='post'?'动态及留言':'评论和回复')+'？</span>'+
+          '<button type="button" data-mm-no>取消</button><button type="button" data-mm-yes="'+d.mmRemove+'">删除</button>'
+        div.scrollIntoView({block:'nearest'})
+        div.querySelector('button').focus({preventScroll:true})
+      }else if(d.mmNo!==undefined)area.querySelector('.mmConfirm').hidden=true
+      else if(d.mmYes!==undefined){
+        send(d.mmYes==='post'?{op:'drop',key}:{op:'remove',key,no:Number(d.mmYes)})
+        if(d.mmYes==='post')for(const k of edits.keys())if(k.startsWith(key+'/'))edits.delete(k)
+        refresh()
+      }else if(d.mmImage!==undefined){draft.media=d.mmImage;chooseMedia(s,page)}
+      else if(d.mmZoomDraft!==undefined)I.show(s,M.picture(s,draft.media))
+      else if(d.mmPhotos!==undefined){page.pics=(page.pics||5)+6;chooseMedia(s,page)}
+      else return false
+      return true
+    }
+    return {render,click,submit,input,compose,fresh,reset,refresh:finder.refresh,open:finder.open}
+  }
+  root.BayMomentsView={mount,navs,huntLink,nearby}
+})(globalThis)
