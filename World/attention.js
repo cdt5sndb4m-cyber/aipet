@@ -44,7 +44,13 @@
   const neighbors={width:208,height:84,columns:10,mouth:{width:84,height:60,columns:4},marks:neighborMarks}
   const mouth={width:96,height:80,columns:4}
   const roster=Object.keys(roots)
-  const blink=seed=>'--pulse:'+(12.7+(seed*13%37)/10).toFixed(1)+'s;--stagger:-'+(seed*2297%9781)+'ms'
+  // Slow readers linger. The lively sisters and quick speakers blink
+  // more often. No RNG or per-resident timer is needed in the simulation.
+  const periods={claude:64.8,qwen:56.3,gpt:62.2,glm:59.8,kimi:63.7,wenwen:51.6,doubao:52.9}
+  const blink=seed=>{
+    const period=periods[roster[seed]]??(51.4+(seed*17%131)/10)
+    return '--pulse:'+period.toFixed(1)+'s;--stagger:-'+(seed*21973%49829)+'ms'
+  }
   const blinkTiming=id=>Object.hasOwn(roots,id)?blink(roster.indexOf(id)):''
   let serial=0
   // Work in the coordinate system of the actual image. Only the original

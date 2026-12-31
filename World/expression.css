@@ -1,0 +1,69 @@
+/* Only the open card and the selected conversation use the painted eyes.
+   A snapshot, sleeping card or list of friends has no extra running clocks. */
+.respondGlow{opacity:0;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+  [data-reaction] .eye-film{
+    animation:var(--cue-eyes) var(--cue-length) steps(1,end) both,
+      eyes-blink var(--pulse) steps(1,end) calc(var(--eye-time,var(--beat,0ms)) + var(--stagger)) infinite
+  }
+  [data-reaction]:not([data-reaction=blink]) [data-speech]{display:inline}
+  svg[data-reaction]:not([data-reaction=blink]) .lip-film{
+    animation:var(--cue-lips) var(--cue-length) steps(1,end) both
+  }
+  [data-reaction] .respondGlow{animation:cue-color var(--cue-length) ease-in-out both}
+  [data-reaction] .respondBrow{animation:cue-brow var(--cue-length) ease-in-out both}
+  @keyframes cue-brow{
+    0%,100%{transform:none}
+    16%,30%{transform:translateY(var(--cue-raise))}
+    44%{transform:translateY(calc(var(--cue-raise)*.2))}
+    70%{transform:translateY(calc(var(--cue-raise)*.64))}
+  }
+  [data-reaction] :is(.portraitNod,.figure-head,.bay-glance){
+    animation:cue-nod var(--cue-length) ease-in-out both
+  }
+  svg[data-reaction] :is(.respondGlow,.portraitNod,.figure-head,.bay-glance){animation-delay:0s!important}
+  [data-reaction] .figure-head{transform-origin:inherit}
+  [data-reaction] .bay-glance{transform-origin:50px 34px}
+  @keyframes cue-color{
+    0%,100%{opacity:0}
+    32%,72%{opacity:var(--cue-glow)}
+  }
+  @keyframes cue-nod{
+    0%,100%{rotate:0deg;translate:0 0}
+    26%{rotate:var(--cue-tilt);translate:0 var(--cue-lift)}
+    54%{rotate:calc(var(--cue-tilt)*.42);translate:0 calc(var(--cue-lift)*.28)}
+    77%{rotate:calc(var(--cue-tilt)*.63);translate:0 calc(var(--cue-lift)*.44)}
+  }
+}
+.phPortrait{position:relative}
+#handset .phPortrait .phFaceCue{
+  position:absolute;right:10px;bottom:10px;padding:8px 15px;border-radius:17px;
+  border:1px solid #ffffffdd;background:#fff9e9eb;color:#265652;font-family:inherit;font-weight:600;font-size:14px;line-height:1.4
+}
+.lookStudio .studioCue{background:#ffe5b3;color:#265851;font-weight:600;text-decoration:none}
+.lookStudio .studioNote{flex-wrap:wrap}
+.lookStudio .studioNote small{flex:1 0 110px}
+.lookStudio .studioCue[aria-pressed=true],.studioMoods button[aria-pressed=true]{background:#286763;color:white}
+.studioMoods,.studioWords{display:none}
+.lookStudio.cueMode :is(.lookChoices,.lookActions,.lookCompass,[data-pair-preview],[data-reset]){display:none}
+.lookStudio.cueMode .lookRoom{grid-template-columns:1fr}
+.lookStudio.cueMode .lookStage:not(.windowSeat){min-height:clamp(224px,48vh,440px)}
+.lookStudio.cueMode .studioMoods{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.lookStudio .studioMoods button{font-size:14px;padding:9px 2px;min-width:0;-webkit-tap-highlight-color:transparent}
+.lookStudio.cueMode .studioWords{
+  display:grid;align-items:center;box-sizing:border-box;margin:.7em 0;
+  min-height:3.25em;text-align:center;line-height:1.55;font-size:16px;color:#204650
+}
+@media(max-width:400px){
+  .lookStudio .studioMoods button{font-size:13px}
+  .lookStudio .studioTitle{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){
+  .cueMode svg [data-attention]{display:inline}
+  [data-live-face] :is([data-attention=claude],[data-attention=qwen]){display:inline}
+  [data-live-face] :is([data-attention=claude],[data-attention=qwen]) .eye-film{
+    transform:translateX(calc(-9 * var(--window)))
+  }
+  .cueMode svg[data-reaction] .eye-film{transform:translateX(calc((1 - var(--cue-still)) * var(--window)))}
+  .cueMode svg[data-reaction] .respondGlow{opacity:var(--cue-glow)}
+}

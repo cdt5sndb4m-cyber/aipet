@@ -47,7 +47,7 @@
     </details>`
   }
   // 只读人物当下的穿搭，试衣镜里换款、换发和切动作均不派发购买或换装指令。
-  function mirror(s,id){
+  function mirror(s,id,{face=false}={}){
     const row=T.signature(id),staff=C.staff.find(n=>n.id===id)
     if(!staff&&(!row||!E.presence.known(s,id)))return
     const actor=person(s,id)
@@ -73,6 +73,11 @@
     }).join('')
     const hair=['原有发型','银白长卷','海蓝波浪','星云双尾','蜜金双尾','鸢尾侧辫','橘红长卷','墨色双辫','紫色高马尾','海青单辫']
     const pair=s.player.look?'<button type="button" data-pair-preview aria-pressed="false">和我对坐</button>':''
+    const express=root.BayExpression?.has(id)?root.BayExpression:null
+    const show=express?'<button type="button" class="studioCue" data-cue aria-pressed="false">看表情</button>':''
+    const choices=express?'<div class="studioMoods" role="group" aria-label="试试她的表情">'+
+      Object.entries(express.buttons).map(([key,name])=>'<button type="button" data-mood="'+key+'">'+name+'</button>').join('')+
+      '</div><div class="studioWords" role="status"></div>':''
     dialog.innerHTML='<div class="studioTitle"><strong></strong>'+pair+'<button type="button" data-exit>收起</button></div>'+
       '<div class="lookRoom"><div class="lookStage"></div><div class="lookChoices">'+clothes+
       field('后发','rearHair',hair.map((v,i)=>[i-1,v]))+
@@ -80,9 +85,9 @@
       field('取景','crop',[['full','全身'],['neck','肩颈'],['waist','腰身']])+
       '</div></div>'+compass+'<div class="lookActions">'+Object.entries(action).map(([k,v])=>
         '<button type="button" data-pose="'+k+'">'+v+'</button>').join('')+'</div>'+
-      '<div class="studioNote"><small>仅预览，不扣金币，保留今日穿搭。</small>'+
+      choices+'<div class="studioNote"><small>仅预览，不扣金币，保留今日穿搭。</small>'+
       (compass?'<button type="button" data-greet hidden>打招呼</button>':'')+
-      '<button type="button" data-reset>恢复原样</button></div>'
+      show+'<button type="button" data-reset>恢复原样</button></div>'
     dialog.querySelector('strong').textContent=(staff||s.roster[id]).name+' · 动态试衣镜'
     const stage=dialog.querySelector('.lookStage')
     const together=dialog.querySelector('[data-pair-preview]')
@@ -150,7 +155,47 @@
       }
       for(const el of dialog.querySelectorAll('[data-pose]'))el.setAttribute('aria-pressed',el.dataset.pose===task)
     }
+    const cue=dialog.querySelector('[data-cue]')
+    let preview
+    function showMood(mood){
+      const line=express.sample(id,mood),svg=stage.querySelector('svg')
+      express.play(svg,id,mood,line,true)
+      for(const b of dialog.querySelectorAll('[data-mood]'))b.setAttribute('aria-pressed',b.dataset.mood===mood)
+      dialog.querySelector('.studioWords').textContent=line?'「'+line+'」':'眨一下眼，再看看你。'
+    }
+    function previewFace(active){
+      if(!cue)return
+      dialog.classList.toggle('cueMode',active)
+      const label=active?'看表情':'动态试衣镜'
+      dialog.setAttribute('aria-label',label)
+      dialog.querySelector('strong').textContent=(staff||s.roster[id]).name+' · '+label
+      cue.setAttribute('aria-pressed',String(active))
+      cue.textContent=active?'回到试衣':'看表情'
+      if(active){
+        preview={task,paired,crop:picks.crop.value}
+        task='wait';paired=false;picks.crop.value='neck'
+        update()
+        const svg=stage.querySelector('svg'),eye=svg.querySelector('[data-attention]')
+        if(eye?.getScreenCTM()&&getComputedStyle(eye).display!=='none'){
+          // Existing eye and lip anchors also describe the scale of the
+          // painted face. Bound the crop so small faces read clearly without
+          // losing the silhouette of a larger head. Only the camera changes.
+          const {width,height,inset,roots,lips}=root.BayAttention
+          const centre=new DOMPoint(width/2,height/2).matrixTransform(svg.getScreenCTM().inverse().multiply(eye.getScreenCTM()))
+          const gap=lips[id][1]-roots[id][1]-inset-height/2
+          const span=Math.max(27,Math.min(45,Math.round(18+gap*.36)))
+          svg.setAttribute('viewBox',[centre.x-span/2,centre.y-span*16/35,span,span].join(' '))
+        }
+        note.textContent='表情预览，不发送消息。'
+        showMood('listen')
+      }else if(preview){
+        task=preview.task;paired=preview.paired;picks.crop.value=preview.crop
+        preview=null
+        update()
+      }
+    }
     function reset(){
+      if(preview)previewFace(false)
       paired=false
       for(const key of T.slots)picks[key].value=original[key]
       if(work)picks.coat.value=-1
@@ -173,6 +218,8 @@
       const turning=!!timer
       stop()
       if(d.exit!==undefined)dialog.close()
+      else if(d.cue!==undefined)previewFace(!preview)
+      else if(d.mood&&preview)showMood(d.mood)
       else if(d.reset!==undefined)reset()
       else if(d.pairPreview!==undefined){
         paired=!paired
@@ -205,10 +252,16 @@
         update()
       }
     })
-    dialog.addEventListener('close',()=>{stop();dialog.remove()},{once:true})
+    dialog.addEventListener('close',()=>{
+      stop()
+      dialog.remove()
+      if(!document.querySelector('.lookStudio[open]'))document.body.classList.remove('inMirror')
+    },{once:true})
     reset()
     document.body.append(dialog)
     dialog.showModal()
+    document.body.classList.add('inMirror')
+    if(face)previewFace(true)
   }
   function preview(player,id){
     return id==='tote'?{coat:player.coat,look:{...F.dress(player.look,player.coat),bag:4}}:T.tryOn(player,T.find(id),F)

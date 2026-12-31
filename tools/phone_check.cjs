@@ -10,7 +10,7 @@ const root=path.resolve(__dirname,'..')
 const world=process.env.BAY_WORLD||'build/world'
 const url=pathToFileURL(path.resolve(root,world,'index.html')).href
 const version=fs.readFileSync(path.join(root,'clients/windows/BayTown.csproj'),'utf8').match(/<Version>([\d.]+)<\/Version>/)[1]
-const dir=path.join(root,'build/checks',version)
+const dir=process.env.BAY_CHECKS||path.join(root,'build/checks',version)
 const key='aipet.bay.v1',v=visit('gpt'),errors=[]
 const friends=[{type:'introduce',id:'yuanbao',time:v.at},
   {type:'depart',id:'player',site:E.city.venues.pier,time:v.at+1},

@@ -9,7 +9,7 @@ const {chromium}=require('playwright')
 const root=path.resolve(__dirname,'..')
 const world=path.resolve(root,process.env.BAY_CAST_WORLD||'build/world')
 const version=fs.readFileSync(path.join(root,'clients/windows/BayTown.csproj'),'utf8').match(/<Version>([\d.]+)<\/Version>/)[1]
-const destination=path.join(root,'build/checks',version)
+const destination=process.env.BAY_CHECKS||path.join(root,'build/checks',version)
 const actors=Object.keys(require('../World/cast-guides'))
 const shot=(p,name)=>p.screenshot({path:path.join(destination,'bay-cast-'+name+'.png')})
 async function studio(p){
@@ -66,7 +66,9 @@ async function studio(p){
           check(!!patch===(Math.abs(n)<=2),'misplaced blink '+id+' '+n)
           if(patch){
             const saved=lids.currentTime
-            for(const [phase,col] of [[.194,6],[.198,7],[.203,8],[.24,0]]){
+            const starts=lids.effect.getKeyframes().slice(1,5)
+            for(const [i,col] of [6,7,8,0].entries()){
+              const phase=starts[i].offset+.0001
               lids.currentTime=stagger+pulse*(Math.ceil(-stagger/pulse)+1+phase)
               const style=getComputedStyle(patch)
               check(+style.getPropertyValue('--lid')===col,'blink frame '+id+' '+col)
@@ -379,6 +381,10 @@ async function run(){
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,150))})
     await studio(page)
     console.log('Offline studio:',actors.length*8,'directions, blink, pause, crop, 72 samples per stride and greet')
+    // The fixture below owns a synthetic room. Keep the background town
+    // from replacing it with an unrelated save's room at a minute boundary.
+    // eyes/wave_check.cjs separately exercises the real wall-clock refresh.
+    await page.addInitScript(()=>{const wall=Date.now();Date.now=()=>wall})
     await page.goto(pathToFileURL(path.join(world,'index.html')).href)
     await page.evaluate(()=>{for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close()})
     await street(page)

@@ -76,6 +76,7 @@
   const activityMinutes={practice:55,visit:35,meal:22,cook:15,folio:8,cinema:3}
   const duration=(a,task)=>task==='practice' && a.learned ? 40 : activityMinutes[task]
   function freeAt(s,a) {
+    if(a.outing)return a.outing.end+1
     if (a.mode==='rest') return s.now
     if (a.travel?.task==='work') return a.finish
     return a.next+(duration(a,a.travel?.task) || 0)
@@ -175,7 +176,7 @@
   function encounter(s,a) {
     if (a.place==='home') return
     const present=s.ids.map(id=>s.actors[id]).filter(b=>b!==a && b.place===a.place &&
-      !['walk','sleep','work'].includes(b.mode) && b.next>s.now && !a.met.includes(b.id))
+      !b.outing&&!['walk','sleep','work'].includes(b.mode) && b.next>s.now && !a.met.includes(b.id))
     present.sort((b,c)=>(s.bonds[pair(a.id,c.id)]||0)-(s.bonds[pair(a.id,b.id)]||0))
     const b=present[0]
     if (!b) return
@@ -214,6 +215,7 @@
       if(s.now>=s.cityAt)offerHelp(s,a)
       return choose(s,a)
     }
+    if (task==='outing')return api.outings.arrive(s,a)
     if (task==='shop')return api.dressing.arrive(s,a)
     if (task==='folio'||task==='cinema')return api.film.arrive(s,a,task)
     if (task==='peer') return a.visit ? week.arrive(s,a) : choose(s,a)
@@ -423,13 +425,14 @@
     }
     let crossing=api.lantern.next(s)
     for (;;) {
-      const tick=Math.min(crossing,s.floor?.events[0]?.at??INF,s.delivery,s.player.trip?.until??INF,s.player.busy?.until??INF,...s.ids.map(id=>s.actors[id].next))
+      const tick=Math.min(crossing,s.outings?.next??INF,s.floor?.events[0]?.at??INF,s.delivery,s.player.trip?.until??INF,s.player.busy?.until??INF,...s.ids.map(id=>s.actors[id].next))
       if (tick>until) break
       if (tick<=s.now) throw Error('日程未向前推进')
       s.now=tick
       if(s.floor)api.daily.settle(s)
       const arriving=s.player.trip?.until===tick
       api.presence.settle(s)
+      if(s.outings?.trip&&s.outings.next===tick)api.outings.finish(s)
       if (tick===s.delivery) {
         if (tick%DAY===300) {
           for (const k of shops) {
@@ -448,6 +451,7 @@
         if(id==='doubao'&&s.player.shortFilm)api.film.consider(s)
         if(!arriving&&s.player.room&&s.player.contacts[id])api.encounters?.remember(s,id)
       }
+      if(s.outings?.next===tick)api.outings.schedule(s)
       if(tick===crossing){
         api.lantern.pass(s)
         crossing=api.lantern.next(s)
@@ -545,6 +549,7 @@
   api.social=(node?require('./social.js'):root.createBaySocial)({...api,roll},catalog)
   api.presence=(node?require('./presence.js'):root.createBayPresence)(api)
   api.groups=(node?require('./groups.js'):root.createBayGroups)(api)
+  api.outings=(node?require('./outings.js'):root.createBayOutings)(api,catalog,roll,walk)
   api.finder=(node?require('./viewfinder.js'):root.createBayViewfinder)(api)
   api.moments=(node?require('./moments.js'):root.createBayMoments)(api,roll)
   api.whispers=(node?require('./whispers.js'):root.createBayWhispers)(api,catalog)

@@ -100,6 +100,16 @@
     if(switching)throw Error('正在切换存档，请稍候。')
     if (locked) throw Error('请先从设置恢复存档')
     const result=E.command(state,{...opts,type,id})
+    // React only to a delivered reply. Opening a chat, replaying a save
+    // or leaving a message for someone asleep should never act it out.
+    if(type==='chat'||type==='answer'){
+      const actor=state.actors[id],answer=actor?.messages.at(-1),line=actor?.messages.at(-2)
+      if(answer?.role==='assistant'&&line?.role==='user'&&!answer.table)
+        queueMicrotask(()=>{
+          if(state.actors[id]===actor&&actor.messages.at(-1)===answer)
+            BayExpression.reply(id,line.text,answer.text)
+        })
+    }
     // Only the greeting just delivered at the door belongs on the card.
     // Never promote a later private message or an imported conversation.
     hello=type==='introduce'?{id,at:Date.now(),line:state.actors[id].messages.at(-1)}:null
@@ -119,7 +129,7 @@
   const circles=BayCircleView.mount({state:()=>state,modal,act,tick,render,notify,
     textFriend:id=>handset.open(id)})
   const handset=BayHandset.mount({state:()=>state,esc,card,drafts,pending,models,quickLines,tick,error,
-    act,travel:site=>street.click({site}),
+    act,travel:site=>street.click({site}),redraw:()=>{render(true);street.refresh()},
     pick:(group,round,pick)=>act('group',{group,round,pick},'player'),
     post:(id,text)=>send(text,null,id),
     quick:(id,line)=>{
@@ -183,7 +193,7 @@
         '<button type="button" class="heroArt" data-zoom-art aria-label="放大查看'+esc(p.name)+'打招呼时的样子">'+atDoor(a,p,age)+'</button></div>'
     return '<div class="hero storyCover'+(chat?' chatting':'')+'"><div><span class="label">'+(hero?hero.label+' · '+hero.motif:p.job)+'</span><h2>'+p.name+'</h2>'+
       (hero&&!chat?'<small>'+p.job+'</small>':'')+'<p>'+esc(E.location(state,a.id))+'</p></div>'+
-      '<button type="button" class="heroArt" data-zoom-art aria-label="放大查看'+p.name+'的立绘">'+card(p,'idle')+'</button></div>'
+      '<button type="button" class="heroArt" data-zoom-art aria-label="放大查看'+p.name+'的立绘">'+BayExpression.portrait(card(p,'idle'),a.id,a.mode==='sleep')+'</button></div>'
   }
   function drawMap() {
     $('sync').textContent='东八区 · 实时'
@@ -423,9 +433,9 @@
     modal('本地存档','<small>东八区 · '+E.real.label(state)+'。离线时小镇照常运转，行程和活动按实际时间结束。旧版存档首次打开时会向前对齐到当前时刻。</small>'+
       (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':
         $('saveAlert').hidden?'':'<p class="warn">最新进度未写入，请先导出存档。</p>')+
-      '<label class="check"><input type="checkbox" id="history"> 同时导出私聊、群聊、朋友圈和私人记忆</label>'+
-      '<small>可读 v1 至 v26。默认保留妹妹入住（v23）和同款照片、明信片（v25）。勾选后再带上页边悄悄话（v21）、搭把手（v22）、群聊（v24）、朋友圈和手机壁纸选择（v26）。</small>'+
-      '<small>导出文件为明文，包含自定义立绘与设定、身份、约定、合照与背面留言、来访、厨房手记、速写、借画、口感卡、路上挥手、同行看灯和介绍朋友的经历。朋友圈只在个人世界显示。模型密钥不会导出。</small>'+
+      '<label class="check"><input type="checkbox" id="history"> 同时导出私聊、群聊、朋友圈、结伴便签与纪念品、私人记忆</label>'+
+      '<small>此候选可读 v1 至 v26 和 v28。默认保留妹妹入住、同款照片、明信片和结伴行程。勾选后会带上页边悄悄话、搭把手、群聊、朋友圈、手机壁纸、结伴便签、接话和拼图进度。</small>'+
+      '<small>导出文件为明文，包含自定义立绘与设定、身份、约定、合照与背面留言、来访、厨房手记、速写、借画、口感卡、路上挥手、同行看灯和介绍朋友的经历。朋友圈只在个人世界显示。使用结伴日历或保存新的情境私聊后，含这些记录的存档需用支持 v28 的版本读取。模型密钥不会导出。</small>'+
       '<div class="actions">'+button('export','导出存档',true)+button('import','导入存档')+'</div><hr>'+
       '<div class="actions">'+(selected?button('model','智能体设置'):'')+button('new','另开新档')+'</div>'+
       (localStorage.getItem(key+'.previous')?button('restore','查看上次替换前的备份'):''))

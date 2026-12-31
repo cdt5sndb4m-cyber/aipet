@@ -1,0 +1,82 @@
+/* The two-person calendar lives inside the existing handset. Keep its
+   buttons big enough to use with the short display and the side keyboard. */
+.phLinks:has([data-outing])::before{display:none}
+#handset .phLinks [data-outing]{position:relative;flex:.78}
+#handset .phLinks [data-outing]::before,#handset .phLinks [data-outing]::after{
+  content:"";position:absolute;left:0;width:1px;height:16px;background:#fff4
+}
+#handset .phLinks [data-outing]::after{left:auto;right:0}
+.phLinks [data-outing] i{position:absolute;right:8%;top:17%;width:7px;height:7px;background:#ffd46f;border-radius:50%}
+#handset:is([data-screen=outings],[data-screen=outingPair],[data-screen=outingBook]){
+  --paper:#fffcf4;--sea:#176451;--edge:#dfeae4;background:#f0f5f2
+}
+.otView{display:grid;grid-template-columns:minmax(0,1fr);gap:11px;padding:7px 1px 15px}
+#phList .otView h3{padding:4px 3px 0;margin:0;font-size:15px}
+.otView b,.otView small,.otEntry small{display:block}
+.otView b{font-size:15px;line-height:1.5;font-weight:650;letter-spacing:.015em}
+.otView p{font-size:13px;line-height:1.6;margin:5px 0 0;color:var(--dim)}
+.otView .phIcon,.otEntry .phIcon{width:18px;height:18px}
+#handset .otBtn{
+  display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;
+  border-radius:13px;padding:8px 12px;background:#e1f0e8;color:var(--green);
+  font-size:14px;line-height:1.45;white-space:normal;font-weight:600;text-align:left
+}
+#handset .otBtn:is(.otPrimary,[aria-pressed=true]){background:var(--sea);color:white;opacity:1}
+#handset .otEntry{display:flex;justify-content:flex-start;width:100%;gap:9px;padding:12px;background:#e0eee8}
+#handset .otEntry>span,#handset .otNow>span:nth-child(2),#handset .otRow>span:nth-child(2){flex:1;text-align:left}
+#handset .otEntry small{margin-top:2px}
+#handset .otNow{justify-content:flex-start;padding:14px 10px;background:#17584d;color:white;gap:10px}
+#handset .otNow small{color:#e9dbc0;margin-bottom:4px}
+.otPostcard,.otPanel,.otPhotoRow,.otJourney,.otPairs{
+  overflow:hidden;background:white;border-radius:17px;box-shadow:0 1px 2px #193e4314
+}
+.otPostcard{background:var(--paper)}
+.otPostcard>img{display:block;width:100%;height:auto;aspect-ratio:1.5;object-fit:cover}
+.otPostcard .otInside,.otPanel{padding:13px 14px}
+.otPostcard b{font-size:17px;margin-top:1px}
+.otPostcard .otActions+small{margin-top:8px}
+.otActions{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:10px}
+.otActions:empty{display:none}
+.otActions>button{flex:auto}
+#handset .otRow,#handset .otPage{
+  width:100%;justify-content:space-between;background:white;border-radius:0;
+  padding:12px 8px;color:#193e43;gap:8px
+}
+#handset .otPage{padding:13px}
+#handset .otPairs button+button{border-top:1px solid var(--edge)}
+#handset .otRow b{font-size:14px;line-height:1.45}
+#handset .otRow small{margin-top:3px}
+#handset .otRow em{font-size:12px;line-height:1.4;text-align:center;font-weight:500;color:#8a4d27;font-style:normal}
+.otRow .phIcon{color:#6e8583;width:14px}
+.otFaces{display:flex;align-items:center;flex:none}
+.otFaces .phFace{width:36px;height:36px;border-radius:50%;border:2px solid #fff}
+.otFaces .phFace+.phFace{margin-left:-10px}
+.otHead{padding:0 4px}
+.otHead b{font-size:20px;letter-spacing:.04em;margin-top:1px}
+.otView .otTag{color:var(--sea);margin:0 4px -6px}
+.otJourney,.otPhotoRow{display:flex;gap:8px;align-items:center;padding:10px;justify-content:space-between}
+.otJourney{background:#f9ebd2}
+.otJourney small{padding-top:3px}
+.otPhotoRow{justify-content:flex-start}
+.otTile{display:block;width:100%;height:auto;overflow:hidden}
+.otPhotoRow>.otTile{width:36%;border-radius:9px;aspect-ratio:1.5}
+.otPhotoRow>div{flex:1}
+#handset .otPhotoRow .otActions{gap:4px;margin-top:5px}
+#handset .otPhotoRow .otBtn{font-size:13px;padding:6px}
+.otLines p{display:grid;grid-template-columns:4.3em minmax(0,1fr);gap:5px;margin-top:10px;color:#28494b;font-size:14px}
+.otLines p b{font-size:13px;font-weight:600;color:var(--sea)}
+.otLines p:nth-child(even) b{color:#914928}
+.otLetter{background:var(--paper)}
+.otLetter .otLines+b{border-top:1px dashed #c6d1c1;margin-top:14px;padding-top:12px}
+.otPanel .otMine{margin-top:12px;background:#edf6ef;border-radius:10px;padding:10px;color:#245c50}
+#handset .otChoices .otBtn{width:100%;margin-top:8px;justify-content:flex-start;padding:12px}
+#handset .otChoices .otErase{justify-content:center;padding:6px;background:transparent;color:var(--dim)}
+@media(max-width:365px){
+  #handset .phLinks:has([data-outing]) button{gap:3px;font-size:12px}
+  #handset .phLinks:has([data-outing]) .phIcon{width:15px}
+  #handset .otRow{gap:4px;padding:10px 7px}
+  #handset .otRow .phIcon{display:none}
+  #handset .otRow .phFace{width:32px;height:32px}
+  #handset .otJourney .otBtn{padding-inline:8px;font-size:13px}
+  .otPostcard .otInside,.otPanel{padding:11px}
+}

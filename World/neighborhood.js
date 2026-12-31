@@ -192,11 +192,21 @@
     // against a blank first tile here would put the player at its edge.
     if(redraw)camera()
   }
-  function zoom(by,mx=visible()/2,my=view.clientHeight/2){
-    framed=null
+  function zoom(by,mx=visible()/2,my=view.clientHeight/2,follow=false){
+    // At the west edge the whole-street view clamps to the city border.
+    // Re-centre on the two speakers as soon as the extra zoom allows it.
+    // A drag, pinch or wheel gesture still gives the player full control.
+    const pair=follow&&framed?.company&&sceneState?.actors[framed.company]?.mode==='outing'?framed:null
+    framed=pair
     overview=by===0
-    const next=Math.min(maxZoom,Math.max(layout().min,z*by))
-    x=mx-(mx-x)*next/z;y=my-(my-y)*next/z;z=next;camera()
+    // Keep two lines of speech clear of both the top controls and the
+    // higher of the two heads on a sloping pavement.
+    const roomForWords=view.clientHeight>=560?(view.clientHeight/2-92)/83:maxZoom
+    const limit=pair?Math.min(maxZoom,(visible()-16)/110,roomForWords):maxZoom
+    const next=Math.max(layout().min,Math.min(limit,z*by))
+    x=mx-(pair?pair.x:(mx-x)/z)*next
+    y=my-(pair?pair.y:(my-y)/z)*next
+    z=next;camera()
   }
   view.onwheel=e=>{
     e.preventDefault()
@@ -273,11 +283,19 @@
       e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))
     }
   }
+  // An outdoor pair is standing on the kerb. The centre of a large
+  // building can be more than a screen away when the player zooms in.
+  function company(s,id,pt){
+    const a=s.actors[id]
+    if(a?.mode!=='outing'||!pt.id||BayStorefront.visible(s,pt.id,id)||!BayMotion.local(s,a).partner)return pt
+    const {x,y}=C.geography.forecourt(pt.id)
+    return {x,y:y-25,company:id}
+  }
   function control(cmd,s,id){
     unwatch()
-    if(cmd==='focus')focus(E.presence.locate(s,id||'player').point,true)
+    if(cmd==='focus')focus(company(s,id,E.presence.locate(s,id||'player').point),true)
     else if(cmd==='all'){framed=null;overview=true;x=(visible()-C.width*layout().min)/2;y=(view.clientHeight-C.height*layout().min)/2;camera()}
-    else zoom(cmd==='plus'?1.4:1/1.4)
+    else zoom(cmd==='plus'?1.4:1/1.4,undefined,undefined,true)
   }
   function preview(n){
     focus(C.sites[C.zones[n].market||'zhonglou1'],true)
@@ -293,12 +311,19 @@
     $('weather').textContent=weather+' · '+(rain?'雨天慢行':'栖澜市')
     map.dataset.light=light
     map.classList.toggle('night',light==='night')
+    // A body:has() night selector invalidates the scene on every change
+    // of direction in the mirror. Reuse the sky we already calculated.
+    document.body.classList.toggle('bay-night',light==='night')
     map.classList.toggle('rain',rain)
     const me=E.presence.locate(s).point,trip=s.player.trip
     const target=a?C.position(s,a):me
     if(!browse&&!watch){
-      if(!z||lastId!==selected)focus(target,true,false)
+      if(!z||lastId!==selected)focus(company(s,selected,target),true,false)
       else if(trip||a?.travel)focus(trip?me:target,false,false)
+      else if(framed&&!framed.company&&a?.mode==='outing'){
+        const meeting=company(s,selected,target)
+        if(meeting.company)focus(meeting,true,false)
+      }
     }
     BayScenery.paint($('paintedTown'),s.now%1440,rain,area)
     BayScenery.clock($('terrain'),s.now%1440)
@@ -343,6 +368,10 @@
       const at=seat?C.geography.forecourt(seat.state.site,seat.dx,seat.dy):pt
       const local=C.project(at,area)
       return `left:${local.x}px;top:${local.y+(seat?3:0)}px`
+    }
+    if(a?.mode==='outing'){
+      const words=root.BayOutingMotion?.street(s,residents,selected,Math.round((now()-minute)*60000))
+      if(words)out+='<span class="outingStreet" style="'+pos(C.geography.forecourt(target.id))+'">'+words+'</span>'
     }
     for(const {id,actor,pt,known,st} of residents){
       const p=s.roster[id]

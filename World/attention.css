@@ -34,10 +34,10 @@
   }
   [data-motion]:not([data-motion=talk],[data-motion=eat]) .lip-film{animation:none}
   .eye-film{
-    --frame:var(--lid,var(--look,0));
+    --frame:var(--expression,var(--lid,var(--look,var(--front,0))));
     transform:translateX(calc((1 - var(--frame)) * var(--window)));
     animation:var(--regard,eyes-rest) var(--span,16.2s) steps(1,end) var(--beat,0ms) infinite,
-      eyes-blink var(--pulse) steps(1,end) calc(var(--beat,0ms) + var(--stagger)) infinite
+      eyes-blink var(--pulse) steps(1,end) calc(var(--eye-time,var(--beat,0ms)) + var(--stagger)) infinite
   }
   [data-motion=walk] :is([data-attention],.player-focus){--regard:eyes-road;--span:10.7s}
   [data-motion=talk] :is([data-attention],.player-focus){--regard:eyes-answer;--span:10.8s}
@@ -51,10 +51,10 @@
   [data-regard=tray] :is([data-attention],.player-focus){--regard:eyes-carry;--span:7.3s}
   [data-regard=counter] :is([data-attention],.player-focus){--regard:eyes-counter;--span:13.4s}
   [data-regard=check] :is([data-attention],.player-focus){--regard:eyes-check;--span:5.7s}
-  [data-regard=check] .eye-film{animation-delay:var(--desk-time),calc(var(--beat,0ms) + var(--stagger))}
+  [data-regard=check] .eye-film{animation-delay:var(--desk-time),calc(var(--eye-time,var(--beat,0ms)) + var(--stagger))}
   [data-regard=paint] .eye-film{
     animation:eyes-paint 360s steps(1,end) var(--desk-time) both,
-      eyes-blink var(--pulse) steps(1,end) var(--desk-time) infinite
+      eyes-blink var(--pulse) steps(1,end) calc(var(--eye-time,var(--desk-time)) + var(--stagger)) infinite
   }
   [data-motion=stamp] .eye-film{
     animation:eyes-seal 60s steps(1,end) var(--desk-time,0ms) both
@@ -85,14 +85,10 @@
   8.9%,11.8%,14.5%,48.9%,51.8%,54.5%{--vowel:3}
 }
 @keyframes eyes-rest{
-  0%,100%{--look:0}
-  14.5%,18%{--look:2}
-  19.5%,45.4%{--look:var(--front,0)}
+  0%,19.5%,49.6%,76.6%,100%{--look:var(--front,0)}
+  14.5%{--look:2}
   46%{--look:4}
-  49.6%,65%{--look:0}
   73%{--look:1}
-  76.6%{--look:var(--front,0)}
-  87.5%{--look:0}
 }
 @keyframes eyes-road{
   0%,64%,100%{--look:2}
@@ -108,10 +104,11 @@
   27%{--look:var(--front,0)}
   35.8%{--look:4}
   40.4%{--look:var(--front,0)}
-  61.5%{--look:0}
-  78.5%{--look:8}
-  79.2%{--look:9}
-  84.3%{--look:6}
+  61.5%{--look:var(--front,0)}
+  0%,84.8%,100%{--expression:initial}
+  78.5%{--look:6;--expression:6}
+  79.2%{--look:9;--expression:9}
+  84.3%{--look:8;--expression:8}
   84.8%{--look:var(--front,0)}
 }
 @keyframes eyes-bowl{
@@ -140,7 +137,7 @@
   23%{--look:5}
   45%,94%{--look:3}
   64%{--look:1}
-  87%{--look:0}
+  87%{--look:var(--front,0)}
 }
 @keyframes eyes-check{
   0%,46%,100%{--look:4}
@@ -173,13 +170,14 @@
   23.7%,39%,55.2%,72.94%,85.7%{--look:7}
   31.9%,58.3%,93.3%{--look:var(--front,0)}
 }
-/* Short, asymmetric closes. The two gaps in a cycle have different
-   lengths. Release the override to the gaze selected by the activity. */
+/* Fourteen blinks per long cycle, one light double and a longer
+   close after it. Every camera follows this one activity-independent
+   clock, even when the speaker looks elsewhere. */
 @keyframes eyes-blink{
-  0%,20.46%,52.44%,94.24%,100%{--lid:initial}
-  19.3%,51.28%,93.09%{--lid:6}
-  19.58%,51.54%,93.36%{--lid:7}
-  20.12%,52.1%,93.9%{--lid:8}
+  0%,3.624%,11.862%,17.617%,28.101%,36.143%,36.958%,46.454%,52.992%,63.016%,70.12%,74.748%,83.675%,89.483%,96.327%,100%{--lid:initial}
+  3.35%,11.6%,17.33%,27.86%,35.89%,36.68%,46.15%,52.73%,62.74%,69.83%,74.5%,83.42%,89.21%,96.07%{--lid:var(--blink-down,6)}
+  3.418%,11.668%,17.398%,27.928%,35.958%,36.748%,46.218%,52.798%,62.808%,69.898%,74.568%,83.488%,89.278%,96.138%{--lid:var(--blink-shut,7)}
+  3.537%,11.775%,17.53%,28.014%,36.056%,36.871%,46.367%,52.905%,62.929%,70.033%,74.661%,83.588%,89.396%,96.24%{--lid:var(--blink-up,8)}
 }
 
 /* The face editor keeps both eyelids in source coordinates. The same
@@ -188,7 +186,7 @@
 .player-focus[data-rest=smile]{--front:10;--rest-closed:1}
 @media(prefers-reduced-motion:no-preference){
   :is([data-motion],[data-stance],[data-portrait-face]) .player-focus{
-    --frame:var(--lid,var(--intent-frame,var(--look,0)));
+    --frame:var(--expression,var(--lid,var(--intent-frame,var(--look,0))));
     --to-left:clamp(0,2 - var(--frame),var(--frame));
     --to-right:clamp(0,3 - var(--frame),var(--frame) - 1);
     --low:clamp(0,6 - var(--frame),var(--frame) - 2);
@@ -200,8 +198,8 @@
     --glance:calc(var(--to-right) - var(--to-left) + .76 * (var(--low-right) - var(--low-left)));
     --vertical:var(--aim-y,var(--low));
     --opening:calc(1 - max(0,var(--vertical)) * .095 - var(--blink-in) * .48 - var(--blink-out) * .64);
-    animation:var(--regard,eyes-rest) var(--span,16.2s) steps(1,end) infinite,eyes-blink var(--pulse) steps(1,end) infinite;
-    animation-delay:var(--beat,0ms),calc(var(--beat,0ms) + var(--stagger))!important
+    animation:var(--regard,eyes-rest) var(--span,16.2s) steps(1,end) infinite,eyes-blink calc(var(--pulse) * 4) steps(1,end) infinite;
+    animation-delay:var(--beat,0ms),calc(var(--eye-time,var(--beat,0ms)) + var(--stagger))!important
   }
   .player-focus .player-iris{transform:translate(calc(var(--across)*var(--aim-x,var(--glance))),calc(var(--down)*var(--vertical)))}
   .portraitViewer.looking:not(.paused) .player-iris{transition:transform .10s ease-out}
