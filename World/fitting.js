@@ -57,7 +57,7 @@
     dialog.setAttribute('aria-label','动态试衣镜')
     const action={wait:'站姿',approach:'走路',chat:'交谈',dine:'用餐'}
     const {angles}=root.BayMotion
-    const compass=id==='shen'?'<div class="lookCompass" role="group" aria-label="原装行走方向">'+
+    const compass=root.BayMotion.directional(id)?'<div class="lookCompass" role="group" aria-label="原装行走方向">'+
       '<button type="button" data-spin>原装走路</button>'+angles.map(([n,arrow,name])=>
         `<button type="button" data-heading="${n}" title="${name}" aria-label="原装走路 · ${name}">${arrow}</button>`).join('')+'</div>':''
     const field=(label,key,options)=>'<label>'+label+'<select name="'+key+'">'+
@@ -81,7 +81,7 @@
       '</div></div>'+compass+'<div class="lookActions">'+Object.entries(action).map(([k,v])=>
         '<button type="button" data-pose="'+k+'">'+v+'</button>').join('')+'</div>'+
       '<div class="studioNote"><small>仅预览，不扣金币，保留今日穿搭。</small>'+
-      (id==='shen'?'<button type="button" data-greet hidden>打招呼</button>':'')+
+      (compass?'<button type="button" data-greet hidden>打招呼</button>':'')+
       '<button type="button" data-reset>恢复原样</button></div>'
     dialog.querySelector('strong').textContent=(staff||s.roster[id]).name+' · 动态试衣镜'
     const stage=dialog.querySelector('.lookStage')

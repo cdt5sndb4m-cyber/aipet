@@ -7,23 +7,27 @@ const root=path.resolve(__dirname,'..')
 const version=fs.readFileSync(path.join(root,'clients/windows/BayTown.csproj'),'utf8').match(/<Version>([\d.]+)<\/Version>/)[1]
 const dir=path.join(root,'build/checks',version),before=process.argv.includes('--baseline')
 const output=name=>path.join(dir,'bay-jaw-'+(before?'before-':'')+name)
-const files=['grok','wenxin','glm','yuanbao','tangli','shen','gemini','kimi','gpt','claude','qwen','doubao','chengxi','wandeng']
+const files=['grok','wenxin','glm','yuanbao','tangli','shen','gemini','kimi','gpt','claude','qwen','doubao','chengxi','wandeng','qianqian','wenwen']
+// Source landmarks taken directly from the new tall portraits. Keep the
+// older square paintings in the existing 300-unit coordinate system.
+const tall=(...items)=>items.map(([x,y,type])=>[50+x*300/1536,y*300/1536,type])
 const points={
-  // Rim, occluding fingertip, original collar and lifted cheek outline.
-  wenxin:[[184,101.1,'skin'],[193.9,101.1,'drop'],[215,90.4,'air']],
-  grok:[[165.1,64.6,'skin'],[135.7,76,'drop'],[172.5,63,'air']],
-  glm:[[166,74.8,'skin'],[122,85.3,'raven'],[134,85,'raven'],[132,89,'air']],
+  wenxin:tall([601,424,'skin'],[475,412,'raven'],[610,468,'air']),
+  grok:tall([559,352,'skin'],[582,402,'air'],[539,324,'skin']),
+  glm:tall([534,397,'skin'],[381,365,'raven'],[690,374,'raven'],[553,428,'air']),
+  qianqian:tall([520,265,'skin'],[482,232,'skin'],[540,297,'air']),
+  wenwen:tall([532,292,'skin'],[484,262,'skin'],[573,284,'skin'],[574,316,'air'],[514,316,'air']),
   wandeng:[[141.8,85,'skin'],[148.9,85.9,'skin'],[131,81.25,'ear'],[171.7,81.3,'raven'],[150,88.3,'air']],
-  yuanbao:[[145,110.8,'skin']],
+  yuanbao:tall([520,468,'skin'],[501,499,'air']),
   tangli:[[188.3,101.1,'air']],
-  // Retain the face-framing locks, not the clothes or bare shoulder below.
-  gemini:[[144.7,99.8,'lock'],[184.5,105.3,'lock'],[137,98.8,'air']],
-  kimi:[[146.8,83.7,'lock']],
-  gpt:[[162,104.2,'silver'],[99,88,'air'],[166.1,104.2,'air']],
+  gemini:tall([461,582,'lock'],[706,567,'lock'],[525,513,'air']),
+  kimi:tall([523,453,'lock'],[557,374,'air'],[535,354,'skin']),
+  gpt:[[158,63,'skin'],[148,69,'lock'],[158.6,72,'air']],
   shen:[[127,87,'air'],[173.8,85,'lock'],[187,92.5,'air']],
   claude:[[189,65,'gold'],[122,79,'copper']],
+  qwen:[[150,63,'skin'],[152,70,'air']],
   chengxi:[[127,100,'jade'],[164,88.1,'air']],
-  doubao:[[181,79,'lock']]
+  doubao:tall([407,340,'lock'],[518,352,'skin'],[524,377,'air'])
 }
 async function prepare(page){
   await page.goto(pathToFileURL(path.join(root,'build/world/index.html')).href)
@@ -46,7 +50,7 @@ async function prepare(page){
     '#trims.coat{display:flex;flex-wrap:wrap;background:#739c9d}#trims.coat figure{flex:1 0 324px;height:216px;background:#bcdcec url(scene-veranda.png) center center/cover no-repeat}'})
 }
 async function proof(page,mode){
-  await page.setViewportSize(mode?{width:1620,height:648}:{width:2304,height:972})
+  await page.setViewportSize(mode?{width:1296,height:864}:{width:2304,height:972})
   const marks=await page.evaluate(async({ids,points,mode})=>{
     const grid=document.querySelector('#trims')
     grid.replaceChildren()
@@ -54,12 +58,12 @@ async function proof(page,mode){
     const marks=[]
     for(const [i,id] of ids.entries()){
       const fig=document.createElement('figure')
-      let label=BayCatalog.profiles[id].name
+      let label=BayCatalog.characters[id].name
       if(!mode){
         const [x,y]=BayPlates.plates[id].neck
         const [cx,cy]=[x-64,y-21]
         const design=BayFolk.design({id})
-        fig.innerHTML='<svg viewBox="'+cx+' '+cy+' 128 54">'+(design.rear||'')+design.head+'</svg>'
+        fig.innerHTML='<svg viewBox="'+cx+' '+cy+' 128 54">'+design.head+'</svg>'
         // Only remove the scale into the final rig. All clip paths, other
         // transforms, original art, mouth and contour remain untouched.
         for(const layer of fig.querySelectorAll('svg>g'))layer.removeAttribute('transform')
@@ -68,7 +72,7 @@ async function proof(page,mode){
           marks.push({id,type,x:i%4*576+(a-cx)*4.5,y:Math.floor(i/4)*243+(b-cy)*4.5})
         }
       }else{
-        const p=BayIdentity.local(BayCatalog.profiles[id])
+        const p=BayIdentity.local(BayCatalog.characters[id])
         const suit={...BayFaces.wardrobe,coat:mode===1?5:4,bottom:2,frame:mode===1?2:0}
         const actor=BayTailor.fit(p,suit,BayFaces)
         fig.innerHTML=BayMotion.draw(actor,mode===1?{task:'chat'}:{mode:'walk',left:true},true)
@@ -102,9 +106,9 @@ async function proof(page,mode){
 async function braids(page){
   const ids=['glm','chengxi','doubao']
   const tests=[
-    [[100,135,'raven'],[202,105,'raven'],[119,125,'air'],[183,93,'air'],[217,153,'air']],
+    [[110,135,'raven'],[202,105,'raven'],[135,114,'raven'],[237,64,'air'],[217,191,'air']],
     [[109,106,'sea'],[85,142,'sea'],[86,159,'brass'],[73,113,'air'],[113,153,'air']],
-    [[199,64,'lock'],[196,85,'lock'],[158,94,'air']]
+    [[199,64,'lock'],[196,85,'lock'],[147,102,'air']]
   ]
   await page.setViewportSize({width:1440,height:860})
   const marks=await page.evaluate(async({ids,tests})=>{
@@ -121,7 +125,7 @@ async function braids(page){
         fig.querySelector('svg>g')?.removeAttribute('transform')
         for(const [a,b,type] of tests[i])marks.push({id,type,x:i*480+(a-x)*2,y:(b-y)*2})
       }else{
-        const p=BayIdentity.local(BayCatalog.profiles[id])
+        const p=BayIdentity.local(BayCatalog.characters[id])
         const actor=BayTailor.fit(p,{coat:5,bottom:2,shoes:1},BayFaces)
         fig.style.background='#ebd4ba'
         fig.innerHTML=BayMotion.draw(actor,{task:'chat'},true)
@@ -175,6 +179,8 @@ async function main(){
   const errors=[]
   try{
     const page=await browser.newPage({viewport:{width:2304,height:972}})
+    page.setDefaultTimeout(120000)
+    await page.addInitScript(()=>{window.setInterval=()=>0})
     page.on('pageerror',e=>errors.push(e.message))
     await prepare(page)
     const checks=await proof(page,0)

@@ -1,0 +1,62 @@
+/* Preserve the full-size front and its expression clock through a turn.
+   A side or rear camera uses a separate painting with its own joints. */
+[data-camera]:not([data-camera="0"],[data-no-angles]) .cast-front,
+[data-camera="0"] .cast-side,[data-no-angles] .cast-side{visibility:hidden}
+[data-camera^="-"] .cast-side{transform:translateX(100px) scaleX(-1)}
+.cast-far{filter:brightness(.85)}
+@media(prefers-reduced-motion:no-preference){
+  .cast-clock{animation:cast-cycle var(--cast-period) linear infinite}
+  @keyframes cast-cycle{from,to{transform:none}}
+  [data-motion=walk] .cast-front [data-painting] :is([data-bone=spine],[data-bone=neck]){
+    animation-duration:calc(var(--cast-period) * .5)
+  }
+  [data-motion=walk] .cast-front [data-painting] :is([data-bone=hip],[data-bone=knee],[data-bone=ankle],[data-bone=skirt],[data-bone=shoulder]){
+    animation-duration:var(--cast-period)
+  }
+  /* Same 57% support interval and toe-off as the side cameras. The
+     painter can reverse the order of overlapping legs in a front view. */
+  [data-motion=walk] .cast-front [data-painting] [data-bone=hip]{animation-name:cast-step}
+  [data-motion=walk] .cast-front [data-painting] [data-bone=knee]{animation-name:cast-bend}
+  [data-motion=walk] .cast-front [data-painting] [data-bone=ankle]{animation-name:cast-foot}
+  [data-motion=walk] .cast-front [data-painting] [data-bone=shoulder]{animation-name:cast-arm}
+  [data-motion=walk] .cast-front [data-painting] [data-bone=shoulder]+[data-bone=shoulder]{
+    animation-delay:calc(var(--beat) - var(--cast-period) * .5)!important
+  }
+  [data-stride=grok] .cast-front [data-bone=shoulder]:not(:last-child){--cast-follow:.26deg}
+  [data-motion=walk] .cast-front:not([data-swapped]) [data-painting] :is(.bay-leg-b,.bay-leg-b [data-bone]),
+  [data-motion=walk] .cast-front[data-swapped] [data-painting] :is(.bay-leg-a,.bay-leg-a [data-bone]){
+    animation-delay:calc(var(--beat) - var(--cast-period) * .5)!important;--step-side:-1
+  }
+  [data-motion=walk] .cast-front[data-swapped] [data-painting] :is(.bay-leg-b,.bay-leg-b [data-bone]){
+    animation-delay:var(--beat)!important;--step-side:1
+  }
+  @keyframes cast-step{
+    0%,57%,100%{transform:none}
+    78.5%{transform:translateY(calc(-1 * var(--cast-lift))) rotate(calc(-2deg * var(--step-side,1)))}
+  }
+  @keyframes cast-bend{
+    0%,55%,96%,100%{transform:none}
+    72%{transform:rotate(calc(var(--cast-flex) * var(--step-side,1)))}
+  }
+  @keyframes cast-foot{
+    0%,57%,100%{transform:none}
+    68%{transform:rotate(calc(5deg * var(--step-side,1)))}
+    86%{transform:rotate(calc(-6deg * var(--step-side,1)))}
+  }
+  @keyframes cast-arm{
+    0%,100%{transform:rotate(calc(-1 * var(--cast-follow)))}
+    50%{transform:rotate(var(--cast-follow))}
+  }
+  .cast-front .eye-film{--frame:var(--cast-focus,var(--lid,var(--look,0)))}
+  [data-greet]:not([data-greet=""]) :is([data-bone],.eye-film,.lip-film){animation:none!important}
+  [data-greet]:not([data-greet=""]) :is([data-attention],[data-speech]){display:inline}
+  .castReply{
+    position:absolute;top:4%;left:50%;transform:translateX(-50%);width:max-content;
+    max-width:96%;padding:4px 9px;pointer-events:none;border-radius:11px;
+    background:#fff8eaf5;color:#173c42;border:1px solid #d19e5f;z-index:8;
+    font:600 clamp(10px,3.25cqw,14px)/1.38 sans-serif;text-align:center;
+    animation:cast-reply 3.4s both
+  }
+  @keyframes cast-reply{0%,100%{opacity:0}9%,84%{opacity:1}}
+}
+@media(prefers-reduced-motion:reduce){.castReply{display:none}}

@@ -17,7 +17,7 @@
   api.dayPlan=(node?require('./day-plan.js'):root.createDayPlan)(api)
   const redacted='（旧备忘已移除）'
   const safePlace=['store','cafe','pier','canteen','books']
-  const privateTypes=['note','chat','answer','whisper']
+  const privateTypes=['note','chat','answer','whisper','handwork','group']
   const slots=[480,735,1110,1290,1410]
   const lessonMinutes=25
   function lessonConflict(s,id) {
@@ -56,13 +56,14 @@
     return ''
   }
   function context(s,id) {
-    const a=s.actors[id],hero=base.star(s.roster[id])
+    const a=s.actors[id],hero=base.star(s.roster[id]),sister=base.sisters.find(p=>p.id===id)
     const shift=(s.arrivals||id==='shen'&&s.floor?.supply)&&!s.roster[id].custom?api.daily.shifts.activity(s,a):null
     const q=shift?.shipment,meal=potluck.memory(s,id),film=api.film.memory(s,id)
     const introductions=api.friendship.memory(s,id),work=api.friendship.lastWork(s,id)
     const bread=api.bread.memory(s,id),frame=api.doorstep.memory(s,id)
     const lamp=api.lantern.witness(s,id)
     const whisper=api.whispers.memory(s,id)
+    const handwork=api.handwork.memory(s,id)
     return {speaker:s.roster[id].name, player:s.player.name, playerAddress:P.callName(s.player), playerPronoun:P.pronoun(s.player),
       acquaintance:s.player.contacts[id]?.since??null, time:stamp(s.now), weather:weather(s), where:location(s,id),
       ...(meal?{homeMeal:meal}:{}),
@@ -70,10 +71,12 @@
       ...(frame?{hallPhoto:frame}:{}),
       ...(lamp?{windowLight:lamp}:{}),
       ...(whisper?{whisper}:{}),
+      ...(handwork?{handwork}:{}),
       ...(film?{shortFilm:film}:{}),
       ...(introductions.length?{introductions}:{}),
       ...(work?{lastWork:work}:{}),
-      ...(hero?{character:hero.label+' · '+hero.motif,occupation:s.roster[id].job}:{}),
+      ...(hero?{character:hero.label+' · '+hero.motif,occupation:s.roster[id].job}:
+        sister?{character:id==='qianqian'?'青绿侧髻 · 剪纸扇穗':'粉紫双丸子头 · 折叠望远镜',occupation:sister.job}:{}),
       ...(a.postcard?{postcard:postStatus(s,a)}:{}),
       personalGoal:s.roster[id].goal, practice:a.skill, kept:a.kept,
       week:api.week.summary(s,a),
@@ -116,18 +119,27 @@
     if(q.road)return pause+'陆行已经开走了，车上还有 '+lines+'。'+stock
     return pause+stock+(q.closed?'':q.stock?'我刚数过鱼箱。':'等下一批渔船靠岸再来看吧。')
   }
+  function dragonGreeting(f){
+    return f.playerAddress+'，我在。'+(f.onShift?'这行我做个记号。你说，我听着。':'翅膀收好了。你想从哪儿说起？')
+  }
   function reply(s,a,text) {
     const f=context(s,a.id)
     if(/怎么称呼我|怎么叫我|你叫我什么|我的称呼|我该怎么被称呼/.test(text))return '我叫你“'+f.playerAddress+'”，对吧？'
     if(/我叫什么|我的名字/.test(text))return '你叫'+f.player+'。'+(f.playerAddress!==f.player?'平时我叫你'+f.playerAddress+'。':'')
     if(s.player.identity&&/^(你好|在吗|嗨|早安|晚上好)[呀啊嘛吗！!？?。～~\s]*$/.test(text)){
       if(a.id==='shen')return '我在呀。'+f.playerAddress+'，你慢慢讲。'
-      if(a.id==='gpt')return '收到，'+f.playerAddress+'。要聊多久？我先把翅膀收好。'
+      if(a.id==='gpt')return dragonGreeting(f)
       return f.playerAddress+'，'+(a.id==='glm'?'我在。说吧。':a.id==='yuanbao'?'叮铃！我在，你说。':'你好呀。'+(a.reason?'我刚才在'+a.reason+'。':''))
+    }
+    if(api.circle?.reply){
+      const line=api.circle.reply(s,a,text)
+      if(line)return line
     }
     const whisper=api.whispers.reply(s,a,text)
     if(whisper)return whisper
-    const small=base.star(s.roster[a.id])&&api.smallTalk.reply(a,text)
+    const handwork=api.handwork.reply(s,a,text)
+    if(handwork)return handwork
+    const small=api.smallTalk.reply(a,text)
     if(small)return small
     const social=api.friendship.comment(s,a,text)||api.friendship.reply(s,a,text)
     if(social)return social
@@ -177,6 +189,8 @@
     if (s.now>=s.cityAt && /哪条街|地址|哪一栋/.test(text)) return '我现在在'+f.address+'。'
     const profile=s.roster[a.id],hero=base.star(profile)
     if(hero){
+      if(a.id==='gpt'&&/^(?:你)?(?:以前|原来|现在)?(?:叫|是)?小(?:g|谷)(?:吗|在吗|呀|啊)?[？?！!。～~]*$/i.test(text.normalize('NFKC').replace(/\s/g,'')))
+        return '嗯，是我。叫我'+profile.name+'就好。'
       if(/自我介绍|你是谁|怎么称呼|叫什么/.test(text)||/你是/.test(text)&&[hero.label,hero.tag,...(hero.aliases||[])].some(k=>text.toLowerCase().includes(k.toLowerCase())))
         return base.introduction(profile)
       if((a.id==='yuanbao'||a.id==='wenxin')&&/这批|几张|哪张|画谁的|谁的(卡|信|明信片)|取信格|配画|盖戳|盖章/.test(text)){
@@ -192,11 +206,15 @@
       if(/明信片|取信|寄给我/.test(text)&&s.actors.yuanbao&&s.actors.wenxin)return postStatus(s,a)
       if(a.id==='shen'&&!profile.custom&&s.floor?.supply&&/休渔|海产|鱼箱|有鱼|鱼市|鱼送|货车|装车|库存|几包|这批货|运到哪|送到哪|陆行/.test(text))
         return pierReply(f.wharf)
-      if(/在忙|工作|值班|干嘛|做什么|在干什么/.test(text)&&f.onShift)return '我在'+f.onShift+'。'
+      if(/在忙|工作|值班|干嘛|做什么|在干什么/.test(text)&&f.onShift)
+        return a.id==='gpt'?'我'+f.onShift+'。有事就说，别等我下班。':'我在'+f.onShift+'。'
       if(/值班记录|刚才|刚刚/.test(text)&&f.fieldNote)return f.fieldNote.when+'，'+f.fieldNote.text
     }
     if(!profile.custom&&profile.intro){
       if(/自我介绍|你是谁|怎么称呼|你好|初次见面/.test(text))return profile.intro
+      if(a.id==='wenwen'&&f.fieldNote&&/潮位|潮水|涨潮|退潮/.test(text))return f.fieldNote.when+'，'+f.fieldNote.text
+      if((a.id==='qianqian'||a.id==='wenwen')&&f.onShift&&/在忙|工作|值班|干嘛|做什么/.test(text))
+        return '我在'+f.onShift+'。'
       if(/刚才|现在|水位|几级|出炉|什么时候烤|闪了几下|灯亮|值班记录/.test(text)){
         const recent=f.fieldNote
         if(f.onShift&&/现在|在忙/.test(text))return '我在'+f.onShift+'。'
@@ -234,10 +252,16 @@
     }
     if (/饿|吃饭|吃了/.test(text)) return needs(s,a).hunger>=55?'嗯，有点饿了。':'吃过了，还不饿。'
     if (/睡|累/.test(text)) return needs(s,a).energy<30?'是有点累了。待会儿就去歇着。':'还好，不太困。'
+    if(hero&&a.id==='gpt'){
+      if(/账本|对账|核账|账目/.test(text))return '账本最后那一栏我总要亲手核一遍。差一枚，可能就是哪家小店少收了一份早饭钱。'
+      if(/好胜|认输|输过|偷看表|计时/.test(text))return '有回我跟人打赌，走到路灯下之前谁也不许看表。还差十步，我先偷看了。……行，这局我认输。'
+      if(/龙角/.test(text))return '这对角碰过钟楼的门楣，只有一次。后来我学会低头了。你笑什么？'
+      if(/龙尾|尾巴/.test(text))return '尾巴会泄密。账再难算，我也能坐得住。听见你叫我，它就先动了。'
+    }
     if(hero?.topic.test(text))return hero.answer
     if(hero&&/你好|在吗|嗨|早安|晚上好/.test(text)){
       if(a.id==='shen')return '我在呀。'+f.playerAddress+'，你慢慢讲。'
-      if(a.id==='gpt')return '收到，'+f.playerAddress+'。要聊多久？我先把翅膀收好。'
+      if(a.id==='gpt')return dragonGreeting(f)
       if(a.id==='yuanbao')return '叮铃！我在，你说。'
       if(a.id==='wenxin')return '嗯，听着呢。笔放下了。'
     }
@@ -453,6 +477,9 @@
       s.player.name=c.name
       return '大家会叫你'+P.callName(s.player)
     }
+    if(c.type==='sisters')return api.welcome(s,'sisters')
+    // 小群只从命令记录重放，不写入私信、居民活动或见面记忆。
+    if(c.type==='group')return ''
     if(c.type==='moveIn')return newcomer(s,c)
     if(c.id==='player')return streetAction(s,c)
     const a=s.actors[c.id], p=s.roster[c.id], t=s.now
@@ -461,6 +488,7 @@
     if(!legacy&&!P.known(s,c.id))throw Error('还不认识，先在镇上当面打个招呼吧。')
     switch(c.type) {
       case 'whisper':return api.whispers.apply(s,a,c)
+      case 'handwork':return api.handwork.apply(s,a,c)
       case 'acquaint':return api.friendship.introduce(s,c)
       case 'potluck':return potluck.invite(s,c.id,c.recipe,c.repeat)
       case 'mealTalk':return potluck.talk(s,c.id,c.topic)
@@ -488,7 +516,8 @@
         if (rejection) { message(a,t,rejection);return rejection }
         const wasBooked=!!a.date
         a.date={at,place,needsConfirmation:a.caution}
-        const line=p.yes+'。'+when+'见。'+(a.caution?'你出门前记得先确认。':'')
+        const yes=a.id==='gpt'?'好，这段时间留给你':p.yes
+        const line=yes+'。'+when+'见。'+(a.caution?'你出门前记得先确认。':'')
         message(a,t,line)
         log(s,wasBooked?'reschedule':'book',[a.id],p.name+'和你'+(wasBooked?'改约':'约好')+'，'+when+'见')
         api.scheduleDate(s,a)
@@ -564,7 +593,7 @@
       if(['name','go','clock'].includes(input.type))throw Error('实时小镇不支持这项操作')
       if(!s.player.look&&input.type!=='avatar')throw Error('请先创建你的角色')
     }else if(input.type==='avatar')throw Error('此存档尚未切换到实时模式')
-    const town=H.actions.includes(input.type)||['lantern','teapot','door','bread','film','heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','acceptJob','collect','deliver'].includes(input.type)
+    const town=H.actions.includes(input.type)||['lantern','teapot','door','bread','film','heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','sisters','group','acceptJob','collect','deliver'].includes(input.type)
     if(!town && !s.ids.includes(input.id)) throw Error('角色或操作无效')
     const c={time:s.now,id:town?'player':input.id,type:input.type}
     if(c.type==='moveIn'){
@@ -606,8 +635,13 @@
     }
     else if(c.type==='mealTalk')c.topic=input.topic
     else if(c.type==='raiseCup')c.ms=input.ms
-    else if(town&&c.type!=='publish')c.site=input.site
-    if(c.type==='whisper'){
+    else if(town&&c.type!=='publish'&&c.type!=='sisters'&&c.type!=='group')c.site=input.site
+    if(c.type==='group')Object.assign(c,api.groups.check(s,input))
+    else if(c.type==='handwork'){
+      if(!Array.isArray(input.moves)||input.moves.length>24)throw Error('请检查这份小样。')
+      c.woke=input.woke
+      c.moves=input.moves.slice()
+    }else if(c.type==='whisper'){
       c.step=input.step
       if(input.pick!==undefined)c.pick=input.pick
     }else if (privateTypes.includes(c.type)) {

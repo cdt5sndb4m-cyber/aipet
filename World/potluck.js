@@ -164,7 +164,7 @@
       const chef=s.player.busy.lead===id
       switch(id){
         case 'shen':return (chef?'你倒的茶还温着呢。':'辛苦啦，锅先放着。')+'慢慢喝，我陪你。'
-        case 'gpt':return chef?'两杯茶，温度刚好。提议，先敬今天的采购员！':'分工完成！这杯敬大厨，下一口留给我尝菜。'
+        case 'gpt':return chef?'两杯茶，温度刚好。第一杯敬你，跑这一趟辛苦了。':'这杯敬大厨。菜还热着，下一口留给我。'
         case 'grok':return chef?'行，碰一个。小口点，烫。':'敬你。别忙着看我，趁热吃。'
         case 'qwen':return chef?'这茶倒得还算像样。哼，本小姐也敬你一杯。':'今天这杯，当然要先敬掌勺的人。'
         case 'gemini':return chef?'杯子举高一点！你看，茶面上有两扇窗！':'说好了，碰完杯我要尝第一口！'

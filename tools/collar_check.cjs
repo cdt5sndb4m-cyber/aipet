@@ -17,11 +17,11 @@ if([crowd,signature,profile].filter(Boolean).length>1)throw new Error('Select on
 // Include broad and sloping jaws, the three frames, a uniform and the old extremes.
 const examples=[0,74,104,170,176,62,164,200,218,286,7,77,179,35,36,66,108,138,159,87]
 const geometry=profile?{rows:4,cols:5,k:6,w:252,h:216,examples}:
-  {rows:signature?2:5,cols:signature?7:6,k:9,w:216,h:162}
+  {rows:signature?2:5,cols:signature?8:6,k:9,w:216,h:162}
 async function build(page,start,mode){
   return page.evaluate(async({start,geometry,mode,signature})=>{
     const F=BayFaces,T=BayTailor,M=BayMotion,grid=document.getElementById('swatches')
-    const cast=Object.values(BayCatalog.profiles).map(p=>BayIdentity.local(p))
+    const cast=Object.values(BayCatalog.characters).map(p=>BayIdentity.local(p))
     const people=[]
     // Keep each resident's own top. Switching just the shoes exercises
     // the separate painted collar even for a complete mail uniform.
@@ -155,6 +155,8 @@ async function run(browser){
   const page=await browser.newPage({viewport:{width:cols*w,height:rows*h}})
   const errors=[],data=[]
   page.on('pageerror',e=>errors.push(e.stack))
+  page.setDefaultTimeout(120000)
+  await page.addInitScript(()=>{window.setInterval=()=>0})
   await page.goto(url)
   await page.evaluate(({cols,w,h})=>{
     for(const el of document.querySelectorAll('dialog[open]'))el.close()
@@ -162,7 +164,7 @@ async function run(browser){
     grid.id='swatches'
     document.body.append(grid)
     const style=document.createElement('style')
-    style.textContent='#swatches{position:fixed;z-index:99999;inset:0;background:#00ffff;display:grid;grid-template-columns:repeat('+cols+','+w+'px);grid-auto-rows:'+h+'px}'+
+    style.textContent='main,header{display:none!important}#swatches{position:fixed;z-index:99999;inset:0;background:#00ffff;display:grid;grid-template-columns:repeat('+cols+','+w+'px);grid-auto-rows:'+h+'px}'+
       '#swatches figure{position:relative;overflow:hidden;margin:0}#swatches figure>svg{width:100%;height:100%;display:block}'+
       '#swatches small{position:absolute;bottom:0;left:0;background:#172223;color:white;font:12px monospace;padding:1px 4px}'+
       '#swatches.mark path[fill^="url(#bay-throat-"]{fill:#ff00df!important}'+
@@ -216,15 +218,16 @@ async function run(browser){
   fs.writeFileSync(path.join(dir,label+'metrics.json'),JSON.stringify(data))
   assert.deepEqual(errors,[])
   if(!before){
-    assert.equal(data.length,(crowd?600:signature?14:profile?examples.length:290)*phases.length)
-    assert.ok(painted.length>=(crowd?600:signature?14:profile?examples.length:280)*phases.length)
+    assert.equal(data.length,(crowd?600:signature?16:profile?examples.length:302)*phases.length)
+    assert.ok(painted.length>=(crowd?600:signature?16:profile?examples.length:292)*phases.length)
     if(!profile&&!signature&&!crowd){
-      assert.equal(common.length,276)
+      // Each sister keeps her signature bodice in one of the six outfits.
+      assert.equal(common.length,276+2*5)
       assert.deepEqual(extremes.slice(0,5),[])
     }
     if(signature){
       const resting=painted.filter(r=>r.mode==='chat'&&r.at===0)
-      assert.equal(resting.length,14)
+      assert.equal(resting.length,16)
       assert.deepEqual(resting.filter(r=>r.span<1.85||r.span>3.9),[])
       assert.deepEqual(painted.filter(r=>r.span>4.25).slice(0,4),[])
     }

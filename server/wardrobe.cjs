@@ -8,7 +8,8 @@ const portraits=require('./portrait.cjs')
 const key=name=>name.normalize('NFKC').toLowerCase().replace(/[ ·]/g,'')
 const reserved=new Set([
   ...W.aliases.keys(),
-  ...Object.values(catalog.profiles).map(p=>p.name),...city.staff.map(p=>p.name),
+  // 妹妹不开放借用形象，也要为她们保留原名。
+  ...Object.values(catalog.characters).map(p=>p.name),...city.staff.map(p=>p.name),
   ...city.zones.flatMap(z=>(z.locals||[]).map(p=>p.name)),...supply.roles.map(([name])=>name)
 ].map(key))
 function taken(name,members){

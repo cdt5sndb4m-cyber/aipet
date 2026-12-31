@@ -16,6 +16,9 @@
   const peers=node?require('./peer-motion.js'):root.BayPeerMotion
   const tea=node?require('./tea-acting.js'):root.BayTeaActing
   const sea=node?require('./lantern-acting.js'):root.BayLanternActing
+  const cast=node?require('./cast-walk.js'):root.BayCastWalk
+  const identity=node?require('./identity.js'):root.BayIdentity
+  const directional=id=>id==='shen'||cast.has(id)
   const actions={brush:'brush',stamp:'stamp',knead:'knead',scope:'scope',oven:'oven',light:'light',plate:'plate',serve:'idle',wait:'idle',write:'write',approach:'walk',cook:'pan',pour:'pour',fetch:'lift',carry:'walk',place:'lift',
     dine:'eat',chat:'talk',serveDish:'walk',clear:'walk',wipe:'wipe'}
   function pose({mode,site,point,partner,trip,task,left,spot,indoors},id=''){
@@ -210,6 +213,7 @@
     if(!el||!el.isConnected||greetings.has(el))return
     const reduced=root.matchMedia?.('(prefers-reduced-motion: reduce)')
     if(reduced?.matches)return
+    if(cast.has(el.dataset.stride||el.dataset.original||el.dataset.rig))return cast.greet(el,greetings,reduced)
     const walking=el.dataset.stride==='shen'
     const gait=walking?el.querySelector('.shen-strip').getAnimations?.()[0]:null
     if(walking&&!gait)return
@@ -269,6 +273,7 @@
   }
   const turning=new WeakMap()
   function showAngle(el,n,focus=null){
+    if(cast.has(el.dataset.stride))return cast.face(el,n,focus)
     if(el.dataset.facing!==String(n))el.dataset.facing=String(n)
     el.style.transform=turn(n)
     el.style.setProperty('--shen-view',rowFor(n))
@@ -296,7 +301,7 @@
     if(!plan.length)return arrive()
     // Follow the existing stride clock. Pausing the mirror pauses the turn
     // as well, and a single frame step advances both by the same amount.
-    const gait=el.querySelector('.shen-strip').getAnimations?.()[0]
+    const gait=el.querySelector('.shen-strip,.cast-clock')?.getAnimations?.()[0]
     const now=()=>gait?gait.currentTime??0:root.performance.now()
     const start=now()
     let index=-1
@@ -318,20 +323,23 @@
     next()
   }
   let courseId=0
-  function stride(p){
+  function stride(p,art){
     let angle=p.heading,css='',route=''
+    const turns=[]
     if(p.course){
       const {line,length}=p.course
       const seconds=Number.isFinite(p.course.seconds)&&p.course.seconds>0?p.course.seconds:60
-      const key='shen-turn-'+(++courseId)
       // 与室内移动共用拐点和累计路长。只改变图集列，脚步动画连续播放。
       const frames=[]
       let previous,started
-      const add=(t,n,end='',focus=null)=>frames.push(`${t}%${end}{transform:${turn(n)};--shen-view:${rowFor(n)};--near-foot:${weight(n)};--face-row:${faceRow(n)};--intent:${focus??'initial'}}`)
+      const add=(t,n,end='',focus=null)=>{
+        if(p.cast)turns.push([t/100,n,focus])
+        else frames.push(`${t}%${end}{transform:${turn(n)};--shen-view:${rowFor(n)};--near-foot:${weight(n)};--face-row:${faceRow(n)};--intent:${focus??'initial'}}`)
+      }
       for(let i=1;i<line.length;i++){
         if(length[i]<=length[i-1])continue
         const direction=heading(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1])
-        if(!frames.length)angle=direction
+        if(previous===undefined)angle=direction
         const t=length[i-1]/length.at(-1)*100
         if(previous!==undefined&&previous!==direction){
           const plan=turnPlan(previous,direction),end=plan.at(-1).at
@@ -344,9 +352,13 @@
         previous=direction
         started=t
       }
-      route=';--turns:'+key
-      css='<style>@keyframes '+key+'{'+frames.join('')+'}</style>'
+      if(frames.length){
+        const key='shen-turn-'+(++courseId)
+        route=';--turns:'+key
+        css='<style>@keyframes '+key+'{'+frames.join('')+'}</style>'
+      }
     }
+    if(p.cast)return cast.walk(p,art.original(),phase(p),angle,turns)
     const eyes=puppet.clip('M40 22.5H65V35H40Z',
       '<g transform="translate(40 22.5)"><g class="shen-gaze"><g class="shen-cheek"><g class="shen-patches">'+
       '<image href="shen_lids.png" width="600" height="800"/></g></g></g></g>')
@@ -466,7 +478,7 @@
     const seated=action==='eat'&&!p.spot||['idle','talk','eat'].includes(action)&&/^seat\d+$/.test(p.spot)
     if(art.signatureTop&&p.stride&&p.shipment&&!p.basket)return onPier(p,art)
     if(prop==='idle'&&!seated&&!p.behind)return facing(art.rest())
-    if(prop==='walk'&&art.original&&p.stride)return stride(p)
+    if(prop==='walk'&&art.original&&(p.stride||p.cast))return stride(p,art)
     if(art.original&&!p.encounter&&!seated&&(prop==='walk'||prop==='talk'))
       return facing(art.original()+(prop==='talk'?art.atChest(tools(prop,art)):''))
     const shade=p.kettle?.rain?art.atChest(p.kettle.kind==='seawall'?sea.canopy(art,p.kettle):tea.umbrella()):''
@@ -633,8 +645,13 @@
       const pause=tear.step?(tear.step*6257+Number(p.spot[4])*4321)%12498:0
       p.tearAge=Math.round(age)-pause
     }
-    if(p.id==='shen'&&!person.companion&&!person.custom&&!person.picture&&!person.ornament){
-      p.stride=true
+    // The two correspondents carry their own identity badge even at home.
+    // A visitor borrowing the same face still keeps their custom colours.
+    const native=!person.companion||identity.native(p.id)&&person.companion.model===p.id
+    if(directional(p.id)&&native&&!person.custom&&!person.picture&&!person.ornament){
+      // The harbour, stair landing and loaded boxes have their own poses.
+      p.stride=p.id==='shen'
+      p.cast=!p.stride
       p.heading=isFacing(state.heading)?state.heading:(p.left?-2:2)
       p.course=state.course
     }
@@ -809,7 +826,7 @@
         spot:'seat'+i,indoors:true,windowSeat:true},true)
     }).join('')
   }
-  const api={pose,draw,greeting,windowSeat,local,overlay,follow,groups,slots,spread,angles,heading,headingAt,orient,turnPath,turnPlan,wave,helloFrame,loadingSlots,cargoAge,cargoWindow}
+  const api={pose,draw,greeting,windowSeat,local,overlay,follow,groups,slots,spread,angles,heading,headingAt,directional,orient,turnPath,turnPlan,wave,helloFrame,loadingSlots,cargoAge,cargoWindow}
   if(node)module.exports=api
   else root.BayMotion=api
 })(globalThis)

@@ -1,0 +1,96 @@
+/* 搭把手。小样册只占一行入口，展开后才画可操作的桌面。 */
+button.handLink:not(.handShort){
+  display:flex;align-items:center;gap:9px;padding:6px 12px 6px 8px;width:100%;min-height:43px;
+  color:#20554e;background:linear-gradient(118deg,#e2efe8,#f3f6e7);border:1px solid #c5dbcb;text-align:left
+}
+button.handLink:not(.handShort):hover{border-color:#62a08a}
+.handLink span{background:#2a6e63;color:#fff5dd;font-size:12px;padding:4px 9px;border-radius:8px}
+.handLink i{margin-left:auto;font:normal 21px/1 system-ui}
+.handLink b{font-size:14px}
+button.handInvite>svg{display:block;flex:none;width:34px;height:34px;border-radius:50%;background:#fff9e6}
+#dialog:has(.handSheet){width:min(432px,96vw);max-width:none;max-height:95vh;max-height:95dvh}
+#dialogInner:has(.handSheet){padding:14px 17px 15px;gap:10px;min-width:0}
+#dialogInner:has(.handSheet)>.detail{align-items:center}
+#dialogInner:has(.handSheet) h2{font-size:19px}
+#dialogInner:has(.handSheet) .warn:empty{display:none}
+.handSheet{
+  display:grid;min-width:0;gap:10px;--hint:#e2f0ea;--deep:#245d56;--edge:#b6d1c9;
+  --paper:#f9f2df
+}
+.handSheet:is([data-hand-sheet=gpt],[data-hand-sheet=kimi],[data-hand-sheet=doubao]){
+  --hint:#ede7f7;--deep:#594785;--edge:#d3c2e6
+}
+.handSheet:is([data-hand-sheet=yuanbao],[data-hand-sheet=claude]){
+  --hint:#faead3;--deep:#7a4b23;--edge:#e6c49a
+}
+.handSheet:is([data-hand-sheet=qwen],[data-hand-sheet=gemini],[data-hand-sheet=grok]){
+  --hint:#e3ecf9;--deep:#38557b;--edge:#c2d1e5
+}
+.handTalk{display:flex;align-items:center;gap:12px;min-height:77px}
+.handTalk p{display:block;font-size:15px;line-height:1.55;position:relative;padding:9px 12px;background:var(--hint);color:var(--deep);border-radius:13px}
+.handTalk p:before{content:"";position:absolute;top:45%;left:-7px;width:14px;height:14px;transform:rotate(45deg);background:var(--hint)}
+.handFace{
+  flex:none;position:relative;width:76px;height:76px;background:linear-gradient(145deg,var(--paper),var(--edge));
+  overflow:hidden;border-radius:50%;border:2px solid var(--edge);box-shadow:0 2px 0 #39280f15
+}
+.handFace>svg{display:block;height:100%;width:100%}
+.handThanks>svg{position:absolute;top:-5%;left:-53%;height:auto;width:206%;max-width:none}
+.handTask{display:grid;align-items:center;font-size:14px;line-height:1.55;color:#3a504d;text-align:center}
+.handSheet[data-saved=false] .handTask{min-height:3.1em}
+.handRipple,.handFlash{opacity:0}
+.handBoard{position:relative;width:100%;isolation:isolate;overflow:hidden;border-radius:14px;background:var(--paper)}
+.handDrawing{display:block;width:100%;height:auto}
+button.handHit{background:transparent;position:absolute;margin:0;padding:0;border-radius:10px}
+button.handHit:hover:not(:disabled){background:#fff9eb26;box-shadow:inset 0 0 0 2px #7541177a}
+button.handHit:focus-visible{outline-offset:-3px;outline-color:#ad4006}
+button.handHit:active:not(:disabled){background:#ffe8ab61}
+.handChoices,.handActions{display:flex;align-items:stretch;gap:7px}
+.handSheet button:disabled{cursor:default}
+.handChoices button,.handActions button,.handShelf button{min-height:43px;font-size:14px;line-height:1.4;padding:6px}
+.handChoices button{flex:1;background:var(--hint);color:var(--deep);border:1px solid var(--edge);box-shadow:inset 0 -2px var(--edge)}
+.handChoices button:hover:not(:disabled){filter:saturate(1.4) brightness(.97)}
+.handActions button{padding-inline:12px}
+.handActions button:last-child{margin-left:auto;color:var(--deep);background:#fff5de}
+.handActions button.primary{background:var(--deep);color:white}
+.handActions button:last-child:hover{filter:brightness(.94)}
+.handChoices button:disabled,.handActions button:disabled{opacity:.48}
+.handSheet small{font-size:12px;color:#5b6c67;line-height:1.5}
+.handShelf{display:flex;flex-wrap:wrap;gap:5px;border-top:1px dashed var(--edge);padding-top:9px}
+.handShelf button{min-height:39px;font-size:13px;padding:5px 9px;background:#f3f3eb}
+.handShelf button[aria-pressed=true]{color:var(--deep);background:var(--hint);box-shadow:inset 0 0 0 1px var(--edge)}
+@media(max-width:365px),(max-height:610px){
+  #dialogInner:has(.handSheet){padding:9px 11px 12px;gap:7px}
+  #dialogInner:has(.handSheet) h2{font-size:17px}
+  .handSheet{gap:7px}
+  .handFace{width:63px;height:63px}
+  .handTalk{min-height:80px}
+  .handTalk p{padding:7px 9px;font-size:14px}
+  .handActions button{padding-inline:9px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .handFace:not(.handThanks){animation:hand-nod .35s ease-out}
+  .handSheet[data-saved=true] .handBoard{animation:hand-sign .46s ease-out}
+  .handSheet[data-moved=true] .handFx{transform-box:fill-box;transform-origin:center;animation:var(--play) .33s ease-out}
+  .handLift{--play:hand-lift}
+  .handStamp{--play:hand-stamp}
+  .handLetter{--play:hand-drop}
+  .handRipple{--play:hand-ripple}
+  .handFlash{--play:hand-flash}
+  .handThread{--play:hand-thread}
+  .handFanLeft{--play:hand-left}
+  .handFanRight{--play:hand-right}
+  .handLight{--play:hand-light}
+  .handSplice{--play:hand-reel}
+  @keyframes hand-lift{from{transform:translateY(9px)}60%{transform:translateY(-2px)}}
+  @keyframes hand-stamp{from{transform:scale(1.6);opacity:0}70%{transform:scale(.91)}}
+  @keyframes hand-drop{from{transform:translateY(-12px);opacity:.2}}
+  @keyframes hand-ripple{from{transform:scale(.12);opacity:.85}to{transform:scale(1);opacity:0}}
+  @keyframes hand-flash{from{opacity:.6}to{opacity:0}}
+  @keyframes hand-thread{from{stroke-dasharray:0 80}to{stroke-dasharray:80 80}}
+  @keyframes hand-left{from{transform:translate(68px,23px) rotate(38deg)}}
+  @keyframes hand-right{from{transform:translate(-68px,23px) rotate(-38deg)}}
+  @keyframes hand-light{from{transform:scale(.6)}60%{transform:scale(1.05)}}
+  @keyframes hand-reel{from{transform:translateX(81px);opacity:0}}
+  @keyframes hand-nod{30%{transform:translateY(-2px) rotate(-3deg)}}
+  @keyframes hand-sign{from{transform:translateY(4px);opacity:.6}}
+}

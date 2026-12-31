@@ -31,7 +31,7 @@ internal static class ResidentCheck
             $('[data-letters]').click()
             if(document.querySelectorAll('.letterCard').length!==11||!$('[data-letter=shen]').textContent.includes('DeepSeek')||
                !$('[data-letter=gpt]').textContent.includes('ChatGPT'))throw Error('letters')
-            if(/小鲸|小G|墨羽|金铃/.test($('.letterBoard').textContent))throw Error('introduced too early')
+            if(/小鲸|小谷|小G|墨羽|金铃/.test($('.letterBoard').textContent))throw Error('introduced too early')
             for(const el of document.querySelectorAll('.letterCard'))if(!BayCity.sites[el.dataset.site]?.place)throw Error('private place')
             """);
         await Task.Delay(500);
@@ -63,7 +63,12 @@ internal static class ResidentCheck
         await Task.Delay(240);
         await Check(core,"""
             $('[data-action=neighbors]').click()
-            if(new Set([...document.querySelectorAll('#crewList [data-folk]')].map(f=>f.dataset.face)).size!==20)throw Error('crew')
+            const clerks=[...document.querySelectorAll('#crewList [data-npc]')]
+            const suppliers=[...document.querySelectorAll('#crewList [data-supplier]')]
+            const crew=[...clerks,...suppliers]
+            if(clerks.length!==20||suppliers.length!==4||crew.some(b=>
+              b.querySelector('[data-folk]')?.dataset.folk!==(b.dataset.npc||b.dataset.supplier))||
+              new Set(crew.map(b=>b.querySelector('[data-folk]').dataset.face)).size!==24)throw Error('crew')
             """);
         await Save(core,"folk");
         resize(new Size(390,850));

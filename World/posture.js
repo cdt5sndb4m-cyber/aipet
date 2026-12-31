@@ -2,7 +2,7 @@
 (function(root){
   'use strict'
   const actors={
-    shen:'thought',gpt:'spark',yuanbao:'shy',wenxin:'grace',gemini:'spark',claude:'ease',
+    qianqian:'ease',wenwen:'spark',shen:'thought',gpt:'steady',yuanbao:'shy',wenxin:'grace',gemini:'spark',claude:'ease',
     qwen:'thought',grok:'bold',kimi:'shy',glm:'bold',doubao:'spark',chengxi:'ease',tangli:'grace',wandeng:'thought'
   }
   const folk=[

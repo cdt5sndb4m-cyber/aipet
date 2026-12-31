@@ -13,6 +13,7 @@
   let state, selected=null, tab='life', timer, hello=null
   let locked=false, switching=null, journalDay=null, outingLimit=0
   function notify(text) {
+    if(handset.note(text))return
     $('notice').textContent=text; $('notice').hidden=false
     clearTimeout(timer)
     timer=setTimeout(()=>{$('notice').hidden=true},3300)
@@ -37,6 +38,7 @@
       for(const id of pending.keys())stopReply(id)
       drafts.clear()
       models.clear();mealDrafts.clear();plaza.leave()
+      handset.reset()
       state=next;locked=false;hello=null;selected=null;tab='life';journalDay=null;outingLimit=0
       $('saveAlert').hidden=true
       render();dialog.close();ready()
@@ -85,9 +87,9 @@
         tea.tick()
         return street.finishSip()
       }
-      persist();render(document.activeElement?.id==='draft')
+      persist();render(keepDraft())
       if(dialog.open&&$('invite'))refreshInvite()
-      else if(!whispers.refresh()&&!lantern.refresh()&&!tea.refresh()&&!hall.refresh()&&!friends.refresh())street.refresh()
+      else if(!hands.refresh()&&!whispers.refresh()&&!lantern.refresh()&&!tea.refresh()&&!hall.refresh()&&!friends.refresh())street.refresh()
     }catch(err){
       if($('sync').textContent!=='请检查设备时间')notify(err.message)
       $('sync').textContent='请检查设备时间'
@@ -104,6 +106,9 @@
     persist()
     return result
   }
+  const hands=BayHandsView.mount({state:()=>state,modal,act,render,pending,tick})
+  const keepDraft=()=>document.activeElement?.id==='draft'||!!($('compose')&&
+    (hands.sheet()||$('handset').open||$('messages').scrollTop+$('messages').clientHeight<$('messages').scrollHeight-20))
   const whispers=BayWhisperView.mount({state:()=>state,modal,act,render,pending})
   const friends=BayTogether.mount({state:()=>state,modal,act,render,gather})
   const lantern=BayLantern.mount({state:()=>state,modal,act,render,notify})
@@ -111,10 +116,36 @@
   const hall=BayEntry.mount({state:()=>state,modal,act,render,choose})
   const street=BayStreets({state:()=>state,modal,act,choose,notice:notify,esc,
     afterTravel:render,chatInfo:id=>({online:models.has(id),draft:mealDrafts.get(id)||'',waiting:pending.has(id)})})
+  const circles=BayCircleView.mount({state:()=>state,modal,act,tick,render,notify,
+    textFriend:id=>handset.open(id)})
+  const handset=BayHandset.mount({state:()=>state,esc,card,drafts,pending,models,quickLines,tick,error,
+    pick:(group,round,pick)=>act('group',{group,round,pick},'player'),
+    post:(id,text)=>send(text,null,id),
+    quick:(id,line)=>{
+      tick()
+      if(!quickLines(state.actors[id]).includes(line))throw Error('这一句暂时不能发了。')
+      act('chat',{text:line},id)
+      render(keepDraft())
+    },
+    external:(dest,id,button)=>{
+      if(dest==='circle')return circles.show(id)
+      if(dest==='family')return circles.letter()
+      if(dest==='street')return gather()
+      if(dest==='album')return album()
+      if(!state.player.look)return actions.rename()
+      if(dest==='groupMeet')return street.click({site:E.presence.hint(state,id).site})
+      if(dest==='mail'||dest==='meet')return street.click({letters:dest==='mail'?'mail':'stars'})
+      if(dest==='aside'){button.dataset.whisper=id;return whispers.click(button)}
+      if(dest==='work'){button.dataset.handwork=id;return hands.click(button)}
+      choose(id)
+      if(['invite','proposal','model'].includes(dest))actions[dest]()
+    }
+  })
   function fold(hide){
     document.body.classList.toggle('folded',hide)
     $('fold').textContent=hide?'打开手账':'收起手账'
     $('fold').setAttribute('aria-expanded',String(!hide))
+    handset.scheduleRead()
   }
   $('fold').onclick=()=>fold(!document.body.classList.contains('folded'))
   function choose(id){
@@ -252,10 +283,10 @@
     const w=E.week.summary(state,a)
     const bar=(label,v)=>'<div class="meter"><span>'+label+'</span><meter min="0" max="100" value="'+v+'"></meter><span>'+v+'</span></div>'
     const friends=state.ids.filter(k=>P.known(state,k)&&k!==selected && state.bonds[E.pair(k,selected)]).sort((x,y)=>state.bonds[E.pair(y,selected)]-state.bonds[E.pair(x,selected)]).slice(0,3)
-    return cover(a,p)+BayWhisperView.link(state,a.id)+BayCafe.link(state,'person',a.id)+BayTogether.hint(state,state.player.room,a.id)+BayFilm.link(state,a.id)+BayKitchen.doorstep(state,a.id)+
+    return cover(a,p)+BayCircleView.link(state,a.id)+BayHandsView.link(state,a.id)+BayWhisperView.link(state,a.id)+BayCafe.link(state,'person',a.id)+BayTogether.hint(state,state.player.room,a.id)+BayFilm.link(state,a.id)+BayKitchen.doorstep(state,a.id)+
       BayAlbum.link(state,a.id)+BayFitting.summary(state,a.id)+
       '<button data-room="'+E.city.roomFor(state,a.id,'home').key+'" class="home-line">'+E.city.address(E.city.roomFor(state,a.id,'home'))+'　›</button>'+
-      (p.bio?'<small>'+esc(p.bio)+'</small>':'')+
+      (p.bio&&!BayCatalog.sisters.some(v=>v.id===a.id)?'<small>'+esc(p.bio)+'</small>':'')+
       (a.postcard?'<button data-letters="mail" class="mailPickup">'+p.name+'的明信片　›</button>':'')+
       booking(a)+'<div class="actions">'+button('chat','聊一聊',true)+(!a.date?button('invite','约她见面'):'')+
       (!state.player.busy&&!state.player.trip?'<button data-plan-meal="'+a.id+'">带菜下厨</button>':'')+
@@ -305,8 +336,8 @@
       button('proposal','查看建议 · '+E.stamp(suggestion.at)+' '+places[suggestion.place].name):'')
   }
   function quickLines(a){
-    if(models.has(a.id)||pending.has(a.id)||a.mode==='sleep'||!BayCatalog.star(state.roster[a.id]))return []
-    return E.smallTalk.options(a)
+    if(models.has(a.id)||pending.has(a.id)||a.mode==='sleep')return []
+    return E.smallTalk.suggestions(a)
   }
   function refreshChat(){
     const a=state.actors[selected],form=$('compose')
@@ -321,6 +352,9 @@
     }
     const suggestion=proposed(a)
     if($('suggestion').innerHTML!==suggestion)$('suggestion').innerHTML=suggestion
+    const hand=$('chatTools').querySelector('[data-handwork]')
+    if(!E.handwork.today(state,selected))hand?.remove()
+    else if(!hand)$('chatTools').insertAdjacentHTML('afterbegin',BayHandsView.link(state,selected,true))
     $('draft').placeholder=promptFor(a)
     const submit=form.querySelector('button')
     submit.disabled=pending.has(selected)
@@ -335,7 +369,7 @@
     '<div id="suggestion">'+proposed(a)+'</div>'+
     '<form id="compose" data-peer="'+a.id+'"><div class="flex"><input id="draft" autocomplete="off" maxlength="600" aria-label="私信" placeholder="'+
     esc(promptFor(a))+'" value="'+esc(drafts.get(a.id)||'')+'"><button class="primary" '+(waiting?'disabled':'')+'>'+(waiting?'回复中':'发送')+'</button></div></form>'+
-    '<div class="actions">'+button('note',a.note?'查看记忆':'让她记住')+(!a.date?button('invite','约她见面'):'')+button('model',model?(model.mode==='agent'?'智能体已配置':'模型已配置'):'接入智能体')+'</div>'
+    '<div class="actions" id="chatTools">'+BayHandsView.link(state,a.id,true)+button('note',a.note?'查看记忆':'让她记住')+(!a.date?button('invite','约她见面'):'')+button('model',model?(model.mode==='agent'?'智能体已配置':'模型已配置'):'接入智能体')+'</div>'
   }
   function market() {
     const counters=Object.values(E.city.sites).filter(b=>b.kind==='shop')
@@ -356,6 +390,7 @@
   function render(skipPanel=false) {
     drawMap()
     tea.tick()
+    handset.refresh()
     if(skipPanel) return refreshChat()
     document.querySelectorAll('[data-tab]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.tab===tab)))
     const a=state.actors[selected],p=state.roster[selected]
@@ -387,8 +422,8 @@
     modal('本地存档','<small>东八区 · '+E.real.label(state)+'。离线时小镇照常运转，行程和活动按实际时间结束。旧版存档首次打开时会向前对齐到当前时刻。</small>'+
       (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':
         $('saveAlert').hidden?'':'<p class="warn">最新进度未写入，请先导出存档。</p>')+
-      '<label class="check"><input type="checkbox" id="history"> 同时导出私聊和私人记忆</label>'+
-      '<small>可读 v1 至 v21。身份和新版外形用 v18，合照用 v19。下厨、翻箱签、借画、口感卡、介绍朋友、挂合照、路上挥手或同行看灯等新操作使用 v20。勾选私聊才会导出页边悄悄话，含这项记录的存档需要 v21。</small>'+
+      '<label class="check"><input type="checkbox" id="history"> 同时导出私聊、群聊和私人记忆</label>'+
+      '<small>可读 v1 至 v24。接两位妹妹入住会使用 v23，勾选聊天记录并带上群聊选择时使用 v24。身份和新版外形用 v18，合照用 v19。下厨、翻箱签、借画、口感卡、介绍朋友、挂合照、路上挥手或同行看灯等新操作使用 v20。勾选聊天记录才会导出页边悄悄话和搭把手的小样，分别使用 v21 和 v22。</small>'+
       '<small>导出文件为明文，包含自定义立绘与设定、身份、约定、合照与背面留言、来访、厨房手记、速写、借画、口感卡、路上挥手、同行看灯和介绍朋友的经历。模型密钥不会导出。</small>'+
       '<div class="actions">'+button('export','导出存档',true)+button('import','导入存档')+'</div><hr>'+
       '<div class="actions">'+(selected?button('model','智能体设置'):'')+button('new','另开新档')+'</div>'+
@@ -435,8 +470,7 @@
     pending.delete(id)
     controller?.abort()
   }
-  async function send(text,peer) {
-    const id=peer||selected
+  async function send(text,peer,id=peer||selected) {
     if(pending.has(id)) throw Error('请等这位朋友回复后再发')
     tick()
     const speaker=state.actors[id],model=models.get(id)
@@ -451,22 +485,25 @@
         if($('mealCompose')?.dataset.peer===id)$('mealDraft').value=''
       }else{
         drafts.delete(id)
+        handset.clear(id)
         if($('compose')?.dataset.peer===id)$('draft').value=''
       }
     }
     const note=!peer&&text.trim().match(/^记住[，,：: ]*(.+)$/)
-    if(note) {notify(act('note',{text:note[1]}));clear();render();return}
+    if(note) {notify(act('note',{text:note[1]},id));clear();render();return}
     const place=E.safePlace.find(k=>text.includes(places[k].name) || text.includes(places[k].name.slice(-3)))
     const minute=E.slots.find(m=>text.includes(E.clock(m)))
     if(!peer && place && minute && /见|约|去|一起/.test(text)){
-      clear();openInvite(place,minute)
+      clear()
+      if($('handset').open){handset.close();choose(id)}
+      openInvite(place,minute)
       return
     }
     const status=act('chat',{text,online:!!active},id)
     const line=speaker.messages.at(-1)
     clear()
     const redraw=event=>{
-      render(document.activeElement?.id==='draft')
+      render(keepDraft())
       if($('mealCompose')?.dataset.peer===id)street.transcript(event)
     }
     if(!active||status){redraw('pair');if(status)notify(status);return}
@@ -512,7 +549,7 @@
     modal('街坊闲聊','<small>本地居民在公共场所相遇时的交谈和对局。认识后会显示名字。</small>'+BayTogether.papers(state)+'<div class="street-index">'+(html||'暂时没人碰面，等街坊出门再来看看。')+'</div>')
   }
   function album(id='',index=0){
-    modal(id?'和'+state.roster[id].name+'的合照':'双人相册',BayAlbum.view(state,id,index))
+    modal(id?'和'+state.roster[id].name+'的合照':'双人相册',BayAlbum.view(state,id,index)+BayGroupView.album(state,id))
     dialog.scrollTop=0
   }
   const actions={
@@ -540,7 +577,7 @@
     },
     invite:openInvite,
     note:()=>modal('只让'+state.roster[selected].name+'记住','<form id="note"><textarea id="memo" rows="4" maxlength="200" placeholder="例如，我明早九点有面试，今晚不想再练了。">'+esc(state.actors[selected].note)+'</textarea><small>留空保存可清除。模型开启后，这条记忆会随你给她发的私聊发送至所选服务。</small><button class="primary">保存</button></form>'),
-    model:()=>modal('仅为'+state.roster[selected].name+'配置','<form id="model"><small>只有发私信时才会发送这位居民的设定、近期对话、你们的页边悄悄话、个人备忘、经历、玩家名字、称呼、代词、她见过的穿搭、最近一张双人照的文字摘要、一起下厨的菜品和菜钱、她亲眼看过的速写或片尾、她参与的借画答复、你为她介绍的朋友与公共场合的后续往来、她最近的完稿和当时的评语、点心台的口感卡、她看过的门口合照、窗边见闻和你是否告诉过她那次挥手、可约时段。请仅使用可信 HTTPS 服务。配置只留在本次会话，换档会清空。</small><label>协议<select id="protocol"><option value="agent">居民智能体 · bay-agent/1</option><option value="chat">兼容 Chat Completions</option></select></label><label>完整接口地址<input id="endpoint" type="url" required placeholder="https://…/reply"></label><label>模型名（Chat Completions 必填）<input id="modelName" autocomplete="off"></label><label>API Key（可选）<input type="password" id="secret" autocomplete="off"></label><button class="primary">本次启用</button>'+button('offline','切回本地回复')+'</form>'),
+    model:()=>modal('仅为'+state.roster[selected].name+'配置','<form id="model"><small>只有发私信时才会发送这位居民的设定、近期对话、你们的页边悄悄话、最近一起留的搭把手小样、个人备忘、经历、她自己的性格和家境、她和亲友的往事、玩家名字、称呼、代词、她见过的穿搭、最近一张双人照的文字摘要、一起下厨的菜品和菜钱、她亲眼看过的速写或片尾、她参与的借画答复、你为她介绍的朋友与公共场合的后续往来、她最近的完稿和当时的评语、点心台的口感卡、她看过的门口合照、窗边见闻和你是否告诉过她那次挥手、可约时段。请仅使用可信 HTTPS 服务。配置只留在本次会话，换档会清空。</small><label>协议<select id="protocol"><option value="agent">居民智能体 · bay-agent/1</option><option value="chat">兼容 Chat Completions</option></select></label><label>完整接口地址<input id="endpoint" type="url" required placeholder="https://…/reply"></label><label>模型名（Chat Completions 必填）<input id="modelName" autocomplete="off"></label><label>API Key（可选）<input type="password" id="secret" autocomplete="off"></label><button class="primary">本次启用</button>'+button('offline','切回本地回复')+'</form>'),
     offline:()=>{stopReply(selected);models.delete(selected);dialog.close();render()},
     saveHelp:settings,export:exportData, import:()=>{if(android)android.importFile();else $('importFile').click()},
     restore:()=>importData(localStorage.getItem(key+'.previous')),
@@ -589,13 +626,14 @@
       if(!state.player.look&&el.closest('main')&&el.id!=='settings'&&!d.map&&d.action!=='gather'){
         actions.rename();return
       }
-      if(whispers.click(el)||lantern.click(el)||tea.click(el)||hall.click(el)||friends.click(el))return
+      if(circles.click(el)||hands.click(el)||whispers.click(el)||lantern.click(el)||tea.click(el)||hall.click(el)||friends.click(el))return
       if(d.quickLine){
         tick()
         if(!selected||!quickLines(state.actors[selected]).includes(d.quickLine))return
         // Keep the draft and its selection. These are fixed offline lines.
         act('chat',{text:d.quickLine})
         refreshChat()
+        handset.refresh()
         $('messages').scrollTop=$('messages').scrollHeight
         return
       }
@@ -619,6 +657,7 @@
         return album(d.shutter)
       }
       if(d.photos!==undefined)return album(d.photos,Number(d.pageIndex||0))
+      if(d.printGroup)return BayGroupView.show(state,d.printGroup)
       if(d.photoCrop!==undefined){
         const sheet=el.closest('.photoSheet'),close=sheet.dataset.close!=='true'
         sheet.dataset.close=String(close)

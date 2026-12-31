@@ -10,7 +10,7 @@ function art(person){
   assert.equal(markup.match(/data-jaw="([^"]+)"/)?.[1],person.id)
   return markup
 }
-test('十四个本地形象各有下颌轮廓，领口随原装上衣显示，换装不遗留上衣',()=>{
+test('十六个本地形象各有下颌轮廓，领口随原装上衣显示，换装不遗留上衣',()=>{
   const cuts=new Set(),ids=new Set()
   for(const id of owners){
     const person=I.local({id}),markup=art(person)
@@ -24,8 +24,8 @@ test('十四个本地形象各有下颌轮廓，领口随原装上衣显示，�
     const changed=[0,1].map(coat=>art({...person,dressed:true,coat,look:{...F.dress(person.look,coat),bottom:2,shoes:1}}))
     assert.ok(changed.some(s=>!s.includes('data-collar=')))
   }
-  assert.equal(owners.length,14)
-  assert.equal(cuts.size,13)
+  assert.equal(owners.length,16)
+  assert.equal(cuts.size,15)
   assert.ok(ids.size>=owners.length)
 })
 test('收手、翻页、指图换手型时，手腕仍在同一个支点',()=>{
@@ -49,7 +49,7 @@ function review(theme,route,seat=0,first=true){
   const at=ms=>P.read(me,{encounter,elapsed:Math.floor(ms/60000),subminute:ms%60000,closePeers:true})
   return {me,encounter,at}
 }
-test('28 幅画，两种座次、两种发言顺序，指尖和点评在同一页同一句',()=>{
+test('32 幅画，两种座次、两种发言顺序，指尖和点评在同一页同一句',()=>{
   const panels=new Set()
   for(const id of owners)for(const route of [0,1])for(const seat of [0,1])for(const first of [true,false]){
     const {me,encounter,at}=review(id,route,seat,first),q=at(0),r=q.remark
@@ -86,7 +86,7 @@ test('28 幅画，两种座次、两种发言顺序，指尖和点评在同一�
     }},{encounter:q,id:me})
     assert.equal(sleeves,4)
   }
-  assert.equal(panels.size,28)
+  assert.equal(panels.size,32)
 })
 test('练习稿没有成稿指点，静态阅读和中途进入都不重演递书',()=>{
   const {me,at}=review('wandeng',0,1,false)

@@ -15,9 +15,11 @@
       shen:'我在收菜谱。常做的那道就好，大菜我也学不来。',
       grok:'我去海堤跑两圈。最后那段坡，每次都想偷懒。',
       qwen:'我带了本小速写，画到哪儿算哪儿。今天想画船。',
+      qianqian:'我在剪街上的声音。卖糖人的小锣，就用一圈很细的纸。你听过吗？',
+      wenwen:'退潮以后石阶会多露出几级呀？走，去码头数数看！',
       gemini:'拍云。昨天好容易等到一朵像猫的，拿出相机就散了。',
       claude:'我喜欢抄书里的一两句。哪一页也得写上，要不就找不到了。',
-      gpt:'我跑步。今天想试试不看表，听着自己的脚步跑。',
+      gpt:'我爱跑步。账要算得分毫不差，跑到海边，我倒喜欢把表摘了。',
       kimi:'我在记月亮。阴天就空着，月亮总有一天会出来的。',
       glm:'解数独。越是最后那几格，越容易把自己绕进去。',
       doubao:'我在攒小片段。海风把招牌吹得吱呀响，也想录进去。',
@@ -41,6 +43,8 @@
     function talk(s,a,b,previous){
       if(b.mode==='wait'||a.mode==='wait')return a.mode==='wait'?
         ['我在这儿等人，你先走吧。','嗯，回头聊。']:['正想跟你聊一会儿呢。','我约了人，改天再说好吗？']
+      const shared=E.circle.scene(s,a.id,b.id)
+      if(shared&&(!previous||s.now-previous.time>720))return shared
       if(previous){
         const memory=previous.winner===b.id?'记得。那回是我赢。':previous.winner?'上回输你一局，我可记着呢。':'记得，咱俩出的还一样。'
         return ['上回在'+catalog.places[previous.place].name+'那局还记得吗？',memory]
@@ -76,6 +80,9 @@
       e.arranged={at:plan.at,place:plan.place,booking:plan.id}
       const where=catalog.places[plan.place].name
       const i=e.hands?2:0
+      // Once the invitation replaces the opener, don't leave a dangling
+      // second exchange about a different subject below the appointment.
+      if(!e.hands)e.lines.length=i+2
       e.lines[i]=(e.hands?(e.winner===e.who[0]?'我赢了。':e.winner?'你赢啦。':'平手！'):'')+'明天交换草稿，好吗？'
       e.lines[i+1]='好。'+E.clock(plan.at)+'，'+where+'见。'
     }

@@ -121,7 +121,8 @@
       <h2>${p.name}</h2><button data-action="rename">${p.look?'调整形象':'创建角色'}</button>${p.closet?.length?' <button data-action="outfits">常穿 · '+p.closet.length+'</button>':''}</div>${p.look?'<button type="button" class="portrait-mini" data-zoom-art aria-label="查看我的全身立绘">'+BayFaces.draw(p)+'</button>':skyline}</section>
       <div class="where"><strong>${P.describe(s)}</strong><small>${p.cash} 金币　·　认识了 ${known.length} 位居民</small>
       ${going?'<small>还需 '+(going.until-s.now)+' 分钟 · 离线期间继续</small>':''}</div>
-      ${root.BayWhisperView?.home(s)||''}${BayKitchen.doorstep(s)}${BayCafe.link(s,'home')}
+      ${s.sisters?'':root.BayCircleView?.post(s)||''}
+      ${root.BayWhisperView?.home(s)||''}${root.BayHandsView?.home(s)||''}${BayKitchen.doorstep(s)}${BayCafe.link(s,'home')}
       ${s.arrivals?`<button class="letterLink" data-letters>
         <span><b>街角留言板 · AI 娘</b><small>去城里遇见 DS、GPT 和她们的朋友</small></span>
         <span class="letterPeek">${['shen','gpt','yuanbao'].map(id=>BayFolk.illustration(id,true)).join('')}</span>›</button>`:''}

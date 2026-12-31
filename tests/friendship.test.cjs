@@ -239,7 +239,7 @@ test('每个方向有自己的画和观察点。选题之前只带练习页，�
       panels.add(p.n)
     }
   }
-  assert.equal(panels.size,28)
+  assert.equal(panels.size,32)
   for(const id of ['<script>','__proto__','constructor','custom']){
     assert.equal(W.plate(id,0),null)
     assert.doesNotMatch(W.cover(id,0)+W.spread(id,1),/script|__proto__|constructor|<image/)
@@ -260,7 +260,7 @@ test('同一个下班时段，开场由玩家选，输赢和正在忙的事由�
   assert.equal(round.winner,'gpt')
   assert.match(round.lines[3],/我叫小鲸.*清点物资/)
   assert.equal(work.hands,undefined)
-  assert.match(work.lines[0],/小G.*跑步/)
+  assert.match(work.lines[0],/小谷.*跑步/)
   assert.match(work.lines[1],/小鲸.*菜谱/)
   assert.equal(F.memory(s,'gpt')[0].question,work.invitation)
   assert.equal(F.memory(s,'gpt')[0].later,undefined)

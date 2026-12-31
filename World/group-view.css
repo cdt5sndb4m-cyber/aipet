@@ -1,0 +1,84 @@
+/* 栖信里的小群。成员头像沿用本人的画和衣柜。 */
+.phCluster{display:flex;align-items:center;isolation:isolate}
+.phCluster .phFace{width:39px;height:39px;border:2px solid white;border-radius:50%;box-shadow:0 1px 3px #22444022}
+.phCluster .phFace+.phFace{margin-left:-11px}
+#handset .phSmallGroups{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:11px;align-items:center;text-align:left;width:100%;
+  margin:3px 0 4px;padding:10px 12px;background:linear-gradient(107deg,#e0f3ec,#fff2d8);border-radius:15px;color:#20544e}
+.phSmallGroups .phCut{font-size:12px;margin-top:1px}
+.phSmallGroups .phFace{width:32px;height:32px}
+.phGroups{display:grid;gap:10px;padding-top:10px}
+#handset .phGroupTile{--ink:#784551;--wash:#f8e5e2;background:linear-gradient(113deg,#fffdf8 10%,var(--wash));
+  border:1px solid #2b393315;box-shadow:0 1px 2px #12383608;display:flex;flex-direction:column;align-items:stretch;
+  gap:5px;border-radius:18px;text-align:left;padding:11px 15px 13px;color:var(--ink)}
+#handset .phGroupTile[data-id=moon]{--ink:#524e79;--wash:#eee9fd}
+#handset .phGroupTile[data-id=run]{--ink:#255b63;--wash:#d6f2f4}
+#handset .phGroupTile[data-id=ink]{--ink:#7a4a29;--wash:#f9e9d1}
+.phGroupTile>span{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.phGroupTile>b,.phGroupDoor>b{font-size:17px;letter-spacing:.03em}
+#handset .phGroupTile small{border-radius:16px;padding:3px 9px;color:inherit;background:#ffffffa3;font-variant-numeric:tabular-nums}
+.phGroupHint{font-size:13px;color:#35505a}
+.phGroupHint .phIcon{width:16px;height:16px}
+.phGroupHelp,.phGroupDoor p,.phGroupNote{color:var(--dim);font-size:13px;line-height:1.6;margin:14px 8px 8px}
+.phGroupDoor{display:flex;align-items:center;flex-direction:column;text-align:center;margin:8px 0;padding:18px 9px 7px;
+  border-radius:18px;background:linear-gradient(130deg,#dfefec,#fff3df)}
+.phGroupDoor .phFace{width:59px;height:59px;margin-bottom:7px}
+.phGroupDoor p{margin-top:5px}
+#handset[data-screen=group]{background:linear-gradient(#e2f0ec,#eff4ee 53%,#f9f6ee)}
+.phGroupNote{text-align:center;font-size:12px;margin:12px 0 4px}
+.phGroupPart{display:flex;flex-direction:column;gap:11px}
+#phList .phGroupPart h3{display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:600;line-height:1.4;padding:10px 0 2px}
+#phList .phGroupPart h3 small{background:#d2e6e0;color:#2f5f5e;border-radius:10px;padding:2px 8px}
+.phGroupPart+.phGroupPart{margin-top:16px;border-top:1px solid #acbfbe60}
+.phGroupSpeech{display:flex;align-items:flex-start;gap:8px;padding-right:7px}
+.phGroupSpeech button{flex:none;border-radius:13px}
+.phGroupSpeech .phFace{width:39px;height:39px;border-radius:13px}
+#handset .phGroupSpeech small{display:block;padding:0 4px 3px;}
+.phGroupSpeech .phBubble{max-width:none}
+#phReplies{display:grid;gap:6px;background:#f9fcfa;flex:none;padding:9px 12px 12px;border-top:1px solid #c7dbd9;
+  max-height:42%;overflow:auto;overscroll-behavior:contain;text-align:center}
+#phReplies:empty{display:none}
+#handset #phReplies button{font-size:14px;line-height:1.4;padding:10px;border-radius:16px;color:white;background:#26685e;min-height:42px}
+#handset #phReplies button+button{background:#e6f1ee;color:#205851}
+.groupPrint img,.groupFrame img{display:block;width:100%;height:auto;aspect-ratio:3/2}
+#handset .groupPrint,.groupAlbum .groupPrint{
+  display:block;width:100%;margin:14px 0 3px;padding:6px 6px 8px;border-radius:6px;
+  background:#fffdf7;border:1px solid #e7ddd0;box-shadow:0 2px 5px #14303a13;color:#614837}
+.groupPrint span{display:block;font-size:13px;line-height:1.4;margin-top:7px}
+.groupAlbum{border-top:1px solid #24433f25;padding-top:10px;min-width:0}
+.groupAlbum>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px}
+.groupAlbum .groupPrint{max-width:310px;justify-self:center;margin:7px 0}
+dialog.groupFrame{--pic:min(96vw,1140px,max(280px,calc((100dvh - 225px) * 1.5)));
+  box-sizing:border-box;width:var(--pic);margin:auto;max-width:97vw;max-height:96vh;max-height:96dvh;
+  background:#fffaf0;color:#383830;border:0;padding:0 0 11px;overflow:auto;border-radius:18px;overscroll-behavior:contain;
+  box-shadow:0 12px 44px #0b13254a;text-align:center}
+.groupFrame::backdrop{background:#03111de3}
+.groupFrame>div{display:flex;gap:4px;align-items:center;padding:6px 8px}
+.groupFrame strong{flex:1;font-size:clamp(13px,3.8vw,18px)}
+.groupFrame button{flex:none;color:#234e47;background:#eaf0e9;min-width:38px;min-height:39px;padding:3px 8px}
+.groupFrame :is([data-next],[data-prev]){font:25px/1 Georgia,serif}
+.groupFrame section{margin:0;overflow:auto;overscroll-behavior:contain;width:100%;aspect-ratio:3/2;background:#182c34;scrollbar-width:thin}
+.groupFrame nav{display:flex;justify-content:center;align-items:center;gap:6px;padding:9px 8px 0}
+.groupFrame [data-voice]{border-radius:20px;min-height:36px;padding:5px 15px;font-size:14px}
+.groupFrame [data-voice][aria-pressed=true]{background:#21625c;color:white}
+.groupFrame [data-zoom]{display:block;cursor:zoom-in;width:100%;margin:0;border-radius:0;padding:0;background:none;touch-action:pan-x pan-y}
+.groupFrame [data-zoom][aria-pressed=true]{width:200%;cursor:zoom-out}
+.groupFrame p{padding:12px 14px 6px;font-size:15px;line-height:1.6}
+.groupFrame small{font-size:12px;color:#7a6752}
+@media(max-width:370px){
+  .groupFrame button{min-width:32px;padding:3px 5px;font-size:13px}
+  .groupFrame [data-voice]{padding:5px 10px}
+  .groupFrame p{font-size:14px}
+}
+@media(max-height:470px) and (min-width:520px){
+  dialog.groupFrame[open]{display:grid;width:min(94vw,880px);grid-template-columns:1.7fr 1fr;align-content:center}
+  .groupFrame>div{grid-column:1/-1}
+  .groupFrame section{grid-column:1;grid-row:2/6}
+  .groupFrame nav,.groupFrame p,.groupFrame small{grid-column:2}
+  .groupFrame [data-voice]{padding:4px 7px}
+}
+@container handset (height < 460px){
+  #phReplies{gap:4px;padding:5px 8px}
+  #handset #phReplies button{min-height:34px;padding:6px;font-size:13px}
+  .phGroupSpeech .phFace{height:32px;width:32px}
+  .phGroupSpeech .phBubble{font-size:14px;padding:7px 10px}
+}

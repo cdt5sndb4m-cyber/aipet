@@ -1,0 +1,335 @@
+// Run after tools/pack_world.py. Exercises the production SVG, animation
+// clocks, save-free studio, street, interior, fitting room and greetings.
+'use strict'
+const fs=require('node:fs')
+const path=require('node:path')
+const {pathToFileURL}=require('node:url')
+const assert=require('node:assert/strict')
+const {chromium}=require('playwright')
+const root=path.resolve(__dirname,'..')
+const world=path.resolve(root,process.env.BAY_CAST_WORLD||'build/world')
+const version=fs.readFileSync(path.join(root,'clients/windows/BayTown.csproj'),'utf8').match(/<Version>([\d.]+)<\/Version>/)[1]
+const destination=path.join(root,'build/checks',version)
+const actors=Object.keys(require('../World/cast-guides'))
+const shot=(p,name)=>p.screenshot({path:path.join(destination,'bay-cast-'+name+'.png')})
+async function studio(p){
+  const file=path.join(root,'tools/character_studio.html'),url=pathToFileURL(file).href
+  if(process.env.BAY_CAST_WORLD){
+    const base=pathToFileURL(world+path.sep).href
+    const body=fs.readFileSync(file,'utf8').replace('../build/world/',base)
+    await p.route(url,r=>r.fulfill({contentType:'text/html; charset=utf-8',body}))
+  }
+  await p.goto(url)
+  await p.locator('#stage svg').first().waitFor()
+  await p.locator('#pause').click()
+  const seen=await p.evaluate(async ids=>{
+    const el=id=>document.getElementById(id),stage=el('stage')
+    const next=()=>new Promise(requestAnimationFrame)
+    const choose=(id,value)=>{
+      const f=el(id)
+      f.value=value
+      f.dispatchEvent(new Event('change',{bubbles:true}))
+    }
+    const check=(test,msg)=>{if(!test)throw Error(msg)}
+    const values=[]
+    for(const id of ids){
+      choose('who',id)
+      const actor=stage.querySelector('[data-stride]'),clock=actor?.querySelector('.cast-clock')?.getAnimations()[0]
+      check(actor?.dataset.stride===id&&clock,'missing '+id)
+      await clock.ready
+      check(clock.playState==='paused','selection resumed '+id)
+      const sister=BayCatalog.sisters.find(p=>p.id===id)
+      const person=BayCatalog.characters[id]
+      if(sister)check(el('who').selectedOptions[0].parentElement.label==='小千的妹妹','sister group '+id)
+      check(!el('angles').hidden&&!el('greet').hidden&&el('greet').textContent.includes(person.name),'controls '+id)
+      check(!el('angles').querySelector('.fine:not([hidden])'),'wrong fine control '+id)
+      const image=new Image()
+      image.src=id+'_angles.png'
+      await image.decode()
+      for(const [n] of BayMotion.angles){
+        el('angles').querySelector('button[value="'+n+'"]').click()
+        check(actor.dataset.camera===String(n),id+' camera '+n)
+        const side=actor.querySelector('.cast-side'),front=actor.querySelector('.cast-front')
+        check(getComputedStyle(n?side:front).visibility==='visible',id+' hidden '+n)
+        check(getComputedStyle(n?front:side).visibility==='hidden',id+' doubled '+n)
+        if(n){
+          check(side.dataset.cell===String(Math.abs(n)),'atlas '+id)
+          check((new DOMMatrix(getComputedStyle(side).transform).a===-1)===(n<0),'mirror '+id)
+        }else{
+          // A real front step needs two independent CSS clocks half a
+          // cycle apart. Inspect both soles at the same point in time.
+          const hips=front.getAnimations({subtree:true}).filter(a=>a.animationName==='cast-step')
+          check(hips.length===2&&hips.every(a=>a.playState==='paused'),'front legs '+id)
+          const {duration,delay}=clock.effect.getTiming(),saved=hips.map(a=>a.currentTime)
+          const phases=[.25,.75].map(t=>{
+            const time=delay+duration*(Math.ceil(-delay/duration)+t)
+            for(const a of hips)a.currentTime=time
+            return hips.map(a=>new DOMMatrix(getComputedStyle(a.effect.target).transform).f)
+          })
+          hips.forEach((a,i)=>{a.currentTime=saved[i]})
+          check(phases.every(p=>Math.min(...p)<-3&&Math.abs(Math.max(...p))<.01)&&
+            phases[0].indexOf(Math.min(...phases[0]))!==phases[1].indexOf(Math.min(...phases[1])),'front step '+id)
+        }
+        values.push([id,n])
+      }
+      const at=clock.currentTime
+      const foot=()=>actor.querySelector('[data-joint=shoe1]').getAttribute('transform')
+      const before=foot()
+      for(const crop of ['neck','waist','full'])el('lens').querySelector('[value='+crop+']').click()
+      await next()
+      check(at===clock.currentTime&&foot()===before&&actor.isConnected,'crop '+id)
+      el('joints').click()
+      await next()
+      await next()
+      check(foot()!==before,'foot froze '+id)
+      check(Math.abs(clock.currentTime-at-clock.effect.getTiming().duration/24)<.001,'step '+id)
+      for(const [field,value] of [['hair',1],['shoes',Number(el('shoes').value)===0?1:0]]){
+        const prior=el(field).value
+        choose(field,value)
+        check(!stage.querySelector('[data-stride]')&&el('greet').hidden&&el('angles').hidden,'outfit '+id)
+        choose(field,prior)
+      }
+    }
+    return values
+  },actors)
+  assert.equal(seen.length,actors.length*8)
+  await shot(p,'studio')
+  await p.locator('#greet').click()
+  await p.waitForSelector('#stage [data-waving] [data-greet]',{state:'attached'})
+  await p.locator('#pause').click()
+  await p.waitForTimeout(80)
+  const current=()=>p.locator('#stage [data-greet] [data-bone=neck]').evaluate(el=>el.style.transform)
+  const head=await current()
+  await p.waitForTimeout(180)
+  assert.equal(await current(),head)
+  await p.locator('#pause').click()
+  await p.waitForSelector('#stage [data-greet]',{state:'detached'})
+}
+
+async function street(p){
+  const count=await p.evaluate(async ids=>{
+    const layer=document.body.appendChild(document.createElement('div'))
+    layer.style='position:fixed;z-index:5000;inset:0;background:#dae8de;display:grid;grid-template-columns:repeat(5,1fr)'
+    const person=id=>BayIdentity.local(BayCatalog.characters[id])
+    layer.innerHTML=ids.map(id=>'<div data-route>'+BayMotion.draw(person(id),{mode:'walk'},true)+'</div>').join('')
+    const actors=Array.from(layer.querySelectorAll('[data-stride]'))
+    const wait=async test=>{
+      for(let i=0;i<180;i++){
+        if(test())return
+        await new Promise(requestAnimationFrame)
+      }
+      throw Error('street phase timed out '+actors.map(a=>a.dataset.facing))
+    }
+    const shoes=()=>actors.map(a=>a.querySelector('[data-joint=shoe0]').getAttribute('transform'))
+    await wait(()=>shoes().every(Boolean))
+    const initial=shoes()
+    await wait(()=>shoes().every((v,i)=>v!==initial[i]))
+    const clocks=actors.map(a=>a.querySelector('.cast-clock').getAnimations()[0])
+    let direction=0
+    const move=ids.map((id,i)=>()=>{
+      const t=performance.now()*.01
+      return {x:i*200+(direction?t:-t),y:direction?t:-t,left:!direction}
+    })
+    BayMotion.follow(layer,move)
+    await wait(()=>actors.every(a=>a.dataset.camera==='-3'))
+    direction=1
+    await wait(()=>actors.every(a=>a.dataset.camera==='1'))
+    if(actors.some((a,i)=>a.querySelector('.cast-clock').getAnimations()[0]!==clocks[i]))throw Error('clock replaced')
+    BayMotion.follow(layer,[])
+    layer.remove()
+    return actors.length
+  },actors)
+  assert.equal(count,actors.length)
+}
+
+async function indoors(p){
+  const count=await p.evaluate(async ids=>{
+    const room=document.body.appendChild(document.createElement('div'))
+    room.className='room'
+    const shop=BayCity.sites.boli92
+    const person=id=>BayIdentity.local(BayCatalog.characters[id])
+    const cast=ids.map(id=>({name:id,state:{id,task:'approach',from:'entry',spot:'seat0'},
+      art:state=>BayMotion.draw(person(id),state,true)}))
+    room.innerHTML=BayVenue.render(shop,720,false,10,cast,0)
+    const actors=Array.from(room.querySelectorAll('.crossing [data-stride]'))
+    const checks=actors.map(a=>{
+      const plan=JSON.parse(a.dataset.bends)
+      const route=a.closest('.crossing').getAnimations().find(v=>v.animationName.startsWith('bay-route-'))
+      if(!route||plan.length<3)throw Error('no corner '+a.dataset.stride)
+      route.pause()
+      route.currentTime=0
+      return {a,route,plan}
+    })
+    await Promise.all(checks.map(({route})=>route.ready))
+    for(const index of [0,-1]){
+      for(const {route} of checks)route.currentTime=index?59999:0
+      for(let i=0;i<4;i++)await new Promise(requestAnimationFrame)
+      for(const {plan,a} of checks){
+        const heading=plan.at(index)[1]
+        if(+a.dataset.facing!==heading)throw Error('missed corner '+a.dataset.stride+' '+a.dataset.facing+' / '+heading)
+      }
+    }
+    room.remove()
+    return actors.length
+  },actors)
+  assert.equal(count,actors.length)
+}
+
+async function greetings(p){
+  const result=await p.evaluate(async ids=>{
+    const E=BayWorld,s=E.real.fresh(77)
+    E.command(s,{type:'avatar',name:'远舟',look:{...BayFaces.defaults},coat:3})
+    E.command(s,{type:'sisters'})
+    for(const id of ids)Object.assign(s.actors[id],{mode:'rest',place:'plaza',travel:null,memory:[]})
+    const {room,site}=E.presence.locate(s,ids[0])
+    Object.assign(s.player,{room,site,trip:null,busy:null})
+    for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close()
+    BayView.render(s,null)
+    const dialog=document.getElementById('dialog')
+    const st=BayStreets({state:()=>s,act:(type,args,id)=>E.command(s,{type,id,...args}),
+      choose(){},notice(){},esc:x=>x,modal:(_,html)=>{
+        document.getElementById('dialogInner').innerHTML=html
+        if(!dialog.open)dialog.showModal()
+      }})
+    const available=()=>{
+      st.click({room})
+      return Array.from(dialog.querySelectorAll('[data-wave-id]'),el=>el.dataset.waveId).filter(id=>ids.includes(id))
+    }
+    const unknown=available()
+    for(const id of ids)s.player.contacts[id]={}
+    const active=available(),snapshot=JSON.stringify(s),replies=[],moving=[]
+    for(const id of ids){
+      st.click({wave:room,waveId:id})
+      const actor=dialog.querySelector('[data-person="'+id+'"] [data-rig="'+id+'"]')
+      const greeting=actor?.querySelector('[data-greet="'+id+'"]')
+      if(!greeting||!actor.hasAttribute('data-waving'))throw Error('missing reply '+id)
+      const line=dialog.querySelector('.castReply')?.textContent
+      if(!line?.startsWith(s.roster[id].name+'「'))throw Error('speaker '+id)
+      replies.push(line)
+      st.click({wave:room,waveId:id})
+      if(actor.querySelectorAll('[data-greet]').length!==1)throw Error('double reply')
+      // Each wave lasts 2.9 seconds. Measure it relative to its own start.
+      // The time to lay out eleven other actors isn't part of this gesture.
+      const reply=dialog.querySelector('.castReply'),bubble=reply.getAnimations()[0]
+      const arms=Array.from(greeting.querySelectorAll('[data-bone=shoulder]'))
+      const start=arms.map(arm=>arm.style.transform)
+      await bubble.ready
+      await new Promise(resolve=>setTimeout(resolve,800))
+      await new Promise(requestAnimationFrame)
+      const bounds=reply.getBoundingClientRect(),scene=reply.closest('.room').getBoundingClientRect()
+      if(Number(getComputedStyle(reply).opacity)<.9||bounds.left<scene.left||bounds.right>scene.right||
+        bounds.top<scene.top||bounds.bottom>scene.bottom)throw Error('room reply invisible or clipped '+id)
+      if(greeting.isConnected&&arms.some((arm,i)=>arm.style.transform.includes('rotate(')&&arm.style.transform!==start[i]))
+        moving.push(id)
+    }
+    const clean=JSON.stringify(s)===snapshot
+    const id=ids[0],other=ids[1],actor=s.actors[id],blocks=[]
+    for(const mode of ['work','eat','talk','shop']){
+      actor.mode=mode
+      blocks.push(available().includes(id))
+    }
+    actor.mode='rest'
+    actor.memory=[{kind:'talk',time:s.now,place:'plaza',who:[id,other]}]
+    blocks.push(available().includes(id))
+    actor.memory=[]
+    const wardrobe=s.dressers[id]
+    wardrobe.style=1
+    wardrobe.receipts.push({id:'mary',at:s.now},{id:'wellies',at:s.now})
+    if(E.dressing.current(s,id).suit.shoes===BayTailor.signature(id)[2])throw Error('test outfit did not change')
+    blocks.push(available().includes(id))
+    st.click({wave:room,waveId:id})
+    blocks.push(!!dialog.querySelector('[data-greet]'))
+    wardrobe.receipts=[]
+    s.player.room=null
+    blocks.push(available().includes(id))
+    st.click({wave:room,waveId:id})
+    blocks.push(!!dialog.querySelector('[data-greet]'))
+    dialog.close()
+    return {unknown,active,replies,clean,moving,blocks}
+  },actors)
+  assert.deepEqual(result.unknown,[])
+  assert.deepEqual(result.active.sort(),actors.slice().sort())
+  assert.equal(result.clean,true)
+  assert.equal(new Set(result.replies).size,actors.length)
+  assert.deepEqual(result.moving,actors)
+  assert.equal(result.blocks.some(Boolean),false)
+}
+
+async function mirror(p,reduced){
+  await p.setViewportSize({width:375,height:812})
+  await p.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'})
+  for(const id of actors){
+    const issue=await p.evaluate(async ({id,reduced})=>{
+      const s=BayWorld.real.fresh(77)
+      BayWorld.command(s,{type:'avatar',name:'远舟',look:{...BayFaces.defaults},coat:3})
+      BayWorld.command(s,{type:'sisters'})
+      s.player.contacts[id]={}
+      const snapshot=JSON.stringify(s)
+      BayFitting.mirror(s,id)
+      const dialog=document.querySelector('.lookStudio[open]'),stage=dialog?.querySelector('.lookStage')
+      if(!stage||dialog.querySelectorAll('[data-heading]').length!==8)return 'compass'
+      dialog.querySelector('[data-heading="-3"]').click()
+      const actor=stage.querySelector('[data-stride]')
+      if(actor?.dataset.camera!=='-3'||actor.dataset.stride!==id)return 'side'
+      const crop=dialog.querySelector('select[name=crop]')
+      crop.value='neck'
+      crop.dispatchEvent(new Event('change',{bubbles:true}))
+      if(!actor.isConnected)return 'crop reset'
+      crop.value='full'
+      crop.dispatchEvent(new Event('change',{bubbles:true}))
+      const wave=dialog.querySelector('button[data-greet]')
+      if(wave.hidden!==reduced)return 'greet control'
+      if(reduced){
+        if(stage.getAnimations({subtree:true}).length)return 'reduced clock'
+        dialog.querySelector('[data-heading="4"]').click()
+        if(actor.dataset.camera!=='4')return 'reduced turn'
+      }else{
+        const clock=actor.querySelector('.cast-clock').getAnimations()[0]
+        if(!clock)return 'no clock'
+        wave.click()
+        clock.currentTime+=1100
+        await new Promise(requestAnimationFrame)
+        clock.currentTime+=850
+        await new Promise(requestAnimationFrame)
+        if(actor.dataset.camera!=='0'||!actor.hasAttribute('data-waving'))return 'reply'
+        dialog.querySelector('[data-heading="1"]').click()
+        if(actor.hasAttribute('data-waving')||actor.querySelector('[data-greet]'))return 'interrupt'
+        clock.currentTime+=700
+        await new Promise(requestAnimationFrame)
+      }
+      if(JSON.stringify(s)!==snapshot)return 'mutated'
+      return ''
+    },{id,reduced})
+    assert.equal(issue,'',id+' '+issue)
+    if(!reduced&&['gpt','qwen','claude','qianqian','wenwen'].includes(id))await shot(p,'mirror-'+id)
+    await p.locator('.lookStudio[open] [data-exit]').click()
+  }
+}
+
+async function run(){
+  fs.mkdirSync(destination,{recursive:true})
+  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined})
+  try{
+    const page=await browser.newPage({viewport:{width:1050,height:830},reducedMotion:'no-preference'})
+    const errors=[]
+    page.setDefaultTimeout(15000)
+    page.on('pageerror',e=>errors.push(e.stack))
+    page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,150))})
+    await studio(page)
+    console.log('Offline studio:',actors.length*8,'directions, pause, crop, step and greet')
+    await page.goto(pathToFileURL(path.join(world,'index.html')).href)
+    await page.evaluate(()=>{for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close()})
+    await street(page)
+    await indoors(page)
+    console.log(actors.length,'moving street and room paths')
+    await greetings(page)
+    console.log(actors.length,'responses and busy checks')
+    await mirror(page,false)
+    await mirror(page,true)
+    assert.deepEqual(errors,[])
+    console.log(actors.length,'fitting mirrors, motion and reduced motion')
+  }finally{
+    await browser.close()
+  }
+}
+run().catch(error=>{console.error(error);process.exitCode=1})

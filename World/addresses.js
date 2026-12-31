@@ -293,7 +293,7 @@ globalThis.BayAddresses = {
         "number": 88,
         "title": "我家",
         "kind": "home",
-        "detail": "二十一楼，跟小G家门对门，阳台也朝海。",
+        "detail": "二十一楼，跟 2101 室门对门，阳台也朝海。",
         "resident": null,
         "building": "A 栋",
         "floor": 21,
