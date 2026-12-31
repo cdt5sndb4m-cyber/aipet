@@ -9,6 +9,7 @@
   const android=window.BayAndroid
   const win=window.chrome?.webview
   const key='aipet.bay.v1'
+  const before31=key+'.before31'
   const pending=new Map(),drafts=new Map()
   let state, selected=null, tab='life', timer, hello=null
   let locked=false, switching=null, journalDay=null, outingLimit=0
@@ -96,9 +97,47 @@
       $('sync').classList.add('alert')
     }
   }
+  function upgradeGoals(id){
+    const change=E.prepareGoals(state,id)
+    let undo
+    try{
+      undo=BayLocal.stage(localStorage,key,change.after,change.before,before31)
+      if(ios&&!commitFile)ios.postMessage({kind:'persist',data:change.after})
+    }catch{
+      undo?.()
+      throw Error('无法同时保存升级前的备份和新档，未开启练习。请先导出个人存档，检查剩余空间。')
+    }
+    const finish=()=>{
+      change.apply()
+      $('saveAlert').hidden=true
+      hello=null
+      return '已备份升级前的进度。'+change.line
+    }
+    if(!commitFile)return finish()
+    // 与导入共用写入互斥。iOS 确认原生文件写入前，内存仍保持原来的角色和命令。
+    switching=Promise.resolve().then(()=>commitFile.postMessage(change.after)).then(ok=>{
+      if(ok!==true)throw Error('保存失败')
+    }).then(()=>{
+      switching=null
+      const line=finish()
+      handset.refresh()
+      notify(line)
+    },()=>{
+      switching=null
+      try{
+        undo()
+        notify('文件保存失败，仍在升级前的存档中。')
+      }catch{
+        $('saveAlert').hidden=false
+        notify('未能恢复本机备份，请立即导出当前进度。')
+      }
+    })
+    return '正在备份和升级，请稍候。'
+  }
   function act(type,opts={},id=selected) {
     if(switching)throw Error('正在切换存档，请稍候。')
     if (locked) throw Error('请先从设置恢复存档')
+    if(type==='goal'&&opts.op==='start'&&!E.hasGoals(state))return upgradeGoals(id)
     const result=E.command(state,{...opts,type,id})
     // Only the greeting just delivered at the door belongs on the card.
     // Never promote a later private message or an imported conversation.
@@ -423,7 +462,10 @@
     modal('本地存档','<small>东八区 · '+E.real.label(state)+'。离线时小镇照常运转，行程和活动按实际时间结束。旧版存档首次打开时会向前对齐到当前时刻。</small>'+
       (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':
         $('saveAlert').hidden?'':'<p class="warn">最新进度未写入，请先导出存档。</p>')+
-      '<label class="check"><input type="checkbox" id="history"> 同时导出私聊、群聊、朋友圈和私人记忆</label>'+
+      (!locked&&E.hasGoals(state)?'<p class="warn">当前为 v31。普通导出和暂停练习都不能降版。旧版只能打开它支持的旧档，无法合并后来的进度。</p>':'')+
+      (localStorage.getItem(before31)?'<small>本机的升级备份可能来自另一份存档。它保留当时的私聊，不随当前档的删除操作改变。再次升级会替换它，清除应用数据也会丢失。</small>'+
+        '<div class="actions">'+button('preGoals','查看升级前的备份')+button('dropGoals','删除升级备份…')+'</div>':'')+
+      '<label class="check"><input type="checkbox" id="history"> 同时导出私聊、群聊、朋友圈和私人记忆（个人存档）</label>'+
       '<small>可读 v1 至 v27、v29 至 v31。出游与表情候选档（v28）请在对应版本中打开。默认保留妹妹入住（v23）、同款照片、明信片（v25）、邀约决定与当面小样（v29，新朋友的邀约为 v30），以及自主练习的启停（v31）。勾选后再带上页边悄悄话（v21）、搭把手（v22）、群聊（v24）、朋友圈和壁纸（v26）、咖啡小记的口味与互动（v27）、邀约私聊（v29）、近况互动与私聊（v30 起）。</small>'+
       '<small>导出文件为明文，包含自定义立绘与设定、身份、约定、合照与背面留言、来访、厨房手记、速写、借画、口感卡、路上挥手、同行看灯和介绍朋友的经历。朋友圈只在个人世界显示。模型密钥不会导出。</small>'+
       '<div class="actions">'+button('export','导出存档',true)+button('import','导入存档')+'</div><hr>'+
@@ -437,23 +479,33 @@
       (p.look?esc(p.name):'新旅程')+'</b><span>'+esc(where)+'</span><small>认识 '+Object.keys(p.contacts).length+
       ' 人 · 厨房手记 '+(p.recipes?.length||0)+' 道 · '+p.cash+' 金币</small></section>'
   }
-  function importData(text) {
+  function importData(text,source='导入') {
     if(switching)return
     try {
       const next=E.load(text)
+      const savedAt=next.state.timeline&&E.real.label(next.state),savedMinute=next.state.now
       E.real.sync(next.state)
-      const prior=locked?'<p class="warn">本机存档无法读取，已有备份会保留。</p>':saveSummary(state,'本机')
-      modal('确认更换存档','<div class="saveComparison">'+prior+saveSummary(next.state,'导入')+'</div>'+
+      const current=!locked&&E.hasGoals(state)
+      const prior=locked?'<p class="warn">本机存档无法读取，已有备份会保留。</p>':saveSummary(state,current?'本机 v31':'本机')
+      const version=next.version
+      const elapsed=savedAt&&savedMinute!==next.state.now&&(current||version===31||source==='升级前')
+      const hint=current&&version<31?
+        '这是恢复旧档，不能把 v31 转为旧版。新进度不会合并。当前 v31 会存入上次换档备份，再次换档会替换它。建议先导出个人存档。':
+        version===31&&!current?'这份 v31 存档旧版无法打开。暂停练习或普通导出也不能降版。':''
+      modal('确认更换存档','<div class="saveComparison">'+prior+saveSummary(next.state,source+' v'+version)+'</div>'+
+        (elapsed?'<small>这份存档保存于 '+savedAt+'。上面显示的是按它的日程走到现在的结果。</small>':'')+
+        (hint?'<p class="warn">'+hint+'</p>':'')+
         (E.missingTalk(next.state)?'<p class="warn">这份文件里有近况私聊只剩占位提示，无法恢复原话或据此重建偏好。若有重存前的个人备份，请优先使用。</p>':'')+
         '<small>共 '+next.state.commands.length+' 次操作，'+(next.personal?'包含':'不含')+'私人记录。'+
         (locked?'':'确认后保留当前进度为本机最近一份备份。')+'两个档案不会自动合并。</small><button id="accept" class="primary">确认导入</button>')
+      dialog.scrollTop=0
       $('accept').onclick=()=>{try{replace(next.state,()=>{
         if(!state.player.look)actions.rename()
         notify('已切换到导入的存档')
       })}catch(e){error(e)}}
     } catch(err){error(Error(/设备时间|时钟|出游与表情候选的 v28/.test(err.message)?err.message:'文件损坏或格式不兼容，原进度未改动。'))}
   }
-  window.bayImport=importData
+  window.bayImport=text=>importData(text)
   function exportData() {
     const data=E.save(state,$('history').checked)
     if(ios) ios.postMessage({kind:'export',data})
@@ -586,7 +638,11 @@
     model:()=>modal('仅为'+state.roster[selected].name+'配置','<form id="model"><small>只有发私信时才会发送这位居民的设定、近期对话、你们的页边悄悄话、最近一起留的搭把手小样、个人备忘、经历、她自己的性格和家境、她和亲友的往事、玩家名字、称呼、代词、她见过的穿搭、最近一张双人照的文字摘要、一起下厨的菜品和菜钱、她亲眼看过的速写或片尾、她参与的借画答复、你为她介绍的朋友与公共场合的后续往来、她最近的完稿和当时的评语、点心台的口感卡、她看过的门口合照、窗边见闻和你是否告诉过她那次挥手、可约时段。请仅使用可信 HTTPS 服务。配置只留在本次会话，换档会清空。</small><label>协议<select id="protocol"><option value="agent">居民智能体 · bay-agent/1</option><option value="chat">兼容 Chat Completions</option></select></label><label>完整接口地址<input id="endpoint" type="url" required placeholder="https://…/reply"></label><label>模型名（Chat Completions 必填）<input id="modelName" autocomplete="off"></label><label>API Key（可选）<input type="password" id="secret" autocomplete="off"></label><button class="primary">本次启用</button>'+button('offline','切回本地回复')+'</form>'),
     offline:()=>{stopReply(selected);models.delete(selected);dialog.close();render()},
     saveHelp:settings,export:exportData, import:()=>{if(android)android.importFile();else $('importFile').click()},
-    restore:()=>importData(localStorage.getItem(key+'.previous')),
+    restore:()=>importData(localStorage.getItem(key+'.previous'),'上次换档前'),
+    preGoals:()=>importData(localStorage.getItem(before31),'升级前'),
+    dropGoals:()=>modal('删除升级前的备份','<p>仅删除本机升级前的个人备份。删除后无法撤销，当前进度和上次换档备份会保留。</p>'+
+      button('clearGoals','确认删除升级备份',true)+button('saveHelp','保留备份')),
+    clearGoals:()=>{localStorage.removeItem(before31);settings()},
     new:()=>modal('另开新档','<p>将重新生成天气和工作安排。本机保留最近一次被替换的存档，如需长期保留请先导出。</p>'+button('reset','确认另开新档',true)),
     reset:()=>replace(E.real.fresh(1+Math.floor(Math.random()*2147483646)),()=>actions.rename())
   }

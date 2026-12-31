@@ -198,7 +198,25 @@
     }
     // 三期重存四期私信时只保留了占位符。提醒导入者，不能从占位符还原内容。
     const missingTalk=s=>s.commands.some(c=>c.type==='chat'&&c.text===api.conversation.stub&&c.localTalk===undefined)
-    return {save,load,missingTalk}
+    const hasGoals=s=>s.ids.some(id=>!!s.actors[id].goal)
+    // 首次启动只新增一条指令和本人的目标。复用 record 校验，避免为了备份重放整个小镇。
+    // 等主档和备份都落盘才交给正在运行的世界，写入失败不需要回滚角色或模拟时间。
+    function prepareGoals(s,id){
+      if(!s.timeline||hasGoals(s))throw Error('当前进度无需升级，请重新查看近况。')
+      api.real.sync(s)
+      const a=s.actors[id],next={...s,commands:s.commands.slice(),actors:{...s.actors,[id]:{...a}}}
+      const line=record(next,{type:'goal',op:'start',id},false,true)
+      const command=next.commands.at(-1),goal=next.actors[id].goal
+      const before=save(s,true),after=save(next,true)
+      let applied=false
+      return {before,after,line,apply(){
+        if(applied)return
+        applied=true
+        a.goal=goal
+        s.commands.push(command)
+      }}
+    }
+    return {save,load,missingTalk,hasGoals,prepareGoals}
   }
   if(typeof module==='object')module.exports=archive
   else root.createBayArchive=archive

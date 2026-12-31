@@ -16,7 +16,10 @@
       const subject='<strong>'+esc(E.week.plans[a.id][1])+'</strong>'
       if(!v)return heading+subject+(confirm?
         '<p>让她按天气、班表和进度安排自己的练习。可以暂停，已经出发的练习会做完。</p>'+
-        '<small>日程会改变，练习进度可能影响收入。存档将使用 v31，旧版无法打开。暂停后仍保留这段经历。</small>'+
+        '<small>日程会改变，练习进度可能影响收入。</small>'+
+        (E.hasGoals(s)?'<small>本档已是 v31，不会再次替换升级备份。</small>':
+          '<small>将升级为 v31，旧版无法打开，暂停也不能降版。回到旧档只能恢复备份，之后的进度不会合并。</small>'+
+          '<small>本机会保留升级前的完整备份（含私聊），再次升级会替换它。可在设置中恢复或删除。长期保留请先导出个人存档。</small>')+
         '<div class="rsPair">'+button('back','先不改')+button('start','确认开启',true)+'</div>':
         '<small>遇到下雨、关门或临时有约，她会自己换个时间或地点。</small>'+start)+'</section>'
       const progress='<small>周作品 · 已完成 '+v.step+' 步'+(p?.done?' · 已收进作品集':'')+'</small>'
