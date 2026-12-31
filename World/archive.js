@@ -3,8 +3,10 @@
   function archive(api,record,privateTypes,advance){
     const format='aipet-bay'
     // v28 属于独立的出游与表情迭代。接入其回放逻辑后才能合并可读范围。
-    const supported=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,29]
+    const supported=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,29,30]
     const planned=c=>c.type==='plan'||c.type==='planTalk'
+    const resident=c=>c.type==='residentTalk'||planned(c)&&api.residents.extra(c.id)||
+      c.type==='moment'&&typeof c.key==='string'&&c.key.includes('.r')
     const cafe=c=>c.type==='cafe'||c.type==='moment'&&typeof c.key==='string'&&c.key.includes('.b')
     const H=typeof module==='object'?require('./handoff.js'):root.BayHandoff
     const current=c=>c.type==='lantern'||c.type==='teapot'||c.type==='door'||c.type==='bread'||c.type==='acquaint'||c.type==='film'||c.type==='sketch'&&c.mark!==undefined||H.actions.includes(c.type)||['potluck','cancelPotluck','heat','mealTalk','raiseCup','cookNote','pickup'].includes(c.type)||c.type==='supper'&&c.recipe!==undefined
@@ -53,6 +55,7 @@
       if(commands.some(c=>c.type==='moment'))version=26
       if(commands.some(cafe))version=27
       if(commands.some(planned))version=29
+      if(commands.some(resident))version=30
       return JSON.stringify({format,version,tailoring,arrivals,correspondents,routesAt:s.groceries?.transit.routesAt,socialAt:s.groceries?.socialAt,chain,service,rooms,timeline,migration,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,commands})
     }
     function load(raw){
@@ -61,7 +64,7 @@
       if(data?.format===format&&data.version===28)throw Error('这是出游与表情候选的 v28 存档，请在对应版本中打开。')
       if(!data||data.format!==format||!supported.includes(data.version)||!Number.isInteger(data.seed)||
         !Number.isSafeInteger(data.now)||!Array.isArray(data.commands)||data.commands.length>20000||
-        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('此候选仅支持海湾生活 v1 至 v27 和 v29 存档')
+        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('此候选仅支持海湾生活 v1 至 v27、v29 和 v30 存档')
       const start=data.version===1?api.day(data.now)+1:data.weekStart
       if(!Number.isSafeInteger(start)||start>api.day(data.now)+1)throw Error('缺少周计划的启用时间')
       const cityAt=data.version>=3?data.cityAt:data.now+1
@@ -164,8 +167,9 @@
           (c.type==='finder'&&(data.version<25||!s.tailoring||legacy))||
           (c.type==='moment'&&(data.version<26||!s.tailoring||legacy))||
           (cafe(c)&&(data.version<27||!s.tailoring||legacy))||
-          (c.type==='outing'||c.type==='chat'&&c.spoken!==undefined)||
+          (c.type==='outing'||c.type==='keepsake'||c.type==='chat'&&c.spoken!==undefined)||
           (planned(c)&&(data.version<29||!s.tailoring||legacy))||
+          (resident(c)&&(data.version<30||!s.tailoring||legacy))||
           (c.type==='photo'&&(data.version<19||!s.tailoring||legacy))||
           (data.version<18&&c.type==='avatar'&&(c.identity!==undefined||c.look?.frame!==undefined))||
           (data.version<16&&c.type==='avatar'&&(c.look?.bottom!==undefined||c.closet!==undefined))||

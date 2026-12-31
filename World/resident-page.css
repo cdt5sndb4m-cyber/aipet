@@ -1,0 +1,38 @@
+#handset[data-screen=resident] #phList{padding:0 14px 18px;background:#f1f4ef}
+.rsCard,.plCard[data-who]:is([data-who=shen],[data-who=chengxi],[data-who=gpt],[data-who=wenwen]){
+  --ink:#175c62;--paper:#fffefa;--line:#c4dbd7;--faint:#e2f0ed}
+:is(.rsCard,.plCard):is([data-who=claude],[data-who=qianqian],[data-who=wandeng],[data-who=tangli]:not(.plCard)){
+  --ink:#814114;--line:#e8d5b7;--faint:#fbefd9;--paper:#fffdf6}
+:is(.rsCard,.plCard):is([data-who=qwen],[data-who=grok],[data-who=doubao]){
+  --ink:#8c3546;--line:#ebc8cb;--faint:#fae6e6;--paper:#fffafa}
+:is(.rsCard,.plCard):is([data-who=glm],[data-who=gemini],[data-who=kimi]:not(.plCard)){
+  --ink:#51467f;--line:#d4ceea;--faint:#efecfb;--paper:#fffdff}
+.rsCard{font-size:14px;color:#253f46;line-height:1.55}
+.rsCard .phIcon{width:17px;height:17px;flex:none}
+.rsHead{display:flex;align-items:center;gap:10px;padding:10px 3px 2px;color:var(--ink)}
+.rsHead b{font-size:19px;margin-right:7px}
+.rsHead i{font-size:12px;font-style:normal;white-space:nowrap}
+.rsHead small,.rsHint,.rsCard time{display:block;color:#4b676b;font-size:12px;font-weight:normal}
+.rsHead .plSketch{width:76px;height:60px}
+.rsHint{margin:2px 4px 8px}
+.rsCard section{padding:15px 16px;margin:10px 0;background:var(--paper);border:1px solid var(--line);
+  border-radius:16px;box-shadow:0 3px 0 #162c3009}
+.rsCard section:first-of-type{border-top:4px solid var(--ink)}
+.rsCard h3{display:flex;flex-wrap:wrap;align-items:center;margin:0;gap:6px;font-size:15px;color:var(--ink)}
+.rsCard time{margin-left:auto}
+.rsCard p{margin:10px 0;font-size:15px;line-height:1.6}
+.rsIdea{padding-left:10px;border-left:3px solid var(--line)}
+.rsPair{display:flex;gap:7px}
+#handset .rsCard button{width:100%;min-height:42px;padding:8px 10px;margin-top:7px;display:flex;gap:5px;
+  align-items:center;justify-content:center;color:var(--ink);background:var(--faint);font-size:14px;border-radius:12px}
+#handset .rsCard .rsPair button{flex:1;min-width:0}
+#handset .rsCard .rsMain{color:white;background:var(--ink)}
+#handset .rsCard .rsDate{border:1px solid var(--line);background:var(--paper);font-weight:600}
+#handset .rsNav button{margin-top:1px;background:var(--paper);border:1px solid var(--line)}
+@media(max-width:352px){
+  #handset[data-screen=resident] #phList{padding-inline:9px}
+  .rsHead .plSketch{width:53px;height:45px}
+  .rsHead{gap:7px}
+  .rsCard section{padding:12px 11px}
+  .rsHead small,.rsHead i{font-size:11px}
+}

@@ -42,7 +42,10 @@
     }
     if(kind==='meet'||kind==='play'||kind==='talk'||kind==='review')api.friendship.remember(s,event)
     if(kind==='bakeNote'||kind==='breadInk'||kind==='potluck')api.cafeMemory.remember(s,event)
-    if(kind==='bakeNote'||kind==='breadInk'||kind==='potluck'||kind==='post'||kind==='cancel'||kind==='elapsed')
+    if(kind==='pay'||kind==='skill'||kind==='kept'||kind==='lesson'||kind==='potluck'||kind==='meet'||kind==='review')
+      api.residents.remember(s,event)
+    if(kind==='bakeNote'||kind==='breadInk'||kind==='potluck'||kind==='post'||kind==='cancel'||kind==='elapsed'||
+      kind==='pay'||kind==='skill')
       api.plans?.remember(s,event)
     return event
   }
@@ -134,6 +137,7 @@
       a.inbox=[]
       if(typeof q==='string')message(a,s.now,reply(s,a,q))
       else if(q.planTalk)api.plans.answer(s,a)
+      else if(q.resident)api.residents.deliver(s,a,q.resident)
       else api.cafeMemory.deliver(s,a,q)
     }
     choose(s,a)
@@ -552,6 +556,7 @@
   api.circle=(node?require('./circle.js'):root.createBayCircle)(api,catalog,roll)
   api.social=(node?require('./social.js'):root.createBaySocial)({...api,roll},catalog)
   api.presence=(node?require('./presence.js'):root.createBayPresence)(api)
+  api.residents=(node?require('./residents.js'):root.createBayResidents)(api,catalog,roll)
   api.groups=(node?require('./groups.js'):root.createBayGroups)(api)
   api.finder=(node?require('./viewfinder.js'):root.createBayViewfinder)(api)
   api.moments=(node?require('./moments.js'):root.createBayMoments)(api,roll)

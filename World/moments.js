@@ -72,11 +72,12 @@
     }
     function get(s,key){
       if(!active(s)||typeof key!=='string'||key.length>38)return
-      const parts=/^([a-z][a-z0-9]*)\.(d|w|p|b)(0|[1-9]\d{0,7})$/.exec(key)
+      const parts=/^([a-z][a-z0-9]*)\.(d|w|p|b|r)(0|[1-9]\d{0,7})$/.exec(key)
       if(!parts)return
       const [,id,kind,num]=parts,n=Number(num)
       if(kind==='p')return id==='player'?s.player.moments?.mine[key]:undefined
       if(!member(s,id))return
+      if(kind==='r')return E.residents.story(s,id,n)
       if(kind==='b'){
         const post=E.cafeMemory.story(s,id)
         return post?.key===key?post:undefined
@@ -184,10 +185,13 @@
         suggestions:row.choices?.map(c=>c[0])||[]}
     }
     function recent(s,id){
-      const keys=[],start=latest(s,id)
+      const keys=E.residents.recent(s,id),start=latest(s,id)
       const cafe=E.cafeMemory.story(s,id)
       if(cafe&&day(s.now)-day(cafe.time)<7)keys.push(cafe.key)
       for(let i=start;i>=0&&i>=start-6;i--){
+        // 保留相识页和其后首周原有剧情。此后只翻新的实际近况、作品和特别事件。
+        // 原日常键仍能解析，旧档已赞过、聊过的页面不会改写。
+        if(i>7&&E.residents.known(s,id))continue
         const at=date(s,id,i)
         if(at<=s.now&&day(s.now)-day(at)<7)keys.push(id+'.d'+i)
       }
@@ -267,10 +271,12 @@
       if(op==='post'){
         const media=picture(s,c.media),key='player.p'+rev
         book.mine[key]={author:'player',time:s.now,media,text,...reactions(s,text,media,rev)}
+        for(const r of book.mine[key].comments)E.residents.index(s,r.id,key,rev,r.time)
         return key
       }
       if(op==='drop'||op==='remove'){
         E.cafeMemory.retract(s,key,c.no)
+        E.residents.retract(s,key,c.no)
         // 与私人备忘一致，抹掉此前操作里的正文，保留回放所需的时间和序号。
         for(const old of s.commands)if(old.type==='moment'&&
           (op==='drop'&&(old.op==='post'&&'player.p'+old.rev===key||old.op==='comment'&&old.key===key)||
@@ -283,7 +289,8 @@
         }
       }
       const row=get(s,key)
-      const m=book.marks[key]??={comments:[],liked:false,...(row.piece?{piece:row.piece}:{})}
+      const m=book.marks[key]??={comments:[],liked:false,...(row.piece?{piece:row.piece}:{}),
+        ...(row.resident?{resident:row.resident}:{})}
       m.time=s.now
       if(op==='like')m.liked=c.on
       if(op==='remove')m.comments=m.comments.filter(x=>x.no!==c.no)
@@ -292,8 +299,9 @@
         const id=c.to||row.author
         if(id!=='player'){
           const direct=choices(row,c.to).find(x=>x[0]===text)
-          const answer=direct?direct[1]:E.cafeMemory.eventReply(s,id,key,text)||voices.answer(id,text,'comment')
+          const answer=direct?direct[1]:E.residents.respond(s,row,id,text)||E.cafeMemory.eventReply(s,id,key,text)||voices.answer(id,text,'comment')
           msg.reply={time:available(s,id,s.now),id,to:'player',text:answer}
+          E.residents.index(s,id,key,rev,msg.reply.time)
         }
         m.comments.push(msg)
       }

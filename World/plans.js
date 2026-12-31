@@ -6,7 +6,8 @@
   const privateQuestion=/^(?:(?:你)?(?:还)?记得(?:上次你约我(?:去哪儿|去哪|的事)?|你约我的那次|我们上次应约做了什么|我们一起做的小样)|(?:你上次约我|上次你约我)(?:去哪儿|去哪|做了什么))(?:了)?(?:吗|么|呢)?[？?。！!]*$/
   function create(E,B,book){
     const {DAY,city:C}=E
-    const known=(s,id)=>people.includes(id)&&!!(s.timeline&&s.tailoring&&s.player.look&&E.presence.known(s,id))
+    const R=E.residents,others=Object.keys(R.dates),all=[...people,...others]
+    const known=R.known
     const role=(typeof module==='object'?require('./plan-voices.js'):root.createBayPlanVoices)(E,B)
     const isActive=p=>live.includes(p?.phase)
     function end(p,phase,at){
@@ -24,6 +25,16 @@
       const a=s.actors[id],p=a.intention,b=a.cafeLife
       if(kind==='cancel'||kind==='elapsed'){
         if(p?.phase==='booked')end(p,kind,time)
+        return
+      }
+      if(R.extra(id)){
+        if(kind!=='pay'&&kind!=='skill'||E.day(time)<=E.day(s.player.contacts[id].since))return
+        if(p&&!p.queued&&(isActive(p)||time-p.ended<3*DAY))return
+        const source=a.diary?.[kind]?.recent,g=a.lifeGoal
+        if(source?.at!==time||g?.at!==time)return
+        // 未发出的想法留在本人这里。上一次确实发过的时间用于轮流安排。
+        a.intention={...newPlan({...source,path:g.path,reason:g.reason}),queued:true,previous:p?.offered??p?.previous??-1,
+          since:p?.queued?p.since:time}
         return
       }
       if(isActive(p)||p&&time-p.ended<DAY)return
@@ -69,12 +80,15 @@
       if(a.date||at<s.now+30||E.upcoming(s,at%DAY)!==at||!E.slots.includes(at%DAY))return false
       if(s.ids.some(id=>Math.abs(s.actors[id].date?.at-at)<55))return false
       if(E.availability(s,a.id,place,at)||!playerCan(s,place,at))return false
+      if(R.extra(a.id)&&place===R.dates[a.id].place&&E.weather(s,at)==='雨')return false
       if(B.shops.includes(place)&&(s.stores[place].stock<2||a.cash<price(s,place)||!C.onDuty(C.venues[place],at)))return false
       return true
     }
     // 只在世界结算时挑时间。先排除硬冲突，再按本人的作息、上次见面和朋友的来信排序。
     function consider(s,a,p){
-      const reservations=people.map(id=>s.actors[id]?.intention).filter(q=>q!==p&&q?.phase==='offered')
+      // 已有四人的旧操作按二期原顺序重放。只有明确答应的新约定才会实际占用时间。
+      const pool=R.extra(a.id)?all:people
+      const reservations=pool.map(id=>s.actors[id]?.intention).filter(q=>q!==p&&q?.phase==='offered')
       const places=role.places(a,p)
       let best
       for(const minute of E.slots){
@@ -97,6 +111,9 @@
       p.offered=s.now
       p.options=best.options
       p.sky=E.weather(s,best.at)
+      delete p.queued
+      delete p.previous
+      delete p.since
       delete p.hold
       delete p.after
       return true
@@ -115,6 +132,33 @@
         age(p,s.now)
         if(!tick||p.phase!=='thinking'||s.now<p.after)continue
         pulseOne(s,a,p)
+      }
+      // 新增朋友一天最多新发两份，不算玩家主动要求的改期。未答复的先留出位置。
+      const waiting=[]
+      let sent=0
+      for(const id of others){
+        const a=s.actors[id],p=a?.intention
+        if(!p)continue
+        age(p,s.now)
+        if(!tick)continue
+        if(p.offered!=null&&E.day(p.offered)===E.day(s.now))sent++
+        if(p.phase!=='thinking'||s.now<p.after)continue
+        if(p.queued)waiting.push(a)
+        else pulseOne(s,a,p)
+      }
+      // 晚起的朋友也有机会。上午九点半后发第一份，下午四点后再留一个位置。
+      const minute=s.now%DAY,limit=minute<570||minute>1260?0:minute<960?1:2
+      if(!waiting.length||sent>=limit)return
+      let room=2-all.reduce((n,id)=>n+Number(s.actors[id]?.intention?.phase==='offered'),0)
+      if(room<=0)return
+      waiting.sort((a,b)=>a.intention.previous-b.intention.previous||a.intention.since-b.intention.since)
+      for(const a of waiting){
+        pulseOne(s,a,a.intention)
+        if(a.intention.phase==='offered'){
+          sent++
+          room--
+          if(!room||sent>=limit)break
+        }
       }
     }
     function manual(s,a){
@@ -144,7 +188,7 @@
     function view(s,id){
       if(!known(s,id))return
       const a=s.actors[id],p=a.intention
-      if(!p)return
+      if(!p||p.queued)return
       const offered=p.phase==='offered'
       const choices=offered?options(s,a,p):[]
       const pick=together(s,a)&&a.planMemory.pick==null
@@ -153,7 +197,7 @@
         ...role.describe(a,p,choices[0])}
     }
     function list(s){
-      return people.filter(id=>known(s,id)&&s.actors[id].intention).sort((l,r)=>{
+      return all.filter(id=>known(s,id)&&s.actors[id].intention&&!s.actors[id].intention.queued).sort((l,r)=>{
         const a=s.actors[l].intention,b=s.actors[r].intention
         const rank=p=>({met:0,offered:1,booked:2,thinking:3}[p.phase]??4)
         return rank(a)-rank(b)||(a.at||a.cause.at)-(b.at||b.cause.at)
@@ -196,6 +240,7 @@
       if(c.op==='mark'){
         a.planMemory.pick=c.pick
         a.planMemory.marked=s.now
+        if(R.extra(a.id))a.lifeGoal={at:s.now,kind:'mark',path:c.pick,reason:'sample'}
         return role.keepsake(a)
       }
       const result=book(s,a,c.place,c.at,true)
@@ -215,7 +260,7 @@
     function reply(s,a){
       if(a.planMemory){
         const p=a.intention
-        const recent=p?.cause.at!==a.planMemory.from&&['elapsed','cancel','miss','declined','expired','changed'].includes(p?.phase)
+        const recent=!p?.queued&&p?.cause.at!==a.planMemory.from&&['elapsed','cancel','miss','declined','expired','changed'].includes(p?.phase)
         return (recent?'最近那次没约成。再上一次是':'')+role.recall(a)
       }
       return a.intention?.phase==='booked'?'约好了，还没见上呢。':'还没有一次是我约你、咱们又真的见上了的。'
@@ -233,7 +278,7 @@
       answer(s,a)
       return ''
     }
-    return {remember,pulse,manual,meet,view,list,check,apply,topic,reply,answer,ask}
+    return {remember,pulse,manual,meet,view,list,check,apply,topic,reply,answer,ask,recall:role.recall}
   }
   if(typeof module==='object')module.exports=create
   else root.createBayPlans=create

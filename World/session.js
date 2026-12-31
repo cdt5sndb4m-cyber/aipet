@@ -17,7 +17,7 @@
   api.dayPlan=(node?require('./day-plan.js'):root.createDayPlan)(api)
   const redacted='（旧备忘已移除）'
   const safePlace=['store','cafe','pier','canteen','books']
-  const privateTypes=['note','chat','answer','whisper','handwork','group','moment','cafe','planTalk']
+  const privateTypes=['note','chat','answer','whisper','handwork','group','moment','cafe','planTalk','residentTalk']
   const slots=[480,735,1110,1290,1410]
   const lessonMinutes=25
   function lessonConflict(s,id) {
@@ -91,7 +91,7 @@
       lesson:a.guided?{method:s.roster[id].lesson,usedAlone:a.learned}:null,
       date:a.date ? {when:stamp(a.date.at),where:places[a.date.place].name,confirm:a.date.needsConfirmation}:null,
       note:a.note, experiences:a.memory.slice(-7).map(e=>stamp(e.time)+' '+e.text),
-      recent:a.messages.filter(m=>!m.cafe&&!m.planTalk).slice(-10).map(({role,text})=>({role,text}))}
+      recent:a.messages.filter(m=>!m.cafe&&!m.planTalk&&!m.resident).slice(-10).map(({role,text})=>({role,text}))}
   }
   function clothing(s,id){
     const w=s.dressers[id],{suit,sky,occasion,trial}=api.dressing.current(s,id)
@@ -126,6 +126,8 @@
     if(!replayChat&&api.plans.topic(s,a.id,text))return api.plans.reply(s,a)
     const topic=!replayChat&&api.cafeMemory.intent(s,a.id,text)
     if(topic)return api.cafeMemory.response(s,a,topic).text
+    const resident=!replayChat&&api.residents.topic(s,a.id,text)
+    if(resident)return api.residents.response(s,a,resident).text
     const f=context(s,a.id)
     if(/怎么称呼我|怎么叫我|你叫我什么|我的称呼|我该怎么被称呼/.test(text))return '我叫你“'+f.playerAddress+'”，对吧？'
     if(/我叫什么|我的名字/.test(text))return '你叫'+f.player+'。'+(f.playerAddress!==f.player?'平时我叫你'+f.playerAddress+'。':'')
@@ -523,6 +525,7 @@
       case 'cafe':return api.cafeMemory.apply(s,a,c)
       case 'plan':return api.plans.apply(s,a,c)
       case 'planTalk':return api.plans.ask(s,a,c.text)
+      case 'residentTalk':return api.residents.ask(s,a,c)
       case 'whisper':return api.whispers.apply(s,a,c)
       case 'handwork':return api.handwork.apply(s,a,c)
       case 'acquaint':return api.friendship.introduce(s,c)
@@ -659,6 +662,7 @@
     else if(town&&c.type!=='publish'&&c.type!=='sisters'&&c.type!=='group'&&c.type!=='moment')c.site=input.site
     if(c.type==='cafe')Object.assign(c,api.cafeMemory.check(s,input))
     else if(c.type==='plan')Object.assign(c,api.plans.check(s,input))
+    else if(c.type==='residentTalk')Object.assign(c,api.residents.check(s,input))
     else if(c.type==='planTalk'){
       if(Object.keys(input).some(k=>!['id','type','text','time'].includes(k))||!api.plans.topic(s,c.id,input.text))
         throw Error('这条邀约回忆无效。')
@@ -728,6 +732,8 @@
       return record(s,{type:'cafe',id:input.id,op:'say',text:input.text})
     if(input?.type==='chat'&&!input.online&&api.plans.topic(s,input.id,input.text))
       return record(s,{type:'planTalk',id:input.id,text:input.text})
+    if(input?.type==='chat'&&!input.online&&api.residents.topic(s,input.id,input.text))
+      return record(s,{type:'residentTalk',id:input.id,text:input.text})
     // Validate the absolute day the player saw, after clock sync. Old
     // recordings still resolve their slot from the recorded input minute.
     if(input?.type==='invite'&&input.expectedAt!==undefined&&input.expectedAt!==upcoming(s,input.minute))

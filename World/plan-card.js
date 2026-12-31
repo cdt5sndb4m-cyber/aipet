@@ -4,7 +4,7 @@
   const status={thinking:'在想时间',offered:'等你答复',booked:'约好了',met:'一起留一笔',done:'见面手记',
     declined:'已婉拒',changed:'另有安排',expired:'已经过期',cancel:'已取消',miss:'这次没去',elapsed:'等待结束'}
   const finish={declined:'这回就先不约了。',changed:'时间另定了，新的约定请看日程。',expired:'没有在期限内约好。这不算失约。',cancel:'这次没有成行。',miss:'你明确告诉她这次不去了。',elapsed:'她等了一会儿，已经离开了。'}
-  const picture={
+  const picture={...root.BayResidentSketch,
     tangli:[
       '<path fill="#efb463" d="M13 49C8 28 45 7 76 18C99 27 85 53 54 62Q17 72 13 49Z"/><path fill="#ffd58b" d="M14 43C16 22 62 7 77 19Q92 37 54 51Q24 62 14 43Z"/><path d="M29 26q9 0 11 12M45 20q10 1 12 12M61 18q9 2 11 10" stroke-width="4"/>',
       '<path d="m72 47 6 3 1-9 7 7 6-8M18 14l4 5M30 8l-1 6" stroke-width="3"/>',
@@ -34,7 +34,7 @@
     const open=(id,text,cls)=>'<button '+to('planCard',id)+' class="'+cls+'">'+text+'</button>'
     function link(s,id,full=false){
       const p=s.actors[id]?.intention
-      if(!p)return ''
+      if(!p||p.queued)return ''
       return open(id,(p.phase==='offered'?'她约你 · '+E.clock(p.at):'出门手记')+(full?icon('next'):''),'plLink')
     }
     function desk(s){
@@ -152,5 +152,5 @@
     }
     return {link,active,desk,calendar,render,click}
   }
-  root.BayPlanCard={mount}
+  root.BayPlanCard={mount,drawing}
 })(globalThis)

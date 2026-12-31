@@ -9,7 +9,7 @@ const root=path.resolve(__dirname,'..')
 const url=pathToFileURL(path.join(root,'build/world/index.html')).href
 const version=fs.readFileSync(path.join(root,'clients/windows/BayTown.csproj'),'utf8').match(/<Version>([\d.]+)<\/Version>/)[1]
 const dir=path.join(root,'build/checks',version)
-async function run(browser,test,input){
+async function run(browser,test,input,series='plans'){
   const context=await browser.newContext({hasTouch:true,isMobile:true,offline:true,serviceWorkers:'block',
     viewport:{width:390,height:844},reducedMotion:'reduce'})
   const errors=[]
@@ -51,13 +51,13 @@ async function run(browser,test,input){
   async function shot(name){
     const overflow=await el('#handset').evaluate(box=>{
       const r=box.getBoundingClientRect()
-      const over=[...box.querySelectorAll('.plCard,.plHeading,.plLetter,.plPaper,.plHistory,.plCard button,#phList,.phBubble')]
+      const over=[...box.querySelectorAll('.plCard,.plHeading,.plLetter,.plPaper,.plHistory,.plCard button,#phList,.phBubble,.rsCard,.rsCard button,.rsCard section,.rsHead,.mmPost')]
         .filter(x=>x.scrollWidth>x.clientWidth+1).map(x=>x.className)
       if(r.x< -1||r.y< -1||r.bottom>innerHeight+1||r.right>innerWidth+1)over.push('超出视口')
       return over
     })
     assert.deepEqual(overflow,[],name)
-    await el('#handset').screenshot({path:path.join(dir,'bay-plans-'+name+'.png')})
+    await el('#handset').screenshot({path:path.join(dir,'bay-'+series+'-'+name+'.png')})
   }
   async function travel(){
     const a=el('[data-plan-action=depart]')
@@ -232,4 +232,5 @@ async function main(){
     for(const [f,save] of flows)if(!process.argv[2]||f.name===process.argv[2])await run(browser,f,save)
   }finally{await browser.close()}
 }
+module.exports={run,dir}
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1})

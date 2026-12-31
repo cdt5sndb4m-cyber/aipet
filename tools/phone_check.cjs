@@ -18,8 +18,10 @@ const friends=[{type:'introduce',id:'yuanbao',time:v.at},
 const wall=minute=>new Date(JSON.parse(v.file(minute)).wallTime)
 async function run(browser,width,name,file,scenario){
   const viewport={width,height:width===320?568:844}
-  const page=await browser.newPage({viewport,isMobile:true,hasTouch:true,reducedMotion:width===320?'reduce':'no-preference'})
+  const page=await browser.newPage({viewport,isMobile:true,hasTouch:true,offline:true,serviceWorkers:'block',
+    reducedMotion:width===320?'reduce':'no-preference'})
   const error=m=>errors.push(name+' '+m.slice(0,180))
+  page.on('request',r=>{if(/^https?:/.test(r.url()))error('外部请求')})
   page.on('pageerror',e=>error(e.message))
   page.on('console',m=>{if(m.type()==='error')error(m.text())})
   page.setDefaultTimeout(10000)
@@ -243,7 +245,8 @@ async function scrollback({page,viewport,locator,go,tap,advance,badge,screen}){
 }
 async function main(){
   fs.mkdirSync(dir,{recursive:true})
-  const b=await chromium.launch({executablePath:process.env.BAY_BROWSER||undefined})
+  const b=await chromium.launch({executablePath:process.env.BAY_BROWSER||undefined,
+    args:['--disable-background-networking','--disable-component-update','--disable-sync']})
   try{
     await run(b,390,'empty',v.file(560,[],{commands:v.steps.slice(0,1)}),empty)
     await run(b,390,'overnight',v.file(1385),overnight)

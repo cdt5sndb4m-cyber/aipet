@@ -424,7 +424,7 @@
       (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':
         $('saveAlert').hidden?'':'<p class="warn">最新进度未写入，请先导出存档。</p>')+
       '<label class="check"><input type="checkbox" id="history"> 同时导出私聊、群聊、朋友圈和私人记忆</label>'+
-      '<small>可读 v1 至 v27 和 v29。出游与表情候选档（v28）请在对应版本中打开。默认保留妹妹入住（v23）、同款照片、明信片（v25）、邀约决定与当面小样（v29）。勾选后再带上页边悄悄话（v21）、搭把手（v22）、群聊（v24）、朋友圈和壁纸（v26）、咖啡小记的口味与互动（v27）、邀约私聊（v29）。</small>'+
+      '<small>可读 v1 至 v27、v29 和 v30。出游与表情候选档（v28）请在对应版本中打开。默认保留妹妹入住（v23）、同款照片、明信片（v25）、邀约决定与当面小样（v29，新朋友的邀约为 v30）。勾选后再带上页边悄悄话（v21）、搭把手（v22）、群聊（v24）、朋友圈和壁纸（v26）、咖啡小记的口味与互动（v27）、邀约私聊（v29）、近况互动与私聊（v30）。</small>'+
       '<small>导出文件为明文，包含自定义立绘与设定、身份、约定、合照与背面留言、来访、厨房手记、速写、借画、口感卡、路上挥手、同行看灯和介绍朋友的经历。朋友圈只在个人世界显示。模型密钥不会导出。</small>'+
       '<div class="actions">'+button('export','导出存档',true)+button('import','导入存档')+'</div><hr>'+
       '<div class="actions">'+(selected?button('model','智能体设置'):'')+button('new','另开新档')+'</div>'+
@@ -475,7 +475,8 @@
     if(pending.has(id)) throw Error('请等这位朋友回复后再发')
     tick()
     const speaker=state.actors[id],model=models.get(id)
-    const active=model&&speaker.mode!=='sleep'&&!E.cafeMemory.intent(state,id,text)&&!E.plans.topic(state,id,text)
+    const active=model&&speaker.mode!=='sleep'&&!E.cafeMemory.intent(state,id,text)&&!E.plans.topic(state,id,text)&&
+      !E.residents.topic(state,id,text)
     if(peer){
       const b=state.player.busy
       if(b?.kind!=='potluck'||b.id!==peer)throw Error('已经散场了。消息没有发出。')

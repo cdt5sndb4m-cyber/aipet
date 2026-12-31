@@ -205,7 +205,18 @@ async function dayAtCafe({page,el,tap,go,open,shot,read,next,reopen}){
   assert.equal(s.actors.tangli.cafeTaste.choice,'crust')
   assert.equal(s.actors.kimi.cafeTaste,undefined)
   assert.equal(s.player.cash,60)
-  assert.equal(E.moments.list(s).rows.filter(v=>v.key.includes('.b')).length,2)
+  // 新的收工和练习会把早期剧情推到下一页。从手机翻到底，确认两篇原文都在且各出现一次。
+  const total=E.moments.list(s).total
+  assert.deepEqual(E.moments.list(s,'all',0,total).rows.filter(v=>v.key.includes('.b')).map(v=>v.key),
+    ['kimi.b799','tangli.b535'])
+  await go('home');await go('moments')
+  const feed=el('#phList')
+  for(let i=0;i<total&&await feed.locator('[data-mm-more]').count();i++)await tap('[data-mm-more]')
+  assert.equal(await feed.locator('.mmPost').count(),total)
+  assert.equal(await feed.locator(row).count(),1)
+  assert.equal(await feed.locator(art).count(),1)
+  assert.match(await el(row).innerText(),/编松/)
+  assert.match(await el(art).innerText(),/配方.*软心/)
 }
 async function main(){
   fs.mkdirSync(dir,{recursive:true})

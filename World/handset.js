@@ -35,6 +35,7 @@
     const groups=BayGroupView.mount({esc,to,icon,avatar})
     const cafe=BayCafePage.mount({state,esc,to,icon,avatar,act,tick,pending,go,route,refresh,note})
     const plans=BayPlanCard.mount({state,esc,to,icon,avatar,act,tick,pending,go,route,note,redraw})
+    const residents=BayResidentPage.mount({state,esc,to,icon,avatar,act,tick,pending,go,route,note,redraw})
     const moments=BayMomentsView.mount({state,box,to,esc,avatar,icon,route,go,tick,act,refresh,close,travel})
     const shortcut=(k,n)=>'<button '+to(k)+'><i>'+icon(k)+dot(n)+'</i>'+shortcuts[k]+'</button>'
     function when(s,t){
@@ -203,6 +204,7 @@
         '<button type="button" data-person-feed="'+id+'">朋友圈'+icon('next')+'</button>'+
         cafe.link(s,id,true)+
         plans.link(s,id,true)+
+        residents.link(s,id,true)+
         groups.profile(s,id)+(work?'<button '+to('work',id)+'>搭把手'+icon('next')+'</button>':'')+
         (E.whispers.story(s,id)&&(a.whisper||a.mode!=='sleep')?'<button '+to('aside',id)+'>页边悄悄话'+icon('next')+'</button>':'')+
         '<button '+to('model',id)+'>'+(models.has(id)?'管理对话接口':'接入智能体')+icon('next')+'</button></div></div>'
@@ -238,6 +240,7 @@
       return (proposed?'<button '+to('proposal',id)+'>她提议 · '+E.clock(v.at)+' '+B.places[v.place].name+'</button>':'')+
         cafe.link(s,id)+
         plans.link(s,id)+
+        residents.link(s,id)+
         (work?'<button '+to('work',id)+'>'+(work.at==null?'搭把手':'一起留的小样')+'</button>':'')+
         lines+'<button '+to(a.date?'life':'invite',id)+'>'+(a.date?appointment(s,a):'约她见面')+'</button>'
     }
@@ -287,6 +290,7 @@
       else if(chat)updateThread(s,a,first)
       else if(screen==='cafe')cafe.render(s,page,first)
       else if(screen==='planCard')plans.render(s,page,first)
+      else if(screen==='resident')residents.render(s,page,first)
       else if(group){
         const el=$('phList'),foot=$('phReplies'),v=groups.chat(s,id)
         const top=first?page.top:el.scrollTop
@@ -354,6 +358,7 @@
         if(moments.click(button))return
         if(cafe.click(button))return
         if(plans.click(button))return
+        if(residents.click(button))return
         if(button.dataset.printGroup){
           BayGroupView.show(state(),button.dataset.printGroup)
         }else if(button.dataset.pick!==undefined&&route()?.screen==='group'){

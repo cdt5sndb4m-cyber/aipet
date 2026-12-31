@@ -13,7 +13,8 @@ const key='aipet.bay.v1'
 const qs=id=>'[data-post-key="'+id+'"]'
 const snaps=place=>Object.entries(subjects[place]).map(([id,[x,y]])=>({type:'finder',id,x,y,time:1100}))
 async function run(browser,raw,width,height,scenario){
-  const page=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:width<960,reducedMotion:'reduce'})
+  const page=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:width<960,reducedMotion:'reduce',
+    offline:true,serviceWorkers:'block'})
   const errors=[]
   page.on('pageerror',error=>errors.push(error.message))
   page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text().slice(0,180))})
@@ -322,7 +323,8 @@ async function week({page,el,tap,shot,open,read}){
 
 async function main(){
   const {chromium}=require('playwright')
-  const browser=await chromium.launch({executablePath:process.env.BAY_BROWSER||process.env.CHROME_PATH||undefined})
+  const browser=await chromium.launch({executablePath:process.env.BAY_BROWSER||process.env.CHROME_PATH||undefined,
+    args:['--disable-background-networking','--disable-component-update','--disable-sync']})
   fs.mkdirSync(dir,{recursive:true})
   try{
     const {file,at,steps}=visit('gpt')
