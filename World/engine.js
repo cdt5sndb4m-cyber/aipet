@@ -41,6 +41,7 @@
       }
     }
     if(kind==='meet'||kind==='play'||kind==='talk'||kind==='review')api.friendship.remember(s,event)
+    if(kind==='bakeNote'||kind==='breadInk'||kind==='potluck')api.cafeMemory.remember(s,event)
     return event
   }
   // 同一分钟里可以连续收发，也可能挤掉最早的一条。序号在回放时重建，
@@ -129,7 +130,8 @@
     if (a.inbox.length) {
       const q=a.inbox.at(-1)
       a.inbox=[]
-      message(a,s.now,reply(s,a,q))
+      if(typeof q==='string')message(a,s.now,reply(s,a,q))
+      else api.cafeMemory.deliver(s,a,q)
     }
     choose(s,a)
   }
@@ -540,6 +542,7 @@
   const api={groceries,create,city,moveIn,welcome,canWelcomeSisters,advance,needs,weather,clock,stamp,day,location,open,minutes,freeAt,scheduleDate,log,message,messageCursor,encounter,buy,set,pair,own,DAY}
   api.dressing=(node?require('./wardrobe.js'):root.createBayWardrobe)(api,roll)
   api.bread=(node?require('./bread-note.js'):root.createBreadNote)(api)
+  api.cafeMemory=(node?require('./cafe-memory.js'):root.createBayCafeMemory)(api)
   api.daily=(node?require('./daily.js'):root.createBayDaily)({...api,roll,places,off:(s,id,d)=>week.isOff(s,id,d)})
   api.circle=(node?require('./circle.js'):root.createBayCircle)(api,catalog,roll)
   api.social=(node?require('./social.js'):root.createBaySocial)({...api,roll},catalog)
@@ -558,7 +561,7 @@
   api.week=week
   api.friendship=(node?require('./friendship.js'):root.createBayFriendship)(api,catalog,connect)
   // reply 在下一个模块注册，醒来时只处理确实留在该角色收件箱的消息。
-  function reply(s,a,q) { return api.reply(s,a,q) }
+  function reply(s,a,q) { return api.reply(s,a,q,true) }
   if (typeof module==='object') module.exports=api
   else root.BayWorld=api
 })(globalThis)

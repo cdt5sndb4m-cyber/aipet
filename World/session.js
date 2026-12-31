@@ -17,7 +17,7 @@
   api.dayPlan=(node?require('./day-plan.js'):root.createDayPlan)(api)
   const redacted='（旧备忘已移除）'
   const safePlace=['store','cafe','pier','canteen','books']
-  const privateTypes=['note','chat','answer','whisper','handwork','group','moment']
+  const privateTypes=['note','chat','answer','whisper','handwork','group','moment','cafe']
   const slots=[480,735,1110,1290,1410]
   const lessonMinutes=25
   function lessonConflict(s,id) {
@@ -91,7 +91,7 @@
       lesson:a.guided?{method:s.roster[id].lesson,usedAlone:a.learned}:null,
       date:a.date ? {when:stamp(a.date.at),where:places[a.date.place].name,confirm:a.date.needsConfirmation}:null,
       note:a.note, experiences:a.memory.slice(-7).map(e=>stamp(e.time)+' '+e.text),
-      recent:a.messages.slice(-10).map(({role,text})=>({role,text}))}
+      recent:a.messages.filter(m=>!m.cafe).slice(-10).map(({role,text})=>({role,text}))}
   }
   function clothing(s,id){
     const w=s.dressers[id],{suit,sky,occasion,trial}=api.dressing.current(s,id)
@@ -122,7 +122,9 @@
   function dragonGreeting(f){
     return f.playerAddress+'，我在。'+(f.onShift?'这行我做个记号。你说，我听着。':'翅膀收好了。你想从哪儿说起？')
   }
-  function reply(s,a,text) {
+  function reply(s,a,text,replayChat=false) {
+    const topic=!replayChat&&api.cafeMemory.intent(s,a.id,text)
+    if(topic)return api.cafeMemory.response(s,a,topic).text
     const f=context(s,a.id)
     if(/怎么称呼我|怎么叫我|你叫我什么|我的称呼|我该怎么被称呼/.test(text))return '我叫你“'+f.playerAddress+'”，对吧？'
     if(/我叫什么|我的名字/.test(text))return '你叫'+f.player+'。'+(f.playerAddress!==f.player?'平时我叫你'+f.playerAddress+'。':'')
@@ -494,6 +496,7 @@
     if(c.type==='introduce')return P.introduce(s,c.id)
     if(!legacy&&!P.known(s,c.id))throw Error('还不认识，先在镇上当面打个招呼吧。')
     switch(c.type) {
+      case 'cafe':return api.cafeMemory.apply(s,a,c)
       case 'whisper':return api.whispers.apply(s,a,c)
       case 'handwork':return api.handwork.apply(s,a,c)
       case 'acquaint':return api.friendship.introduce(s,c)
@@ -574,7 +577,7 @@
         if(here)a.messages.at(-1).table=true
         if (a.mode==='sleep') { a.inbox=[c.text]; return '她睡了，醒来再回复' }
         if(!c.online){
-          message(a,t,reply(s,a,c.text))
+          message(a,t,reply(s,a,c.text,true))
           if(here)a.messages.at(-1).table=true
         }
         return ''
@@ -643,7 +646,8 @@
     else if(c.type==='mealTalk')c.topic=input.topic
     else if(c.type==='raiseCup')c.ms=input.ms
     else if(town&&c.type!=='publish'&&c.type!=='sisters'&&c.type!=='group'&&c.type!=='moment')c.site=input.site
-    if(c.type==='moment')Object.assign(c,api.moments.check(s,input))
+    if(c.type==='cafe')Object.assign(c,api.cafeMemory.check(s,input))
+    else if(c.type==='moment')Object.assign(c,api.moments.check(s,input))
     else if(c.type==='finder'){
       if(Object.keys(input).some(k=>!['type','id','time','x','y'].includes(k)))throw Error('请在取景框内拍照。')
       c.x=input.x;c.y=input.y
@@ -702,6 +706,9 @@
   }
   const command=(s,input)=>{
     if(s.timeline)api.real.sync(s)
+    // 仅新发送的明确话题走小记。旧版 chat 继续按当时的分支重放，不追认偏好。
+    if(input?.type==='chat'&&!input.online&&api.cafeMemory.intent(s,input.id,input.text))
+      return record(s,{type:'cafe',id:input.id,op:'say',text:input.text})
     // Validate the absolute day the player saw, after clock sync. Old
     // recordings still resolve their slot from the recorded input minute.
     if(input?.type==='invite'&&input.expectedAt!==undefined&&input.expectedAt!==upcoming(s,input.minute))

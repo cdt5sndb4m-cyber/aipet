@@ -8,6 +8,9 @@
   const {mood}=node?require('./moment-mood.js'):root.BayMomentMood
   const own=(o,k)=>!!o&&Object.hasOwn(o,k)
   const limit=160,shortLimit=80
+  // 四人卡有一条与四条回应两种现场。撤回后只保留分支和序号，
+  // 否则回放旧私信时，中性的占位字会让另外三个人凭空读到原帖。
+  const deleted=(rev,single=false)=>'（已删除 '+rev+(single?' · 单条回应':'')+'）'
   const guest=[
     ['带来的那只纸箱终于拆完了。最长的一段棉绳没舍得扔。','留着做什么','打个结，挂几张喜欢的照片。','恭喜安顿下来','嗯，少了个箱子，地板都宽了。'],
     ['听见街角有个小孩跟海鸥道晚安。原来它们也是有名字的。','他喊什么呀','一只叫白面包，另一只叫别抢了。','海鸥听见了吗','其中一只真的回头啦。'],
@@ -69,11 +72,15 @@
     }
     function get(s,key){
       if(!active(s)||typeof key!=='string'||key.length>38)return
-      const parts=/^([a-z][a-z0-9]*)\.(d|w|p)(0|[1-9]\d{0,7})$/.exec(key)
+      const parts=/^([a-z][a-z0-9]*)\.(d|w|p|b)(0|[1-9]\d{0,7})$/.exec(key)
       if(!parts)return
       const [,id,kind,num]=parts,n=Number(num)
       if(kind==='p')return id==='player'?s.player.moments?.mine[key]:undefined
       if(!member(s,id))return
+      if(kind==='b'){
+        const post=E.cafeMemory.story(s,id)
+        return post?.key===key?post:undefined
+      }
       return kind==='d'?story(s,id,n):work(s,id,n,key)
     }
     function picture(s,media){
@@ -108,7 +115,7 @@
       // 锁定发出当时的好友。后来刚认识的人不会突然出现在旧留言里。
       const ids=contacts(s),comments=[],likes=[]
       if(media?.kind==='card'){
-        const low=mood(text)==='low'
+        const low=mood(text)==='low'||text===deleted(serial,true)
         for(const [i,id] of E.finder.edition(s,media.place).ids.entries()){
           const time=available(s,id,s.now+i*2)
           likes.push({id,time})
@@ -146,7 +153,7 @@
       const row=get(s,key)
       if(!row)return
       const mark=s.player.moments?.marks[key],comments=[],likes=[]
-      const {author,time,text,media,first,peer}=row
+      const {author,time,text,media,first,peer,peerTime}=row
       const mine=author==='player'
       const add=m=>{if(m.time<=s.now)comments.push({...m})}
       if(mine){
@@ -154,7 +161,7 @@
         row.comments.forEach(add)
       }else if(peer&&member(s,peer)){
         // 旧动态的互评时刻只按固定作息重建，连续翻看时不取当前动作。
-        const at=available(s,peer,Math.max(time,s.player.contacts[peer].since),false)
+        const at=peerTime??available(s,peer,Math.max(time,s.player.contacts[peer].since),false)
         if(at<=s.now){
           likes.push(peer)
           add({id:peer,text:row.comment,time:at})
@@ -178,6 +185,8 @@
     }
     function recent(s,id){
       const keys=[],start=latest(s,id)
+      const cafe=E.cafeMemory.story(s,id)
+      if(cafe&&day(s.now)-day(cafe.time)<7)keys.push(cafe.key)
       for(let i=start;i>=0&&i>=start-6;i--){
         const at=date(s,id,i)
         if(at<=s.now&&day(s.now)-day(at)<7)keys.push(id+'.d'+i)
@@ -261,10 +270,12 @@
         return key
       }
       if(op==='drop'||op==='remove'){
+        E.cafeMemory.retract(s,key,c.no)
         // 与私人备忘一致，抹掉此前操作里的正文，保留回放所需的时间和序号。
         for(const old of s.commands)if(old.type==='moment'&&
           (op==='drop'&&(old.op==='post'&&'player.p'+old.rev===key||old.op==='comment'&&old.key===key)||
-           op==='remove'&&old.op==='comment'&&old.rev===c.no))old.text='（已删除 '+old.rev+'）'
+            op==='remove'&&old.op==='comment'&&old.rev===c.no))
+          old.text=deleted(old.rev,old.op==='post'&&book.mine[key].media?.kind==='card'&&book.mine[key].comments.length===1)
         if(op==='drop'){
           delete book.mine[key]
           delete book.marks[key]
@@ -281,7 +292,7 @@
         const id=c.to||row.author
         if(id!=='player'){
           const direct=choices(row,c.to).find(x=>x[0]===text)
-          const answer=direct?direct[1]:voices.answer(id,text,'comment')
+          const answer=direct?direct[1]:E.cafeMemory.eventReply(s,id,key,text)||voices.answer(id,text,'comment')
           msg.reply={time:available(s,id,s.now),id,to:'player',text:answer}
         }
         m.comments.push(msg)

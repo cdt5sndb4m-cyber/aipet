@@ -108,10 +108,11 @@
       const v=mine?null:F.card(s,author)
       const find=v&&!v.found&&row.first?'<button type="button" class="mmAt" data-finder="'+author+'">'+draw('focus')+esc(v.title)+' · 找同款</button>':''
       const trash=mine?'<button type="button" data-mm-remove="post">删除</button>':''
+      const cafe=key.includes('.b')?'<button class="mmAt" '+to('cafe',author)+'>'+draw('chat')+'翻开咖啡小记</button>':''
       return '<article class="mmPost" data-post-key="'+key+'"><button type="button" class="mmWho" '+
         (mine?'data-tab-feed="mine"':to('profile',author))+' aria-label="'+who(s,author)+(mine?'的动态':'的名片')+'">'+face(s,author)+'</button>'+
         '<div class="mmContent">'+person(s,author)+(text?'<p>'+esc(text)+'</p>':'')+
-        (media?I.gallery(s,media):'')+find+
+        (media?I.gallery(s,media):'')+find+cafe+
         '<div class="mmPostBar"><time>'+esc(tag(s,time))+'</time>'+trash+
         '<div><button type="button" data-mm-like aria-pressed="'+liked+'" aria-label="'+(liked?'取消赞':'点赞')+'">'+draw('heart')+
         (liked?'已赞':'赞')+'</button><button type="button" data-reply="">'+draw('chat')+'评论</button></div></div>'+area+

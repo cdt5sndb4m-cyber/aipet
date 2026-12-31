@@ -1,0 +1,36 @@
+/* 栖信小记沿用消息页的字体、头像与返回栈。 */
+#handset[data-screen=cafe] #phList{background:#f7f3e9;padding:0 15px 12px}
+.cmPage{--ink:#864625;--wash:#f9e9d4;--paper:#fffdf7;font-size:14px;line-height:1.55}
+.cmPage[data-owner=kimi]{--ink:#5b518e;--wash:#ebe8f8}
+.cmHeading{display:flex;align-items:center;gap:11px;padding:15px 4px 12px}
+.cmHeading b,.cmHeading small{display:block}
+.cmHeading b{font-size:18px}
+.cmBread{width:78px;height:53px;margin-left:auto}
+.cmPage p{margin:6px 0 10px;line-height:1.7}
+.cmSlip,.cmRecall{padding:15px 16px;background:var(--paper);border:1px solid #e9ddca;border-radius:15px;box-shadow:0 2px 0 #b8996314}
+.cmSlip{border-top:4px solid var(--ink)}
+.cmSlip strong{color:var(--ink);font-size:16px}
+.cmSlip small{display:block;line-height:1.5}
+.cmSend{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:9px 0}
+#handset .cmPage :is(.cmSend,.cmRecall,.cmEdit,.cmManage) button{
+  color:var(--ink);background:var(--wash);min-height:42px;font-size:14px;padding:7px 10px;border-radius:12px}
+#handset .cmSend button:last-child{grid-column:1/-1;background:var(--ink);color:#fff}
+.cmManage,.cmEdit{display:flex;align-items:center;flex-wrap:wrap;gap:6px;border-top:1px dashed #dcd2c2;margin-top:10px;padding-top:6px}
+#handset .cmManage button{flex:1;font-size:13px;color:var(--green);background:none}
+#handset .cmPage :is([data-cafe-action=clear],[data-cafe-action=forget]){color:#a23d31}
+.cmEdit p{width:100%;font-size:13px;margin:4px 0}
+.cmEdit button{flex:1}
+.cmRecall{margin-top:11px}
+#phList .cmRecall h3{display:flex;align-items:center;gap:7px;font-size:15px;padding:0 0 3px}
+.cmRecall q{display:block;color:var(--ink);margin-top:8px;white-space:pre-wrap}
+#handset .cmRecall button{color:var(--green);background:#e5f1eb;width:100%}
+.cmRecall button+button{margin-top:8px}
+.cmRecall svg{width:18px;height:18px}
+.cmPage .cmEmpty{margin:14px 6px;color:var(--dim);font-size:13px}
+@media(max-width:352px){
+  #handset[data-screen=cafe] #phList{padding-inline:9px}
+  .cmBread{width:55px}
+  .cmSlip,.cmRecall{padding:12px 10px}
+  .cmEdit button{flex-basis:40%}
+  .cmSend{gap:6px}
+}
