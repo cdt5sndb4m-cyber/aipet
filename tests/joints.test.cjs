@@ -183,3 +183,22 @@ test('下巴的软阴影随头转动，领口和肩袖仍各用自己的组件',
   }
   for(const garment of ['captain','formal','wool','cape','tea','marina'])assert.ok(collars.has(garment))
 })
+
+test('毛衣和飞行夹克复用本衣后领，换肤和换身形都不移动关节',()=>{
+  for(const frame of [0,1,2]){
+    const kind=frame===0?'wool':'flyer'
+    const outfits=[]
+    for(const skin of [0,2,4]){
+      const p={id:'player',coat:0,look:{...F.wardrobe,frame,bottom:2,dye:3,skin}}
+      const html=M.draw(p,{task:'chat',partner:'npc5'},true)
+      assert.equal(html.match(/data-knit-back="([^"]+)"/)?.[1],kind)
+      assert.equal((html.match(/data-rim-shadow=/g)||[]).length,1)
+      assert.equal((html.match(/data-jaw-shadow=/g)||[]).length,1)
+      const bones=Array.from(html.matchAll(/data-bone="([^"]+)" style="transform-origin:([^"]+)"/g),m=>m[1]+' '+m[2])
+      assert.ok(bones.length>=4)
+      outfits.push(bones)
+    }
+    assert.deepEqual(outfits[1],outfits[0])
+    assert.deepEqual(outfits[2],outfits[0])
+  }
+})

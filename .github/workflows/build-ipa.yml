@@ -28,8 +28,38 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 tools/check_assets.py
-      - run: brew install xcodegen
-      - run: xcodegen generate
+      - name: 核对试玩版本和 XcodeGen 版本
+        id: versions
+        run: |
+          set -euo pipefail
+          version=$(PYTHONPATH=tools python3 -c 'from release_retention import native_version, ROOT; print(native_version(ROOT))')
+          echo "world=$version" >> "$GITHUB_OUTPUT"
+          echo "macos=$(sw_vers -productVersion)" >> "$GITHUB_OUTPUT"
+          if formula=$(brew info --json=v2 xcodegen | python3 -c 'import json,sys; f=json.load(sys.stdin)["formulae"][0]; print(f["versions"]["stable"], f["revision"], sep="-")'); then
+            echo "formula=$formula" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Intel 主机需要从源码编译。只缓存工具，工程、世界和 IPA 每次重建。
+      - uses: actions/cache@v5
+        if: github.ref == 'refs/heads/main' && steps.versions.outputs.formula != ''
+        with:
+          path: ~/.cache/baytown/xcodegen
+          key: baytown-xcodegen-v1-${{ runner.arch }}-${{ steps.versions.outputs.macos }}-${{ steps.versions.outputs.formula }}
+      - name: 用 XcodeGen 生成工程
+        run: |
+          set -eu
+          tools="$HOME/.cache/baytown/xcodegen"
+          if [ -x "$tools/bin/xcodegen" ] && "$tools/bin/xcodegen" generate; then
+            exit 0
+          fi
+          brew install xcodegen
+          prefix=$(brew --prefix xcodegen)
+          mkdir -p "$tools/bin"
+          cp "$prefix/bin/xcodegen" "$tools/bin/"
+          if [ -d "$prefix/share" ]; then
+            ditto "$prefix/share" "$tools/share"
+          fi
+          "$tools/bin/xcodegen" generate || xcodegen generate
       - name: 编译海湾生活并核对离线资源
         id: package
         run: |
@@ -51,8 +81,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: baytown-ios-${{ github.run_number }}
-          name: "海湾生活 · iOS #${{ github.run_number }}"
+          target_commitish: ${{ github.sha }}
+          name: "海湾生活 ${{ steps.versions.outputs.world }} · iOS #${{ github.run_number }}"
           body: |
+            试玩版本 ${{ steps.versions.outputs.world }} · [本次源码](https://github.com/${{ github.repository }}/commit/${{ github.sha }})
+
             适用于 iOS 17 及以上的未签名测试包。安装前需要自行签名。
             启动后直接进入海湾生活。升级前请在「存档与设置」导出海湾生活存档。
           files: BayTown-unsigned.ipa
