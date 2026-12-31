@@ -22,6 +22,12 @@
 .rsCard time{margin-left:auto}
 .rsCard p{margin:10px 0;font-size:15px;line-height:1.6}
 .rsIdea{padding-left:10px;border-left:3px solid var(--line)}
+.rsGoal h3 span{margin-left:auto;font-weight:500;font-size:12px;border-radius:8px;background:var(--faint);padding:3px 8px}
+.rsGoal strong{display:block;color:var(--ink);margin:9px 0 3px;font-size:16px}
+.rsGoal small{display:block;line-height:1.55;color:#496266;margin-bottom:4px;font-size:13px}
+.rsProof{padding:10px 12px;margin-top:10px;background:var(--faint);border-radius:12px;line-height:1.6;font-size:14px}
+.rsProof b{display:block;color:var(--ink);font-size:12px;letter-spacing:1px;margin-bottom:2px}
+#handset .rsGoal [data-rs-goal=pause]{box-shadow:inset 0 0 0 1px var(--line);background:var(--paper);font-weight:400}
 .rsPrivate strong{display:block;font-size:15px;margin-top:8px;color:var(--ink)}
 .rsPrivate small{display:block;color:#4b676b;margin-top:4px}
 #handset .rsCard [data-rs-talk=confirm]{background:transparent;color:#854332}

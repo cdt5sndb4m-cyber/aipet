@@ -3,7 +3,7 @@
   function archive(api,record,privateTypes,advance){
     const format='aipet-bay'
     // v28 属于独立的出游与表情迭代。接入其回放逻辑后才能合并可读范围。
-    const supported=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,29,30]
+    const supported=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,29,30,31]
     const planned=c=>c.type==='plan'||c.type==='planTalk'
     const resident=c=>c.type==='residentTalk'||c.type==='chat'&&c.localTalk!==undefined||planned(c)&&api.residents.extra(c.id)||
       c.type==='moment'&&typeof c.key==='string'&&c.key.includes('.r')
@@ -56,6 +56,8 @@
       if(commands.some(cafe))version=27
       if(commands.some(planned))version=29
       if(commands.some(resident))version=30
+      // 自主练习能改变以后的到达时间。暂停后仍需要保留开启前后的操作边界。
+      if(commands.some(c=>c.type==='goal'))version=31
       const repliesAt=personal?s.repliesAt:undefined
       return JSON.stringify({format,version,tailoring,arrivals,correspondents,routesAt:s.groceries?.transit.routesAt,socialAt:s.groceries?.socialAt,chain,service,rooms,timeline,migration,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,repliesAt,commands})
     }
@@ -65,7 +67,8 @@
       if(data?.format===format&&data.version===28)throw Error('这是出游与表情候选的 v28 存档，请在对应版本中打开。')
       if(!data||data.format!==format||!supported.includes(data.version)||!Number.isInteger(data.seed)||
         !Number.isSafeInteger(data.now)||!Array.isArray(data.commands)||data.commands.length>20000||
-        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('此候选仅支持海湾生活 v1 至 v27、v29 和 v30 存档')
+        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('此候选仅支持海湾生活 v1 至 v27、v29 至 v31 存档')
+      if(data.version===31&&!data.commands.some(c=>c?.type==='goal'))throw Error('缺少自主练习的启用记录')
       const start=data.version===1?api.day(data.now)+1:data.weekStart
       if(!Number.isSafeInteger(start)||start>api.day(data.now)+1)throw Error('缺少周计划的启用时间')
       const cityAt=data.version>=3?data.cityAt:data.now+1
@@ -120,7 +123,7 @@
       // 新短评从对应的真实留言开始。只在私人档保留边界，旧留言不因升级而换一套回答。
       if(data.repliesAt!==undefined){
         const i=data.repliesAt,c=data.commands[i]
-        if(!data.personal||data.version!==30||!Number.isSafeInteger(i)||c?.type!=='moment'||c.op!=='comment'||
+        if(!data.personal||data.version<30||!Number.isSafeInteger(i)||c?.type!=='moment'||c.op!=='comment'||
           typeof c.key!=='string'||!c.key.includes('.r'))throw Error('近况回应的起点无效')
       }
       for(let i=0;i<=data.commands.length;i++){
@@ -177,6 +180,7 @@
           (c.type==='outing'||c.type==='keepsake'||c.type==='chat'&&c.spoken!==undefined)||
           (planned(c)&&(data.version<29||!s.tailoring||legacy))||
           (resident(c)&&(data.version<30||!s.tailoring||legacy))||
+          (c.type==='goal'&&(data.version<31||!s.tailoring||legacy))||
           (c.type==='photo'&&(data.version<19||!s.tailoring||legacy))||
           (data.version<18&&c.type==='avatar'&&(c.identity!==undefined||c.look?.frame!==undefined))||
           (data.version<16&&c.type==='avatar'&&(c.look?.bottom!==undefined||c.closet!==undefined))||
@@ -192,7 +196,9 @@
       delete s.routesAt
       return {state:s,personal:data.personal,wallTime:data.wallTime,version:data.version}
     }
-    return {save,load}
+    // 三期重存四期私信时只保留了占位符。提醒导入者，不能从占位符还原内容。
+    const missingTalk=s=>s.commands.some(c=>c.type==='chat'&&c.text===api.conversation.stub&&c.localTalk===undefined)
+    return {save,load,missingTalk}
   }
   if(typeof module==='object')module.exports=archive
   else root.createBayArchive=archive

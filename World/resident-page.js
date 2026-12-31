@@ -7,7 +7,26 @@
       if(!R.known(s,id))return ''
       return '<button class="rsLink" '+to('resident',id)+'>'+(full?'近况和打算'+icon('next'):'聊近况')+'</button>'
     }
-    function body(s,id,key,confirm){
+    function practice(s,a,confirm,talk){
+      const v=E.goals.view(s,a.id),p=a.project
+      const button=(op,label,primary=false)=>'<button type="button" class="'+(primary?'rsMain':'')+'" data-rs-goal="'+op+'">'+label+'</button>'
+      const start=button('preview','让她安排练习',true)
+      const heading='<section class="rsGoal"><h3>'+icon('plan')+'她的小目标'+
+        (v?'<span>'+esc(v.state)+'</span>':'')+'</h3>'
+      const subject='<strong>'+esc(E.week.plans[a.id][1])+'</strong>'
+      if(!v)return heading+subject+(confirm?
+        '<p>让她按天气、班表和进度安排自己的练习。可以暂停，已经出发的练习会做完。</p>'+
+        '<small>日程会改变，练习进度可能影响收入。存档将使用 v31，旧版无法打开。暂停后仍保留这段经历。</small>'+
+        '<div class="rsPair">'+button('back','先不改')+button('start','确认开启',true)+'</div>':
+        '<small>遇到下雨、关门或临时有约，她会自己换个时间或地点。</small>'+start)+'</section>'
+      const progress='<small>周作品 · 已完成 '+v.step+' 步'+(p?.done?' · 已收进作品集':'')+'</small>'
+      const thought=v.reason?'<p class="rsIdea">'+esc(v.reason)+'</p>':''
+      const result=v.result?'<div class="rsProof"><b>上一次</b>'+esc(v.result)+'</div>':''
+      return heading+subject+progress+'<p>'+esc(v.goal)+'</p>'+thought+result+
+        '<div class="rsPair">'+talk('goalPlan','问她的打算')+(v.result?talk('goalResult','聊聊上一次'):'')+'</div>'+
+        (v.enabled?button('pause','暂停自主安排'):button('start','恢复自主安排',true))+'</section>'
+    }
+    function body(s,id,key,confirm,goalConfirm){
       const v=R.view(s,id),a=s.actors[id],name=esc(s.roster[id].name)
       const prompt=key||v.post,row=prompt&&E.moments.view(s,prompt)
       const recent=row?.author===id&&row.key.startsWith(id+'.r')?row:null
@@ -31,9 +50,9 @@
         ' 天</i><small><i>收工 '+v.work+' 次</i> · <i>练习 '+v.practice+' 次</i></small></span>'+
         root.BayPlanCard.drawing(id,null)+'</div>'
       const last=v.activity&&v.at!==recent?.time?text(v.activity):''
-      const agenda=block('album',esc(v.goal),last+(v.aim&&(!recent?.text.includes(v.aim)||v.because==='sample')?
+      const agenda=block('album',esc(v.goal),last+(!a.goal?.enabled&&v.aim&&(!recent?.text.includes(v.aim)||v.because==='sample')?
         '<p class="rsIdea">'+(v.because==='sample'?'接着上次那一笔。':v.because==='review'?'和朋友看过草稿了。':'')+esc(v.aim)+'</p>':'')+
-        (!v.aim?text('等下一次收工或练习结束，再来看看她的打算。'):'')+
+        (!a.goal?.enabled&&!v.aim?text('等下一次收工或练习结束，再来看看她的打算。'):'')+
         '<div class="rsPair">'+ask('recent','最近忙什么')+ask('aim','下一步呢')+'</div>'+
         '<div class="rsPair">'+talk('practice','今天练了什么')+talk('work','几点收工')+'</div>'+date+
         (action?.phase==='offered'?talk('plan','聊聊下次去哪儿'):''))
@@ -61,15 +80,17 @@
           '<div class="rsPair">'+setting('inside')+setting('outside')+'</div>'+
           (taste||pendingTaste?talk('confirm','清除这份偏好'):''))+'</section>'
       const hint=pending.has(id)?'等她回完上一句再聊。':a.mode==='sleep'?'她睡了。醒来后只回复最后一条留言。':'点问题发私信，只有她会收到。'
-      return '<div class="rsCard" data-who="'+id+'">'+heading+'<small class="rsHint">'+hint+'</small>'+post+
-        agenda+prefs+relation+mail+'<div class="rsPair rsNav"><button '+to('thread',id)+'>'+icon('talk')+' 私聊</button>'+
+      const goal=practice(s,a,goalConfirm,talk)
+      const priority=a.goal&&!key
+      return '<div class="rsCard" data-who="'+id+'">'+heading+'<small class="rsHint">'+hint+'</small>'+(priority?goal:'')+post+
+        agenda+(priority?'':goal)+prefs+relation+mail+'<div class="rsPair rsNav"><button '+to('thread',id)+'>'+icon('talk')+' 私聊</button>'+
         '<button type="button" data-person-feed="'+id+'">'+icon('moments')+' 朋友圈</button></div></div>'
     }
     function render(s,page,first){
       if(!R.known(s,page.id))return go('home')
       const el=document.getElementById('phList')
       document.getElementById('phTitle').textContent='近况和打算'
-      const html=body(s,page.id,page.origin,page.forget)
+      const html=body(s,page.id,page.origin,page.forget,page.goalConfirm)
       if(!first&&html===page.html)return
       const top=first?page.top||0:el.scrollTop
       el.innerHTML=page.html=html
@@ -82,13 +103,24 @@
         return true
       }
       const page=route()
-      if((!d.rsAsk&&!d.rsTalk)||page?.screen!=='resident')return false
+      if((!d.rsAsk&&!d.rsTalk&&!d.rsGoal)||page?.screen!=='resident')return false
       tick()
       if(route()!==page||!btn.isConnected){note('近况有变化，再看一眼吧。');return true}
       const id=page.id
       if(pending.has(id)){note('等她回完上一句再聊。');return true}
+      if(d.rsGoal){
+        const op=d.rsGoal
+        if(op==='start'&&!page.goalConfirm&&!state().actors[id].goal)return true
+        if(op==='start'||op==='pause')note(act('goal',{op},id))
+        page.goalConfirm=op==='preview'
+        page.forget=false
+        render(state(),page,false)
+        document.querySelector('.rsGoal')?.scrollIntoView({block:'nearest'})
+        return true
+      }
       const kind=d.rsTalk
       if(kind==='confirm'||kind==='cancel'){
+        page.goalConfirm=false
         page.forget=kind==='confirm'
         render(state(),page,false)
         document.querySelector('.rsPrivate')?.scrollIntoView({block:'nearest'})

@@ -233,6 +233,7 @@
     function response(s,a,q){
       const id=a.id,v=view(s,id)
       if(q.kind==='recent')return {text:v.activity||'认识以后还没有做完一班工作或一次练习。'}
+      if(q.kind==='aim'&&a.goal?.enabled)return E.goals.reply(s,a,{kind:'goalPlan'})
       if(q.kind==='aim')return {text:v.aim||'我想'+v.goal+'，下一步还没想好。'}
       if(q.kind==='friend')return {text:friendLine(s,a)}
       if(q.kind==='together'||q.kind==='first')return {text:sharedLine(s,a,q.kind==='first')}

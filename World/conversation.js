@@ -6,6 +6,7 @@
     practice:'你今天练了什么？',work:'今天几点下班的？',next:'那后来呢？',compare:'和上回比呢？',
     where:'那次在哪儿？',how:'你怎么知道的？',why:'为什么想做这个？',there:'你也在现场吗？',
     plan:'下次我们去哪儿？',reason:'为什么选这里？',mark:'上回我留了什么？',reply:'你当时怎么回我的？',
+    goalPlan:'你的小目标是什么？',goalWhy:'练习为什么这么排？',goalResult:'上回练得怎么样？',
     preference:'你记得我喜欢在哪儿见面吗？',forget:'忘掉我的见面偏好',
     inside:'我更喜欢在室内见面。',outside:'我更喜欢在户外见面。'
   }
@@ -13,6 +14,9 @@
   const sideOf=place=>['track','light','pier','plaza'].includes(place)?'outside':'inside'
   const clean=t=>t.trim().normalize('NFKC').replace(/[\s,]/g,'').replace(/[!~。?呀啊啦]+$/u,'')
   const questions=[
+    ['goalPlan',/^(?:你)?(?:今天|这周)?(?:的)?小目标(?:是什么|呢|定了吗|怎么样)$|^(?:你)?(?:今天|这次|下次)练习怎么安排$/],
+    ['goalWhy',/^(?:这次|今天)?练习为什么(?:这么排|改时间|改期|这么安排|换地方)(?:了)?$/],
+    ['goalResult',/^(?:上次|上回)练(?:习)?得怎么样$|^(?:你的)?小目标(?:完成了吗|做到了吗)$/],
     ['practice',/^(?:你)?(?:今天|今日)(?:都)?练(?:习)?(?:了什么|什么|了吗|到第几回了|得怎么样)$/],
     ['work',/^(?:你)?今天(?:几点(?:下班|收工)(?:的|了)?|下班了吗|收工了吗|加班了吗|工作怎么样)$/],
     ['next',/^(?:那)?(?:后来呢|再后来呢|之后呢|然后呢|后来怎么样了|后来又做了什么)$/],
@@ -63,6 +67,7 @@
     function topic(s,id,text){
       if(!R.known(s,id))return
       const q=parse(text)
+      if(q?.kind.startsWith('goal')&&!s.actors[id].goal)return
       // 页边悄悄话已有自己的选项和后续。明确问留笔才转到见面手记。
       if(q?.kind==='mark'&&text.includes('上次我选了什么')&&s.actors[id].whisper)return
       return q
@@ -184,6 +189,7 @@
       if(q.kind==='post')return entry(R.story(s,a.id,Number(q.key.split('.r')[1]))?.resident,q.key)
       if(q.kind==='recent')return entry(latest(a,a.diary?.last))
       if(q.kind==='read'&&a.relations?.read)return {type:'peer',id:a.relations.read.id,at:a.relations.read.seen}
+      if(q.kind==='aim'&&a.goal?.enabled)return {type:'practicePlan',at:a.goal.current?.at}
       if(q.kind==='aim'&&R.view(s,a.id).aim)return {type:'aim',at:a.lifeGoal.at}
     }
     function focus(a,now){
@@ -193,6 +199,8 @@
       return m.focus
     }
     function find(s,a,f){
+      if(f?.type==='practiceResult'&&a.goal?.last?.status==='done'&&a.goal.last.at===f.at)
+        f={type:'entry',kind:'skill',at:f.at}
       if(f?.type!=='entry')return
       if(f.key)return R.story(s,a.id,f.at)?.resident
       const bucket=a.diary?.[f.kind]
@@ -302,6 +310,17 @@
         return {text,ref:{key:f.key,no:m.no}}
       }
       if(!f)return {text:unclear}
+      if(f.type==='practicePlan'&&f.at===a.goal?.current?.at&&a.goal?.current&&
+          (q.kind==='next'||q.kind==='where')){
+        const v=E.goals.view(s,a.id)
+        return {text:'这回还没有练完。'+(q.kind==='next'?v.reason:v.goal),focus:f}
+      }
+      const result=a.goal?.last
+      if(f.type==='practiceResult'&&result?.at===f.at){
+        if(result.status==='missed')return {text:'那一回没练成。'+E.goals.view(s,a.id).goal}
+        if(result.status==='review')return {text:'那是互看草稿后的收尾，没有多算一回练习。'}
+        if(q.kind==='where')return {text:'那回是在'+place(result.place)+'。',focus:f}
+      }
       if(f.type==='unknown')return {text:'我手里没有她的消息，没法替她说。'}
       if(f.type==='peer'||f.type==='met'){
         if(q.kind!=='how'&&q.kind!=='there')return {text:'我只知道前面说的那件事。再后来怎么样，我不知道。',focus:f}
@@ -312,17 +331,21 @@
       const e=find(s,a,f)
       if(!e)return {text:unclear}
       if(q.kind==='compare')return {text:compare(a.id,e,before(a,e)),focus:f}
-      if(q.kind==='where')return {text:where(e),focus:f}
+      if(q.kind==='where'){
+        const home=e.practiceStep&&result?.at===e.at&&result.place==='home'
+        return {text:home?'那回是在家里。':where(e),focus:f}
+      }
       if(q.kind==='how'||q.kind==='there')return {text:'那是我自己'+(e.kind==='pay'?'上完的班。':'练过的。')+when(e)+'，'+fact(a.id,e,s.now),focus:f}
       // 只说约定问及的那件事之后，下一条能从本人日志确认的动作。无记录时区分打算与事实。
-      const after=a.journal.find(item=>item.time>e.at&&item.time<=q.asked&&item.who.length===1&&
+      const since=f.type==='practiceResult'&&result?.review?result.review.at:e.at
+      const after=a.journal.find(item=>item.time>since&&item.time<=q.asked&&item.who.length===1&&
         item.who[0]===a.id&&(item.kind==='pay'||item.kind==='skill'))
       if(after){
         const bucket=a.diary[after.kind]
         const item=[bucket.recent,bucket.previous].find(x=>x?.at===after.time)
         if(item)return {text:'后来，'+when(item)+'，'+fact(a.id,item,s.now),focus:entry(item)}
       }
-      const aim=R.view(s,a.id).aim
+      const aim=a.goal?.enabled?E.goals.view(s,a.id).goal:R.view(s,a.id).aim
       return {text:'再往后还没有能说准的收工或练习记录。'+(aim?'接下来，'+aim:''),focus:f}
     }
     function where(e){
@@ -357,6 +380,9 @@
       if(id!==row.author)return
       const q=parse(text)
       if(q?.kind==='trip'||q?.kind==='peer')return '这条只写了我当时在做的事。单凭这条，我没法确认那件事。'
+      if(e.practiceStep&&q?.kind==='practice')return E.stamp(e.at)+'，我'+e.practiceStep+'。'
+      if(e.practiceStep&&q?.kind.startsWith('goal'))return '这条说的是我当时做的那一步。接下来的安排，我们私下聊吧。'
+      if(e.practiceStep&&q?.kind==='where'&&!e.spot)return '那次练习的地点，我没写在这条动态里。'
       if(/^(?:我|我上次|我当时|我那天|我这次|那次我)(?:也)?(?:在现场|在场|跟你一起|和你一起)吗$/.test(t))
         return '这条只记了我自己的事。你当时在不在，我说不准。'
       if(/^(?:这回|这次)?(?:怎么|为什么)(?:会)?(?:这么想|想做这个|有这个打算|这样想)$/.test(t))
@@ -368,6 +394,7 @@
     }
     function response(s,a,q){
       switch(q.kind){
+        case 'goalPlan':case 'goalWhy':case 'goalResult':return E.goals.reply(s,a,q)
         case 'removed':return {text:redacted}
         case 'forget':return {text:'好，见面偏好已经清除了。'+(a.date?'已经约好的地点照旧。':'')}
         case 'edit':case 'prefer':return {text:note(s,a,q)}
@@ -379,6 +406,7 @@
         case 'mark':return {text:a.planMemory?E.plans.recall(a):'我还没有和你赴约留笔的记录，不能说你选过什么。'}
         case 'plan':case 'reason':return proposal(s,a,q)
         case 'why':{
+          if(['practicePlan','practiceResult'].includes(q.focus?.type))return E.goals.reply(s,a,{...q,kind:'goalWhy'})
           if(q.focus?.key&&q.focus.type==='entry'){
             const e=find(s,a,q.focus)
             return {text:e?F.thought(a.id)+F.goal(a.id,e.path):'那一页我已经翻不到了。',focus:q.focus}
@@ -410,6 +438,7 @@
       const q={...kind,asked:s.now,index:s.commands.length}
       const f=focus(a,s.now)
       if(q.kind==='reason'&&f?.type==='plan'||q.kind==='trip'&&f?.type==='met')q.focus=f
+      if(q.kind==='goalWhy'&&['practicePlan','practiceResult'].includes(f?.type))q.focus=f
       if(f&&f.type!=='plan'&&['next','compare','where','how','there','why','reply','mineLine'].includes(q.kind))q.focus=f
       return q
     }
@@ -430,6 +459,18 @@
       const f=focus(a,s.now)
       if(!f)return []
       const last=parse(s.commands[a.messages.at(-1).localIndex]?.localTalk)?.kind
+      if(f.type==='practiceResult'){
+        if(a.goal?.last?.at!==f.at||a.goal.last.status!=='done')return [lines.goalPlan]
+        const list=[lines.goalWhy,lines.goalPlan]
+        if(last!=='next'&&find(s,a,f))list.push(lines.next)
+        return list
+      }
+      if(f.type==='practicePlan'){
+        const list=[]
+        if(a.goal?.current&&a.goal.current.at===f.at)list.push(lines.goalWhy)
+        if(a.goal?.last)list.push(lines.goalResult)
+        return list
+      }
       if(f.type==='entry'){
         const e=find(s,a,f)
         if(!e)return []
@@ -437,7 +478,7 @@
         if(f.key&&R.receipt(s,a,'reply',f.key))choices.push(lines.reply)
         if(last!=='next')choices.push(lines.next)
         if(last!=='compare'&&before(a,e))choices.push(lines.compare)
-        if(last!=='where'&&(e.spot||e.site))choices.push(lines.where)
+        if(last!=='where'&&(e.spot||e.site||e.practiceStep&&a.goal?.last?.at===e.at))choices.push(lines.where)
         return choices.slice(0,3)
       }
       if(f.type==='peer'||f.type==='met'){

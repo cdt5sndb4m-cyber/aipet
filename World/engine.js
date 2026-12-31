@@ -82,6 +82,8 @@
   const activityMinutes={practice:55,visit:35,meal:22,cook:15,folio:8,cinema:3}
   const duration=(a,task)=>task==='practice' && a.learned ? 40 : activityMinutes[task]
   function freeAt(s,a) {
+    // 出游候选中抵达场地之后还有等人和同行时间。此处不启用其存档或调度。
+    if(a.outing)return a.outing.end+1
     if (a.mode==='rest') return s.now
     if (a.travel?.task==='work') return a.finish
     return a.next+(duration(a,a.travel?.task) || 0)
@@ -310,6 +312,7 @@
     }
     if (t>=bedtime(s,a) || (energy<10 && a.worked && t>=bedtime(s,a)-50 && leaveForDate>bedtime(s,a))) {
       if (a.place!=='home') return walk(s,a,'home','home')
+      if(a.goal?.current)api.goals.close(s,a)
       set(a,'sleep','home',nextWake(s,a.id,t),'睡着了')
       return
     }
@@ -336,7 +339,11 @@
       return walk(s,a,choices[0],'meal')
     }
     if (energy>=24&&hunger<61&&api.dressing.shopping(s,a,room))return walk(s,a,'boutique','shop')
-    if (room>=travel*2+duration(a,'practice') && !a.practiced && energy>=30) {
+    // 只在本来就要选择下一项活动的时刻安排。吃饭、工作和已有约定优先。
+    const aim=a.goal?.enabled&&!a.practiced&&api.goals.choose(s,a,duration(a,'practice'))
+    if(aim?.place)return walk(s,a,aim.place,'practice')
+    if(aim?.wait)return set(a,'rest',a.place,Math.min(t+35,deadline,aim.wait),aim.line)
+    if (!aim && room>=travel*2+duration(a,'practice') && !a.practiced && energy>=30) {
       const hobby=week.planPractice(s,a)
       const indoors=['cafe','books','canteen','home'].includes(hobby)
       const where=(!indoors && weather(s)==='雨') || t>=base+1320 ||
@@ -369,7 +376,10 @@
     if (a.mode==='shop')api.dressing.finish(s,a)
     if(a.mode==='folio'||a.mode==='cinema')api.film.leave(s,a)
     if (a.mode==='peerWait') week.cancelVisit(s,a)
-    else if (a.mode==='review') week.finishReview(s,a)
+    else if (a.mode==='review') {
+      week.finishReview(s,a)
+      if(a.goal?.enabled&&a.project?.done)api.goals.close(s,a,true)
+    }
     else if (a.mode==='work') {
       const {paid,dues}=api.daily.pay(s,a.cash,a.salary)
       a.worked=true; a.cash+=paid-dues; a.earned+=paid; a.effort+=12
@@ -382,6 +392,7 @@
       a.practiced=true; a.skill++; a.effort+=4
       log(s,'skill',[a.id],p.name+'完成了第 '+a.skill+' 次「'+p.goal+'」')
       week.progress(s,a)
+      if(a.goal?.current)api.goals.finish(s,a)
       api.whispers.practice(s,a)
       // 卡片只取相识后亲历的一次练习。备忘、聊天和模型回复都不能触发投递。
       if(s.correspondents&&s.actors.yuanbao&&s.actors.wenxin&&!a.postcard&&catalog.star(p)&&api.presence.known(s,a.id)){

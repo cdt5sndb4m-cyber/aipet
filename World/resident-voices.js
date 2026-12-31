@@ -123,6 +123,7 @@
       return options[index]
     }
     function fact(id,e){
+      if(e.kind==='skill'&&e.practiceStep)return '第 '+e.number+' 回练习，'+e.practiceStep
       return e.kind==='pay'?people[id].work:practice[id].replace('#',e.number)
     }
     function goal(id,path){return people[id].goals[path]}
@@ -132,9 +133,11 @@
       const note=e.kind==='pay'?(e.late?'比平常晚了 '+e.late+' 分钟。':
         e.sky==='雨'?'外头正下着雨。':'今天刚好准点。'):e.spot?'这回是在'+e.spot+'。':''
       const again=e.spot&&next.includes(e.spot)?'下回'+next.replace('想去','想再去'):next
-      const line=select(id,'post',e,[again,p.thought,note+again,note+p.thought])
+      const line=e.practiceStep?select(id,'post',e,[p.thought,note+p.thought]):
+        select(id,'post',e,[again,p.thought,note+again,note+p.thought])
       const q=e.kind==='pay'?'什么时候收工的？':'练到第几回了？'
-      const answer=e.kind==='pay'?at+'。'+p.work+'。':'这一回是第 '+e.number+' 次，练的是「'+p.practice+'」。'
+      const answer=e.kind==='pay'?at+'。'+p.work+'。':e.practiceStep?
+        '第 '+e.number+' 回，'+at+' '+e.practiceStep+'。':'这一回是第 '+e.number+' 次，练的是「'+p.practice+'」。'
       return {text:head+line,choices:[[q,answer],['接下来想做什么？',next]]}
     }
     function comment(id,author,e){

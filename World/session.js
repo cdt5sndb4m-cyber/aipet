@@ -290,6 +290,7 @@
     const wasBooked=!!a.date
     if(!fromFriend)api.plans.manual(s,a)
     a.date={at,place,needsConfirmation:a.caution}
+    api.goals.appointment(s,a)
     const yes=a.id==='gpt'?'好，这段时间留给你':p.yes
     const line=yes+(fromFriend&&/[！。]$/.test(yes)?'':'。')+when+'见。'+(a.caution?'你出门前记得先确认。':'')
     message(a,t,line)
@@ -524,6 +525,7 @@
     if(c.type==='introduce')return P.introduce(s,c.id)
     if(!legacy&&!P.known(s,c.id))throw Error('还不认识，先在镇上当面打个招呼吧。')
     switch(c.type) {
+      case 'goal':return api.goals.apply(s,a,c)
       case 'cafe':return api.cafeMemory.apply(s,a,c)
       case 'plan':return api.plans.apply(s,a,c)
       case 'planTalk':return api.plans.ask(s,a,c.text)
@@ -536,7 +538,11 @@
       case 'raiseCup':return potluck.raise(s,c.id,c.ms)
       case 'cancelPotluck':return potluck.cancel(s,c.id)
       case 'photo':return encounters.take(s,c.id)
-      case 'suggest': return api.week.suggest(s,a,c.route)
+      case 'suggest': {
+        const result=api.week.suggest(s,a,c.route)
+        if(a.goal?.current)api.goals.suggest(s,a)
+        return result
+      }
       case 'coach': {
         const reason=lessonConflict(s,a.id)
         if (reason) throw Error(reason)
@@ -556,7 +562,8 @@
         return '已确认'
       case 'cancel':
         if (!a.date || a.mode==='wait' || a.travel?.task==='appointment') throw Error('暂无可以取消的安排')
-        a.date=null;message(a,t,'好，那我自己安排了。')
+        a.date=null;api.goals.appointment(s,a)
+        message(a,t,'好，那我自己安排了。')
         log(s,'cancel',[a.id],p.name+'和你取消了原来的约定')
         return '已取消，不影响关系'
       case 'attend': case 'miss':{
@@ -663,7 +670,8 @@
     else if(c.type==='mealTalk')c.topic=input.topic
     else if(c.type==='raiseCup')c.ms=input.ms
     else if(town&&c.type!=='publish'&&c.type!=='sisters'&&c.type!=='group'&&c.type!=='moment')c.site=input.site
-    if(c.type==='chat'&&input.localTalk!==undefined)Object.assign(c,api.conversation.check(s,input))
+    if(c.type==='goal')c.op=api.goals.check(s,input)
+    else if(c.type==='chat'&&input.localTalk!==undefined)Object.assign(c,api.conversation.check(s,input))
     else if(c.type==='cafe')Object.assign(c,api.cafeMemory.check(s,input))
     else if(c.type==='plan')Object.assign(c,api.plans.check(s,input))
     else if(c.type==='residentTalk')Object.assign(c,api.residents.check(s,input))
@@ -749,6 +757,7 @@
   }
   Object.assign(api,{context,reply,command,counter,quote,upcoming,availability,slots,safePlace,lessonConflict,lessonMinutes})
   api.plans=(node?require('./plans.js'):root.createBayPlans)(api,base,book)
+  api.goals=(node?require('./practice-goals.js'):root.createBayGoals)(api,base)
   api.conversation=(node?require('./conversation.js'):root.createBayConversation)(api,base)
   api.agents=(node?require('./agents.js'):root.createBayAgents)(api,base)
   Object.assign(api,(node?require('./archive.js'):root.createBayArchive)(api,record,privateTypes,advance))
