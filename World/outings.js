@@ -219,6 +219,7 @@
       const people=trip.ids.map(id=>s.actors[id])
       if(trip.outfits&&people.every(a=>a.mode==='outing'&&!a.travel&&a.place===trip.place&&a.outing?.serial===trip.serial)){
         o.book.push(trip)
+        E.friendLife.encounter(s,trip.ids,'outing',trip.place,'outing/'+trip.serial)
         propose(s,story(trip.key),trip)
         if(o.focus===trip.key)o.focus=null
       }

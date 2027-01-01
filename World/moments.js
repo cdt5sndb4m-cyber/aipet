@@ -88,6 +88,7 @@
         media:object?{kind:'object',id,life:n%7===0}:null,first:n===0}
     }
     function work(s,id,time,key){
+      if(s.friendLife?.people[id]?.first?.at===time)return
       // 照旧保留六册的原上限。喜欢或评论过的页由当时的互动记下标题和画种。
       const piece=s.player.moments?.marks[key]?.piece||s.actors[id].album?.find(p=>p.time===time)
       if(!piece||time<s.player.contacts[id].since||time>s.now||s.roster[id].custom)return
@@ -98,11 +99,12 @@
     }
     function get(s,key){
       if(!active(s)||typeof key!=='string'||key.length>38)return
-      const parts=/^([a-z][a-z0-9]*)\.(d|w|p|b|r|u)(0|[1-9]\d{0,7})$/.exec(key)
+      const parts=/^([a-z][a-z0-9]*)\.(d|w|p|b|r|u|f)(0|[1-9]\d{0,7})$/.exec(key)
       if(!parts)return
       const [,id,kind,num]=parts,n=Number(num)
       if(kind==='p')return id==='player'?s.player.moments?.mine[key]:undefined
       if(!member(s,id))return
+      if(kind==='f')return n===1?E.friendLife.post(s,id):undefined
       if(kind==='u'){
         const r=E.outings.record(s,n)
         if(!r?.promise||r.ids[0]!==id||r.end>s.now)return
@@ -222,6 +224,8 @@
     }
     function recent(s,id){
       const keys=E.residents.recent(s,id),start=latest(s,id)
+      const life=E.friendLife.post(s,id)
+      if(life&&day(s.now)-day(life.time)<7)keys.push(life.key)
       if(s.outings?.promises)for(const r of s.outings.book){
         if(r.promise&&r.ids[0]===id&&day(s.now)-day(r.end)<7)keys.push(id+'.u'+r.serial)
       }
@@ -235,6 +239,7 @@
         if(at<=s.now&&day(s.now)-day(at)<7)keys.push(id+'.d'+i)
       }
       if(!s.roster[id].custom)for(const pic of s.actors[id].album||[]){
+        if(pic.time===life?.time)continue
         if(pic.time>=s.player.contacts[id].since&&day(s.now)-day(pic.time)<7)keys.push(id+'.w'+pic.time)
       }
       return keys

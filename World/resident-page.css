@@ -21,6 +21,16 @@
 .rsCard h3{display:flex;flex-wrap:wrap;align-items:center;margin:0;gap:6px;font-size:15px;color:var(--ink)}
 .rsCard time{margin-left:auto}
 .rsCard p{margin:10px 0;font-size:15px;line-height:1.6}
+.rsLife strong{display:block;margin-top:12px;font-size:17px;color:var(--ink)}
+.rsLife ul{margin:8px 0 12px;padding:0;list-style:none}
+.rsLife li{display:flex;gap:6px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.rsLife li::before{content:"○";color:var(--ink)}
+.rsLife li.rsDone::before{content:"✓";font-weight:bold}
+.rsLife li small{margin-left:auto;flex:none}
+.rsLife small{display:block;font-size:12px;line-height:1.6;color:#456064}
+.rsLife h3:not(:first-child){margin-top:16px}
+#handset .rsLife .rsFriend{justify-content:space-between;text-align:left;background:var(--paper);border:1px solid var(--line);font-size:13px}
+.rsLife .rsFriend b{font-size:15px}
 .rsIdea{padding-left:10px;border-left:3px solid var(--line)}
 .rsGoal h3 span{margin-left:auto;font-weight:500;font-size:12px;border-radius:8px;background:var(--faint);padding:3px 8px}
 .rsGoal strong{display:block;color:var(--ink);margin:9px 0 3px;font-size:16px}
