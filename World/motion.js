@@ -499,6 +499,10 @@
     const facing=body=>(line?.sheet||'')+(stance?.sheet||'')+`<g data-motion="${action}"${sip}${tearing}${acting}${welcome}${benchWork} data-task="${p.task||''}" data-regard="${regard}" style="${phase(p)+contact+cues+gaze}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
     const seated=action==='eat'&&!p.spot||['idle','talk','eat'].includes(action)&&/^seat\d+$/.test(p.spot)
     if(art.signatureTop&&p.stride&&p.shipment&&!p.basket)return onPier(p,art)
+    // The solo mirror hides the speech bubble. Use one front for all
+    // three standing actions, and keep other modes on their normal rigs.
+    if(p.mirror&&art.original&&(prop==='idle'||prop==='talk'))
+      return cast.walk(p,art.original(),phase(p),0,[])
     if(prop==='idle'&&!seated&&!p.behind)return facing(art.rest())
     if(prop==='walk'&&art.original&&(p.stride||p.cast))return stride(p,art)
     if(art.original&&!p.encounter&&!seated&&(prop==='walk'||prop==='talk'))
@@ -675,6 +679,7 @@
       // The harbour, stair landing and loaded boxes have their own poses.
       p.stride=p.id==='shen'
       p.cast=!p.stride
+      p.mirror=p.cast&&state.mirror===true
       p.heading=isFacing(state.heading)?state.heading:(p.left?-2:2)
       p.course=state.course
     }

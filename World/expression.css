@@ -30,6 +30,12 @@
   }
   svg[data-reaction] :is(.respondGlow,.portraitNod,.figure-head,.bay-glance){animation-delay:0s!important}
   [data-reaction] .figure-head{transform-origin:inherit}
+  /* A fitted head already nods with .bay-head. Moving the origin of
+     its scale on the first syllable also moves the face off the neck. */
+  [data-mirror-line][data-reaction] .figure-head[transform]{
+    transform-origin:0 0;
+    animation:none
+  }
   [data-reaction] .bay-glance{transform-origin:50px 34px}
   @keyframes cue-color{
     0%,100%{opacity:0}

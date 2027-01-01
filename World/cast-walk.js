@@ -269,6 +269,9 @@
     return pose
   }
 
+  const clockTag='<g class="cast-clock"></g>'
+  const sideTag=(id,view,at='')=>'<g class="cast-side" data-cell="'+Math.abs(view)+
+    '" style="'+A.blinkTiming(id)+at+'">'+side(id,view)+'</g>'
   function walk(p,front,phase,n,turns){
     const id=p.id,view=camera(n)
     const [period,,lift,follow]=actors[id]
@@ -276,10 +279,35 @@
     const route=turns.length?' data-bends="'+JSON.stringify(turns)+'"':''
     const style=phase+';--cast-period:'+period+'ms;--cast-lift:'+round(lift*.35)+'px'+
       ';--cast-flex:'+round(lift*.24)+'deg;--cast-follow:'+follow+'deg'
-    return '<g data-motion="walk" data-task="'+(p.task||'')+'" style="'+style+'">'+
-      '<g data-stride="'+id+'" data-facing="'+n+'" data-camera="'+view+'"'+route+(view?pending():'')+'>'+
-      '<g class="cast-clock"></g><g class="cast-front"'+(a[2]>b[2]?' data-swapped=""':'')+'>'+front+'</g>'+
-      '<g class="cast-side" data-cell="'+Math.abs(view)+'" style="'+A.blinkTiming(id)+'">'+side(id,view)+'</g></g></g>'
+    const pose=p.mirror?p.action:'walk'
+    const stride=pose==='walk'?' data-stride="'+id+'" data-facing="'+n+'" data-camera="'+view+'"'+route+(view?pending():''):''
+    return '<g data-motion="'+pose+'" data-task="'+(p.task||'')+'" style="'+style+'">'+
+      '<g'+(p.mirror?' data-mirror-cast="'+id+'"':'')+stride+'>'+
+      (stride?clockTag:'')+'<g class="cast-front"'+(a[2]>b[2]?' data-swapped=""':'')+'>'+front+'</g>'+
+      (stride?sideTag(id,view):'')+'</g></g>'
+  }
+  // In the mirror only, keep the original painting, its mask IDs and
+  // its eyelid clock. A side layer exists only during an actual walk.
+  function setPose(el,task){
+    if(task==='approach'){
+      const id=el.dataset.mirrorCast
+      el.dataset.stride=id
+      el.dataset.facing='0'
+      el.dataset.camera='0'
+      el.insertAdjacentHTML('afterbegin',clockTag)
+      const time=Math.round(root.document.timeline?.currentTime||0)
+      el.insertAdjacentHTML('beforeend',sideTag(id,0,';--eye-time:-'+time+'ms'))
+    }else if(el.dataset.stride){
+      walkers.delete(el)
+      el.querySelector('.cast-clock').remove()
+      el.querySelector('.cast-side').remove()
+      delete el.dataset.stride
+      delete el.dataset.facing
+      delete el.dataset.camera
+      delete el.dataset.noAngles
+    }
+    el.parentNode.dataset.motion=task==='wait'?'idle':task==='chat'?'talk':'walk'
+    el.parentNode.dataset.task=task
   }
 
   // One clock per walker. No document scans and no running timer between
@@ -402,10 +430,12 @@
       layer.dataset.cell=cell
       reveal(el)
     }
-    el.dataset.camera=view
-    el.dataset.facing=n
-    if(focus===null)el.style.removeProperty('--cast-focus')
-    else el.style.setProperty('--cast-focus',focus)
+    if(+el.dataset.camera!==view)el.dataset.camera=view
+    if(+el.dataset.facing!==n)el.dataset.facing=n
+    const eye=el.querySelector('.cast-front .eye-film')
+    if(!eye)return
+    if(focus===null)eye.style.removeProperty('--cast-focus')
+    else eye.style.setProperty('--cast-focus',focus)
   }
   function face(el,n,focus){
     setCamera(el,n,focus)
@@ -495,7 +525,7 @@
     step()
     return actors[id][7]
   }
-  const api={has,walk,face,greet,frame,solve,camera,side,pending}
+  const api={has,walk,setPose,face,greet,frame,solve,camera,side,pending}
   if(node)module.exports=api
   else root.BayCastWalk=api
 })(globalThis)

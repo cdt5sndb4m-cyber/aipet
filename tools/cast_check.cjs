@@ -356,16 +356,26 @@ async function mirror(p,reduced){
           const t=performance.now()
           while(performance.now()-t<ms)await new Promise(requestAnimationFrame)
         }
+        const picture=stage.querySelector('[data-painting]')
+        const eye=stage.querySelector('.eye-film')
+        const pulse=eye.getAnimations().find(a=>a.animationName==='eyes-blink')
         dialog.querySelector('[data-heading="0"]').click()
         await wait(360)
-        for(const action of ['wait','chat','approach','chat']){
+        // Switch again mid-settle to expose additive tweens stacking on
+        // a live joint, as well as jumps on the first frame after a tap.
+        for(const [action,ms] of [['wait',285],['chat',285],['approach',410],['chat',285],
+          ['wait',55],['chat',44],['approach',42],['wait',48],['chat',310]]){
           const old=joints()
           dialog.querySelector('[data-pose="'+action+'"]').click()
           const current=joints()
           if(!old.length||current.length!==old.length)return 'missing bones '+action
           if(old.some((row,i)=>row.some((v,j)=>Math.abs(v-current[i][j])>(j<4 ? .0003 : .04))))
             return 'jump on first frame of '+action
-          await wait(action==='approach'?410:285)
+          if(stage.querySelector('[data-painting]')!==picture||!pulse||!eye.getAnimations().includes(pulse))
+            return 'front or blink replaced '+action
+          const blends=stage.getAnimations({subtree:true}).filter(a=>!a.animationName&&a.effect.target.hasAttribute('data-bone'))
+          if(new Set(blends.map(a=>a.effect.target)).size!==blends.length)return 'stacked joint '+action
+          await wait(ms)
         }
       }
       dialog.querySelector('[data-heading="-3"]').click()

@@ -102,6 +102,7 @@
       spin.textContent='原装走路'
     }
     const reduced=root.matchMedia?.('(prefers-reduced-motion: reduce)')
+    const speak=express?.prepareMirror(dialog,id)
     function selectPose(walking){
       for(const el of dialog.querySelectorAll('[data-pose]'))el.setAttribute('aria-pressed',el.dataset.pose===task)
       if(spin){
@@ -131,7 +132,7 @@
       const words=line||svg.dataset.mirrorLine||express.mirrorLine(id)
       svg.dataset.mirrorLine=words
       note.textContent='「'+words+'」'
-      if(play)express.play(svg,id,'listen',words)
+      if(play)speak(svg,words)
     }
     function pose(next){
       if(task===next){
@@ -161,6 +162,7 @@
     // Let each one settle into its new live animation. No duplicate figure
     // or per-frame JS, including when the toe was still off the ground.
     const bones='[data-painting]:not([data-lower-original]) [data-bone]'
+    let settling=[],costume
     function carry(){
       if(paired||task==='dine'||reduced?.matches||!stage.animate||
         stage.querySelector('.bay-seated,[data-waving]'))return
@@ -182,11 +184,11 @@
           const to=targets[i]
           if(from===to)return
           const transform=additive?String(matrix(to).inverse().multiply(matrix(from))):from
-          after[i].animate([{transform},{transform:additive?'none':to}],{
+          settling.push(after[i].animate([{transform},{transform:additive?'none':to}],{
             composite:additive?'add':'replace',
             duration:duration+(bone==='skirt'||bone==='elbow'?48:0),
             easing:'cubic-bezier(.22,.52,.34,1)'
-          })
+          }))
         })
       }
     }
@@ -217,6 +219,10 @@
     }
     function update(moving=false,prepared=false){
       const settle=moving&&!(id==='shen'&&task==='approach')&&carry()
+      // Sample the previous blend above, then release it before a second
+      // tap adds another transform to the same joint.
+      for(const animation of settling)animation.cancel()
+      settling=[]
       const suit={...original}
       for(const key of T.slots){
         const index=Number(picks[key].value),g=T.product(key,index)
@@ -238,11 +244,21 @@
         stage.innerHTML=root.BayMotion.windowSeat(p,self,task)
         note.textContent=(staff||s.roster[id]).name+'和'+s.player.name+'的同桌预览，不扣金币。'
       }else{
-        const frame=root.BayMotion.draw(p,{task,heading:moving&&!reduced?.matches?0:heading},true)
-        if(!prepared&&id==='shen'&&frame.includes('data-stride="shen"')&&Image.prototype.decode)return prepareStep()
         const reply=task==='chat'&&express?.mirrorLine(id,!!stage.querySelector('[data-stride]'))
-        stage.innerHTML=frame
-        crop()
+        const key=[...T.slots.map(k=>picks[k].value),p.rearHair,p.ornament].join('/')
+        const live=moving&&!reduced?.matches&&task!=='dine'&&key===costume&&stage.querySelector('[data-mirror-cast]')
+        if(live){
+          const svg=stage.firstElementChild
+          express?.stop(svg)
+          delete svg.dataset.mirrorLine
+          root.BayCastWalk.setPose(live,task)
+        }else{
+          const frame=root.BayMotion.draw(p,{task,heading:moving&&!reduced?.matches?0:heading,mirror:!reduced?.matches},true)
+          if(!prepared&&id==='shen'&&frame.includes('data-stride="shen"')&&Image.prototype.decode)return prepareStep()
+          stage.innerHTML=frame
+          costume=key
+          crop()
+        }
         // A pose change starts with both feet down. Reset the gesture,
         // never the independent blink inherited from the document clock.
         const action=stage.querySelector('[data-motion]')

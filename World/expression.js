@@ -229,21 +229,39 @@
     const clean=playing.get(svg)
     if(clean)clean()
   }
-  function play(svg,id,mood,text='',preview=false){
+  function score(plan){
+    const name='bay-expression-'+(++serial),d=plan.duration
+    const rule=(suffix,steps,style)=>'@keyframes '+name+suffix+'{'+steps.map(([ms,...values])=>
+      (100*ms/d).toFixed(3)+'%{'+style(...values)+'}').join('')+'}'
+    const end=[d,plan.front]
+    const css=rule('-eyes',[...plan.eye,end],(n,held)=>'--look:'+n+';--expression:'+(held?n:'initial'))+
+      rule('-lips',[...plan.mouth,[d,0]],n=>'--vowel:'+n)
+    return {name,css}
+  }
+  // The mirror has at most two fixed replies per resident. Attach their
+  // keyframes with the dialog so a pose change does not invalidate the
+  // town's animation styles. The dialog owns the sheet and both cues.
+  function prepareMirror(dialog,id){
+    const cues=new Map(),style=root.document.createElement('style')
+    for(const line of new Set([mirrorLine(id),mirrorLine(id,true)])){
+      const plan=track(id,'listen',line),{name,css}=score(plan)
+      style.textContent+=css
+      cues.set(line,{name,plan})
+    }
+    dialog.append(style)
+    return (svg,line)=>play(svg,id,'listen',line,false,cues.get(line))
+  }
+  function play(svg,id,mood,text='',preview=false,cue=null){
     if(!svg||!has(id))return
-    const plan=track(id,mood,text),face=svg.querySelector('[data-attention="'+id+'"]')
+    const plan=cue?.plan||track(id,mood,text),face=svg.querySelector('[data-attention="'+id+'"]')
     if(!face||!plan)return
     stop(svg)
     const eye=face.querySelector('.eye-film')
     const reduced=root.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     if(reduced&&!preview)return
-    const name='bay-expression-'+(++serial),d=plan.duration
-    const rule=(suffix,steps,style)=>'@keyframes '+name+suffix+'{'+steps.map(([ms,...values])=>
-      (100*ms/d).toFixed(3)+'%{'+style(...values)+'}').join('')+'}'
-    const style=root.document.createElementNS(ns,'style')
-    const end=[d,plan.front]
-    style.textContent=rule('-eyes',[...plan.eye,end],(n,held)=>'--look:'+n+';--expression:'+(held?n:'initial'))+
-      rule('-lips',[...plan.mouth,[d,0]],n=>'--vowel:'+n)
+    const d=plan.duration,{name,css}=cue||score(plan)
+    const style=css&&root.document.createElementNS(ns,'style')
+    if(style)style.textContent=css
     const [lx,ly,rx,ry]=plan.cheeks
     const blush=root.document.createElementNS(ns,'g')
     blush.setAttribute('class','respondDetails')
@@ -258,18 +276,26 @@
       'cue-glow':mood==='shy'?.49:mood==='joy'?.28:0,
       'cue-still':mood==='joy'?9:mood==='shy'?3:mood==='think'?plan.eye[1][1]:mood==='blink'?7:plan.eye[0][1]
     }
-    for(const [key,value] of Object.entries(values))svg.style.setProperty('--'+key,value)
+    const scope=cue&&face.closest('.figure-head')||svg
+    for(const [key,value] of Object.entries(values))scope.style.setProperty('--'+key,value)
     const clean=()=>{
       eye.removeEventListener('animationend',done)
       eye.removeEventListener('animationcancel',done)
-      style.remove();blush.remove()
+      style?.remove();blush.remove()
       delete svg.dataset.reaction
-      for(const key of Object.keys(values))svg.style.removeProperty('--'+key)
+      for(const key of Object.keys(values))scope.style.removeProperty('--'+key)
       playing.delete(svg)
     }
-    function done(e){if(e.animationName===name+'-eyes')clean()}
+    function done(e){
+      if(e.animationName!==name+'-eyes')return
+      // Two taps before the next paint can cancel and restart the same
+      // prepared cue. The old event must not silence the new reply.
+      if(cue&&eye.getAnimations?.().some(a=>a.animationName===e.animationName&&
+        (a.playState==='running'||a.playState==='paused')))return
+      clean()
+    }
     playing.set(svg,clean)
-    svg.append(style)
+    if(style)svg.append(style)
     if(blush.hasChildNodes())face.append(blush)
     svg.dataset.reaction=mood
     eye.addEventListener('animationend',done)
@@ -283,7 +309,7 @@
     const svg=container?.querySelector('svg[data-original="'+id+'"]')
     if(svg)play(svg,id,feeling(text,answer),answer)
   }
-  const api={buttons,has,feeling,sample,mirrorLine,shortReply,track,portrait,play,stop,reply}
+  const api={buttons,has,feeling,sample,mirrorLine,shortReply,track,portrait,play,stop,reply,prepareMirror}
   if(node)module.exports=api
   else root.BayExpression=api
 })(globalThis)

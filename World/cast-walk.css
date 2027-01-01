@@ -49,7 +49,7 @@
     0%,100%{transform:rotate(calc(-1 * var(--cast-follow)))}
     50%{transform:rotate(var(--cast-follow))}
   }
-  .cast-front .eye-film{--frame:var(--lid,var(--cast-focus,var(--look,var(--front,0))))}
+  [data-stride] .cast-front .eye-film{--frame:var(--lid,var(--cast-focus,var(--look,var(--front,0))))}
   /* The clock belongs to the camera shell. Replacing the side painting
      in the middle of a turn keeps the original blink in progress. */
   [data-motion=walk] .cast-side{

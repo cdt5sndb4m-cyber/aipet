@@ -161,6 +161,9 @@ async function mirror(browser,id,reduce=false){
         }
       }
       inFrame()
+      const painting=stage.querySelector('[data-painting]')
+      const front=stage.querySelector('.eye-film')
+      const blink=front?.getAnimations().find(a=>a.animationName==='eyes-blink')
       const before=phase(actor.querySelector('.cast-side,.shen-gaze'))
       if(!reduce&&!shen)check(before!==null,'missing side lids')
       const frames=new Set([camera()])
@@ -168,7 +171,8 @@ async function mirror(browser,id,reduce=false){
       check(dialog.querySelector('[data-pose=wait]').getAttribute('aria-pressed')==='true','stale button')
       if(reduce)check(!current(),'delayed reduced stand')
       const start=performance.now()
-      while(actor.isConnected&&performance.now()-start<2000){
+      // A mirror may keep the group but must release its stride and clock.
+      while(current()&&performance.now()-start<2000){
         check(actor===current()&&clock()===playing,'stride reset')
         frames.add(camera())
         await next()
@@ -181,6 +185,9 @@ async function mirror(browser,id,reduce=false){
           const after=phase(stage.querySelector('.eye-film'))
           check(after!==null&&Math.abs(before-after)<70,'blink offset '+before+' '+after)
           check(settling.length>0,'no joint handoff')
+          check(!stage.querySelector('.cast-clock,.cast-side,[data-camera]'),'hidden walker left behind')
+          check(painting&&painting===stage.querySelector('[data-painting]'),'replaced the front painting')
+          check(blink&&front.getAnimations().includes(blink),'front blink reset on stop')
         }
       }
       await once(()=>carry().length===0)
@@ -217,6 +224,10 @@ async function mirror(browser,id,reduce=false){
       check(!stage.querySelector('[data-stride]'),'stale walker')
       check(dialog.querySelector('[data-pose=chat]').getAttribute('aria-pressed')==='true','lost chat')
       const answer=stage.querySelector('svg')
+      if(!reduce&&!shen){
+        check(painting===answer.querySelector('[data-painting]'),'lost painting on second turn')
+        check(front.getAnimations().includes(blink),'lost blink on answer')
+      }
       const words=BayExpression.mirrorLine(id,true)
       check(words!==line&&answer.dataset.mirrorLine===words,'no response to the turn')
       check(dialog.querySelector('.studioNote small').textContent==='「'+words+'」','stale caption')

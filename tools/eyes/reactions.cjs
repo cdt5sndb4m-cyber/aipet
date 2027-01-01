@@ -71,7 +71,8 @@ async function privateMessage(browser,id,viewport){
 async function mirror(browser,reduced){
   const {page,errors}=await open(browser,{reducedMotion:reduced?'reduce':'no-preference'})
   try{
-    const result=await page.evaluate(list=>{
+    const result=await page.evaluate(async list=>{
+      const next=()=>new Promise(requestAnimationFrame)
       const fail=detail=>{throw Error(JSON.stringify(detail))}
       const low=matchMedia('(prefers-reduced-motion: reduce)').matches
       let phrases=0
@@ -123,8 +124,47 @@ async function mirror(browser,reduced){
            !box.querySelector('.studioNote small').textContent.includes(reply.dataset.mirrorLine))fail([id,'solo line'])
         if(low){
           if(stage.getAnimations({subtree:true}).length)fail([id,'moving reply'])
-        }else if(reply.dataset.reaction!=='listen'||
-          !reply.querySelector('.lip-film').getAnimations().some(a=>a.animationName.endsWith('-lips')))fail([id,'no solo speech'])
+        }else{
+          const voice=()=>stage.querySelector('.lip-film').getAnimations().find(a=>a.animationName.endsWith('-lips'))
+          const first=voice()
+          if(reply.dataset.reaction!=='listen'||!first)fail([id,'no solo speech'])
+          // Let the first line start. Interrupt and immediately restart
+          // before the old animationcancel has been dispatched.
+          await next();await next()
+          box.querySelector('[data-pose=wait]').click()
+          box.querySelector('[data-pose=chat]').click()
+          await next();await next()
+          const lip=stage.querySelector('.lip-film'),second=voice()
+          if(!second||first===second||!stage.querySelector('svg[data-reaction=listen]'))
+            fail([id,'old cue stopped the new reply'])
+          const expected=BayExpression.track(id,'listen',BayExpression.mirrorLine(id))
+          second.pause()
+          for(const [ms,sound] of expected.mouth){
+            second.currentTime=ms+3
+            if(value(lip,'--vowel')!==sound)fail([id,'restarted mouth',ms,sound])
+          }
+        }
+        if(id==='claude'||id==='qwen'){
+          // A costume swaps the painted rig for a scaled head. Its chin
+          // should remain at the same neck joint when a reply starts.
+          const pose=k=>box.querySelector('[data-pose='+k+']').click()
+          pose('wait')
+          const coat=box.querySelector('[name=coat]')
+          coat.selectedIndex=1
+          coat.dispatchEvent(new Event('change',{bubbles:true}))
+          const chin=()=>{
+            const head=stage.querySelector('.figure-head[transform]')
+            const root=stage.querySelector('svg')
+            if(!head||stage.querySelector('[data-mirror-cast]'))fail([id,'wrong costume'])
+            return new DOMPoint(50,67).matrixTransform(root.getScreenCTM().inverse().multiply(head.getScreenCTM()))
+          }
+          const rest=chin()
+          pose('chat')
+          await next()
+          const start=chin()
+          if(Math.hypot(rest.x-start.x,rest.y-start.y)>2)fail([id,'displaced head',rest,start])
+          if(!low&&!stage.querySelector('svg[data-reaction=listen]'))fail([id,'missing costume cue'])
+        }
         box.querySelector('[data-exit]').click()
         if(before!==JSON.stringify(sample))fail([id,'save'])
       }
