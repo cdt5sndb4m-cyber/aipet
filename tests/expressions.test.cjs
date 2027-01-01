@@ -123,7 +123,7 @@ test('旧私聊逐字回放，新短句只在本人存档里生效，未发送�
     assert.equal(E.save(s),E.save(old))
     assert.deepEqual(E.load(E.save(old,true)).state.actors[id].messages.at(-1),first)
     assert.throws(()=>E.load(JSON.stringify({...data,version:26})))
-    for(const version of [27,29,30,31])assert.throws(()=>E.load(JSON.stringify({...data,version})),/v1 至 v26 和 v28/)
+    for(const version of [27,29,30,31])assert.throws(()=>E.load(JSON.stringify({...data,version})),/存档内容与声明不符|缺少自主练习/)
     for(const bad of [{text:'这句不属于表情短句'},{online:true},{spoken:false}]){
       const invalid=structuredClone(data)
       Object.assign(invalid.commands.at(-1),bad)

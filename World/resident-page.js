@@ -1,0 +1,149 @@
+// 栖信 · 近况。阅读只取投影，点击私聊才把问题发给选中的一位朋友。
+(function(root){
+  'use strict'
+  function mount({state,esc,to,icon,avatar,go,route,tick,act,note,pending,redraw}){
+    const E=root.BayWorld,R=E.residents,C=E.conversation
+    function link(s,id,full=false){
+      if(!R.known(s,id))return ''
+      return '<button class="rsLink" '+to('resident',id)+'>'+(full?'近况和打算'+icon('next'):'聊近况')+'</button>'
+    }
+    function practice(s,a,confirm,talk){
+      const v=E.goals.view(s,a.id),p=a.project
+      const button=(op,label,primary=false)=>'<button type="button" class="'+(primary?'rsMain':'')+'" data-rs-goal="'+op+'">'+label+'</button>'
+      const start=button('preview','让她安排练习',true)
+      const heading='<section class="rsGoal"><h3>'+icon('plan')+'她的小目标'+
+        (v?'<span>'+esc(v.state)+'</span>':'')+'</h3>'
+      const subject='<strong>'+esc(E.week.plans[a.id][1])+'</strong>'
+      if(!v)return heading+subject+(confirm?
+        '<p>让她按天气、班表和进度安排自己的练习。可以暂停，已经出发的练习会做完。</p>'+
+        '<small>日程会改变，练习进度可能影响收入。</small>'+
+        (E.hasGoals(s)?'<small>本档已是 v'+(E.hasOuting(s)?32:31)+'，不会再次替换升级备份。</small>':
+          '<small>开启后使用 v'+(E.hasOuting(s)?32:31)+'，旧版无法打开，暂停也不能降版。回到旧档只能恢复备份，之后的进度不会合并。</small>'+
+          '<small>本机会保留开启练习前的完整备份（含私聊），再次升级会替换它。可在设置中恢复或删除。长期保留请先导出个人存档。</small>')+
+        '<div class="rsPair">'+button('back','先不改')+button('start','确认开启',true)+'</div>':
+        '<small>遇到下雨、关门或临时有约，她会自己换个时间或地点。</small>'+start)+'</section>'
+      const progress='<small>周作品 · 已完成 '+v.step+' 步'+(p?.done?' · 已收进作品集':'')+'</small>'
+      const thought=v.reason?'<p class="rsIdea">'+esc(v.reason)+'</p>':''
+      const result=v.result?'<div class="rsProof"><b>上一次</b>'+esc(v.result)+'</div>':''
+      return heading+subject+progress+'<p>'+esc(v.goal)+'</p>'+thought+result+
+        '<div class="rsPair">'+talk('goalPlan','问她的打算')+(v.result?talk('goalResult','聊聊上一次'):'')+'</div>'+
+        (v.enabled?button('pause','暂停自主安排'):button('start','恢复自主安排',true))+'</section>'
+    }
+    function body(s,id,key,confirm,goalConfirm){
+      const v=R.view(s,id),a=s.actors[id],name=esc(s.roster[id].name)
+      const prompt=key||v.post,row=prompt&&E.moments.view(s,prompt)
+      const recent=row?.author===id&&row.key.startsWith(id+'.r')?row:null
+      const ask=(kind,label,origin='',cls='')=>'<button type="button" class="'+cls+'" data-rs-ask="'+kind+
+        '" data-rs-key="'+origin+'">'+label+'</button>'
+      const talk=(kind,label)=>'<button type="button" data-rs-talk="'+kind+'">'+label+'</button>'
+      const block=(symbol,label,html)=>'<section><h3>'+icon(symbol)+label+'</h3>'+html+'</section>'
+      const text=t=>'<p>'+esc(t)+'</p>'
+      const action=E.plans.view(s,id)
+      const date=action?'<button class="rsDate" '+to('planCard',id)+'>'+icon('plan')+
+        (action.phase==='offered'?'她约你 · '+E.stamp(action.at):action.phase==='booked'?'约好了 · '+E.stamp(action.at):'出门手记')+
+        icon('next')+'</button>':''
+      const origin=key?'这条动态':'最近的动态'
+      const post=recent?block('moments',origin+'<time>'+E.stamp(recent.time)+'</time>',
+        text(recent.text)+(recent.difference?'<p class="rsIdea">'+esc(recent.difference)+'</p>':'')+
+        ask('post','私聊这件事',recent.key,'rsMain')+
+        (recent.comments.some(m=>m.id==='player'&&(!m.to||m.to===id))?ask('comment','问她记不记得我的留言',recent.key):'')):
+        key?block('moments',origin,text('这条近况已经翻不到了。')):''
+      const days=1+E.day(s.now)-E.day(s.player.contacts[id].since)
+      const heading='<div class="rsHead">'+avatar(s.roster[id])+'<span><b>'+name+'</b><i>相识第 '+days+
+        ' 天</i><small><i>收工 '+v.work+' 次</i> · <i>练习 '+v.practice+' 次</i></small></span>'+
+        root.BayPlanCard.drawing(id,null)+'</div>'
+      const last=v.activity&&v.at!==recent?.time?text(v.activity):''
+      const agenda=block('album',esc(v.goal),last+(!a.goal?.enabled&&v.aim&&(!recent?.text.includes(v.aim)||v.because==='sample')?
+        '<p class="rsIdea">'+(v.because==='sample'?'接着上次那一笔。':v.because==='review'?'和朋友看过草稿了。':'')+esc(v.aim)+'</p>':'')+
+        (!a.goal?.enabled&&!v.aim?text('等下一次收工或练习结束，再来看看她的打算。'):'')+
+        '<div class="rsPair">'+ask('recent','最近忙什么')+ask('aim','下一步呢')+'</div>'+
+        '<div class="rsPair">'+talk('practice','今天练了什么')+talk('work','几点收工')+'</div>'+date+
+        (action?.phase==='offered'?talk('plan','聊聊下次去哪儿'):''))
+      const relation=v.friend||v.read||v.shared?block('people','一起走过的日子',
+        (v.shared?text(v.shared)+(v.sharedCount>1?'<div class="rsPair">'+ask('first','最早的一回')+
+          ask('together','最近的一回')+'</div>':ask('together','聊我们一起做过的事')):'')+
+        (v.friend?text(v.friend):'')+'<div class="rsPair">'+(v.friend?ask('friend','最近见过谁'):'')+
+        (v.read?ask('read','读过谁的近况'):'')+'</div>'):''
+      const mail=v.reply||v.mine?block('talk','朋友圈里的回应',
+        (v.reply?ask('reply','问问上次的留言'):'')+(v.mine?ask('mine','她给我回过什么'):'') ):''
+      const taste=a.meetingTaste,waiting=a.inbox.at(-1)?.localTalk
+      const pendingTaste=waiting?.kind==='prefer'||waiting?.kind==='edit'
+      const setting=side=>{
+        const current=taste?.side===side
+        if(current&&taste.count===2)return talk('preference','问她记得吗')
+        const label=taste?(current?'直接确认':'改为'):'喜欢'
+        return talk((taste?'set-':'')+side,label+C.label(side))
+      }
+      const chosen=pendingTaste?C.label(waiting.side)+' · 等她醒来再看':
+        taste?C.label(taste.side)+(taste.count===2?' · 已记住':' · 只提过一次'):'还没告诉她'
+      const prefs='<section class="rsPrivate"><h3>'+icon('talk')+'见面偏好</h3><strong>'+chosen+'</strong>'+
+        (confirm?text('清除你告诉'+name+'的地点偏好和相关私聊？约好的见面会保留。')+
+          '<div class="rsPair">'+talk('cancel','保留')+talk('forget','确认清除')+'</div>':
+          '<small>只告诉她。两次明确表达或直接确认后，优先推荐合适的地点。</small>'+
+          '<div class="rsPair">'+setting('inside')+setting('outside')+'</div>'+
+          (taste||pendingTaste?talk('confirm','清除这份偏好'):''))+'</section>'
+      const hint=pending.has(id)?'等她回完上一句再聊。':a.mode==='sleep'?'她睡了。醒来后只回复最后一条留言。':'点问题发私信，只有她会收到。'
+      const goal=practice(s,a,goalConfirm,talk)
+      const priority=a.goal&&!key
+      return '<div class="rsCard" data-who="'+id+'">'+heading+'<small class="rsHint">'+hint+'</small>'+(priority?goal:'')+post+
+        agenda+(priority?'':goal)+prefs+relation+mail+'<div class="rsPair rsNav"><button '+to('thread',id)+'>'+icon('talk')+' 私聊</button>'+
+        '<button type="button" data-person-feed="'+id+'">'+icon('moments')+' 朋友圈</button></div></div>'
+    }
+    function render(s,page,first){
+      if(!R.known(s,page.id))return go('home')
+      const el=document.getElementById('phList')
+      document.getElementById('phTitle').textContent='近况和打算'
+      const html=body(s,page.id,page.origin,page.forget,page.goalConfirm)
+      if(!first&&html===page.html)return
+      const top=first?page.top||0:el.scrollTop
+      el.innerHTML=page.html=html
+      el.scrollTop=top
+    }
+    function click(btn){
+      const d=btn.dataset
+      if(d.go==='resident'){
+        go('resident',d.id,{origin:d.rsOrigin})
+        return true
+      }
+      const page=route()
+      if((!d.rsAsk&&!d.rsTalk&&!d.rsGoal)||page?.screen!=='resident')return false
+      tick()
+      if(route()!==page||!btn.isConnected){note('近况有变化，再看一眼吧。');return true}
+      const id=page.id
+      if(pending.has(id)){note('等她回完上一句再聊。');return true}
+      if(d.rsGoal){
+        const op=d.rsGoal
+        if(op==='start'&&!page.goalConfirm&&!state().actors[id].goal)return true
+        if(op==='start'||op==='pause')note(act('goal',{op},id))
+        page.goalConfirm=op==='preview'
+        page.forget=false
+        render(state(),page,false)
+        document.querySelector('.rsGoal')?.scrollIntoView({block:'nearest'})
+        return true
+      }
+      const kind=d.rsTalk
+      if(kind==='confirm'||kind==='cancel'){
+        page.goalConfirm=false
+        page.forget=kind==='confirm'
+        render(state(),page,false)
+        document.querySelector('.rsPrivate')?.scrollIntoView({block:'nearest'})
+        return true
+      }
+      if(kind){
+        if(kind==='forget'&&!page.forget)return true
+        const text=kind==='set-inside'||kind==='set-outside'?'把我的见面偏好改成'+C.label(kind.slice(4)):C.lines[kind]
+        if(!C.topic(state(),id,text))return true
+        act('chat',{text},id)
+        page.forget=false
+      }else{
+        const text=R.questions[d.rsAsk],key=d.rsKey
+        act('residentTalk',{text,...(key?{key}:{})},id)
+      }
+      go('thread',id)
+      redraw()
+      return true
+    }
+    return {link,render,click}
+  }
+  root.BayResidentPage={mount}
+})(globalThis)

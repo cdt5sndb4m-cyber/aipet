@@ -1,14 +1,14 @@
-// Two local slots. The active slot is written only after a recoverable
-// copy is in place. A rejected native write unwinds those steps in reverse.
+// 每次只交换主档与指定的一个备份槽。升级保护和换档撤销互不挤占。
+// A rejected native write unwinds those steps in reverse.
 (function(root){
   'use strict'
   function check(raw){
     if(typeof raw!=='string'||raw.length>4000000)throw Error('存档过大，请先导出进度。')
     return raw
   }
-  function stage(store,key,raw,prior){
+  function stage(store,key,raw,prior,backup=key+'.previous'){
     check(raw)
-    const backup=key+'.previous'
+    if(backup===key)throw Error('备份槽不能与当前档相同。')
     const current=store.getItem(key),last=store.getItem(backup)
     // On recovery, do not overwrite a working backup with a damaged file.
     const keep=prior==null?last??current:check(prior)

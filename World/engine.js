@@ -41,6 +41,12 @@
       }
     }
     if(kind==='meet'||kind==='play'||kind==='talk'||kind==='review')api.friendship.remember(s,event)
+    if(kind==='bakeNote'||kind==='breadInk'||kind==='potluck')api.cafeMemory.remember(s,event)
+    if(kind==='pay'||kind==='skill'||kind==='kept'||kind==='lesson'||kind==='potluck'||kind==='meet'||kind==='review')
+      api.residents.remember(s,event)
+    if(kind==='bakeNote'||kind==='breadInk'||kind==='potluck'||kind==='post'||kind==='cancel'||kind==='elapsed'||
+      kind==='pay'||kind==='skill')
+      api.plans?.remember(s,event)
     return event
   }
   // 同一分钟里可以连续收发，也可能挤掉最早的一条。序号在回放时重建，
@@ -76,6 +82,7 @@
   const activityMinutes={practice:55,visit:35,meal:22,cook:15,folio:8,cinema:3}
   const duration=(a,task)=>task==='practice' && a.learned ? 40 : activityMinutes[task]
   function freeAt(s,a) {
+    // 等人和同行都要占用时段，结束后的下一分钟才能重新安排。
     if(a.outing)return a.outing.end+1
     if (a.mode==='rest') return s.now
     if (a.travel?.task==='work') return a.finish
@@ -130,7 +137,11 @@
     if (a.inbox.length) {
       const q=a.inbox.at(-1)
       a.inbox=[]
-      message(a,s.now,reply(s,a,q))
+      if(typeof q==='string')message(a,s.now,reply(s,a,q))
+      else if(q.localTalk)api.conversation.deliver(s,a,q.localTalk)
+      else if(q.planTalk)api.plans.answer(s,a)
+      else if(q.resident)api.residents.deliver(s,a,q.resident)
+      else api.cafeMemory.deliver(s,a,q)
     }
     choose(s,a)
   }
@@ -302,6 +313,7 @@
     }
     if (t>=bedtime(s,a) || (energy<10 && a.worked && t>=bedtime(s,a)-50 && leaveForDate>bedtime(s,a))) {
       if (a.place!=='home') return walk(s,a,'home','home')
+      if(a.goal?.current)api.goals.close(s,a)
       set(a,'sleep','home',nextWake(s,a.id,t),'睡着了')
       return
     }
@@ -328,7 +340,11 @@
       return walk(s,a,choices[0],'meal')
     }
     if (energy>=24&&hunger<61&&api.dressing.shopping(s,a,room))return walk(s,a,'boutique','shop')
-    if (room>=travel*2+duration(a,'practice') && !a.practiced && energy>=30) {
+    // 只在本来就要选择下一项活动的时刻安排。吃饭、工作和已有约定优先。
+    const aim=a.goal?.enabled&&!a.practiced&&api.goals.choose(s,a,duration(a,'practice'))
+    if(aim?.place)return walk(s,a,aim.place,'practice')
+    if(aim?.wait)return set(a,'rest',a.place,Math.min(t+35,deadline,aim.wait),aim.line)
+    if (!aim && room>=travel*2+duration(a,'practice') && !a.practiced && energy>=30) {
       const hobby=week.planPractice(s,a)
       const indoors=['cafe','books','canteen','home'].includes(hobby)
       const where=(!indoors && weather(s)==='雨') || t>=base+1320 ||
@@ -361,7 +377,10 @@
     if (a.mode==='shop')api.dressing.finish(s,a)
     if(a.mode==='folio'||a.mode==='cinema')api.film.leave(s,a)
     if (a.mode==='peerWait') week.cancelVisit(s,a)
-    else if (a.mode==='review') week.finishReview(s,a)
+    else if (a.mode==='review') {
+      week.finishReview(s,a)
+      if(a.goal?.enabled&&a.project?.done)api.goals.close(s,a,true)
+    }
     else if (a.mode==='work') {
       const {paid,dues}=api.daily.pay(s,a.cash,a.salary)
       a.worked=true; a.cash+=paid-dues; a.earned+=paid; a.effort+=12
@@ -374,6 +393,7 @@
       a.practiced=true; a.skill++; a.effort+=4
       log(s,'skill',[a.id],p.name+'完成了第 '+a.skill+' 次「'+p.goal+'」')
       week.progress(s,a)
+      if(a.goal?.current)api.goals.finish(s,a)
       api.whispers.practice(s,a)
       // 卡片只取相识后亲历的一次练习。备忘、聊天和模型回复都不能触发投递。
       if(s.correspondents&&s.actors.yuanbao&&s.actors.wenxin&&!a.postcard&&catalog.star(p)&&api.presence.known(s,a.id)){
@@ -457,9 +477,11 @@
         crossing=api.lantern.next(s)
       }
       if(arriving)api.encounters?.notice(s)
+      api.plans?.pulse(s,true)
     }
     if(s.groceries)groceries.advance(s.groceries,until,t=>weather(s,t)==='雨',t=>weather(s,t))
     s.now=until
+    api.plans?.pulse(s,false)
     return s
   }
   function actor(id,init) {
@@ -544,10 +566,12 @@
   const api={groceries,create,city,moveIn,welcome,canWelcomeSisters,advance,needs,weather,clock,stamp,day,location,open,minutes,freeAt,scheduleDate,log,message,messageCursor,encounter,buy,set,pair,own,DAY}
   api.dressing=(node?require('./wardrobe.js'):root.createBayWardrobe)(api,roll)
   api.bread=(node?require('./bread-note.js'):root.createBreadNote)(api)
+  api.cafeMemory=(node?require('./cafe-memory.js'):root.createBayCafeMemory)(api)
   api.daily=(node?require('./daily.js'):root.createBayDaily)({...api,roll,places,off:(s,id,d)=>week.isOff(s,id,d)})
   api.circle=(node?require('./circle.js'):root.createBayCircle)(api,catalog,roll)
   api.social=(node?require('./social.js'):root.createBaySocial)({...api,roll},catalog)
   api.presence=(node?require('./presence.js'):root.createBayPresence)(api)
+  api.residents=(node?require('./residents.js'):root.createBayResidents)(api,catalog,roll)
   api.groups=(node?require('./groups.js'):root.createBayGroups)(api)
   api.outings=(node?require('./outings.js'):root.createBayOutings)(api,catalog,roll,walk)
   api.finder=(node?require('./viewfinder.js'):root.createBayViewfinder)(api)
@@ -563,7 +587,7 @@
   api.week=week
   api.friendship=(node?require('./friendship.js'):root.createBayFriendship)(api,catalog,connect)
   // reply 在下一个模块注册，醒来时只处理确实留在该角色收件箱的消息。
-  function reply(s,a,q) { return api.reply(s,a,q) }
+  function reply(s,a,q) { return api.reply(s,a,q,true) }
   if (typeof module==='object') module.exports=api
   else root.BayWorld=api
 })(globalThis)

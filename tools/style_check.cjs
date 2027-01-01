@@ -24,8 +24,9 @@ const shot=async(p,name,locator=p)=>{
 }
 async function open(browser,t,width=1280,height=832,commands=[avatar]){
   const raw=K.save(t,commands,1,26)
-  const p=await browser.newPage({viewport:{width,height},reducedMotion:'reduce',hasTouch:width<500})
+  const p=await browser.newPage({offline:true,serviceWorkers:'block',viewport:{width,height},reducedMotion:'reduce',hasTouch:width<500})
   p.setDefaultTimeout(30000)
+  p.on('request',r=>{if(/^https?:/.test(r.url()))errors.push('页面尝试连接网络')})
   p.on('pageerror',e=>errors.push(e.message))
   p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,100))})
   await p.clock.setFixedTime(new Date(JSON.parse(raw).wallTime+1000))

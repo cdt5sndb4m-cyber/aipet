@@ -88,6 +88,8 @@
       return '<section class="otPanel"><b>'+hint+'</b>'+
         (ready||active?'<p>每天最多三趟，每组一天一次。她们先顾好吃饭、工作和约定。'+
           (ask||focus?'优先的两人没空时，其他朋友也能先去。':'')+'</p>':'')+
+        (start&&!o&&!E.hasOuting(s)&&E.hasMemory(s)?
+          '<small>开启后会使用 v32 混合存档，旧版无法打开。想保留现在的进度，请先在设置中导出个人存档。</small>':'')+
         '<div class="otActions">'+start+
           (focus&&!ask?btn('start','取消优先'):'')+
           (active&&!t?btn('pause',o.trip?'这趟后暂停':'暂停日历'):'')+

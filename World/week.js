@@ -74,13 +74,14 @@
       }
       if (a.project.done && (!a.guided || a.learned)) a.practiced=true
     }
+    function nextRoute(s,a) {
+      const pr=a.project,last=a.album.at(-1)
+      return pr.route??(last?1-last.route:roll(s,'topic/'+a.id+'/'+pr.week,2))
+    }
     function planPractice(s,a) {
       const pr=a.project
       if(!pr || !pr.steps.length || pr.done) return s.roster[a.id].hobby
-      if(pr.route===null) {
-        const last=a.album.at(-1)
-        pr.route=last ? 1-last.route : roll(s,'topic/'+a.id+'/'+pr.week,2)
-      }
+      if(pr.route===null)pr.route=nextRoute(s,a)
       return option(a)[1]
     }
     function suggest(s,a,route) {
@@ -179,7 +180,7 @@
         recentStep:pr.steps.at(-1)?.detail,reviewer:pr.review?s.roster[pr.review.id].name:null,
         nextOff:nextOff+1,visit:a.visit?{with:s.roster[a.visit.id].name,when:stamp(a.visit.at),where:places[a.visit.place].name}:null}
     }
-    return {plans,isOff,begin,planPractice,progress,suggest,planVisit,cancelVisit,arrive,finishReview,summary}
+    return {plans,isOff,begin,nextRoute,planPractice,progress,suggest,planVisit,cancelVisit,arrive,finishReview,summary}
   }
   if(typeof module==='object') module.exports=createWeek
   else root.createBayWeek=createWeek

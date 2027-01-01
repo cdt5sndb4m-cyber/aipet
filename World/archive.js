@@ -2,8 +2,16 @@
   'use strict'
   function archive(api,record,privateTypes,advance){
     const format='aipet-bay'
-    const supported=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,28]
+    // v28 是出游线，v27、v29 至 v31 是记忆线。按导出后实际留下的指令决定是否需要 v32。
+    const supported=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32]
+    const planned=c=>c.type==='plan'||c.type==='planTalk'
+    const resident=c=>c.type==='residentTalk'||c.type==='chat'&&c.localTalk!==undefined||planned(c)&&api.residents.extra(c.id)||
+      c.type==='moment'&&typeof c.key==='string'&&c.key.includes('.r')
+    const cafe=c=>c.type==='cafe'||c.type==='moment'&&typeof c.key==='string'&&c.key.includes('.b')
     const H=typeof module==='object'?require('./handoff.js'):root.BayHandoff
+    const outing=c=>c?.type==='outing'||c?.type==='keepsake'||c?.type==='chat'&&c.spoken!==undefined
+    const memory=c=>!!c&&(cafe(c)||resident(c)||planned(c)||c.type==='goal')
+    const hasOuting=s=>s.commands.some(outing)
     const current=c=>c.type==='lantern'||c.type==='teapot'||c.type==='door'||c.type==='bread'||c.type==='acquaint'||c.type==='film'||c.type==='sketch'&&c.mark!==undefined||H.actions.includes(c.type)||['potluck','cancelPotluck','heat','mealTalk','raiseCup','cookNote','pickup'].includes(c.type)||c.type==='supper'&&c.recipe!==undefined
     function save(s,personal=false,wallTime=Date.now()){
       let migration=s.migration,commands=s.commands,timeline=s.timeline
@@ -48,16 +56,23 @@
       if(commands.some(c=>c.type==='group'))version=24
       if(commands.some(c=>c.type==='finder'))version=25
       if(commands.some(c=>c.type==='moment'))version=26
-      // Format 27 belongs to the separately developed café journal.
-      if(commands.some(c=>c.type==='outing'||c.type==='keepsake'||c.type==='chat'&&c.spoken))version=28
-      return JSON.stringify({format,version,tailoring,arrivals,correspondents,routesAt:s.groceries?.transit.routesAt,socialAt:s.groceries?.socialAt,chain,service,rooms,timeline,migration,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,commands})
+      if(commands.some(cafe))version=27
+      if(commands.some(planned))version=29
+      if(commands.some(resident))version=30
+      // 自主练习能改变以后的到达时间。暂停后仍需要保留开启前后的操作边界。
+      if(commands.some(c=>c.type==='goal'))version=31
+      if(commands.some(outing))version=version>=27?32:28
+      const repliesAt=personal?s.repliesAt:undefined
+      return JSON.stringify({format,version,tailoring,arrivals,correspondents,routesAt:s.groceries?.transit.routesAt,socialAt:s.groceries?.socialAt,chain,service,rooms,timeline,migration,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,repliesAt,commands})
     }
     function load(raw){
       if(typeof raw!=='string'||raw.length>4000000)throw Error('存档太大')
       const data=JSON.parse(raw)
       if(!data||data.format!==format||!supported.includes(data.version)||!Number.isInteger(data.seed)||
         !Number.isSafeInteger(data.now)||!Array.isArray(data.commands)||data.commands.length>20000||
-        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('此候选可读海湾生活 v1 至 v26 和 v28 存档')
+        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('此版本支持海湾生活 v1 至 v32 存档')
+      if(data.version===32&&(!data.commands.some(outing)||!data.commands.some(memory)))throw Error('混合存档缺少结伴或记忆指令')
+      if(data.version===31&&!data.commands.some(c=>c?.type==='goal'))throw Error('缺少自主练习的启用记录')
       const start=data.version===1?api.day(data.now)+1:data.weekStart
       if(!Number.isSafeInteger(start)||start>api.day(data.now)+1)throw Error('缺少周计划的启用时间')
       const cityAt=data.version>=3?data.cityAt:data.now+1
@@ -109,6 +124,12 @@
         s.socialAt=data.version<10?data.now+1:data.socialAt
         if(!Number.isSafeInteger(s.socialAt)||s.socialAt<0||s.socialAt>data.now+1)throw Error('邻里往来启用时间无效')
       }
+      // 新短评从对应的真实留言开始。只在私人档保留边界，旧留言不因升级而换一套回答。
+      if(data.repliesAt!==undefined){
+        const i=data.repliesAt,c=data.commands[i]
+        if(!data.personal||data.version<30||!Number.isSafeInteger(i)||c?.type!=='moment'||c.op!=='comment'||
+          typeof c.key!=='string'||!c.key.includes('.r'))throw Error('近况回应的起点无效')
+      }
       for(let i=0;i<=data.commands.length;i++){
         if(i===migration?.count){
           advance(s,migration.time)
@@ -145,7 +166,8 @@
         }
         if(i===data.commands.length)break
         const c=data.commands[i],legacy=!!migration&&i<migration.count
-        if(!c||(!data.personal&&privateTypes.includes(c.type))||
+        if(!c||(!data.personal&&privateTypes.includes(c.type))||(c.localTalk!==undefined&&c.type!=='chat')||
+          (c.spoken!==undefined&&(c.type!=='chat'||c.localTalk!==undefined))||
           (legacy&&['introduce','depart','name','sketch','publish'].includes(c.type))||
           (data.version<9&&['greens','supper'].includes(c.type))||
           (data.version<10&&c.type==='leaveGreens')||
@@ -159,7 +181,11 @@
           (c.type==='group'&&(data.version<24||!s.tailoring||legacy))||
           (c.type==='finder'&&(data.version<25||!s.tailoring||legacy))||
           (c.type==='moment'&&(data.version<26||!s.tailoring||legacy))||
-          ((c.type==='outing'||c.type==='keepsake'||c.type==='chat'&&c.spoken!==undefined)&&(data.version<28||!s.tailoring||legacy))||
+          (cafe(c)&&(data.version===28||data.version<27||!s.tailoring||legacy))||
+          (outing(c)&&((data.version!==28&&data.version!==32)||!s.tailoring||legacy))||
+          (planned(c)&&(data.version<29||!s.tailoring||legacy))||
+          (resident(c)&&(data.version<30||!s.tailoring||legacy))||
+          (c.type==='goal'&&(data.version<31||!s.tailoring||legacy))||
           (c.type==='photo'&&(data.version<19||!s.tailoring||legacy))||
           (data.version<18&&c.type==='avatar'&&(c.identity!==undefined||c.look?.frame!==undefined))||
           (data.version<16&&c.type==='avatar'&&(c.look?.bottom!==undefined||c.closet!==undefined))||
@@ -167,6 +193,7 @@
           (data.version<4&&c.type==='contact')||
           (data.version<3&&['moveIn','go','purchase','acceptJob','collect','deliver'].includes(c.type)))throw Error('存档内容与声明不符')
         advance(s,c.time)
+        if(i===data.repliesAt)s.repliesAt=i
         record(s,c,legacy)
       }
       advance(s,data.now)
@@ -174,7 +201,27 @@
       delete s.routesAt
       return {state:s,personal:data.personal,wallTime:data.wallTime,version:data.version}
     }
-    return {save,load}
+    // 三期重存四期私信时只保留了占位符。提醒导入者，不能从占位符还原内容。
+    const missingTalk=s=>s.commands.some(c=>c.type==='chat'&&c.text===api.conversation.stub&&c.localTalk===undefined)
+    const hasGoals=s=>s.ids.some(id=>!!s.actors[id].goal)
+    // 首次启动只新增一条指令和本人的目标。复用 record 校验，避免为了备份重放整个小镇。
+    // 等主档和备份都落盘才交给正在运行的世界，写入失败不需要回滚角色或模拟时间。
+    function prepareGoals(s,id){
+      if(!s.timeline||hasGoals(s))throw Error('当前进度无需升级，请重新查看近况。')
+      api.real.sync(s)
+      const a=s.actors[id],next={...s,commands:s.commands.slice(),actors:{...s.actors,[id]:{...a}}}
+      const line=record(next,{type:'goal',op:'start',id},false,true)
+      const command=next.commands.at(-1),goal=next.actors[id].goal
+      const before=save(s,true),after=save(next,true)
+      let applied=false
+      return {before,after,line,apply(){
+        if(applied)return
+        applied=true
+        a.goal=goal
+        s.commands.push(command)
+      }}
+    }
+    return {save,load,missingTalk,hasGoals,hasOuting,hasMemory:s=>s.commands.some(memory),prepareGoals}
   }
   if(typeof module==='object')module.exports=archive
   else root.createBayArchive=archive
