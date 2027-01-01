@@ -3,6 +3,7 @@
   'use strict'
   const stub='（本地近况私聊）',removed='（见面偏好已清除）',redacted='（相关答复已清除）'
   const lines={
+    reunion:'上回约的朋友呢？',
     practice:'你今天练了什么？',work:'今天几点下班的？',next:'那后来呢？',compare:'和上回比呢？',
     where:'那次在哪儿？',how:'你怎么知道的？',why:'为什么想做这个？',there:'你也在现场吗？',
     plan:'下次我们去哪儿？',reason:'为什么选这里？',mark:'上回我留了什么？',reply:'你当时怎么回我的？',
@@ -47,6 +48,7 @@
       const edit=/^(?:请)?把我的见面偏好改成(室内|户外|室外)$/.exec(t)
       if(edit)return {kind:'edit',side:placeWord(edit[1])}
     }
+    if(/^(?:上回|上次)约的朋友(?:呢|见到了吗)$/.test(t))return {kind:'reunion'}
     for(const [kind,re] of questions)if(re.test(t))return {kind}
     const peer=/^([\p{Script=Han}·0-9]{2,8})最近(?:在)?(?:忙什么|做什么|怎么样|做了什么)(?:呢)?$/u.exec(t)
     if(peer&&!['我们','你们','咱们','大家','你自己'].includes(peer[1]))return {kind:'peer',name:peer[1]}
@@ -67,6 +69,7 @@
     function topic(s,id,text){
       if(!R.known(s,id))return
       const q=parse(text)
+      if(q?.kind==='reunion'&&!s.outings?.promises)return
       if(q?.kind.startsWith('goal')&&!s.actors[id].goal)return
       // 页边悄悄话已有自己的选项和后续。明确问留笔才转到见面手记。
       if(q?.kind==='mark'&&text.includes('上次我选了什么')&&s.actors[id].whisper)return
@@ -253,13 +256,15 @@
       }
       const r=a.relations,contact=id&&r?.friends[id]
       const kept=a.planMemory&&{kind:'kept',at:a.planMemory.time,place:a.planMemory.place}
+      const visit=id&&s.outings?.book.findLast(x=>x.promise&&x.ids.includes(a.id)&&x.ids.includes(id)&&onDay(x.at)&&x.end<=q.asked)
       const event=us?[r?.player?.last,kept,r?.player?.first].find(x=>x?.kind==='kept'&&onDay(x.at)):
-        contact?.shared&&onDay(contact.at)?contact:null
+        visit||(contact?.shared&&onDay(contact.at)?contact:null)
       const whenAsked=E.day(s.now)===day?'今天':'那天'
       if(!event)return {text:us?'我没找到咱们'+whenAsked+'赴约见面的记录，说不准。':q.rumor?
         '这件事我没法确认。我也不想把听说的当成真的。':'她'+whenAsked+'去了哪儿，我说不准。'}
       const site=place(event.place)
       const note=q.site&&!site.endsWith(q.site)?'你问的那个地方，我说不准。':
+        visit?'那次聊的是「'+E.outings.story(visit.key).chapters[visit.chapter].title+'」。':
         q.together?'碰面归碰面，不能说是一起出发的。':''
       const again=q.focus?.type==='met'&&q.focus.id===id&&q.focus.at===event.at
       const saw=again&&note?'我见到她的地方是'+site+'。':
@@ -394,6 +399,7 @@
     }
     function response(s,a,q){
       switch(q.kind){
+        case 'reunion':return {text:E.outings.followUp(s,a.id)||'我这儿还没有自己再约的记录。'}
         case 'goalPlan':case 'goalWhy':case 'goalResult':return E.goals.reply(s,a,q)
         case 'removed':return {text:redacted}
         case 'forget':return {text:'好，见面偏好已经清除了。'+(a.date?'已经约好的地点照旧。':'')}

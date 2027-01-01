@@ -47,6 +47,10 @@
 #handset .otPairs button+button{border-top:1px solid var(--edge)}
 #handset .otRow b{font-size:14px;line-height:1.45}
 #handset .otRow small{margin-top:3px}
+#handset .otReunion .otRow{padding:10px 0;border-top:1px solid var(--edge);background:transparent}
+#handset .otReunion .otRow span{flex:1;min-width:0}
+.otInvite{border-left:4px solid var(--sea)}
+.otInvite small{display:block;margin-top:5px}
 #handset .otRow em{font-size:12px;line-height:1.4;text-align:center;font-weight:500;color:#8a4d27;font-style:normal}
 .otRow .phIcon{color:#6e8583;width:14px}
 .otFaces{display:flex;align-items:center;flex:none}

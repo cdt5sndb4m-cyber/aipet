@@ -17,8 +17,8 @@
       if(!v)return heading+subject+(confirm?
         '<p>让她按天气、班表和进度安排自己的练习。可以暂停，已经出发的练习会做完。</p>'+
         '<small>日程会改变，练习进度可能影响收入。</small>'+
-        (E.hasGoals(s)?'<small>本档已是 v'+(E.hasOuting(s)?32:31)+'，不会再次替换升级备份。</small>':
-          '<small>开启后使用 v'+(E.hasOuting(s)?32:31)+'，旧版无法打开，暂停也不能降版。回到旧档只能恢复备份，之后的进度不会合并。</small>'+
+        (E.hasGoals(s)?'<small>本档已是 v'+(s.outings?.promises?33:E.hasOuting(s)?32:31)+'，不会再次替换升级备份。</small>':
+          '<small>开启后使用 v'+(s.outings?.promises?33:E.hasOuting(s)?32:31)+'，旧版无法打开，暂停也不能降版。回到旧档只能恢复备份，之后的进度不会合并。</small>'+
           '<small>本机会保留开启练习前的完整备份（含私聊），再次升级会替换它。可在设置中恢复或删除。长期保留请先导出个人存档。</small>')+
         '<div class="rsPair">'+button('back','先不改')+button('start','确认开启',true)+'</div>':
         '<small>遇到下雨、关门或临时有约，她会自己换个时间或地点。</small>'+start)+'</section>'
@@ -58,6 +58,7 @@
         (!a.goal?.enabled&&!v.aim?text('等下一次收工或练习结束，再来看看她的打算。'):'')+
         '<div class="rsPair">'+ask('recent','最近忙什么')+ask('aim','下一步呢')+'</div>'+
         '<div class="rsPair">'+talk('practice','今天练了什么')+talk('work','几点收工')+'</div>'+date+
+        (E.outings.followUp(s,id)?talk('reunion','上回约的朋友呢？'):'')+
         (action?.phase==='offered'?talk('plan','聊聊下次去哪儿'):''))
       const relation=v.friend||v.read||v.shared?block('people','一起走过的日子',
         (v.shared?text(v.shared)+(v.sharedCount>1?'<div class="rsPair">'+ask('first','最早的一回')+

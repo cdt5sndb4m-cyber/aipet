@@ -86,6 +86,59 @@
       if(now>=last||o.book.filter(r=>day(r.at)===day(s.now)).length>=limit)return nextDay(s)
       return Math.max(s.now,(o.book.at(-1)?.end??-quiet)+quiet)
     }
+    // Only a settled trip can start a follow-up. The second visit teaches
+    // the pair a real departure time for the third. Never read private notes.
+    function propose(s,t,prior){
+      const o=s.outings
+      if(!o.mutual||!remaining(s,t))return
+      const proposer=t.ids[(prior.chapter+1)%2]
+      const hour=prior.since%DAY
+      const target=Math.max(day(prior.at)+1,day(s.now))*DAY+hour
+      const due=Math.max(target,s.now+1)
+      o.promises[t.key]={from:prior.serial,proposer,due,first:due,tries:0}
+    }
+    function postpone(s,t,p,why){
+      // Check again at an actual change of activity. Rain lasts the whole
+      // game day. If the evening ran out, try an earlier window tomorrow.
+      const rain=outside.has(t.place)&&weather(s)==='雨'
+      const change=Math.min(...t.ids.map(id=>s.actors[id].next))
+      const retry=Math.max(s.now+15,change)
+      const tomorrow=(day(s.now)+1)*DAY
+      p.due=rain?tomorrow+p.first%DAY:retry<day(s.now)*DAY+last?retry:
+        tomorrow+Math.max(first,p.first%DAY-90)
+      if(!p.tries)p.firstReason=why
+      p.tries++
+      p.blocked=s.now
+      p.why=why
+    }
+    function followUp(s,id){
+      const o=s.outings
+      if(!o?.promises)return
+      const involves=r=>r.ids.includes(id)
+      const trip=o.trip?.promise&&involves(o.trip)?o.trip:null
+      const pending=o.active&&Object.entries(o.promises).filter(([k])=>involves(story(k)))
+        .sort((a,b)=>a[1].due-b[1].due)[0]
+      const done=o.book.findLast(r=>r.promise&&involves(r))
+      const recent=done&&day(done.end)===day(s.now)
+      const r=trip||(recent?done:pending&&story(pending[0]))||done
+      if(!r)return
+      const p=r.promise||pending[1]
+      const friend=s.roster[r.ids.find(x=>x!==id)].name
+      const who=p.proposer===id?'我约了'+friend:friend+'约了我'
+      const place=B.places[r.place].name
+      const previous=record(s,p.from)
+      const title=story(r.key).chapters[previous.chapter].title
+      const intro='上回聊到「'+title+'」，'+who+'再去'+place+'。'
+      if(trip)return intro+(live(s)?'我们已经碰面了，还在聊呢。':'这一趟已经出发了，还没聊完。')
+      if(!r.promise)return intro+(p.tries?'原来没约成，'+p.why.replace(s.roster[id].name,'我')+'。':'')+
+        (p.due>s.now?'打算'+E.stamp(p.due)+'再看看有没有空。':'还在等合适的空档。')
+      const delay=p.firstReason?.includes('下雨')?'先前下雨，等放晴了才去的。':
+        p.firstReason===s.roster[id].name+'还没下班'?'那次我还没下班，后来换了个时间。':
+        p.tries?'中间改过时间，后来还是见到了。':''
+      const next=o.active&&o.promises[r.key]
+      return who+'去'+place+'。'+delay+E.stamp(done.at)+'，我们聊了「'+story(r.key).chapters[done.chapter].title+'」。'+
+        (next&&next.due>s.now?'下回想试试'+E.stamp(next.due)+'，还得看那天忙不忙。':'')
+    }
     function schedule(s){
       const o=s.outings
       if(!o)return
@@ -102,18 +155,30 @@
       // A preference wins only if that pair can actually leave now.
       // Rotate the rest, giving earlier chapters the first free window.
       const priority=t=>t.key===o.focus?-1:count(s,t.key)*1000+roll(s,'out/'+day(s.now)+'/'+t.key,1000)
-      choices.sort((a,b)=>priority(a)-priority(b))
+      const due=t=>t.key===o.focus?-1:o.promises?.[t.key]?.due??Infinity
+      choices.sort((a,b)=>due(a)-due(b)||priority(a)-priority(b))
       let next=nextDay(s)
       for(const t of choices){
-        if(outside.has(t.place)&&weather(s)==='雨')continue
-        const {at,end}=slot(s,t)
+        const p=o.promises?.[t.key]
+        if(p&&due(t)>s.now){next=Math.min(next,p.due);continue}
+        if(!p&&outside.has(t.place)&&weather(s)==='雨')continue
+        const {at,end,why}=slot(s,t)
         if(at!==undefined){
           const trip=o.trip={key:t.key,place:t.place,ids:t.ids.slice(),serial:++o.serial,
             chapter:count(s,t.key),since:s.now,at,end}
+          if(p){
+            if(s.now>=p.due)trip.promise=p
+            delete o.promises[t.key]
+          }
           o.next=end
           for(const id of t.ids)s.actors[id].outing=trip
           for(const id of t.ids)walk(s,s.actors[id],trip.place,'outing')
           return
+        }
+        if(p&&p.due<=s.now){
+          postpone(s,t,p,why)
+          next=Math.min(next,p.due)
+          if(t.key!==o.focus)continue
         }
         // Recheck after the next change of activity, never once per frame
         // or once per minute while both residents are still at work.
@@ -154,6 +219,7 @@
       const people=trip.ids.map(id=>s.actors[id])
       if(trip.outfits&&people.every(a=>a.mode==='outing'&&!a.travel&&a.place===trip.place&&a.outing?.serial===trip.serial)){
         o.book.push(trip)
+        propose(s,story(trip.key),trip)
         if(o.focus===trip.key)o.focus=null
       }
       for(const a of people){
@@ -182,7 +248,7 @@
       return wall.key
     }
     const operations={
-      outing:{start:[],pause:[],prefer:['key']},
+      outing:{start:[],pause:[],prefer:['key'],mutual:[],regular:[]},
       keepsake:{reply:['key','serial','pick'],note:['key','chapter','pick'],erase:['key','chapter'],
         solve:['key','level','moves'],pin:['key'],unpin:[]}
     }
@@ -200,7 +266,9 @@
       const o=s.outings,trip=o?.trip,book=s.player.keepsakes
       if(fields.includes('pick')&&![0,1].includes(input.pick))throw Error('请选择其中一句。')
       if(type==='outing'){
-        if(op==='pause'){
+        if(op==='mutual'||op==='regular'){
+          if(!o?.active||!!o.mutual===(op==='mutual'))throw Error('请先确认结伴日历的状态。')
+        }else if(op==='pause'){
           if(!o?.active)throw Error('结伴日历已经暂停。')
         }else{
           if(t&&!possible(s,t)||!stories.some(row=>possible(s,row)))throw Error('先认识两位还有故事的朋友吧。')
@@ -227,6 +295,16 @@
       const {key,op}=c
       if(c.type==='outing'){
         const o=s.outings??={next:null,trip:null,serial:0,book:[],focus:null}
+        if(op==='mutual'||op==='regular'){
+          o.mutual=op==='mutual'
+          o.promises={}
+          if(o.mutual)for(const t of stories){
+            const prior=chapters(s,t.key).at(-1)
+            if(prior&&o.trip?.key!==t.key)propose(s,t,prior)
+          }
+          if(!o.trip)o.next=s.now+1
+          return o.mutual?'她们会记住这次的空档，自己再约。':'已恢复普通排期，出门的朋友会走完这一趟。'
+        }
         o.active=op!=='pause'
         o.focus=op==='prefer'?key:null
         schedule(s)
@@ -258,7 +336,7 @@
       return '已用回原来的壁纸。'
     }
     return {stories,story,known,chapters,count,remaining,possible,reward,record,live,scene,view,
-      reason,schedule,arrive,finish,wallpaper,check,apply}
+      reason,schedule,arrive,finish,wallpaper,check,apply,followUp}
   }
   if(node)module.exports=create
   else root.createBayOutings=create
