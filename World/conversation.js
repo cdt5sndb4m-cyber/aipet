@@ -55,6 +55,8 @@
     for(const [kind,re] of questions)if(re.test(t))return {kind}
     if(/^(?:你|你的)?(?:今天|最近|现在)?(?:的)?心情(?:怎么样|如何|好吗|还好吗)(?:呢|呀)?$/.test(t))return {kind:'mood'}
     if(/^(?:你)?(?:最近|今天)?怎么调节心情(?:的|呢)?$/.test(t))return {kind:'coping'}
+    if(/^(?:你)?最近(?:发了什么动态|在朋友圈聊了什么)(?:呢)?$/.test(t))return {kind:'sharedRecent'}
+    if(/^(?:那条动态)?后来谁接话了(?:呢)?$/.test(t))return {kind:'sharedLater'}
     if(/^(?:你)?和谁最要好(?:呢)?$/.test(t))return {kind:'buddies'}
     if(/^(?:你们)?最近有聚会吗$/.test(t))return {kind:'gather'}
     const joint=/^你和([\p{Script=Han}·0-9]{2,8})有什么共同心愿(?:呢)?$/u.exec(t)
@@ -87,6 +89,7 @@
       if(!R.known(s,id))return
       const q=parse(text)
       if((q?.kind==='mood'||q?.kind==='coping')&&!s.moods)return
+      if(['sharedRecent','sharedLater'].includes(q?.kind)&&!s.chatter)return
       if(['buddies','gather','albumWish'].includes(q?.kind)&&!s.buddies)return
       if(['giving','thanks'].includes(q?.kind)&&!s.giving)return
       if(['saving','ambition','earnings'].includes(q?.kind)&&!s.career)return
@@ -423,6 +426,11 @@
     function response(s,a,q){
       switch(q.kind){
         case 'reunion':return {text:E.outings.followUp(s,a.id)||'我这儿还没有自己再约的记录。'}
+        case 'sharedRecent':case 'sharedLater':{
+          const newer=q.kind==='sharedRecent',p=newer?s.chatter.posts.find(p=>p.author===a.id):E.chatter.context(s,a.id)
+          if(!p)return {text:'最近还没有这样的动态。'}
+          return {sharedKey:p.key,text:newer?E.stamp(p.time)+'，我发了这条。「'+p.text+'」':E.chatter.answer(s,p,a.id,true)}
+        }
         case 'buddies':case 'gather':case 'albumWish':return {text:E.buddies.answer(s,a.id,q.kind,q.name)}
         case 'giving':case 'thanks':return {text:E.kindness.answer(s,a.id,q.kind==='thanks')}
         case 'saving':case 'ambition':case 'earnings':return {text:E.career.answer(s,a.id,q.kind)}
@@ -467,6 +475,7 @@
       const m=message(s,a,result.text,'assistant',q.index)
       if(result.focus)m.focus=result.focus
       if(result.ref)m.residentRef=result.ref
+      if(result.sharedKey)m.sharedKey=result.sharedKey
     }
     function prepare(s,a,text){
       const kind=topic(s,a.id,text)

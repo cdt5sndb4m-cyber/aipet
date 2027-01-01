@@ -7,6 +7,7 @@
     recent:'最近忙了些什么？',aim:'接下来你想做什么？',friend:'最近和谁碰过面？',
     together:'还记得我们一起做过什么吗？',first:'我们最早一起做过什么？',read:'你读过谁的近况？',
     reply:'我在你那儿留过什么言？',mine:'你在我的动态下说过什么？',
+    sharedPost:'这条动态里，你也在场吗？',sharedThread:'那条动态后来还有谁接话？',
     post:'说说这条近况吧。',comment:'我在这条动态下留了什么？'
   }
   const clean=text=>text.trim().normalize('NFKC').replace(/[?。!~]+$/u,'')
@@ -224,6 +225,11 @@
       const line=clean(text)
       if(!own(topics,line))return
       const kind=topics[line]
+      if(kind==='sharedPost'||kind==='sharedThread'){
+        const p=key===undefined?E.chatter.context(s,id):typeof key==='string'&&E.chatter.post(s,key)
+        if(!E.chatter.visible(s,p,id))return
+        return {kind,key:p.key}
+      }
       if(kind==='post'||kind==='comment'){
         if(typeof key!=='string'||!key.startsWith(id+'.r')||!E.moments.view(s,key))return
         return {kind,key}
@@ -232,6 +238,8 @@
     }
     function response(s,a,q){
       const id=a.id,v=view(s,id)
+      if(q.kind==='sharedPost'||q.kind==='sharedThread')
+        return {text:E.chatter.answer(s,E.chatter.post(s,q.key),id,q.kind==='sharedThread')}
       if(q.kind==='recent')return {text:v.activity||'认识以后还没有做完一班工作或一次练习。'}
       if(q.kind==='aim'&&a.goal?.enabled)return E.goals.reply(s,a,{kind:'goalPlan'})
       if(q.kind==='aim')return {text:v.aim||'我想'+v.goal+'，下一步还没想好。'}
@@ -258,6 +266,7 @@
       const {text,ref}=response(s,a,q)
       const m=message(s,a,text,'assistant')
       if(ref)m.residentRef=ref
+      if(q.kind==='sharedPost'||q.kind==='sharedThread')m.sharedKey=q.key
       const focus=E.conversation?.anchor(s,a,q)
       if(focus)m.focus=focus
     }

@@ -53,7 +53,10 @@
         warmth:0,meals:0,activities:0,reviews:0,parties:0}
       if(r.lastDay!==d){
         const distance=gap(s,r)
-        if(distance>=7)r.reunion={at:s.now,days:distance,place}
+        if(distance>=7){
+          r.reunion={at:s.now,days:distance,place}
+          if(kind==='meet'&&s.chatter?.active)E.chatter.reunion(s,ids,place,distance,proof)
+        }
         r.warmth=Math.min(8,warmth(s,r)+2)
         r.lastDay=d
         r.days++

@@ -93,6 +93,25 @@
         portrait+'<button type="button" class="mmOwner" '+(mine?'data-tab-feed="mine"':to('profile',id))+'>'+
         '<strong>'+who(s,id)+'</strong>'+face(s,id)+'</button></div>'
     }
+    function sharePanel(s,page){
+      const id=s.ids.find(x=>E.residents.known(s,x))
+      const button=(op,label)=>'<button type="button" data-mm-share="'+op+'">'+label+'</button>'
+      const panel=body=>'<section class="mmShared">'+body+'</section>'
+      if(!id)return panel('先去认识一位常住的朋友，再来听大家聊天。')
+      if(!s.chatter)return panel(page.confirmShare?
+        '<b>开启朋友圈接话？</b><p>全镇主要居民从现在开始记录。普通导出保留居民往来，玩家留言和私聊只随个人档导出。</p>'+
+        '<small>升级为 v41，0.21.50 及更早版本无法打开。暂停不能降版，将替换本机接话前备份（含私聊）。请先导出个人档。</small>'+
+        '<div>'+button('back','先不改')+button('shareDay','备份并开启')+'</div>':
+        '<b>听听大家怎么说</b><p>猜拳、看稿、晚收工，朋友们有空才发。开启长期友谊后，也能聊起生日和重逢。</p>'+button('preview','了解朋友圈接话'))
+      return panel(s.chatter.active?'<div><b>最近七天的接话</b>'+button('quietDay','暂停接话')+'</div>':
+        '<div><b>新动态和接话已暂停</b>'+button('shareDay','继续接话')+'</div>')
+    }
+    function privateLinks(s,row){
+      if(!row.shared)return ''
+      const ids=[...new Set([row.author,...row.comments.filter(m=>m.id!=='player'&&m.to!=='player').map(m=>m.id)])]
+      return '<div class="mmAsk"><span>私聊这条</span>'+ids.map(id=>'<button type="button" data-mm-ask="'+id+'">'+who(s,id)+'</button>').join('')+
+        '<button type="button" data-mm-follow="'+row.author+'">后来呢？</button></div>'
+    }
     function stream(s,row){
       const {key,author,liked,mine,time,text,media,likes,comments}=row
       const likeHtml=likes.length?'<div class="mmLikes">'+draw('heart')+'<div>'+likes.map(id=>person(s,id)).join('、')+'</div></div>':''
@@ -117,7 +136,7 @@
         (media?I.gallery(s,media):'')+find+cafe+resident+
         '<div class="mmPostBar"><time>'+esc(tag(s,time))+'</time>'+trash+
         '<div><button type="button" data-mm-like aria-pressed="'+liked+'" aria-label="'+(liked?'取消赞':'点赞')+'">'+draw('heart')+
-        (liked?'已赞':'赞')+'</button><button type="button" data-reply="">'+draw('chat')+'评论</button></div></div>'+area+
+        (liked?'已赞':'赞')+'</button><button type="button" data-reply="">'+draw('chat')+'评论</button></div></div>'+area+privateLinks(s,row)+
         '<div class="mmConfirm" hidden></div></div></article>'
     }
     const writeButton=()=>'<button type="button" data-moment-write class="mmPen" aria-label="发动态">'+draw('photo')+'</button>'
@@ -145,11 +164,13 @@
       const {rows,total}=M.list(s,filter,0,page.count||6)
       const tabs=page.id?'<div class="mmShort"><button '+to('thread',page.id)+'>发消息</button>'+
         (F.card(s,page.id)?'<button type="button" data-finder="'+page.id+'">'+draw('focus')+'同款取景</button>':'')+'</div>':
-        '<div class="mmTabs" role="group" aria-label="筛选动态">'+[['all','全部'],['interactions','互动'],['mine','我的']].map(([id,label])=>
+        '<div class="mmTabs" role="group" aria-label="筛选动态">'+[['all','全部'],['shared','接话'],['interactions','互动'],['mine','我的']].map(([id,label])=>
           '<button type="button" data-tab-feed="'+id+'" aria-pressed="'+(id===filter)+'">'+label+'</button>').join('')+
           '<button type="button" data-moment-hunt>'+draw('focus')+'同款取景</button></div>'
       const empty=mine?'你的第一条动态，想留给什么？':filter==='interactions'?'赞过、评论过和收到回应的动态会留在这里。':
         page.id?'还没有新的动态。':'和街坊打过招呼，就能看到她们的日常了。'
+      if(filter==='shared')return cover(s,'player')+tabs+sharePanel(s,page)+rows.map(r=>stream(s,r)).join('')+
+        (rows.length?tail(filter,rows.length,total):s.chatter?.active?'<p class="mmFoot">还没有新鲜事。让朋友们先过一会儿自己的日子吧。</p>':'')
       const tip=rows.length?'':'<section class="mmBlank"><p>'+empty+'</p>'+
         (!page.id&&filter==='all'?'<button '+to('meet')+'>去认识朋友</button>':'')+
         (mine?'<button type="button" data-moment-write>发一条动态</button>':'')+'</section>'
@@ -287,7 +308,18 @@
     function click(btn){
       const d=btn.dataset,page=route(),s=state()
       const area=btn.closest('[data-post-key]'),key=area?.dataset.postKey
-      if(d.mmWallpaper!==undefined)go('wallpaper')
+      if(d.mmShare){
+        const op=d.mmShare,id=s.ids.find(x=>E.residents.known(s,x))
+        if(!id||op==='shareDay'&&!s.chatter&&!page.confirmShare)return true
+        if(op==='shareDay'||op==='quietDay')act('friendLife',{op},id)
+        page.confirmShare=op==='preview'
+        page.stamp=null
+        refresh()
+      }else if(d.mmAsk||d.mmFollow){
+        const id=d.mmAsk||d.mmFollow
+        act('residentTalk',{key,text:E.residents.questions[d.mmFollow?'sharedThread':'sharedPost']},id)
+        go('thread',id)
+      }else if(d.mmWallpaper!==undefined)go('wallpaper')
       else if(d.wallChoice!==undefined){
         if(d.wallChoice!==(s.player.moments?.wall||''))send({op:'wall',media:d.wallChoice})
         go('home')

@@ -43,6 +43,7 @@
     if(kind==='meet'||kind==='play'||kind==='talk'||kind==='review')api.friendship.remember(s,event)
     if(kind==='review')api.friendLife.encounter(s,who,kind,event.place,event.id)
     if(kind==='review')api.feelings.review(s,event)
+    if(s.chatter?.active&&(kind==='gather'||kind==='play'||kind==='review'||kind==='pay'))api.chatter.remember(s,event)
     if(s.moods&&(kind==='pay'||kind==='workpiece'))api.moods.event(s,event)
     if(kind==='bakeNote'||kind==='breadInk'||kind==='potluck')api.cafeMemory.remember(s,event)
     if(kind==='pay'||kind==='skill'||kind==='kept'||kind==='lesson'||kind==='potluck'||kind==='meet'||kind==='review')
@@ -495,6 +496,7 @@
       if(s.outings?.next===tick)api.outings.schedule(s)
       if(s.checkIns)api.checkIns.pulse(s)
       if(s.buddies?.active)api.buddies.pulse(s)
+      if(s.chatter?.active)api.chatter.pulse(s)
       if(tick===crossing){
         api.lantern.pass(s)
         crossing=api.lantern.next(s)
@@ -590,6 +592,7 @@
   api.dressing=(node?require('./wardrobe.js'):root.createBayWardrobe)(api,roll)
   api.bread=(node?require('./bread-note.js'):root.createBreadNote)(api)
   api.cafeMemory=(node?require('./cafe-memory.js'):root.createBayCafeMemory)(api)
+  api.chatter=(node?require('./chatter.js'):root.createBayChatter)(api,catalog)
   api.buddies=(node?require('./buddies.js'):root.createBayBuddies)(api,catalog,walk)
   api.daily=(node?require('./daily.js'):root.createBayDaily)({...api,roll,places,off:(s,id,d)=>week.isOff(s,id,d)})
   api.circle=(node?require('./circle.js'):root.createBayCircle)(api,catalog,roll)
