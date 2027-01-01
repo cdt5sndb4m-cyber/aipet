@@ -52,6 +52,8 @@
 #handset .rsCard .rsMain{color:white;background:var(--ink)}
 #handset .rsCard .rsDate{border:1px solid var(--line);background:var(--paper);font-weight:600}
 #handset .rsNav button{margin-top:1px;background:var(--paper);border:1px solid var(--line)}
+#handset .rsReach button[data-rs-reach=open]{justify-content:space-between;text-align:left;border-left:3px solid var(--line)}
+#handset .rsReach button small{display:block;margin-top:2px}
 #handset .rsPeers{display:flex;flex-wrap:wrap;gap:5px}
 #handset .rsPeers button{width:auto;margin:0;min-height:38px}
 .rsCard .rsHeart .rsEntry{border-left:3px solid var(--line);padding:5px 0 5px 11px;margin-top:10px}
