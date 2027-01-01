@@ -343,7 +343,8 @@
       if (!choices.length || (weather(s)==='雨' && a.place==='home' && p.id!=='glm') ||
           (t>=base+1425 && p.sleep>DAY+60) || energy<18)
         return walk(s,a,'home','cook')
-      if(s.moods)api.moods.meal(s,a,choices,k=>menu(s,k).price,room)
+      if(!api.career.meal(s,a,choices,k=>menu(s,k).price,room)&&s.moods)
+        api.moods.meal(s,a,choices,k=>menu(s,k).price,room)
       return walk(s,a,choices[0],'meal')
     }
     if (energy>=24&&hunger<61&&api.dressing.shopping(s,a,room))return walk(s,a,'boutique','shop')
@@ -390,7 +391,8 @@
       if(a.goal?.enabled&&a.project?.done)api.goals.close(s,a,true)
     }
     else if (a.mode==='work') {
-      const {paid,dues}=api.daily.pay(s,a.cash,a.salary)
+      const {paid,dues}=api.daily.pay(s,a.cash,a.salary+api.career.bonus(s,a))
+      api.career.wage(s,a,paid,dues)
       a.worked=true; a.cash+=paid-dues; a.earned+=paid; a.effort+=12
       log(s,'pay',[a.id],p.name+'完成了「'+p.job+'」，收到 '+paid+' 金币'+(dues?'，分摊食宿 '+dues+' 枚':''),{amount:paid})
     } else if (a.mode==='coach') {
@@ -594,6 +596,7 @@
   api.sketches=(node?require('./sketches.js'):root.createBaySketches)(api)
   api.film=(node?require('./short-film.js'):root.createShortFilm)(api)
   api.friendLife=(node?require('./friend-life.js'):root.createBayFriendLife)(api,catalog)
+  api.career=(node?require('./career.js'):root.createBayCareer)(api,catalog)
   api.moods=(node?require('./moods.js'):root.createBayMoods)(api,catalog)
   api.checkIns=(node?require('./check-ins.js'):root.createBayCheckIns)(api,catalog,walk)
   api.feelings=(node?require('./feelings.js'):root.createBayFeelings)(api,catalog)

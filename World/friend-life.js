@@ -32,7 +32,9 @@
       const heart=c.op==='feel'||c.op==='calm'
       const reach=c.op==='reach'||c.op==='quiet'
       const mood=c.op==='mood'||c.op==='steady'
-      const valid=mood?(c.op==='mood')!==!!s.moods?.active:
+      const career=c.op==='career'||c.op==='hold'
+      const valid=career?(c.op==='career')!==!!s.career?.active:
+        mood?(c.op==='mood')!==!!s.moods?.active:
         reach?(c.op==='reach')!==!!s.checkIns?.active&&(!s.checkIns||E.feelings.enabled(s)):
         heart?s.friendLife?.active&&(c.op==='feel')!==!!s.feelings?.active:
         ['start','pause'].includes(c.op)&&(c.op==='start')!==!!s.friendLife?.active
@@ -41,6 +43,11 @@
       return c.op
     }
     function apply(s,c){
+      if(c.op==='career'||c.op==='hold'){
+        const career=s.career??={people:{}}
+        career.active=c.op==='career'
+        return career.active?'大家开始为自己的生活目标做打算。':'收支与职业记录已暂停，日常收支照旧。'
+      }
       if(c.op==='mood'||c.op==='steady'){
         if(!s.moods){
           s.friendLife={since:s.now,people:{},...s.friendLife,active:true}
@@ -102,10 +109,11 @@
       return Object.keys(row.peers).sort((a,b)=>score(s,id,b)-score(s,id,a)||row.peers[b].at-row.peers[a].at)
     }
     function route(s,a){
-      if(!s.friendLife?.active||!eligible(a.id))return
-      const row=s.friendLife.people[a.id]
-      if(!row)return
-      if(!!row.works[0]!==!!row.works[1])return {index:row.works[0]?1:0,why:'collection'}
+      if(!eligible(a.id))return
+      const row=s.friendLife?.active&&s.friendLife.people[a.id]
+      if(row&&!!row.works[0]!==!!row.works[1])return {index:row.works[0]?1:0,why:'collection'}
+      const career=E.career.route(s,a)
+      if(career||!row)return career
       const options=E.week.plans[a.id][3]
       for(const id of order(s,a.id,row)){
         const f=row.peers[id]
