@@ -71,7 +71,7 @@
       improve(s,r)
     }
     function plan(s,a){
-      const id=a.id,r=s.career.people[id]||fresh(),[,interest,base,...wish]=paths[id]
+      const id=a.id,r=s.career?.people[id]||fresh(),[,interest,base,...wish]=paths[id]
       const stress=s.now-(r.late??-DAY)<DAY
       const cut=r.wage?.delta<0&&s.now-r.wage.at<2*DAY
       const raise=r.wage?.delta>0&&s.now-r.wage.at<2*DAY
@@ -136,7 +136,7 @@
       const goal=p.item?'攒 '+p.item.price+' 枚买'+title+'，另外留 '+p.floor+' 枚过日子。':'想把生活备用金攒到 '+p.target+' 枚。'
       const pause=p.stress?'上一班晚收工，先休整一天，暂缓添置。':p.cut?'到手的钱少了，先缓一缓，多留一枚。':''
       const fitting=s.dressers?.[id]?.fitting
-      const action=fitting?(a.mode==='shop'?'正在试穿':'正去试穿')+T.find(fitting).item+'，还没结账。':pause||(p.raise?'这班到手多了些。':'')+(p.enough?
+      const action=s.dressers?.[id]?.recipient?'在为朋友挑礼物，还没结账。':fitting?(a.mode==='shop'?'正在试穿':'正去试穿')+T.find(fitting).item+'，还没结账。':pause||(p.raise?'这班到手多了些。':'')+(p.enough?
         p.item?'钱够了，等有空又有货时去织岸看看。':'备用金够了，有余钱才考虑别的。':
         '离目标还差 '+(p.target-a.cash)+' 枚，先留意餐价。')
       const wage=w?stamp(w.at)+' 发薪 '+w.paid+'，分摊食宿 '+w.dues+'，净得 '+w.net+' 枚'+
@@ -165,7 +165,7 @@
       if(kind==='ambition')return '我想'+v.dream+'。'+(v.last||'我偏爱《'+v.practice+'》这个题。')+'下一步想'+v.steps+'。'
       return v.style+v.goal+v.action
     }
-    return {active,bonus,wage,piece,route,shop,sale,meal,view,answer}
+    return {member,plan,active,bonus,wage,piece,route,shop,sale,meal,view,answer}
   }
   if(typeof module==='object')module.exports=create
   else root.createBayCareer=create

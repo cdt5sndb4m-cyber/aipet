@@ -172,6 +172,7 @@
     const clerk=city.onDuty(city.venues[a.place],s.now)
     if (s.now>=s.cityAt && !clerk) return false
     if (!shop || !open(a.place,s.now) || a.cash<item.price || shop.stock<1) return false
+    const host=s.giving?.active&&recipient===a.id&&a.dining&&api.kindness.host(s,a,item.price)
     shop.stock--; shop.sold++; shop.sales+=item.price; shop.today+=item.price
     if(item.taste){
       api.bread.sale(s,a.id)
@@ -179,11 +180,13 @@
     }
     if(s.floor)api.daily.low(s,city.venues[a.place])
     if(s.floor?.supply)s.floor.fund+=item.price
-    a.cash-=item.price
+    const buyer=host||a
+    buyer.cash-=item.price
     if (recipient!=='player') s.actors[recipient].ate=s.now
     const dest=recipient==='player'?'给你带了一份':recipient===a.id?'买了一份':'给'+s.roster[recipient].name+'带了一份'
-    log(s,'sale',recipient==='player'||recipient===a.id?[a.id]:[a.id,recipient],
-      s.roster[a.id].name+'在'+item.name+dest+item.item,{place:a.place, paid:item.price, recipient,...(s.now>=s.cityAt?{clerk:clerk.id}:{})})
+    const sale=log(s,'sale',host?[host.id,a.id]:recipient==='player'||recipient===a.id?[a.id]:[a.id,recipient],
+      s.roster[buyer.id].name+'在'+item.name+(host?'请'+s.roster[a.id].name+'吃':dest)+item.item,{place:a.place, paid:item.price, recipient,...(s.now>=s.cityAt?{clerk:clerk.id}:{})})
+    if(host)api.kindness.treat(s,host,a,sale,item.item)
     return true
   }
   // 先共同在场，再按实际互动更新关系。不是每位路人都成为好友。
@@ -212,6 +215,7 @@
     const chat=!heard&&s.timeline&&api.social.exchange(s,a,b,record)
     const plan=!heard&&!api.feelings.holds(s,a,b)&&week.planVisit(s,a,b,record,bond)
     if(chat&&plan)api.social.arrange(chat,plan)
+    if(s.giving?.active&&!invitation)api.kindness.meet(s,a,b,record)
     if (bond>=2 && b.missedFood && !a.favor) {
       a.favor={id:b.id,after:a.day+1,source:record.id}
     }
@@ -597,6 +601,7 @@
   api.film=(node?require('./short-film.js'):root.createShortFilm)(api)
   api.friendLife=(node?require('./friend-life.js'):root.createBayFriendLife)(api,catalog)
   api.career=(node?require('./career.js'):root.createBayCareer)(api,catalog)
+  api.kindness=(node?require('./kindness.js'):root.createBayKindness)(api,catalog)
   api.moods=(node?require('./moods.js'):root.createBayMoods)(api,catalog)
   api.checkIns=(node?require('./check-ins.js'):root.createBayCheckIns)(api,catalog,walk)
   api.feelings=(node?require('./feelings.js'):root.createBayFeelings)(api,catalog)

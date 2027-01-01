@@ -66,22 +66,27 @@
       }
       log(s,'delivery',[],'秀姐把'+Object.keys(loads).filter(k=>loads[k]).map(k=>T.find(k).item+' × '+loads[k]).join('、')+'摆上了货架',{place:site})
     }
-    function sell(s,id,g,held=false){
+    function sell(s,id,g,held=false,recipient){
       const w=s.dressers[id],a=s.actors[id],b=box(s),clerk=held?seller:C.onDuty(site,s.now)
       const cash=a?a.cash:s.floor.wallets[id]
       if(held)b.rack[g.id]++
-      if(!clerk||cash<g.price+4||!b.rack[g.id]||T.owned(w,g))return false
-      T.sale(w,g,b.rack,s.now)
+      if(!clerk||cash<g.price+4||!b.rack[g.id]||!recipient&&T.owned(w,g))return false
+      if(recipient){
+        const peer=s.actors[recipient]
+        if(!E.kindness.valid(s,a,peer,g))return false
+        b.rack[g.id]--
+      }else T.sale(w,g,b.rack,s.now)
       if(a){
         a.cash-=g.price
-        E.career.sale(s,a,g)
+        if(!recipient)E.career.sale(s,a,g)
       }
       else s.floor.wallets[id]-=g.price
       s.floor.fund+=g.price
       b.sales=(b.sales||0)+g.price
       b.sold[g.id]++
       const name=a?s.roster[id].name:C.staff.find(n=>n.id===id).name
-      log(s,'sale',a?[id]:[],name+'在织岸花 '+g.price+' 枚买下了'+g.item,{place:site,paid:g.price,buyer:id,clerk:clerk.id,sku:g.id})
+      const sale=log(s,'sale',a?[id]:[],name+'在织岸花 '+g.price+' 枚买下了'+g.item+(recipient?'，请店员包起来。':''),{place:site,paid:g.price,buyer:id,clerk:clerk.id,sku:g.id})
+      if(recipient)E.kindness.wrap(s,a,s.actors[recipient],g,sale)
       return true
     }
     function staffEvent(s,kind,id){
@@ -120,20 +125,27 @@
       if(!C.onDuty(site,at)||!C.onDuty(site,at+tryMinutes)||
         there+tryMinutes+minutes(s,'boutique',a.place,a)>room)return false
       const w=s.dressers[a.id],occasion=a.date||a.visit?'social':!a.worked?'work':'out'
-      const g=E.career.active(s,a.id)?E.career.shop(s,a,w,box(s).rack,weather(s),occasion,at):
-        T.choose(w,a.cash,box(s).rack,weather(s),occasion,at)
+      const rack=box(s).rack,gift=E.kindness.choose(s,a,rack)
+      const reserved=E.kindness.parcel(s,a.id)
+      const stock=reserved?{...rack,[reserved.sku]:0}:rack
+      const g=gift?T.find(gift.sku):E.career.active(s,a.id)?E.career.shop(s,a,w,stock,weather(s),occasion,at):
+        T.choose(w,a.cash,stock,weather(s),occasion,at)
+      if(gift)w.recipient=gift.id
       if(!g)return false
       a.shoppingDay=day(s.now);w.fitting=g.id
       return true
     }
     function arrive(s,a){
       const w=s.dressers[a.id],g=T.find(w.fitting)
-      E.set(a,'shop','boutique',s.now+tryMinutes,'在织岸试穿'+g.item)
+      E.set(a,'shop','boutique',s.now+tryMinutes,w.recipient?'在织岸挑礼物 · '+g.item:'在织岸试穿'+g.item)
       E.encounter(s,a)
     }
     function finish(s,a){
       const w=s.dressers[a.id],g=T.find(w.fitting)
-      if(!sell(s,a.id,g))log(s,'empty',[a.id],s.roster[a.id].name+'试完才发现'+g.item+'已经卖完了',{place:site})
+      if(w.recipient){
+        if(!sell(s,a.id,g,false,w.recipient))log(s,'empty',[a.id],s.roster[a.id].name+'暂时没买这份礼物',{place:site})
+        delete w.recipient
+      }else if(!sell(s,a.id,g))log(s,'empty',[a.id],s.roster[a.id].name+'试完才发现'+g.item+'已经卖完了',{place:site})
       delete w.fitting
     }
     function current(s,id){
@@ -148,7 +160,7 @@
       else if(['appointment','peer','meal'].includes(task)||['wait','together','review','peerWait','meal','eat','queue'].includes(mode)||
         st.label==='去吃饭'||mode==='talk'&&/^seat[0-3]$/.test(st.spot))occasion='social'
       else if(mode==='home'||!task&&a?.place==='home')occasion='home'
-      const trial=occasion==='shop'?T.find(a?w.fitting:w.trip?.id):null
+      const trial=occasion==='shop'&&!w.recipient?T.find(a?w.fitting:w.trip?.id):null
       const sky=weather(s)
       const value=T.wear(w,sky,occasion,trial,id)
       const exposed=mode==='walk'||mode==='work'&&['pier','plaza','light','track'].includes(a?.place)
