@@ -14,7 +14,7 @@
       const heading='<section class="rsGoal"><h3>'+icon('plan')+'她的小目标'+
         (v?'<span>'+esc(v.state)+'</span>':'')+'</h3>'
       const subject='<strong>'+esc(E.week.plans[a.id][1])+'</strong>'
-      const format=s.friendLife?34:s.outings?.promises?33:E.hasOuting(s)?32:31
+      const format=s.feelings?35:s.friendLife?34:s.outings?.promises?33:E.hasOuting(s)?32:31
       if(!v)return heading+subject+(confirm?
         '<p>让她按天气、班表和进度安排自己的练习。可以暂停，已经出发的练习会做完。</p>'+
         '<small>日程会改变，练习进度可能影响收入。</small>'+
@@ -52,7 +52,33 @@
         '<div class="rsPair">'+talk('company','问她喜欢和谁来往')+talk('collection','聊长远打算')+'</div>'+
         button(active?'pause':'start',active?'暂停全镇生活手账':'继续全镇生活手账')+'</section>'
     }
-    function body(s,id,key,confirm,goalConfirm,lifeConfirm){
+    function heart(s,id,page){
+      if(!s.friendLife)return ''
+      const button=(op,label,main=false,peer='')=>'<button type="button" data-rs-heart="'+op+'" data-peer="'+esc(peer)+'" class="'+(main?'rsMain':'')+'">'+label+'</button>'
+      const active=E.feelings.enabled(s)
+      const head='<section class="rsHeart"><h3>'+icon('people')+'相处日记'+(s.feelings&&!active?'<time>已暂停</time>':'')+'</h3>'
+      if(!s.feelings)return !s.friendLife.active?'':head+(page.heartConfirm?
+        '<p>全镇一起开启。居民会记住谁在累的时候关心过自己，也会因为没被听完而失望。下回见面，她们会自己决定先找谁聊。</p>'+
+        '<small>从现在起记录。普通导出会保留日记。存档升级至 v35，0.21.43 及更早版本无法打开，暂停也不能降版。会替换本机日记前备份（含私聊），请先导出想保留的进度。</small>'+
+        '<div class="rsPair">'+button('back','先不改')+button('feel','备份并开启',true)+'</div>':
+        '<p>一句话没说完，后来她们聊开了吗？</p>'+button('preview','了解相处日记'))+'</section>'
+      const rows=E.feelings.view(s,id)
+      const selected=rows.find(v=>v.peer===page.heartPeer)||rows[0]
+      let journal='<p>还没有记下相处的片段。等你认识的两位街坊互看草稿、结伴回来或主动关心对方，再来看看。</p>'
+      if(selected){
+        const {peer,name,state,history}=selected
+        const detail=h=>'<div class="rsEntry"><b>'+esc(h.label)+'</b><time>'+esc(h.time)+' · '+esc(h.place)+'</time>'+
+          h.lines.map(l=>'<p><strong>'+esc(s.roster[l.id].name)+'</strong> '+esc(l.text)+'</p>').join('')+'</div>'
+        const past=history.slice(0,-1).reverse()
+        journal='<div class="rsPeers">'+rows.map(v=>button('pair',esc(v.name),peer===v.peer,v.peer)).join('')+'</div>'+
+          '<h3>和'+esc(name)+'<time>'+esc(state)+'</time></h3>'+detail(history.at(-1))+
+          (past.length?button('past',page.heartPast?'收起前页':'往前翻 · '+past.length+' 段')+(page.heartPast?past.map(detail).join(''):''):'')+
+          '<div class="rsPair">'+button('ask','问问她的感受',true,peer)+button('other','看'+esc(name)+'那一页',false,peer)+'</div>'
+      }
+      return head+journal+(s.friendLife.active?button(active?'calm':'feel',active?'暂停全镇相处日记':'继续全镇相处日记'):
+        '<small>要继续记录，请先恢复生活手账。</small>')+'</section>'
+    }
+    function body(s,id,key,confirm,goalConfirm,lifeConfirm,page){
       const v=R.view(s,id),a=s.actors[id],name=esc(s.roster[id].name)
       const prompt=key||v.post,row=prompt&&E.moments.view(s,prompt)
       const recent=row?.author===id&&row.key.startsWith(id+'.r')?row:null
@@ -110,14 +136,14 @@
       const goal=practice(s,a,goalConfirm,talk)
       const priority=a.goal&&!key
       return '<div class="rsCard" data-who="'+id+'">'+heading+'<small class="rsHint">'+hint+'</small>'+(priority?goal:'')+post+
-        life(s,id,talk,lifeConfirm)+agenda+(priority?'':goal)+prefs+relation+mail+'<div class="rsPair rsNav"><button '+to('thread',id)+'>'+icon('talk')+' 私聊</button>'+
+        life(s,id,talk,lifeConfirm)+heart(s,id,page)+agenda+(priority?'':goal)+prefs+relation+mail+'<div class="rsPair rsNav"><button '+to('thread',id)+'>'+icon('talk')+' 私聊</button>'+
         '<button type="button" data-person-feed="'+id+'">'+icon('moments')+' 朋友圈</button></div></div>'
     }
     function render(s,page,first){
       if(!R.known(s,page.id))return go('home')
       const el=document.getElementById('phList')
       document.getElementById('phTitle').textContent='近况和打算'
-      const html=body(s,page.id,page.origin,page.forget,page.goalConfirm,page.lifeConfirm)
+      const html=body(s,page.id,page.origin,page.forget,page.goalConfirm,page.lifeConfirm,page)
       if(!first&&html===page.html)return
       const top=first?page.top||0:el.scrollTop
       el.innerHTML=page.html=html
@@ -130,11 +156,38 @@
         return true
       }
       const page=route()
-      if((!d.rsAsk&&!d.rsTalk&&!d.rsGoal&&!d.rsLife)||page?.screen!=='resident')return false
+      if((!d.rsAsk&&!d.rsTalk&&!d.rsGoal&&!d.rsLife&&!d.rsHeart)||page?.screen!=='resident')return false
       tick()
       if(route()!==page||!btn.isConnected){note('近况有变化，再看一眼吧。');return true}
       const id=page.id
       if(pending.has(id)){note('等她回完上一句再聊。');return true}
+      if(d.rsHeart){
+        const op=d.rsHeart
+        if(op==='feel'&&!page.heartConfirm&&!state().feelings)return true
+        if(op==='feel'||op==='calm')note(act('friendLife',{op},id))
+        if(['pair','ask','other'].includes(op)){
+          const row=E.feelings.view(state(),id).find(v=>v.peer===d.peer)
+          if(!row)return true
+          if(op==='ask'){
+            act('chat',{text:'你和'+row.name+'最近相处得怎么样？'},id)
+            go('thread',id)
+            redraw()
+            return true
+          }
+          if(op==='other'){
+            go('resident',row.peer)
+            route().heartPeer=id
+            render(state(),route(),false)
+          }else page.heartPeer=row.peer
+        }
+        page.heartConfirm=op==='preview'
+        page.heartPast=op==='past'&&!page.heartPast
+        page.goalConfirm=page.lifeConfirm=page.forget=false
+        if(route()===page)render(state(),page,false)
+        document.querySelector('.rsHeart')?.scrollIntoView({block:'start'})
+        return true
+      }
+      page.heartConfirm=false
       if(d.rsLife){
         const op=d.rsLife
         if(op==='start'&&!page.lifeConfirm&&!state().friendLife)return true

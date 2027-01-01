@@ -42,6 +42,7 @@
     }
     if(kind==='meet'||kind==='play'||kind==='talk'||kind==='review')api.friendship.remember(s,event)
     if(kind==='review')api.friendLife.encounter(s,who,kind,event.place,event.id)
+    if(kind==='review')api.feelings.review(s,event)
     if(kind==='bakeNote'||kind==='breadInk'||kind==='potluck')api.cafeMemory.remember(s,event)
     if(kind==='pay'||kind==='skill'||kind==='kept'||kind==='lesson'||kind==='potluck'||kind==='meet'||kind==='review')
       api.residents.remember(s,event)
@@ -206,8 +207,9 @@
     api.friendLife.encounter(s,record.who,'meet',record.place,record.id,selected)
     s.bonds[key]=Math.min(100,bond+1)
     a.met.push(b.id); b.met.push(a.id)
-    const chat=s.timeline&&api.social.exchange(s,a,b,record)
-    const plan=week.planVisit(s,a,b,record,bond)
+    const heard=s.timeline&&api.feelings.exchange(s,a,b,record)
+    const chat=!heard&&s.timeline&&api.social.exchange(s,a,b,record)
+    const plan=!heard&&!api.feelings.holds(s,a,b)&&week.planVisit(s,a,b,record,bond)
     if(chat&&plan)api.social.arrange(chat,plan)
     if (bond>=2 && b.missedFood && !a.favor) {
       a.favor={id:b.id,after:a.day+1,source:record.id}
@@ -586,6 +588,7 @@
   api.sketches=(node?require('./sketches.js'):root.createBaySketches)(api)
   api.film=(node?require('./short-film.js'):root.createShortFilm)(api)
   api.friendLife=(node?require('./friend-life.js'):root.createBayFriendLife)(api,catalog)
+  api.feelings=(node?require('./feelings.js'):root.createBayFeelings)(api,catalog)
   const week=(node?require('./week.js'):root.createBayWeek)({...api,roll},catalog)
   api.week=week
   api.friendship=(node?require('./friendship.js'):root.createBayFriendship)(api,catalog,connect)

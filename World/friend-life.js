@@ -29,12 +29,19 @@
   function create(E,B){
     const {day,stamp}=E
     function check(s,c){
-      if(!E.residents.known(s,c.id)||!eligible(c.id)||!['start','pause'].includes(c.op)||
-         (c.op==='start')===!!s.friendLife?.active||
+      const heart=c.op==='feel'||c.op==='calm'
+      const valid=heart?s.friendLife?.active&&(c.op==='feel')!==!!s.feelings?.active:
+        ['start','pause'].includes(c.op)&&(c.op==='start')!==!!s.friendLife?.active
+      if(!E.residents.known(s,c.id)||!eligible(c.id)||!valid||
          Object.keys(c).some(k=>!['type','id','op','time'].includes(k)))throw Error('请在朋友近况中确认当前的生活手账状态。')
       return c.op
     }
     function apply(s,c){
+      if(c.op==='feel'||c.op==='calm'){
+        const heart=s.feelings??={pairs:{}}
+        heart.active=c.op==='feel'
+        return heart.active?'相处日记已开启。':'相处日记已暂停，先前的经历会保留。'
+      }
       const life=s.friendLife??={since:s.now,people:{}}
       life.active=c.op==='start'
       return life.active?'生活手账已开启。大家会从现在开始记。':'生活手账已暂停，先前的记忆和约定会保留。'
@@ -57,7 +64,7 @@
       const revisit=row&&!row.social&&task(id,row)==='regular'&&row.visitors[b]!=null&&row.visitors[b]<day(s.now)
       const newFace=row&&!row.social&&task(id,row)==='explore'&&row.visitors[b]==null
       const willing=met&&day(met.at)===day(s.now)?-8:0
-      return score(s,id,b)+bond+willing+(novel&&!met?16:0)+(revisit||newFace?10:0)
+      return score(s,id,b)+E.feelings.weight(s,id,b)+bond+willing+(novel&&!met?16:0)+(revisit||newFace?10:0)
     }
     function choose(s,a,present){
       if(!s.friendLife?.active||!eligible(a.id)||present.length<2)return present[0]
