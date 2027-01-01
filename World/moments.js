@@ -8,6 +8,32 @@
   const {mood}=node?require('./moment-mood.js'):root.BayMomentMood
   const own=(o,k)=>!!o&&Object.hasOwn(o,k)
   const limit=160,shortLimit=80
+  // Each pair shares only the part of the scene that happened in every
+  // branch. Neither a personal reply nor its absence changes this post.
+  const reunions={
+    moon:[['校样上最难校的三个字，竟然是「一点点」。','……掰一小块，尝过就知道了。'],
+      ['红笔交出去了。先改「每人一块」。','两个人，就能多尝一种。']],
+    thread:[['差点剪掉一个比花纹还老的结。还好二妹认得。','那是我头一回帮你打的结，怎么会忘。'],
+      ['这回轮到我学打结。先说好，谁也别替我收尾。','我只借你一根手指，撑着圈。']],
+    tide:[['画了这么久的船，今天才知道还有第四扇窗。','来我这边看！就在牌子后头。'],
+      ['本小姐的笔今天听小妹指挥。','先找缆绳上那个歪歪的结！']],
+    shell:[['风铃也怕挤。一串全是好看的壳，却听不见响。','每一颗都挑了好久，舍不得呀。'],
+      ['贝壳住进了小布套。','想听的时候再让它响！']],
+    pace:[['过弯少了半步。把表递过去，才问出来为什么。','怕蹭着翅膀。这也能让你看出来？'],
+      ['这圈先说了想歇一会儿，才摸表。','行，歇会儿。我看看你的表盖。']],
+    ink:[['量准了书脊，却差点让针脚穿过一滴雨。','画能挪。那滴雨还想留在原处。'],
+      ['带了本空白样书去，给自己也留到了一页。','用线画，好不好？']],
+    soup:[['半个饭团在饭盒里让来让去，差点走了第三趟。','你一直忙着分汤，自己的还没吃。'],
+      ['这回饭盒分两格，先给自己留一份。','我的速写也分两格。铅笔归你了。']],
+    cloud:[['喜欢纸云跳起来的那一下。还想和导演再想个拍法。','鼓点留着，云还能再跳！'],
+      ['小电视转过来，轮到我挑想拍的片段啦。','导演也能客串，举爪就停！']],
+    bell:[['谜底揭晓，原来打暗号的时候她在擦眼镜。','戴好眼镜，你刚好把手放下。'],
+      ['这回没等我问，灯先递过来了！','想绕广场，慢慢走。']],
+    crust:[['……没点头，是因为还想多嚼一会儿。','盘子放下啦，慢慢尝。'],
+      ['喜欢软心。脆边……还想再薄一点。','平时都是我追着问，今天也被问到最喜欢哪块了！']],
+    clock:[['写问候之前，先问对方想不想比快。','表盖一响，我的「好」字都分成两半啦。'],
+      ['怀表收好了。这封信，想写给画邮戳的人。','我的信也要盖咱们的钟楼戳！']]
+  }
   // 四人卡有一条与四条回应两种现场。撤回后只保留分支和序号，
   // 否则回放旧私信时，中性的占位字会让另外三个人凭空读到原帖。
   const deleted=(rev,single=false)=>'（已删除 '+rev+(single?' · 单条回应':'')+'）'
@@ -34,7 +60,7 @@
     if(!empty&&!t.replace(/[\u200b-\u200d\ufeff]/gu,'').trim())throw Error('先写下想说的话吧。')
     return t
   }
-  function create(E,roll){
+  function create(E,roll,places){
     const {DAY,day}=E
     const current=s=>s.player.moments?.rev||0
     const member=(s,id)=>s.ids.includes(id)&&E.presence.known(s,id)&&s.roster[id]?.id===id
@@ -72,11 +98,20 @@
     }
     function get(s,key){
       if(!active(s)||typeof key!=='string'||key.length>38)return
-      const parts=/^([a-z][a-z0-9]*)\.(d|w|p|b|r)(0|[1-9]\d{0,7})$/.exec(key)
+      const parts=/^([a-z][a-z0-9]*)\.(d|w|p|b|r|u)(0|[1-9]\d{0,7})$/.exec(key)
       if(!parts)return
       const [,id,kind,num]=parts,n=Number(num)
       if(kind==='p')return id==='player'?s.player.moments?.mine[key]:undefined
       if(!member(s,id))return
+      if(kind==='u'){
+        const r=E.outings.record(s,n)
+        if(!r?.promise||r.ids[0]!==id||r.end>s.now)return
+        const [text,comment]=reunions[r.key][r.chapter-1]
+        const peer=r.ids[1],peerTime=available(s,peer,r.end+3,false)
+        return {author:id,text,time:r.end,peer,peerTime,comment,
+          choices:[['在哪儿碰面的？',E.stamp(r.at)+'，在'+places[r.place].name+'。'],
+            ['这回约得顺利吗？',r.promise.tries?'换过时间，还是见着了。':'等到两个人都有空，我们就出门了。']]}
+      }
       if(kind==='r')return E.residents.story(s,id,n)
       if(kind==='b'){
         const post=E.cafeMemory.story(s,id)
@@ -187,6 +222,9 @@
     }
     function recent(s,id){
       const keys=E.residents.recent(s,id),start=latest(s,id)
+      if(s.outings?.promises)for(const r of s.outings.book){
+        if(r.promise&&r.ids[0]===id&&day(s.now)-day(r.end)<7)keys.push(id+'.u'+r.serial)
+      }
       const cafe=E.cafeMemory.story(s,id)
       if(cafe&&day(s.now)-day(cafe.time)<7)keys.push(cafe.key)
       for(let i=start;i>=0&&i>=start-6;i--){

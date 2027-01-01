@@ -575,7 +575,7 @@
   api.groups=(node?require('./groups.js'):root.createBayGroups)(api)
   api.outings=(node?require('./outings.js'):root.createBayOutings)(api,catalog,roll,walk)
   api.finder=(node?require('./viewfinder.js'):root.createBayViewfinder)(api)
-  api.moments=(node?require('./moments.js'):root.createBayMoments)(api,roll)
+  api.moments=(node?require('./moments.js'):root.createBayMoments)(api,roll,places)
   api.whispers=(node?require('./whispers.js'):root.createBayWhispers)(api,catalog)
   api.handwork=(node?require('./hands-on.js'):root.createBayHands)(api,catalog,roll)
   api.teaTrail=(node?require('./tea-trail.js'):root.createTeaTrail)(api)

@@ -10,6 +10,7 @@
   const win=window.chrome?.webview
   const key='aipet.bay.v1'
   const before31=key+'.before31'
+  const before33=key+'.before33'
   const pending=new Map(),drafts=new Map()
   let state, selected=null, tab='life', timer, hello=null
   let locked=false, switching=null, journalDay=null, outingLimit=0
@@ -97,15 +98,14 @@
       $('sync').classList.add('alert')
     }
   }
-  function upgradeGoals(id){
-    const change=E.prepareGoals(state,id)
+  function upgrade(change,backup){
     let undo
     try{
-      undo=BayLocal.stage(localStorage,key,change.after,change.before,before31)
+      undo=BayLocal.stage(localStorage,key,change.after,change.before,backup)
       if(ios&&!commitFile)ios.postMessage({kind:'persist',data:change.after})
     }catch{
       undo?.()
-      throw Error('无法同时保存升级前的备份和新档，未开启练习。请先导出个人存档，检查剩余空间。')
+      throw Error('无法同时保存升级前的备份和新档，'+(backup===before33?'未开启再约':'未开启练习')+'。请先导出个人存档，检查剩余空间。')
     }
     const finish=()=>{
       change.apply()
@@ -137,7 +137,8 @@
   function act(type,opts={},id=selected) {
     if(switching)throw Error('正在切换存档，请稍候。')
     if (locked) throw Error('请先从设置恢复存档')
-    if(type==='goal'&&opts.op==='start'&&!E.hasGoals(state))return upgradeGoals(id)
+    if(type==='goal'&&opts.op==='start'&&!E.hasGoals(state))return upgrade(E.prepareGoals(state,id),before31)
+    if(type==='outing'&&opts.op==='mutual'&&!state.outings?.promises)return upgrade(E.prepareReunion(state),before33)
     const result=E.command(state,{...opts,type,id})
     // React only to a delivered reply. Opening a chat, replaying a save
     // or leaving a message for someone asleep should never act it out.
@@ -470,6 +471,7 @@
   }
   function advancedVersion(){
     if(locked)return 0
+    if(state.outings?.promises)return 33
     if(E.hasOuting(state)&&E.hasMemory(state))return 32
     return E.hasGoals(state)?31:0
   }
@@ -478,12 +480,15 @@
     modal('本地存档','<small>东八区 · '+E.real.label(state)+'。离线时小镇照常运转，行程和活动按实际时间结束。旧版存档首次打开时会向前对齐到当前时刻。</small>'+
       (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':
         $('saveAlert').hidden?'':'<p class="warn">最新进度未写入，请先导出存档。</p>')+
-      (formatVersion===32?'<p class="warn">当前为 v32 混合存档，旧版无法读取。普通导出会移除私人记录，已确认的行程和练习记录仍会保留。</p>':
+      (formatVersion===33?'<p class="warn">当前为 v33。普通导出保留再约日程，关闭再约不能降版。0.21.41 和更早的版本无法读取。</p>':
+       formatVersion===32?'<p class="warn">当前为 v32 混合存档，旧版无法读取。普通导出会移除私人记录，已确认的行程和练习记录仍会保留。</p>':
        formatVersion===31?'<p class="warn">当前为 v31。普通导出和暂停练习都不能降版。旧版只能打开它支持的旧档，无法合并后来的进度。</p>':'')+
       (localStorage.getItem(before31)?'<small>本机的升级备份可能来自另一份存档。它保留当时的私聊，不随当前档的删除操作改变。再次升级会替换它，清除应用数据也会丢失。</small>'+
         '<div class="actions">'+button('preGoals','查看升级前的备份')+button('dropGoals','删除升级备份…')+'</div>':'')+
+      (localStorage.getItem(before33)?'<small>再约前备份独立保留当时的私聊，可能来自另一份进度。清除当前记忆不会清除此副本。</small>'+
+        '<div class="actions">'+button('preReunion','查看再约前备份')+button('dropReunion','删除再约前备份…')+'</div>':'')+
       '<label class="check"><input type="checkbox" id="history"> 同时导出私聊、群聊、朋友圈、结伴纪念品和私人记忆（个人存档）</label>'+
-      '<small>可读 v1 至 v32。普通导出保留入住、同款照片、明信片、已确认的行程、邀约决定和练习启停。勾选后还会带上页边悄悄话、搭把手、手机壁纸、结伴便签、接话、拼图、咖啡口味和近况互动。结伴或表情短句和新记忆共存时使用 v32，旧版无法打开。换档前请导出个人存档。</small>'+
+      '<small>可读 v1 至 v33。普通导出保留入住、同款照片、明信片、已确认的行程、邀约决定和练习启停。勾选后还会带上页边悄悄话、搭把手、手机壁纸、结伴便签、接话、拼图、咖啡口味和近况互动。结伴或表情短句和新记忆共存时使用 v32，开启再约后使用 v33。换档前请导出个人存档。</small>'+
       '<small>导出文件为明文，包含自定义立绘与设定、身份、约定、合照与背面留言、来访、厨房手记、速写、借画、口感卡、路上挥手、同行看灯和介绍朋友的经历。朋友圈只在个人世界显示。模型密钥不会导出。</small>'+
       '<div class="actions">'+button('export','导出存档',true)+button('import','导入存档')+'</div><hr>'+
       '<div class="actions">'+(selected?button('model','智能体设置'):'')+button('new','另开新档')+'</div>'+
@@ -508,6 +513,7 @@
       const elapsed=savedAt&&savedMinute!==next.state.now&&(current||version>=31||source==='升级前')
       const hint=current&&version<current?
         '这是恢复旧档，不能把 v'+current+' 转为旧版。新进度不会合并。当前 v'+current+' 会存入上次换档备份，再次换档会替换它。建议先导出个人存档。':
+        version===33&&current!==33?'这份 v33 存档需要 0.21.42 或更新版本，不能合并到原档。':
         version===32&&current!==32?'这份 v32 混合存档旧版无法打开，不能合并到原档。':
         version===31&&!current?'这份 v31 存档旧版无法打开。暂停练习或普通导出也不能降版。':''
       modal('确认更换存档','<div class="saveComparison">'+prior+saveSummary(next.state,source+' v'+version)+'</div>'+
@@ -661,6 +667,10 @@
     dropGoals:()=>modal('删除升级前的备份','<p>仅删除本机升级前的个人备份。删除后无法撤销，当前进度和上次换档备份会保留。</p>'+
       button('clearGoals','确认删除升级备份',true)+button('saveHelp','保留备份')),
     clearGoals:()=>{localStorage.removeItem(before31);settings()},
+    preReunion:()=>importData(localStorage.getItem(before33),'再约前'),
+    dropReunion:()=>modal('删除再约前备份','<p>只删除这份含私聊的本机副本，无法撤销。当前进度和其他备份不受影响。</p>'+
+      button('clearReunion','确认删除再约前备份',true)+button('saveHelp','保留备份')),
+    clearReunion:()=>{localStorage.removeItem(before33);settings()},
     new:()=>modal('另开新档','<p>将重新生成天气和工作安排。本机保留最近一次被替换的存档，如需长期保留请先导出。</p>'+button('reset','确认另开新档',true)),
     reset:()=>replace(E.real.fresh(1+Math.floor(Math.random()*2147483646)),()=>actions.rename())
   }

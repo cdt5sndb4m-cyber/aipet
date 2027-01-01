@@ -97,6 +97,35 @@
           (t?btn('open','看日历'):'')+
         '</div></section>'
     }
+    function reunion(s){
+      const o=s.outings
+      if(!o?.active)return ''
+      if(!o.mutual)return '<section class="otPanel otReunion"><b>下次，换她来约</b>'+
+        '<p>见过一次的搭档会轮流邀约，先试上回出门的时间。工作撞期就另找空档，雨天不约户外。每组仍是三段故事。</p>'+
+        (!o.promises?'<small>首次开启升级为 v33，旧版无法打开，关闭也不能降版。本机将替换再约前备份（含私聊）。请先导出想保留的进度。</small>':'')+
+        '<div class="otActions">'+btn('mutual',o.promises?'让她们自己再约':'备份并开启再约','','otPrimary')+'</div></section>'
+      const keys=Object.keys(o.promises).sort((a,b)=>o.promises[a].due-o.promises[b].due)
+      return '<section class="otPanel otReunion"><b>她们自己约的下一次</b>'+
+        (keys.length?'<p>这是想出门的时间。两个人都有空才动身。</p>'+keys.map(key=>{
+          const t=O.story(key),p=o.promises[key]
+          return btn('pair','<span><b>'+who(s,p.proposer)+'约'+who(s,t.ids.find(id=>id!==p.proposer))+'</b><small>'+
+            esc((p.tries?p.why+' · ':'')+(p.due<=s.now?'等下一个空档':E.stamp(p.due))+' · '+B.places[t.place].name)+'</small></span>'+icon('next'),key,'otRow')
+        }).join(''):'<p>一趟结束后，有下一段故事的朋友会再约。</p>')+
+        '<div class="otActions">'+btn('regular','恢复普通排期')+'</div></section>'
+    }
+    function invitation(s,t,r,past){
+      const p=r?r.promise:s.outings?.promises?.[t.key]
+      if(!p)return ''
+      const prior=O.record(s,p.from)
+      const blocked=p.tries?'<p>'+esc(E.stamp(p.blocked)+'，'+p.why)+'。</p>':''
+      const worker=p.tries&&t.ids.find(id=>p.firstReason===s.roster[id].name+'还没下班')
+      const status=r?(past?'后来见面了 · ':O.live(s,r)?'已经碰面 · ':'预计碰面 · ')+E.stamp(r.at):
+        !s.outings.active?'日历已暂停':p.due<=s.now?'还在等两个人都有空':(p.tries?'改到':'打算')+E.stamp(p.due)+'再看看'
+      return '<section class="otPanel otInvite"><b>'+who(s,p.proposer)+'捎来一句</b>'+
+        '<p>'+esc(t.again[prior.chapter])+'</p><small>上回出门 · '+esc(E.stamp(prior.since))+'</small>'+
+        (worker?'<p>'+who(s,worker)+'说「抱歉，我还没下班。等忙完了咱们再约。」</p>':'')+
+        blocked+'<small>'+esc(status)+'</small></section>'
+    }
     function index(s){
       const r=s.outings?.trip,entries=book(s),last=entries.at(-1)
       const feature=last?O.story(last.key):O.story('moon')
@@ -107,7 +136,7 @@
         picture(s,feature,!last))+
         btn('book',icon('album')+'<span>合照手账</span><small>'+entries.length+' / '+
           O.stories.reduce((n,t)=>n+t.chapters.length,0)+' 段</small>'+icon('next'),'','otEntry')+
-        controls(s)+
+        controls(s)+reunion(s)+
         '<h3>她们的邀约</h3><div class="otPairs">'+pairs.map(t=>pairRow(s,t)).join('')+'</div>'+
         (r?picture(s,feature,!last):'')
     }
@@ -173,7 +202,7 @@
       const head='<div class="otHead"><small>'+place(t)+' · '+esc(t.title)+'</small><b>'+names(s,t)+'</b></div>'
       const entries=history.map(x=>btn('pair','第'+(x.chapter+1)+'段　'+esc(t.chapters[x.chapter].title)+icon('next'),t.key,
         'otPage',' data-serial="'+x.serial+'"')).join('')
-      let above=head,scene,content=''
+      let above=head+invitation(s,t,r,past),scene,content=''
       if(past||live){
         const {answer,choice,ending}=O.view(s,r)
         const respond=answer&&page.part!=='lines'
@@ -286,7 +315,7 @@
         else if(pin(s)!==key)act('keepsake',{op,key},'player')
         go('home')
       }else{
-        const plan=['start','prefer','pause'].includes(op)
+        const plan=['start','prefer','pause','mutual','regular'].includes(op)
         const fields=plan?op==='prefer'?{key}:{}:op==='reply'?{key,serial,pick:Number(data.pick)}:
           op==='note'?{key,chapter,pick:Number(data.pick)}:{key,chapter}
         const message=act(plan?'outing':'keepsake',{op,...fields},'player')
