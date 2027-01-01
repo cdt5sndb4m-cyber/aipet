@@ -87,7 +87,7 @@
         c.from='mark'
         c.marked=mark.marked
       }else{
-        c.from=a.album.length?'alternate':'self'
+        c.from=E.friendLife.route(s,a)?.why||(a.album.length?'alternate':'self')
         const alternative=routes(a)[1-route][1]
         if(E.weather(s)==='雨'&&outdoor.has(routes(a)[route][1])&&!outdoor.has(alternative)){
           c.from='indoor'
@@ -249,6 +249,8 @@
       if(c.from==='mark')return mark(a,c)+(c.why?cause(c.why,c.site):'')
       if(c.why)return cause(c.why,c.site)
       if(c.from==='indoor')return '另一条路得去露天的地方，下雨天我选了室内。'
+      if(c.from==='collection')return '生活手账里还差这一页，我想先把它补齐。'
+      if(c.from==='company')return '这几天和朋友在那儿碰过面，我想把那个地方放进作品里。'
       if(c.from==='suggested')return '这是你帮我选的题，我想接着做。'
       if(c.from==='alternate')return '上次做过《'+a.album.at(-1).title+'》，这次想换个角度。'
       if(c.from==='fixed')return '前面已经起了头，想顺着它接着做。'
@@ -309,6 +311,8 @@
       if(r.from==='mark')return mark(a,r)
       if(r.from==='suggested')return '你帮我选过这个题，我想把它做好。'
       if(r.from==='indoor')return '那天下雨，我换了一个在室内就能做的题。'
+      if(r.from==='collection')return '这一页是当时手账里缺的那一页。'
+      if(r.from==='company')return '选这个地方，是因为那几天和朋友在那儿碰过面。'
       if(r.from==='alternate')return '上一件是《'+r.previous+'》，这回我想换个角度。'
       return E.residents.voice.thought(a.id)
     }

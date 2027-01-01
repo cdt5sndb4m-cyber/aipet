@@ -41,6 +41,7 @@
       }
     }
     if(kind==='meet'||kind==='play'||kind==='talk'||kind==='review')api.friendship.remember(s,event)
+    if(kind==='review')api.friendLife.encounter(s,who,kind,event.place,event.id)
     if(kind==='bakeNote'||kind==='breadInk'||kind==='potluck')api.cafeMemory.remember(s,event)
     if(kind==='pay'||kind==='skill'||kind==='kept'||kind==='lesson'||kind==='potluck'||kind==='meet'||kind==='review')
       api.residents.remember(s,event)
@@ -189,19 +190,20 @@
     const present=s.ids.map(id=>s.actors[id]).filter(b=>b!==a && b.place===a.place &&
       !b.outing&&!['walk','sleep','work'].includes(b.mode) && b.next>s.now && !a.met.includes(b.id))
     present.sort((b,c)=>(s.bonds[pair(a.id,c.id)]||0)-(s.bonds[pair(a.id,b.id)]||0))
-    const b=present[0]
+    const b=api.friendLife.choose(s,a,present)
     if (!b) return
     const key=pair(a.id,b.id), bond=s.bonds[key]||0
     if (!bond && roll(s,'talk'+a.day+key+a.place,4)===0) return
-    connect(s,a,b)
+    connect(s,a,b,undefined,present.length>1)
   }
   // Admission (chance encounter or player introduction) happens before
   // this point. Both routes share one interaction and one planner decision.
-  function connect(s,a,b,invitation){
+  function connect(s,a,b,invitation,selected=false){
     const key=pair(a.id,b.id),bond=s.bonds[key]||0
     const names=s.roster[a.id].name+'和'+s.roster[b.id].name
     const line=invitation?'你在'+places[a.place].name+'介绍'+names+'认识':names+'在'+places[a.place].name+'聊了一会儿'
     const record=log(s,'meet',[a.id,b.id],line,{place:a.place,...invitation})
+    api.friendLife.encounter(s,record.who,'meet',record.place,record.id,selected)
     s.bonds[key]=Math.min(100,bond+1)
     a.met.push(b.id); b.met.push(a.id)
     const chat=s.timeline&&api.social.exchange(s,a,b,record)
@@ -583,6 +585,7 @@
   api.doorstep=(node?require('./doorstep.js'):root.createDoorstep)(api)
   api.sketches=(node?require('./sketches.js'):root.createBaySketches)(api)
   api.film=(node?require('./short-film.js'):root.createShortFilm)(api)
+  api.friendLife=(node?require('./friend-life.js'):root.createBayFriendLife)(api,catalog)
   const week=(node?require('./week.js'):root.createBayWeek)({...api,roll},catalog)
   api.week=week
   api.friendship=(node?require('./friendship.js'):root.createBayFriendship)(api,catalog,connect)

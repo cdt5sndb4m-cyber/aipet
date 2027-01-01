@@ -4,6 +4,7 @@
   const stub='（本地近况私聊）',removed='（见面偏好已清除）',redacted='（相关答复已清除）'
   const lines={
     reunion:'上回约的朋友呢？',
+    company:'你更喜欢和谁来往？',collection:'你的长远打算是什么？',
     practice:'你今天练了什么？',work:'今天几点下班的？',next:'那后来呢？',compare:'和上回比呢？',
     where:'那次在哪儿？',how:'你怎么知道的？',why:'为什么想做这个？',there:'你也在现场吗？',
     plan:'下次我们去哪儿？',reason:'为什么选这里？',mark:'上回我留了什么？',reply:'你当时怎么回我的？',
@@ -48,6 +49,8 @@
       const edit=/^(?:请)?把我的见面偏好改成(室内|户外|室外)$/.exec(t)
       if(edit)return {kind:'edit',side:placeWord(edit[1])}
     }
+    if(/^(?:你)?(?:更|最)?喜欢(?:和|跟)谁(?:来往|交朋友|一起玩)$/.test(t))return {kind:'company'}
+    if(/^(?:你|你的)?(?:长远打算|长期目标|生活手账)(?:是什么|怎么样了|呢)$/.test(t))return {kind:'collection'}
     if(/^(?:上回|上次)约的朋友(?:呢|见到了吗)$/.test(t))return {kind:'reunion'}
     for(const [kind,re] of questions)if(re.test(t))return {kind}
     const peer=/^([\p{Script=Han}·0-9]{2,8})最近(?:在)?(?:忙什么|做什么|怎么样|做了什么)(?:呢)?$/u.exec(t)
@@ -70,6 +73,7 @@
       if(!R.known(s,id))return
       const q=parse(text)
       if(q?.kind==='reunion'&&!s.outings?.promises)return
+      if((q?.kind==='company'||q?.kind==='collection')&&!s.friendLife)return
       if(q?.kind.startsWith('goal')&&!s.actors[id].goal)return
       // 页边悄悄话已有自己的选项和后续。明确问留笔才转到见面手记。
       if(q?.kind==='mark'&&text.includes('上次我选了什么')&&s.actors[id].whisper)return
@@ -400,6 +404,7 @@
     function response(s,a,q){
       switch(q.kind){
         case 'reunion':return {text:E.outings.followUp(s,a.id)||'我这儿还没有自己再约的记录。'}
+        case 'company':case 'collection':return {text:E.friendLife.reply(s,a.id,q.kind)}
         case 'goalPlan':case 'goalWhy':case 'goalResult':return E.goals.reply(s,a,q)
         case 'removed':return {text:redacted}
         case 'forget':return {text:'好，见面偏好已经清除了。'+(a.date?'已经约好的地点照旧。':'')}

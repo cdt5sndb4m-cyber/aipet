@@ -76,7 +76,7 @@
     }
     function nextRoute(s,a) {
       const pr=a.project,last=a.album.at(-1)
-      return pr.route??(last?1-last.route:roll(s,'topic/'+a.id+'/'+pr.week,2))
+      return pr.route??api.friendLife.route(s,a)?.index??(last?1-last.route:roll(s,'topic/'+a.id+'/'+pr.week,2))
     }
     function planPractice(s,a) {
       const pr=a.project
@@ -122,6 +122,7 @@
       }
       const record=log(s,complete?'workpiece':'progress',[a.id],name+line,{place:a.place})
       pr.steps.push({at:s.now,place:a.place,detail:line,event:record.id})
+      if(complete)api.friendLife.piece(s,a,record)
     }
     // 只有实际聊过天的两个人能约下一次。预留最慢的往返路程和可能的加班。
     function planVisit(s,a,b,source,priorBond) {

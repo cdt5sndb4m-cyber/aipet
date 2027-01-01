@@ -527,6 +527,7 @@
     if(c.type==='introduce')return P.introduce(s,c.id)
     if(!legacy&&!P.known(s,c.id))throw Error('还不认识，先在镇上当面打个招呼吧。')
     switch(c.type) {
+      case 'friendLife':return api.friendLife.apply(s,c)
       case 'goal':return api.goals.apply(s,a,c)
       case 'cafe':return api.cafeMemory.apply(s,a,c)
       case 'plan':return api.plans.apply(s,a,c)
@@ -675,6 +676,7 @@
     else if(c.type==='raiseCup')c.ms=input.ms
     else if(town&&!['publish','sisters','group','moment','outing','keepsake'].includes(c.type))c.site=input.site
     if(c.type==='outing'||c.type==='keepsake')Object.assign(c,api.outings.check(s,input))
+    else if(c.type==='friendLife')c.op=api.friendLife.check(s,input)
     else if(c.type==='goal')c.op=api.goals.check(s,input)
     else if(c.type==='chat'&&input.localTalk!==undefined)Object.assign(c,api.conversation.check(s,input))
     else if(c.type==='cafe')Object.assign(c,api.cafeMemory.check(s,input))
