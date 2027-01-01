@@ -66,7 +66,7 @@
         const blocks=BayAtlas.map(n,here,trip)
         atlas.innerHTML=`<div class="atlasFacts"><b>${C.wards.length} 区　${C.zones.length} 街区</b><span>${C.streets.length} 条街 · ${Object.keys(C.sites).length} 栋楼</span></div>
           <div class="atlasLand"><svg viewBox="0 0 480 232" preserveAspectRatio="none" aria-hidden="true">${blocks}</svg>
-          ${C.wards.map(([name],i)=>`<button data-ward="${i}" aria-pressed="${i===z.ward}">${name}区</button>`).join('')}</div>
+          ${BayAtlas.labels(n,here,trip)}</div>
           <div class="atlasFacts"><b>${z.region} · ${z.theme}</b><span class="atlasHere">我在${C.zones[here].name}</span></div>
           <div class="atlasZones">${C.zones.filter(q=>q.ward===z.ward).map(q=>`<button data-zone="${q.n}" aria-pressed="${q.n===n}">${q.name}</button>`).join('')}</div>
           <div class="atlasTrip"><div><b>${C.sites[entry].title}</b><small>${s.player.trip?'抵达后 · ':''}${path.meters?path.meters+' 米 · 步行 '+C.duration(path,rain())+' 分钟':'你就在这里'}</small></div>
@@ -615,6 +615,7 @@
             room.querySelector('.castReply')?.remove()
             const reply=document.createElement('span')
             reply.className='castReply'
+            reply.dataset.castReply=id
             reply.setAttribute('role','status')
             reply.textContent=s.roster[id].name+'「'+line+'」'
             room.append(reply)
@@ -781,6 +782,38 @@
         BayKitchen.respond($('dialog').querySelector('[data-own-meal][open]'),recent.slice(event==='pair'?-2:-1))
       }
     }
+    // The minute tick rebuilds the room, including its occupants and
+    // available actions. Keep a wave mid-gesture only when that same person
+    // can still wave here. Reattaching the existing SVG keeps its live hand,
+    // eyelids and reply clock instead of replaying the beginning.
+    function refreshRoom(r){
+      const dialog=$('dialog')
+      const actors=Array.from(dialog.querySelectorAll('.room svg[data-rig]>[data-greet]'),g=>g.parentNode)
+      const reply=dialog.querySelector('.room .castReply')
+      const start=reply?.getAnimations?.()[0]?.startTime
+      // Narrow rooms pan sideways to show the person being addressed.
+      // Preserve that pan, including any swipe after the tap.
+      const pan=(actors.length||reply)&&dialog.querySelector('.room .present')?.scrollLeft
+      visit(r.site,r.key)
+      if(!actors.length&&!reply)return
+      const scene=dialog.querySelector('.room')
+      if(!scene)return
+      const row=scene.querySelector('.present')
+      if(pan&&row)row.scrollLeft=pan
+      const ready=id=>dialog.querySelector('[data-wave-id="'+id+'"]')?.dataset.wave===r.key
+      for(const actor of actors){
+        const id=actor.dataset.rig
+        if(!ready(id))continue
+        const fresh=scene.querySelector('[data-person="'+id+'"] svg[data-rig="'+id+'"]')
+        if(fresh?.querySelector('[data-motion="idle"]')&&fresh.dataset.garments===actor.dataset.garments)
+          fresh.replaceWith(actor)
+      }
+      if(reply&&ready(reply.dataset.castReply)){
+        scene.append(reply)
+        const clock=reply.getAnimations?.()[0]
+        if(clock&&Number.isFinite(start))clock.startTime=start
+      }
+    }
     function refresh(){
       const r=C.doors[$('door')?.value]
       if(!$('dialog').open)return
@@ -815,7 +848,7 @@
             else kitchen.prepend(src)
           }
           transcript()
-        }else visit(r.site,r.key)
+        }else refreshRoom(r)
         if(kitchen){
           const play=$('dialog').querySelector('.liveKitchen')
           if(focus&&play&&!play.contains(document.activeElement)){

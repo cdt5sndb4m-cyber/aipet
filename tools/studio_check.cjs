@@ -127,9 +127,14 @@ async function run(browser){
     const control=dialog.locator('select[name=crop]')
     await control.selectOption('neck')
     assert.equal(await p.evaluate(()=>window.subject===document.querySelector('.lookStage>svg')),true)
-    await dialog.locator('[data-pose=chat]').click()
     const cropBox=()=>dialog.locator('.lookStage>svg').getAttribute('viewBox')
-    assert.match(await cropBox(),/ 45 45$/)
+    const standing=await cropBox()
+    // The chef keeps the stock lens. Shen's shoulder view includes her
+    // headdress and collar, centred on the 100-unit walk projection.
+    if(id==='shen')assert.deepEqual(standing.split(' ').map(v=>+Number(v).toFixed(5)),[23.5,.4,53,53])
+    else assert.match(standing,/ 45 45$/)
+    await dialog.locator('[data-pose=chat]').click()
+    assert.equal(await cropBox(),standing)
     for(const [width,height] of [[280,490],[320,568],[390,844],[511,720],[846,658]]){
       await p.setViewportSize({width,height})
       await p.waitForTimeout(125)
@@ -152,6 +157,7 @@ async function run(browser){
       await p.waitForFunction(()=>document.querySelector('.lookStage [data-stride]')?.style.opacity==='0')
       const canvas=dialog.locator('.lookStage foreignObject canvas')
       assert.equal(await canvas.count(),1)
+      assert.equal(await cropBox(),standing)
       await p.setViewportSize({width:390,height:844})
       await dialog.evaluate(el=>el.scrollTop=0)
       await p.waitForTimeout(180)

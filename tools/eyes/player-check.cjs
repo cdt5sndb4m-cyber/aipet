@@ -53,7 +53,9 @@ function motionChecks(){
       const speaking=mouths(el('.player-speech'))
       check(speaking.reduce((a,b)=>a+b)===1&&speaking[vowel]===1,'speech '+ms)
     }
-    for(const [portion,frame] of [[.194,6],[.196,7],[.202,8],[.206,2]]){
+    const keys=focus.getAnimations().find(a=>a.animationName==='eyes-blink').effect.getKeyframes()
+    for(const [i,frame] of [6,7,8,2].entries()){
+      const portion=keys[1+i].offset+.0001
       seek(192,portion)
       check(value(focus,'--frame')===frame,'blink '+frame)
       check(+getComputedStyle(lids).opacity===+(frame!==7),'one lid at a time')

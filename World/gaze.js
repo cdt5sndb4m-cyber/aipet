@@ -73,14 +73,14 @@
   }
   function pair(f,eye,center,span){
     const sheet=Number(!!f.frame),[lx,rx,y,w,h,sx,sy]=sheets[sheet][eye]
-    const scale=f.frame===2?.075:sx
+    const scale=f.frame===2?.076:sx
     const source=P.image(sheet?'wear-gaze':'wear-eyes',1254)
     const half=(x,screen,index)=>{
       const left=[5,632,14,631][eye]+(index?eye===1?310:307:0)
       const base=P.clip('M'+left+' '+(y-h/2)+'h'+(w+5)+'v'+h+'h-'+(w+5)+'Z',source)
-      const lash=f.skin?P.group('style="filter:brightness('+(1-f.skin*.086)+')"',base):base
+      const lash=base
       const light=eye===1?'':iris(tint[f.iris],index,sheet,eye,source)
-      return P.move('translate('+screen+' '+center+') scale('+scale+' '+sy+') translate(-'+x+' -'+y+')',lash+light)
+      return P.move('translate('+screen+' '+center+') scale('+scale+' '+(f.frame===2?sy*.96:sy)+') translate(-'+x+' -'+y+')',lash+light)
     }
     return P.group('data-eye-art="'+eye+'"',half(lx,50-span,0)+half(rx,50+span,1))
   }

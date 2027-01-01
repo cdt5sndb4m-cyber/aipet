@@ -4,6 +4,7 @@
   const api=node?require('./engine.js'):root.BayWorld
   const base=node?require('./catalog.js'):root.BayCatalog
   api.smallTalk=node?require('./small-talk.js'):root.BaySmallTalk
+  const expressive=node?require('./expression.js'):root.BayExpression
   const X=node?require('./supply.js'):root.BaySupply
   const H=node?require('./handoff.js'):root.BayHandoff
   const kitchen=node?require('./fixtures.js'):root.BayFixtures
@@ -17,7 +18,7 @@
   api.dayPlan=(node?require('./day-plan.js'):root.createDayPlan)(api)
   const redacted='（旧备忘已移除）'
   const safePlace=['store','cafe','pier','canteen','books']
-  const privateTypes=['note','chat','answer','whisper','handwork','group','moment']
+  const privateTypes=['note','chat','answer','whisper','handwork','group','moment','keepsake','cafe','planTalk','residentTalk']
   const slots=[480,735,1110,1290,1410]
   const lessonMinutes=25
   function lessonConflict(s,id) {
@@ -91,7 +92,7 @@
       lesson:a.guided?{method:s.roster[id].lesson,usedAlone:a.learned}:null,
       date:a.date ? {when:stamp(a.date.at),where:places[a.date.place].name,confirm:a.date.needsConfirmation}:null,
       note:a.note, experiences:a.memory.slice(-7).map(e=>stamp(e.time)+' '+e.text),
-      recent:a.messages.slice(-10).map(({role,text})=>({role,text}))}
+      recent:a.messages.filter(m=>!m.cafe&&!m.planTalk&&!m.resident).slice(-10).map(({role,text})=>({role,text}))}
   }
   function clothing(s,id){
     const w=s.dressers[id],{suit,sky,occasion,trial}=api.dressing.current(s,id)
@@ -122,7 +123,14 @@
   function dragonGreeting(f){
     return f.playerAddress+'，我在。'+(f.onShift?'这行我做个记号。你说，我听着。':'翅膀收好了。你想从哪儿说起？')
   }
-  function reply(s,a,text) {
+  function reply(s,a,text,replayChat=false) {
+    if(!replayChat&&api.plans.topic(s,a.id,text))return api.plans.reply(s,a)
+    const topic=!replayChat&&api.cafeMemory.intent(s,a.id,text)
+    if(topic)return api.cafeMemory.response(s,a,topic).text
+    const resident=!replayChat&&api.residents.topic(s,a.id,text)
+    if(resident)return api.residents.response(s,a,resident).text
+    const turn=!replayChat&&api.conversation.preview(s,a,text)
+    if(turn)return turn
     const f=context(s,a.id)
     if(/怎么称呼我|怎么叫我|你叫我什么|我的称呼|我该怎么被称呼/.test(text))return '我叫你“'+f.playerAddress+'”，对吧？'
     if(/我叫什么|我的名字/.test(text))return '你叫'+f.player+'。'+(f.playerAddress!==f.player?'平时我叫你'+f.playerAddress+'。':'')
@@ -269,10 +277,33 @@
     if (/你好|在吗|嗨/.test(text)) return a.id==='glm'?'在。说吧。':a.id==='kimi'?'嗯。我在。':'在呢，刚才在'+a.reason+'。'
     return '这句我没太听懂。'
   }
+  // 新邀请与玩家主动约人共用排期、行程及出发确认。只有同意才占用时段。
+  function book(s,a,place,at,fromFriend=false){
+    const t=s.now,p=s.roster[a.id]
+    const busy=s.ids.some(id=>id!==a.id && s.actors[id].date && Math.abs(s.actors[id].date.at-at)<55)
+    if (busy) throw Error('你在这个时间已经有约了')
+    if (a.date && (a.mode==='wait'||a.travel?.task==='appointment')) throw Error('她已出发，请先结束这次约定')
+    const rejection=availability(s,a.id,place,at)
+    if(fromFriend&&rejection)throw Error(rejection)
+    const when=stamp(at)+' 在'+places[place].name
+    message(a,t,fromFriend?'好呀，'+when+'见。':(a.date?'改到':'约在')+when+'见，好吗？','user')
+    if (rejection) { message(a,t,rejection);return rejection }
+    const wasBooked=!!a.date
+    if(!fromFriend)api.plans.manual(s,a)
+    a.date={at,place,needsConfirmation:a.caution}
+    api.goals.appointment(s,a)
+    const yes=a.id==='gpt'?'好，这段时间留给你':p.yes
+    const line=yes+(fromFriend&&/[！。]$/.test(yes)?'':'。')+when+'见。'+(a.caution?'你出门前记得先确认。':'')
+    message(a,t,line)
+    log(s,wasBooked?'reschedule':'book',[a.id],p.name+'和你'+(wasBooked?'改约':'约好')+'，'+when+'见')
+    api.scheduleDate(s,a)
+    return line
+  }
   function socialize(s,a,mode,legacy) {
-    const place=a.date.place, p=s.roster[a.id]
+    const place=a.date.place, p=s.roster[a.id],cash=a.cash
     a.date=null
     if (mode==='miss') {
+      api.plans.meet(s,a,place,'miss',0)
       a.caution=true; a.follow={kind:'miss'}
       log(s,'miss',[a.id],p.name+'没有等到你，下次会先确认')
       message(a,s.now,'我先回去了。下回出门前说一声吧。')
@@ -300,6 +331,7 @@
     a.follow={kind}
     message(a,s.now,line)
     set(a,!legacy||kind==='shared'?'together':'empty',place,s.now+15,'和你一起坐一会儿')
+    api.plans.meet(s,a,place,shops.includes(place)?kind:'walk',cash-a.cash)
   }
   function newcomer(s,c) {
     const validId=k=>typeof k==='string'&&Object.hasOwn(base.profiles,k)&&(base.ids.includes(k)||
@@ -444,7 +476,7 @@
     log(s,'sale',[],line,{place:site.place||site.id,paid:price,clerk:staff.id})
     return line
   }
-  function apply(s,c,legacy) {
+  function apply(s,c,legacy,live) {
     if(H.actions.includes(c.type))return H.apply(api,s,c)
     if(c.type==='lantern')return api.lantern.apply(s,c)
     if(c.type==='teapot')return api.teaTrail.apply(s,c)
@@ -480,7 +512,8 @@
     if(c.type==='sisters')return api.welcome(s,'sisters')
     // 小群只从命令记录重放，不写入私信、居民活动或见面记忆。
     if(c.type==='group')return ''
-    if(c.type==='moment')return api.moments.apply(s,c)
+    if(c.type==='outing'||c.type==='keepsake')return api.outings.apply(s,c)
+    if(c.type==='moment')return api.moments.apply(s,c,live)
     if(c.type==='finder'){
       if(!s.timeline||!s.tailoring||!s.player.look)throw Error('请先进入个人世界。')
       const shot=api.finder.capture(s,c.id,c.x,c.y)
@@ -494,6 +527,11 @@
     if(c.type==='introduce')return P.introduce(s,c.id)
     if(!legacy&&!P.known(s,c.id))throw Error('还不认识，先在镇上当面打个招呼吧。')
     switch(c.type) {
+      case 'goal':return api.goals.apply(s,a,c)
+      case 'cafe':return api.cafeMemory.apply(s,a,c)
+      case 'plan':return api.plans.apply(s,a,c)
+      case 'planTalk':return api.plans.ask(s,a,c.text)
+      case 'residentTalk':return api.residents.ask(s,a,c)
       case 'whisper':return api.whispers.apply(s,a,c)
       case 'handwork':return api.handwork.apply(s,a,c)
       case 'acquaint':return api.friendship.introduce(s,c)
@@ -502,7 +540,11 @@
       case 'raiseCup':return potluck.raise(s,c.id,c.ms)
       case 'cancelPotluck':return potluck.cancel(s,c.id)
       case 'photo':return encounters.take(s,c.id)
-      case 'suggest': return api.week.suggest(s,a,c.route)
+      case 'suggest': {
+        const result=api.week.suggest(s,a,c.route)
+        if(a.goal?.current)api.goals.suggest(s,a)
+        return result
+      }
       case 'coach': {
         const reason=lessonConflict(s,a.id)
         if (reason) throw Error(reason)
@@ -513,22 +555,7 @@
       }
       case 'invite': {
         if (!safePlace.includes(c.place) || !slots.includes(c.minute)) throw Error('没有这个时间或地点')
-        const at=upcoming(s,c.minute), place=c.place
-        const busy=s.ids.some(id=>id!==c.id && s.actors[id].date && Math.abs(s.actors[id].date.at-at)<55)
-        if (busy) throw Error('你在这个时间已经有约了')
-        if (a.date && (a.mode==='wait'||a.travel?.task==='appointment')) throw Error('她已出发，请先结束这次约定')
-        const rejection=availability(s,c.id,place,at)
-        const when=stamp(at)+' 在'+places[place].name
-        message(a,t,(a.date?'改到':'约在')+when+'见，好吗？','user')
-        if (rejection) { message(a,t,rejection);return rejection }
-        const wasBooked=!!a.date
-        a.date={at,place,needsConfirmation:a.caution}
-        const yes=a.id==='gpt'?'好，这段时间留给你':p.yes
-        const line=yes+'。'+when+'见。'+(a.caution?'你出门前记得先确认。':'')
-        message(a,t,line)
-        log(s,wasBooked?'reschedule':'book',[a.id],p.name+'和你'+(wasBooked?'改约':'约好')+'，'+when+'见')
-        api.scheduleDate(s,a)
-        return line
+        return book(s,a,c.place,upcoming(s,c.minute))
       }
       case 'confirm':
         if (!a.date?.needsConfirmation) throw Error('没有需要确认的约定')
@@ -537,7 +564,8 @@
         return '已确认'
       case 'cancel':
         if (!a.date || a.mode==='wait' || a.travel?.task==='appointment') throw Error('暂无可以取消的安排')
-        a.date=null;message(a,t,'好，那我自己安排了。')
+        a.date=null;api.goals.appointment(s,a)
+        message(a,t,'好，那我自己安排了。')
         log(s,'cancel',[a.id],p.name+'和你取消了原来的约定')
         return '已取消，不影响关系'
       case 'attend': case 'miss':{
@@ -568,13 +596,16 @@
         a.note=c.text
         return a.note?'只让'+p.name+'记住了':'已清除这条备忘'
       case 'chat':{
+        if(c.localTalk!==undefined)return api.conversation.ask(s,a,c)
         const here=s.player.busy?.kind==='potluck'&&s.player.busy.id===a.id
+        const line=c.spoken?expressive.shortReply(a.id,c.text):null
+        if(c.spoken&&(!line||a.mode==='sleep'||c.online))throw Error('这句私信没有现场回应。')
         message(a,t,c.text,'user')
         api.lantern.tell(s,a.id,c.text)
         if(here)a.messages.at(-1).table=true
         if (a.mode==='sleep') { a.inbox=[c.text]; return '她睡了，醒来再回复' }
         if(!c.online){
-          message(a,t,reply(s,a,c.text))
+          message(a,t,line||reply(s,a,c.text,true))
           if(here)a.messages.at(-1).table=true
         }
         return ''
@@ -594,13 +625,13 @@
     }
   }
   // 只接受有限的玩家输入。跨端导入时由相同版本的规则重算，存档不能直接写余额或事件。
-  function record(s,input,legacy=false) {
+  function record(s,input,legacy=false,live=false) {
     if (!input || typeof input.type!=='string') throw Error('角色或操作无效')
     if(s.timeline){
       if(['name','go','clock'].includes(input.type))throw Error('实时小镇不支持这项操作')
       if(!s.player.look&&input.type!=='avatar')throw Error('请先创建你的角色')
     }else if(input.type==='avatar')throw Error('此存档尚未切换到实时模式')
-    const town=H.actions.includes(input.type)||['lantern','teapot','door','bread','film','heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','sisters','group','moment','acceptJob','collect','deliver'].includes(input.type)
+    const town=H.actions.includes(input.type)||['lantern','teapot','door','bread','film','heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','sisters','group','moment','outing','keepsake','acceptJob','collect','deliver'].includes(input.type)
     if(!town && !s.ids.includes(input.id)) throw Error('角色或操作无效')
     const c={time:s.now,id:town?'player':input.id,type:input.type}
     if(c.type==='moveIn'){
@@ -642,8 +673,19 @@
     }
     else if(c.type==='mealTalk')c.topic=input.topic
     else if(c.type==='raiseCup')c.ms=input.ms
-    else if(town&&c.type!=='publish'&&c.type!=='sisters'&&c.type!=='group'&&c.type!=='moment')c.site=input.site
-    if(c.type==='moment')Object.assign(c,api.moments.check(s,input))
+    else if(town&&!['publish','sisters','group','moment','outing','keepsake'].includes(c.type))c.site=input.site
+    if(c.type==='outing'||c.type==='keepsake')Object.assign(c,api.outings.check(s,input))
+    else if(c.type==='goal')c.op=api.goals.check(s,input)
+    else if(c.type==='chat'&&input.localTalk!==undefined)Object.assign(c,api.conversation.check(s,input))
+    else if(c.type==='cafe')Object.assign(c,api.cafeMemory.check(s,input))
+    else if(c.type==='plan')Object.assign(c,api.plans.check(s,input))
+    else if(c.type==='residentTalk')Object.assign(c,api.residents.check(s,input))
+    else if(c.type==='planTalk'){
+      if(Object.keys(input).some(k=>!['id','type','text','time'].includes(k))||!api.plans.topic(s,c.id,input.text))
+        throw Error('这条邀约回忆无效。')
+      c.text=input.text.trim()
+    }
+    else if(c.type==='moment')Object.assign(c,api.moments.check(s,input))
     else if(c.type==='finder'){
       if(Object.keys(input).some(k=>!['type','id','time','x','y'].includes(k)))throw Error('请在取景框内拍照。')
       c.x=input.x;c.y=input.y
@@ -660,7 +702,13 @@
       if (typeof input.text!=='string' || input.text.length>(c.type==='note'?200:1500)) throw Error('文字过长')
       c.text=input.text.trim()
       if (!c.text && c.type!=='note') throw Error('消息为空')
-      if(c.type==='chat') c.online=input.online===true
+      if(c.type==='chat'){
+        c.online=input.online===true
+        if(input.spoken!==undefined){
+          if(input.spoken!==true||legacy||!s.tailoring)throw Error('私信格式不符。')
+          c.spoken=true
+        }
+      }
       if(c.type==='answer'&&!legacy&&input.proposal)c.proposal=input.proposal
     }
     if(c.type==='sketch'&&input.mark!==undefined)c.mark=input.mark
@@ -676,7 +724,7 @@
     if (c.type==='invite') { c.place=input.place; c.minute=input.minute }
     if (c.type==='suggest') c.route=input.route
     if(s.commands.length>=20000) throw Error('试用版操作记录已满，请先导出')
-    const result=apply(s,c,legacy)
+    const result=apply(s,c,legacy,live)
     if(c.type==='avatar')encounters.notice(s)
     if(c.type==='introduce'){
       encounters.remember(s,c.id,true)
@@ -702,14 +750,30 @@
   }
   const command=(s,input)=>{
     if(s.timeline)api.real.sync(s)
+    // 仅新发送的明确话题走小记。旧版 chat 继续按当时的分支重放，不追认偏好。
+    if(input?.type==='chat'&&!input.online&&api.cafeMemory.intent(s,input.id,input.text))
+      return record(s,{type:'cafe',id:input.id,op:'say',text:input.text})
+    if(input?.type==='chat'&&!input.online&&api.plans.topic(s,input.id,input.text))
+      return record(s,{type:'planTalk',id:input.id,text:input.text})
+    if(input?.type==='chat'&&!input.online&&api.residents.topic(s,input.id,input.text))
+      return record(s,{type:'residentTalk',id:input.id,text:input.text})
+    if(input?.type==='chat'&&!input.online&&input.localTalk===undefined&&api.conversation.topic(s,input.id,input.text))
+      return record(s,{type:'chat',id:input.id,text:api.conversation.stub,online:false,localTalk:input.text})
     // Validate the absolute day the player saw, after clock sync. Old
     // recordings still resolve their slot from the recorded input minute.
     if(input?.type==='invite'&&input.expectedAt!==undefined&&input.expectedAt!==upcoming(s,input.minute))
       throw Error('原时段已不足半小时，请重新选择见面时间。')
+    // Old records have no spoken flag. Reopening a save must never
+    // rewrite a conversation with today's expanded offline vocabulary.
+    if(input?.type==='chat'&&s.tailoring&&!input.online&&s.actors[input.id]?.mode!=='sleep'&&
+        expressive.shortReply(input.id,input.text))input={...input,spoken:true}
     const gesture=['raiseCup','acquaint','teapot','lantern'].includes(input?.type)||input?.type==='door'&&['pin','open','inscribe','bye'].includes(input.step)
-    return record(s,gesture?{...input,ms:Date.now()%60000}:input)
+    return record(s,gesture?{...input,ms:Date.now()%60000}:input,false,true)
   }
   Object.assign(api,{context,reply,command,counter,quote,upcoming,availability,slots,safePlace,lessonConflict,lessonMinutes})
+  api.plans=(node?require('./plans.js'):root.createBayPlans)(api,base,book)
+  api.goals=(node?require('./practice-goals.js'):root.createBayGoals)(api,base)
+  api.conversation=(node?require('./conversation.js'):root.createBayConversation)(api,base)
   api.agents=(node?require('./agents.js'):root.createBayAgents)(api,base)
   Object.assign(api,(node?require('./archive.js'):root.createBayArchive)(api,record,privateTypes,advance))
   if (node) module.exports=api

@@ -70,10 +70,14 @@ async function check(page){
         check(frame(film)===look&&column===(1-look)*spec.width,id+' gaze '+ms+' '+frame(film)+' '+column)
         check(mouth===-vowel*spec.mouth.width,id+' vowel '+ms+' '+mouth)
       }
-      blink.currentTime=.196*blink.effect.getTiming().duration
+      const shut=blink.effect.getKeyframes()[2].offset*blink.effect.getTiming().duration+5
+      blink.currentTime=shut
+      check(frame(film)===9,id+' smile interrupted by a blink')
+      scene.seek(192)
+      blink.currentTime=shut
       check(frame(film)===7,id+' shut')
       blink.currentTime=0
-      check(frame(film)===9,id+' open')
+      check(frame(film)===2,id+' open')
       faces++
     }
     for(let i=0;i<20;i++)people.push({id:'npc'+i,...F.staffLook(i)})

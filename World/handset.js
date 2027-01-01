@@ -2,6 +2,7 @@
 (function(root){
   'use strict'
   const E=BayWorld,B=BayCatalog
+  const followups=new Set(Object.values(E.conversation.lines))
   const paths={
     close:'M6 6l12 12M6 18L18 6',
     back:'M15 5l-7 7 7 7',
@@ -24,26 +25,31 @@
   const clip=(v,n)=>Array.from(v).slice(0,n).join('')
   const key=v=>v.normalize('NFKC').toLowerCase().replace(/\s/g,'')
   const nearEnd=el=>el.scrollHeight-el.scrollTop-el.clientHeight<18
-  const shortcuts={...BayMomentsView.navs,talk:'栖信',people:'通讯录',plan:'日程',album:'相册',mail:'信箱',street:'街坊闲聊',groups:'小群聊',group:'群聊回放'}
+  const shortcuts={...BayMomentsView.navs,...BayOutingView.navs,talk:'栖信',people:'通讯录',plan:'日程',album:'相册',mail:'信箱',street:'街坊闲聊',groups:'小群聊',group:'群聊回放'}
   const $=id=>document.getElementById(id)
-  function mount({state,esc,card,drafts,pending,models,post,quickLines,quick,pick,external,tick,error,act,travel}){
+  function mount({state,esc,card,drafts,pending,models,post,quickLines,quick,pick,external,tick,error,act,travel,redraw}){
     const box=$('handset'),launcher=$('phone'),phone=BayPhone.create()
     const route=()=>stack.at(-1)
     let stack=[],toastTimer,frame
     const avatar=p=>'<span class="phFace">'+card(p,'px_head')+'</span>'
     const to=(page,id='')=>'type="button" data-go="'+page+'"'+(id?' data-id="'+id+'"':'')
     const groups=BayGroupView.mount({esc,to,icon,avatar})
+    const cafe=BayCafePage.mount({state,esc,to,icon,avatar,act,tick,pending,go,route,refresh,note})
+    const plans=BayPlanCard.mount({state,esc,to,icon,avatar,act,tick,pending,go,route,note,redraw})
+    const residents=BayResidentPage.mount({state,esc,to,icon,avatar,act,tick,pending,go,route,note,redraw})
     const moments=BayMomentsView.mount({state,box,to,esc,avatar,icon,route,go,tick,act,refresh,close,travel})
+    const outings=BayOutingView.mount({state,box,to,esc,icon,route,go,tick,act,refresh,redraw,close,travel,note})
     const shortcut=(k,n)=>'<button '+to(k)+'><i>'+icon(k)+dot(n)+'</i>'+shortcuts[k]+'</button>'
     function when(s,t){
       const age=E.day(s.now)-E.day(t)
       return age===0?E.clock(t):age===1?'昨天':'第'+(E.day(t)+1)+'天'
     }
     function badge(info){
-      const n=info.unread+info.ready,b=launcher.querySelector('b')
+      const invites=plans.active(state()).length
+      const n=info.unread+info.ready+invites,b=launcher.querySelector('b')
       b.hidden=!n
       b.textContent=n?count(n):''
-      const title='手机'+(info.unread?'，'+info.unread+' 条未读':'')+(info.ready?'，'+info.ready+' 封待取':'')
+      const title='手机'+(info.unread?'，'+info.unread+' 条未读':'')+(info.ready?'，'+info.ready+' 封待取':'')+(invites?'，'+invites+' 份邀约':'')
       launcher.setAttribute('aria-label',title)
       launcher.title=title
     }
@@ -79,7 +85,9 @@
       if(!frame)frame=requestAnimationFrame(read)
     }
     function close(){
+      BayOutingPuzzleView.close()
       if(box.open)box.close()
+      document.querySelector('main')?.classList.remove('behindPhone')
       box.replaceChildren()
       stack=[]
       clearTimeout(toastTimer)
@@ -110,6 +118,7 @@
       tick()
       go('home')
       box.showModal()
+      document.querySelector('main')?.classList.add('behindPhone')
       layout()
       if(id&&E.presence.known(state(),id)){
         stack.push({screen:'talk'})
@@ -137,14 +146,14 @@
           '<span class="phCut">'+esc(clip(r.text||'和她打招呼',75))+'</span></span>'+icon('next')+'</button>'
       }else preview='<button class="phAlert" '+to('meet')+'>'+icon('star')+
         '<span><b>认识新朋友</b><span class="phCut">到街角留言板看看谁在附近</span></span>'+icon('next')+'</button>'
-      return BayMomentMedia.background(s)+'<div class="phTime"><b>'+now.slice(-5)+'</b><span>'+now.slice(0,-6)+'　·　'+esc(E.weather(s))+'</span></div>'+
+      return (outings.background(s)||BayMomentMedia.background(s))+'<div class="phTime"><b>'+now.slice(-5)+'</b><span>'+now.slice(0,-6)+'　·　'+esc(E.weather(s))+'</span></div>'+
         (!s.sisters?'<button class="phLetter" '+to('family')+'>'+icon('mail')+'小千家的来信'+icon('next')+'</button>':'')+
-        '<div class="phSky"></div>'+BayMomentsView.nearby(s)+preview+
+        '<div class="phSky"></div>'+BayMomentsView.nearby(s)+plans.desk(s)+preview+
         '<div class="phDock">'+shortcut('talk',unread)+shortcut('people')+
           '<button '+to('moments')+'><i>'+icon('moments')+(moments.fresh(s)?'<b class="mmNew" aria-label="有新动态"></b>':'')+'</i>朋友圈</button>'+
-          shortcut('plan',datesSoon.length)+shortcut('album')+'</div>'+
+          shortcut('plan',datesSoon.length+plans.active(s).length)+shortcut('album')+'</div>'+
         '<div class="phLinks"><button '+to('mail')+'>'+icon('mail')+'钟楼信箱'+dot(ready)+'</button>'+
-        '<button '+to('street')+'>'+icon('street')+'街坊闲聊</button></div>'
+        outings.shortcut(s)+'<button '+to('street')+'>'+icon('street')+'街坊闲聊</button></div>'
     }
     function row(s,r,contacts){
       const p=s.roster[r.id],tag=B.star(p),draft=drafts.get(r.id)
@@ -184,7 +193,7 @@
         appointment(s,a)+'</span></span>'+icon('next')+'</button>').join('')
       const letters=info.letters.slice(0,4).map(c=>'<button '+to('mail')+' class="phRow">'+avatar(s.roster[c.id])+
         '<span><b>'+esc(c.name)+'</b><span class="phCut">'+c.stage+'</span></span>'+icon('next')+'</button>').join('')
-      return '<h3>见面约定</h3>'+(items||'<p class="phEmpty">还没有约定。挑个朋友，约她见面吧。</p>')+
+      return plans.calendar(s)+outings.calendar(s)+'<h3>见面约定</h3>'+(items||'<p class="phEmpty">还没有约定。挑个朋友，约她见面吧。</p>')+
         '<button '+to('people')+' class="phMeet">'+icon('people')+' 打开通讯录</button>'+
         '<h3>钟楼信箱</h3>'+(letters||'<p class="phEmpty">还没有寄往钟楼的信。</p>')+
         '<button '+to('mail')+' class="phMeet">'+icon('mail')+' 去看信箱</button>'
@@ -192,19 +201,25 @@
     function profile(s,p,a){
       const id=p.id,tag=B.star(p),work=E.handwork.today(s,id)
       const pose=tag||E.circle.sisterIds.includes(id)?BayFolk.illustration(id):card(p,'idle')
-      return '<div class="phProfile"><div class="phPortrait">'+pose+'</div><h2>'+esc(p.name)+'</h2>'+
+      const live=BayExpression.portrait(pose,id,a.mode==='sleep')
+      const mirror=BayExpression.has(id)?'<button type="button" class="phFaceCue" data-watch="'+id+'">看表情</button>':''
+      return '<div class="phProfile"><div class="phPortrait">'+live+mirror+'</div><h2>'+esc(p.name)+'</h2>'+
         (tag?'<small>'+esc(tag.label)+'　·　'+esc(tag.motif)+'</small><p>'+esc(tag.note)+'</p>':'')+
         '<div class="phStatus">'+esc(E.location(s,id))+'</div>'+
         '<div class="phPair"><button '+to('thread',id)+'>'+icon('talk')+' 发消息</button><button '+to('life',id)+'>'+icon('home')+' 看近况</button></div>'+
         BayCircleView.phone(s,id)+'<div class="phChoices"><button '+to(a.date?'life':'invite',id)+'>'+(a.date?appointment(s,a):'约她见面')+icon('next')+'</button>'+
         '<button type="button" data-person-feed="'+id+'">朋友圈'+icon('next')+'</button>'+
-        groups.profile(s,id)+(work?'<button '+to('work',id)+'>搭把手'+icon('next')+'</button>':'')+
+        cafe.link(s,id,true)+
+        plans.link(s,id,true)+
+        residents.link(s,id,true)+
+        outings.profile(s,id)+groups.profile(s,id)+(work?'<button '+to('work',id)+'>搭把手'+icon('next')+'</button>':'')+
         (E.whispers.story(s,id)&&(a.whisper||a.mode!=='sleep')?'<button '+to('aside',id)+'>页边悄悄话'+icon('next')+'</button>':'')+
         '<button '+to('model',id)+'>'+(models.has(id)?'管理对话接口':'接入智能体')+icon('next')+'</button></div></div>'
     }
     function thread(s,p,a){
       const id=a.id
-      return '<button class="phWho" '+to('profile',id)+'>'+avatar(p)+'<span><b>'+esc(p.name)+
+      const face=BayExpression.has(id)?'<span class="phFace">'+BayExpression.portrait(BayFolk.illustration(id,true),id,a.mode==='sleep')+'</span>':avatar(p)
+      return '<button class="phWho" '+to('profile',id)+'>'+face+'<span><b>'+esc(p.name)+
         '</b><span id="phState" class="phCut"></span></span>'+icon('next')+'</button>'+
         '<div id="phLog" role="log" aria-live="polite" aria-label="对话记录" tabindex="0"></div>'+
         '<button id="phLatest" hidden '+to('latest')+'>回到最新消息 ↓</button>'+
@@ -215,6 +230,7 @@
     function transcript(s,a){
       let html='',last=-1
       for(const m of a.messages){
+        if(!E.conversation.visible(m))continue
         const me=m.role==='user'
         if(m.time-last>=5||last===-1||E.day(last)!==E.day(m.time)){
           html+='<time>'+(E.day(s.now)===E.day(m.time)?E.clock(m.time):E.stamp(m.time))+'</time>'
@@ -228,9 +244,14 @@
     function controls(s,a){
       const id=a.id,v=a.messages.at(-1)?.proposal
       const proposed=v&&!a.date&&E.upcoming(s,v.minute)===v.at
-      const lines=quickLines(a).map(line=>'<button type="button" data-line="'+esc(line)+'">'+esc(line)+'</button>').join('')
+      const choices=quickLines(a),next=choices.filter(line=>followups.has(line))
+      const chip=(line,follow)=>'<button type="button" '+(follow?'data-rs-follow ':'')+'data-line="'+esc(line)+'">'+esc(line)+'</button>'
+      const lines=choices.filter(line=>!next.includes(line)).map(line=>chip(line,false)).join('')
       const work=E.handwork.today(s,id)
       return (proposed?'<button '+to('proposal',id)+'>她提议 · '+E.clock(v.at)+' '+B.places[v.place].name+'</button>':'')+
+        next.map(line=>chip(line,true)).join('')+cafe.link(s,id)+
+        plans.link(s,id)+
+        residents.link(s,id)+
         (work?'<button '+to('work',id)+'>'+(work.at==null?'搭把手':'一起留的小样')+'</button>':'')+
         lines+'<button '+to(a.date?'life':'invite',id)+'>'+(a.date?appointment(s,a):'约她见面')+'</button>'
     }
@@ -276,8 +297,15 @@
         if(listPage)$('phSearch').value=page.term||''
         if(box.open)box.querySelector('.phBar button').focus({preventScroll:true})
       }
-      if(feed)moments.render(s,page,first)
+      if(feed){
+        moments.render(s,page,first)
+        if(screen==='wallpaper')outings.walls(s)
+      }
+      else if(Object.hasOwn(BayOutingView.navs,screen))outings.render(s,page,first)
       else if(chat)updateThread(s,a,first)
+      else if(screen==='cafe')cafe.render(s,page,first)
+      else if(screen==='planCard')plans.render(s,page,first)
+      else if(screen==='resident')residents.render(s,page,first)
       else if(group){
         const el=$('phList'),foot=$('phReplies'),v=groups.chat(s,id)
         const top=first?page.top:el.scrollTop
@@ -342,7 +370,14 @@
       if(!button||button.type==='submit')return
       const {go:dest,id,line}=button.dataset
       try{
-        if(moments.click(button))return
+        if(outings.click(button)||moments.click(button))return
+        if(button.dataset.watch&&route().screen==='profile'){
+          BayFitting.mirror(state(),button.dataset.watch,{face:true})
+          return
+        }
+        if(cafe.click(button))return
+        if(plans.click(button))return
+        if(residents.click(button))return
         if(button.dataset.printGroup){
           BayGroupView.show(state(),button.dataset.printGroup)
         }else if(button.dataset.pick!==undefined&&route()?.screen==='group'){

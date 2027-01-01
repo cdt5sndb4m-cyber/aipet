@@ -94,13 +94,15 @@
   function choices(s,v){
     if(!v.canChoose)return ''
     const r=s.player.breadCard
+    const tasteNote=s.actors[B.baker].cafeTaste
+    const hint=!r&&tasteNote?.count===2?'棠梨说「'+E.cafeMemory.recommend(s.actors[B.baker])+'」':''
     const possible=['crust','crumb'].map(taste=>{
       const selected=taste===r?.taste
       return '<button data-bakery="choose" data-taste="'+taste+'" data-rev="'+v.rev+'" data-at="'+s.player.room+
         '" aria-pressed="'+selected+'"'+(selected?' disabled':'')+'>'+piece(taste)+
         '<b>'+B.want[taste]+'</b><small>'+(selected?'已经写下了':taste==='crust'?'辫尾搓得细一些':'中间留一点空隙')+'</small></button>'
     }).join('')
-    return '<div class="breadAsk"><b>'+(r?'还想改一笔吗？':'棠梨问「吃面包时，你先掰哪儿？」')+'</b>'+
+    return '<div class="breadAsk"><b>'+(r?'还想改一笔吗？':hint||'棠梨问「吃面包时，你先掰哪儿？」')+'</b>'+
       '<div class="breadChoices">'+possible+'</div><small>编辫子前都能改口。说说你的口味就好，不收钱，也不留餐。</small></div>'
   }
   function paper(s,r){

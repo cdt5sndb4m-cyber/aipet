@@ -126,6 +126,10 @@ async function studio(page){
     [72,73,81,83,12,20,26,39,58,59,84,89,95]
   ])
   await page.selectOption('#who','gpt')
+  assert.ok(await page.locator('#angles').isVisible())
+  assert.equal(await page.locator('#angles button[value]:visible').count(),8)
+  assert.equal(await page.locator('#angles .fine:visible').count(),0)
+  await page.selectOption('#who','chengxi')
   assert.ok(await page.locator('#angles').isHidden())
 }
 

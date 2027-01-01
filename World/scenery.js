@@ -101,16 +101,30 @@
       oval(0,0,1,1,grad)
       g.restore()
     }
+    // 以街区和树根定位品种。裁切镜头与全景使用相同散点，沿接缝拍照时不会换树。
+    const orchard=['sakura','citrus','jacaranda','sakura','citrus','jacaranda','sakura','citrus'][ward]
     function tree(x,y,h,name){
-      if(x-h*.45<left||x+h*.45>right||y-h<top||y+3>bottom||
-         outside(x,y+10,h,h+12)||!besideRoad(x,y))return
-      shadow(x+4,y,h*.51,h*.123,.35)
-      if(!stamp(name,x,y+2,h*.89,h))oval(x,y-h*.5,h*.37,h*.47,'#548363')
+      const variant=geom.hash(x,y,n+61)
+      const cut=variant<.29?orchard:variant<.4?'jacaranda':variant<.51?'citrus':name
+      const flowering=cut!==name,w=h*(flowering?1.09:.89)
+      if(x-w/2<left||x+w/2>right||y-h<top||y+4>bottom||
+         outside(x,y+14,h,h+15)||!besideRoad(x,y))return
+      shadow(x+h*.14,y,w*.53,h*.128,.35)
+      shadow(x,y+1,w*.28,h*.049,.42)
+      if(!stamp(cut,x,y+2,w,h))oval(x,y-h*.5,h*.37,h*.47,'#548363')
+      if(flowering){
+        const color=cut==='sakura'?'#ffcbdc':cut==='jacaranda'?'#d8c7ff':'#fff3c4'
+        for(let j=0;j<9;j++){
+          const a=geom.hash(x,j,n),b=geom.hash(j,y,n)
+          oval(x+(a-.45)*w*.85,y-3+b*12,.65+a,.47+b*.25,color)
+        }
+      }
     }
-    function planter(x,y,w){
-      const name=w>38?'planter':'flowers'
-      shadow(x+w/2+2,y+1,w*.7,w*.12)
-      stamp(name,x+w/2,y+1,w,w*.68)
+    function planter(x,y,w,kind){
+      const name=kind||['hydrangea','roses','meadow','planter'][Math.floor(geom.hash(x,y,ward)*4)]
+      const a=w/2+x
+      shadow(a+2,y+1,w*.66,w*.14)
+      stamp(name,a,y+1,w,w*(name==='hydrangea'?.6:.71))
     }
     // In the rain, pavement carries a short broken reflection toward the
     // viewer. Keep this independent of the building and traffic seeds.
@@ -137,10 +151,15 @@
     }
     function light(x,y,r=1,onPier=false){
       if(rain&&!onPier)wet.push([x,y+2,.9])
-      const h=82*r
+      const pair=!onPier&&geom.hash(x,y,n)>.29,h=(pair?72:82)*r
       shadow(x+1,y,13,4)
-      stamp('lamp',x,y,h*.27,h)
-      if(dim)lights.push([x,y-h*.806,h*.39,'#ffb041',.72],[x,y-h*.806,h*.15,'#fff3a1',.96],[x,y,32*r,'#ffc15b',.33])
+      stamp(pair?'lanterns':'lamp',x,y,h*(pair?.676:.27),h)
+      if(dim){
+        const z=y-h*(pair?.7:.806)
+        for(const u of pair?[x-h*.193,x+h*.193]:[x])
+          lights.push([u,z,h*.35,'#ffaf44',.56],[u,z,h*.103,'#ffed9c',.94])
+        lights.push([x,y,30*r,'#ffc165',.31])
+      }
     }
     const coast=[0,7].includes(ward)
     const bank=x=>1156+25*Math.sin((x+z.x)/245)+19*Math.sin((x+z.x)/97+Math.floor(n/8)*.9)+11*Math.sin((x+z.x)/54)
@@ -213,10 +232,24 @@
       }
       path(sea,rim)
       g.save();g.clip()
-      grad(0,1090,W,320,'#b4f2c947','#1a808913','#15528669')
+      grad(0,1090,W,270,'#adffda4a','#147dc814','#1944b567')
       if(inland)line(far,'#e2ffed95',7)
       line(edge,'#e2ffed9e',8)
       line(edge,'#fff8d13b',20,[20,11])
+      // 岸影、泡沫和水面的短高光跟岸线走，船和栈桥随后盖在水上。
+      line(edge,'#21567961',11)
+      line(edge,'#fff9cb90',3.3,[17,8,38,19])
+      for(let i=0;i<184;i++){
+        const x=geom.hash(i,n,82)*W
+        const [a,b]=waterline(x),y=a+(b-a)*geom.hash(n,i,84)
+        if(outside(x,y+5,12,10))continue
+        const size=1.7+3.2*geom.hash(i,n,85)
+        oval(x,y,size,.69,'#fffdf3ad')
+        if(i%7===1){
+          oval(x,y,.66,size*.9,'#fffdf3e3')
+          if(dim)glow(x,y,size*1.5,'#93ecff',.38)
+        }
+      }
       g.restore()
       const boats=[],piers=[]
       for(let j=0;j<8;j++){
@@ -250,7 +283,11 @@
       const c=r.court
       if(!c)return
       const x=c.x-z.x,y=c.y-z.y,w=Math.min(71,c.size*.46)
+      oval(x+4,y-7,w+3,51,'#84686288')
+      oval(x+3,y-9,w+2,51,cream)
       oval(x+3,y-9,w,49,paving)
+      stamp('picket',x+w*.48,y-30,46,28)
+      planter(x-w*.85,y+11,39)
       if(c.kind===0){fountain(x,y);return}
       if(c.kind===1){
         tree(x+6,y-13,97,'elm')
@@ -272,19 +309,19 @@
       const color=kind=>({path:gravel,garden:sand,lane,quay:lane})[kind]||asphalt
       for(const {pts,width:w,type} of linework){
         if(type==='path'){line(pts,'#66805082',w+6);continue}
-        line(pts,'#514f3a33',w+33)
-        line(pts,'#977857',w+29);line(pts,paving,w+26)
-        line(pts,'#fff7d6',w+7);line(pts,'#565450',w+3)
+        line(pts,'#44315237',w+34)
+        line(pts,'#946951',w+29);line(pts,paving,w+26)
+        line(pts,'#fff3ce',w+8);line(pts,'#615275',w+3)
       }
       // A narrow alley meets the wider road at its curb.
       for(const {pts,width:w,type} of [...linework].sort((a,b)=>a.width-b.width))line(pts,color(type),w)
       for(const {pts,width:w,type} of linework){
         const main=type==='main',drive=main||type==='street',inner=pts.slice(6,-6)
         if(type==='path'){
-          line(inner,cream,5,[4,10]);continue
+          line(inner,'#ffefd290',7,[5,9]);continue
         }
         if(drive){
-          line(inner,main?'#ffd27db8':'#fce7bc99',2,main?[22,16]:[8,18])
+          line(inner,main?'#ffe1a6cd':'#fff0cfaf',1.65,main?[21,6,3,6]:[9,15])
           for(const start of [true,false]){
             const k=start?6:pts.length-8,x=pts[k],y=pts[k+1],angle=Math.atan2(pts[k+3]-y,pts[k+2]-x)
             g.save();g.translate(x,y);g.rotate(angle)
@@ -314,8 +351,17 @@
         }
         const urban=[2,4,5].includes(ward)
         for(let j=0;j<=20;j++)trail.push(...above(j/20,207+Math.sin(j*.35+i)*44))
+        line(trail,'#84634052',urban?30:18)
         line(trail,urban?paving:gravel,urban?27:15)
-        line(trail,'#fff2c64a',urban?20:11)
+        line(trail,'#fff2c688',urban?20:11)
+        for(let j=0;j<5;j++){
+          const u=.09+.2*j,v=207+Math.sin(u*7+i)*44
+          const [x,y]=above(u,v+(j%2?8:-26))
+          if(x<left+42||x>right-42||y<top+34||!besideRoad(x,y))continue
+          if(j===2)stamp('arbor',x,y,48,35)
+          else if(j===4)stamp('picket',x,y,57,36)
+          else planter(x-20,y,40)
+        }
         const [cx,cy]=above(.24+rand()*.58,211)
         if(!urban&&i%3===1&&cy-65>top)stamp('pond',cx,cy+48,144,113)
         // Draw far trees first so near trunks meet the ground.
@@ -346,11 +392,12 @@
         const steps=b.walkway.flatMap(p=>[p.x-z.x,p.y-z.y])
         line(steps,'#7d603e8c',apron+3);line(steps,plaza?paving:gravel,apron)
         if(!plaza)line(steps,'#684e4726',apron,[1.6,10])
-        g.beginPath();g.roundRect(b.x-w/2,b.y-41,w,58,8);g.fillStyle=paving;g.fill()
+        g.beginPath();g.roundRect(b.x-w/2,b.y-39,w,53,14);g.fillStyle=paving;g.fill()
+        g.lineWidth=1.4;g.strokeStyle='#fff4d3ab';g.stroke()
         if(y-b.y>94&&w>104){
           const sign=b.x%2?1:-1
           planter(b.x+sign*41-15,b.y+38,30)
-          stamp('bench',b.x-sign*41,b.y+38,37,24)
+          stamp('arbor',b.x-sign*41,b.y+38,42,31)
         }
       }
       C.streets.forEach(courtyard)
@@ -379,22 +426,30 @@
       }else{
         tree(x-w*.23,y-12,102,'pine');tree(x+w*.18,y-19,86,'elm')
         stamp(id==='yunshang12'?'deck':b.title.endsWith('花园')?'gate':'gazebo',x,y+1,w*.95,Math.min(w*.91,92))
-        stamp('flowers',x-w*.33,y+2,31,22)
+        planter(x-w*.47,y+2,36,'roses')
       }
     }
     // Sconces at the painted doorposts, in the same atlas coordinates
     // as the window glass. Keep the pool of light on the pavement small.
     const entrances={
-      bay:[[.331,.843],[.67,.843]],rose:[[.399,.804],[.636,.804]],
-      sage:[[.369,.792],[.636,.792]],lemon:[[.289,.747],[.55,.747]],
-      coral:[[.245,.832],[.769,.832]],ocean:[[.268,.845],[.736,.845]],
-      ivory:[[.315,.84],[.756,.84]],hotel:[[.199,.835],[.818,.835]]
+      bay:[[.349,.807],[.661,.807]],rose:[[.409,.835],[.674,.835]],
+      sage:[[.303,.811],[.642,.811]],lemon:[[.352,.75],[.64,.75]],
+      coral:[[.244,.835],[.76,.835]],ocean:[[.281,.848],[.72,.848]],
+      ivory:[[.31,.853],[.757,.853]],hotel:[[.201,.845],[.796,.845]]
     }
     function building(b){
       const {x,y}=b,name=art?.facade(b),h=height(b)
-      const w=name==='clock'?78:name==='lighthouse'?73:
+      const w=name==='clock'?100:name==='lighthouse'?77:
         Math.min(span(b)-4,name==='bay'?112:b.kind==='home'?h*.63:b.kind==='neighbor'?132:146)
-      shadow(x+4,y+1,w*.67,13,.48)
+      // 门前保留供人行走的开口，灌木落在两侧，屋影向右后方延伸。
+      shadow(x+w*.18,y-6,w*.68,23,.3)
+      shadow(x+3,y+1,w*.66,12,.58)
+      const garden=geom.hash(x,y,n+17)
+      const side=garden>.5?1:-1
+      if(w>=94&&garden>.23){
+        stamp('picket',x+side*w*.42,y-5,w*.46,w*.28)
+        planter(x-side*w*.43-19,y+6,38)
+      }
       if(!stamp(name,x,y+1,w,h)){
         // A small recognizable silhouette while offline assets decode.
         const u=x-w*.42,v=y-h*.74
@@ -403,11 +458,15 @@
         box(x-w*.085,y-h*.23,w*.17,h*.23,'#876751')
         return
       }
+      if(w>=78){
+        const size=Math.min(34,w*.29)
+        planter(x+side*w*.39-size/2,y+5,size,garden>.6?'hydrangea':'roses')
+      }
       if(!dim)return
       if(name==='lighthouse'){
-        lights.push([x,y-h*.84,63,'#ffba50',.78],[x,y-h*.84,19,'#fff4a8',.96])
+        lights.push([x,y-h*.80,63,'#ffba50',.78],[x,y-h*.80,19,'#fff4a8',.96])
       }else if(name==='clock'){
-        lights.push([x,y-128,21,'#fff4a9',.88])
+        lights.push([x,y-126,21,'#fff4a9',.88])
       }else if(entrances[name]){
         apartments.push([name,x,y+1,w,h,native,seed])
         for(const [a,d] of entrances[name]){
@@ -439,12 +498,12 @@
       // sheltered shops and street lamps have their own sources.
       g.save()
       g.globalCompositeOperation='multiply'
-      if(night)grad(0,0,W,H,'#565184','#415476','#534a76')
-      else if(!sun)grad(0,0,W,H,period==='dawn'?'#eadbdb':'#ffc4a5','#ffe2bb','#debbc3')
-      if(rain)box(0,0,W,H,'#aac5db')
+      if(night)grad(0,0,W,H,'#8c8dc0','#6d77ab','#787ab4')
+      else if(!sun)grad(0,0,W,H,period==='dawn'?'#ffe8ed':'#ffc4a5','#ffecca','#eed2d2')
+      if(rain)box(0,0,W,H,night?'#ccd3f7':'#ccdef5')
       g.restore()
-      if(night)box(0,0,W,H,'#13295e40')
-      if(rain)box(0,0,W,H,'#39648127')
+      if(night)box(0,0,W,H,'#18195025')
+      if(rain)box(0,0,W,H,night?'#47447c14':'#697eca14')
       const strength=night?1:period==='dusk'?.66:sun?.25:.44
       for(const args of apartments)art.illuminate(g,...args,night,strength,glow)
       for(const [x,y,r,c,a] of lights){
@@ -457,7 +516,7 @@
       seed=6117+n*193
       for(let i=0;i<3220;i++){
         const x=rand()*W,y=rand()*H
-        if(!outside(x,y+11,4,12))path('#d2eef94a',[x,y,x-3,y+9],.9)
+        if(!outside(x,y+11,4,12))path('#e0f5ff58',[x,y,x-3,y+9],.9)
       }
     }
   }
@@ -488,26 +547,29 @@
     const C=BayCity.tile(n)
     const label=(x,y,text,size,color,more='')=>`<text x="${x}" y="${y}" font-size="${size}" fill="${color}" text-anchor="middle" font-weight="700" ${more}>${text}</text>`
     const road=r=>`<g class="avenue" transform="translate(${r.sign.x-BayCity.zones[n].x+(r===C.streets[4]?132:0)} ${r.sign.y-BayCity.zones[n].y+BayCity.geography.widths[r.type]/2+16})">
-      <g class="streetName"><path d="M-58-13H58L65 0 58 13H-58L-65 0Z" fill="#1d504e" stroke="#ecd19a" stroke-width="1.4"/>
-      <circle cx="-54" cy="0" r="2.1" fill="#efc680"/><circle cx="54" cy="0" r="2.1" fill="#efc680"/>
-      ${label(0,5.6,r.name,Math.min(16,98/r.name.length),'#fff8e1')}</g></g>`
+      <g class="streetName"><path d="M-48-11H48L59 0 48 11H-48L-59 0Z" fill="#284368" stroke="#ffe1a2" stroke-width="1.4"/>
+      <path d="M-49-4L-47-1 -44 0 -47 1 -49 4 -51 1 -54 0 -51-1ZM49-4L51-1 54 0 51 1 49 4 47 1 44 0 47-1Z" fill="#ffd982"/>
+      ${label(0,4.7,r.name,Math.min(14,84/r.name.length),'#fff8e1')}</g></g>`
     const front=b=>{
       const w=Math.min(124,span(b)-4),h=height(b)
-      const size=Math.min(15,(w-10)/b.title.length)
-      const plate=Math.min(w,b.title.length*size+19)
-      const y=-Math.round(b.kind==='home'?Math.min(70,h*.41):h>200?62:Math.min(h*.57,73))
+      const size=Math.min(13.8,(w-11)/b.title.length)
+      const plate=Math.min(w,b.title.length*size+17)
+      const y=-Math.round(b.kind==='home'?Math.min(66,h*.36):h>200?62:Math.min(h*.44,65))
       const shop=b.kind==='shop',house=b.kind==='home'||b.kind==='neighbor'
-      const bg=shop?'#804133':house?'#25504c':'#2e5062'
-      const num=w/2-15
+      const bg=shop?'#833f50':house?'#1c575a':'#354472'
+      const num=w/2-12
+      const sign=Math.round(plate/2),end=sign-5
       return `<g class="front" transform="translate(${b.x} ${b.y})" data-site="${b.id}" role="button" tabindex="0" aria-label="${b.address} ${b.title}">
         <rect x="${-w/2}" y="${-h}" width="${w}" height="${h+7}" fill="transparent"/>
-        ${b.id==='zhonglou1'?'<g class="clock-hands" transform="translate(0 -128)" stroke="#493321" stroke-linecap="round"><path d="M0 0V-9" stroke-width="2.4"/><path d="M0 0V-13" stroke-width="1.7"/><circle r="2.1" fill="#b77b2f"/></g>':''}
+        ${b.id==='zhonglou1'?'<g class="clock-hands" transform="translate(0 -126)" stroke="#493321" stroke-linecap="round"><path d="M0 0V-9" stroke-width="2.4"/><path d="M0 0V-13" stroke-width="1.7"/><circle r="2.1" fill="#b77b2f"/></g>':''}
         <g class="awning">
-          <rect x="${-plate/2}" y="${y-11.5}" width="${plate}" height="23" rx="5" fill="${bg}" stroke="#623d25" stroke-width="1.5"/>
-          <rect x="${2-plate/2}" y="${y-9.5}" width="${plate-4}" height="19" rx="3.5" fill="none" stroke="#f3d798" stroke-width=".95"/>
-          ${label(0,y+size*.355,b.title,size,'#fff6da')}
-          <rect x="${num-13.5}" y="-30" width="27" height="17" rx="4" fill="#fff1c9" stroke="#71472d" stroke-width="1.25"/>
-          ${label(num,-17,b.number,13,'#513627')}
+          <g transform="translate(0 ${y})">
+            <path d="M-${end}-10H${end}Q${end}-5 ${sign}-5V5Q${end} 5 ${end} 10H-${end}Q-${end} 5 -${sign} 5V-5Q-${end}-5 -${end}-10Z" fill="${bg}" stroke="#623e36" stroke-width="2.5"/>
+            <path d="M-${end}-10H${end}Q${end}-5 ${sign}-5V5Q${end} 5 ${end} 10H-${end}Q-${end} 5 -${sign} 5V-5Q-${end}-5 -${end}-10Z" fill="none" stroke="#ffe4a7" stroke-width="1.2"/>
+            ${label(0,size*.355,b.title,size,'#fff9de')}
+          </g>
+          <rect x="${num-12}" y="-19" width="24" height="14.5" rx="6" fill="#fff2d2" stroke="#98633f" stroke-width="1"/>
+          ${label(num,-7.5,b.number,11,'#513627')}
         </g></g>`
     }
     return `<svg class="addresses" viewBox="0 0 ${W} ${H}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">

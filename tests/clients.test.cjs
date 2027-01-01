@@ -23,10 +23,13 @@ test('三端共用的立绘、头像和像素动作完整，小豆使用原地�
     if (id === 'shen') poses.push('stride', 'turn', 'lids', 'hello', 'pier', 'dockwear', 'arrival_eyes', 'arrival_lips')
     return poses.map(pose => id + '_' + pose + '.png')
   })
-  expected.push('cast_eyes.png','cast_lips.png')
+  expected.push('cast_eyes.png','cast_lips.png','cast_tiles.png')
   const art = path.join(__dirname, '../World/art')
   const actual = fs.readdirSync(art).filter(name => name.endsWith('.png'))
   assert.deepEqual(actual.sort(), expected.sort())
+  const grid = fs.readFileSync(path.join(art,'cast_tiles.png'))
+  // Two rows of 8 faces, followed by three rows of 4 landscape photos.
+  assert.deepEqual([grid.readUInt32BE(16),grid.readUInt32BE(20)], [8*96,2*96+3*128])
 })
 
 test('2102 的合页与相框保持同一画幅，小鲸正面表情格与步态原稿匹配', () => {

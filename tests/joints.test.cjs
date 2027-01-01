@@ -164,8 +164,8 @@ test('衣领按每张街坊原画的下颌定位，微笑、站立和换装共�
     jaws.set(still.index,y)
   }
   assert.equal(jaws.size,32)
-  assert.ok(jaws.get(24)<35.1)
-  assert.ok(Math.max(...jaws.values())-Math.min(...jaws.values())>1)
+  // 新图集逐张以下巴的实际像素对齐颈根，atlas_check 同时校验两张图的透明度。
+  for(const [index,y] of jaws)assert.equal(y,36,'chin '+index)
 })
 
 test('下巴的软阴影随头转动，领口和肩袖仍各用自己的组件',()=>{

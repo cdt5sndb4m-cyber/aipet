@@ -9,7 +9,8 @@
     sisters:[[78,92,358,519],[676,92,1000,560],[393,110,581,572],[1023,110,1198,589],[4,613,624,1210],[625,626,1248,1199]],
     // Each centre lies in the gap between the trouser legs. Both pieces
     // include their own waistband, fly, side pockets and rolled ankle.
-    docktrousers:[[103,50,581,1202],[686,50,1126,1202]],
+    docktrousers:[[90,44,588,1212],[678,44,1148,1212]],
+    mantles:[[21,69,599,609],[618,70,1249,577],[6,689,618,1206],[619,675,1251,1206]],
     harborhems:[[18,74,498,473],[498,28,1025,500],[1041,90,1510,425],
       [14,593,510,937],[520,562,1003,996],[1024,586,1526,937]],
     coats:[[116,7,364,312],[468,23,787,308],[864,13,1147,310],[120,323,357,622],[500,321,755,621],[892,324,1124,618],[125,635,357,931],[505,635,750,931],[882,638,1134,932],[73,948,404,1245],[510,946,742,1246],[872,947,1147,1249]],
@@ -211,7 +212,7 @@
     const leather=sole?'':tint(tailored?f.sole:color,[20,244,216,43,353][foot],'shoe'+foot)
     const custom=top?null:couture.jacket(number,natural?null:tailored?f.dye:color,tint,skinFilter,f.frame,jaw)
     const collared=!!sockets[kind]?.[number]&&!!top
-    const legWidth=f.frame===1?30:f.frame===2?26:29.2
+    const legWidth=f.frame===1?28:f.frame===2?24.8:29.2
     const step=i=>couture.stride(foot,i,leather,trousers,skinFilter)
     // The belt sits behind the front opening of every jacket. A curved
     // hip line lets the waistband broaden smoothly into the thigh seams.
@@ -257,6 +258,15 @@
     return {
       // 借用原型只继承背饰和后发，专属衣裙与鞋履仍按本人衣柜处理。
       back:back(model),definitions,custom,step,trousers,collared,
+      // 披风沿肩线挂在后发、双臂和衣摆后面。领航服的披风用同一块染料蒙版，
+      // 暖色金边、白浪和星纹跟衣领一样保留原色。
+      get mantle(){
+        if(!tailored||model||staff!=null||coat>3)return ''
+        const [width,height]=[[56,42],[68,52],[76,62],[70,56]][coat]
+        const [hue,key]=[[4,'flyer'],[171,'cape'],[230,'captain'],[279,'formal']][coat]
+        const filter=f.dye===[0,1,2,4][coat]?'':tint(f.dye,hue,key)
+        return puppet.group('class="bay-cloak" data-mantle="'+coat+'"',tile('mantles',coat,50-width/2,38,width,height,filter))
+      },
       get hair(){
         const style=Number.isInteger(rearHair)&&rearHair>=0&&rearHair<=8?rearHair:designs[model]?.[4]
         if(style==null)return ''

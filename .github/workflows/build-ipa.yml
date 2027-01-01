@@ -31,7 +31,7 @@ permissions:
 
 env:
   RELEASE_GUIDE: |
-    [本次源码](https://github.com/${{ github.repository }}/commit/${{ github.sha }})
+    [更新日志](https://github.com/${{ github.repository }}/blob/${{ github.sha }}/CHANGELOG.md) · [本次源码](https://github.com/${{ github.repository }}/commit/${{ github.sha }})
 
     请按下方已有附件选择平台，升级前请在「存档与设置」导出海湾生活存档。
 

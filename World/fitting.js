@@ -47,7 +47,7 @@
     </details>`
   }
   // 只读人物当下的穿搭，试衣镜里换款、换发和切动作均不派发购买或换装指令。
-  function mirror(s,id){
+  function mirror(s,id,{face=false}={}){
     const row=T.signature(id),staff=C.staff.find(n=>n.id===id)
     if(!staff&&(!row||!E.presence.known(s,id)))return
     const actor=person(s,id)
@@ -73,6 +73,11 @@
     }).join('')
     const hair=['原有发型','银白长卷','海蓝波浪','星云双尾','蜜金双尾','鸢尾侧辫','橘红长卷','墨色双辫','紫色高马尾','海青单辫']
     const pair=s.player.look?'<button type="button" data-pair-preview aria-pressed="false">和我对坐</button>':''
+    const express=root.BayExpression?.has(id)?root.BayExpression:null
+    const show=express?'<button type="button" class="studioCue" data-cue aria-pressed="false">看表情</button>':''
+    const choices=express?'<div class="studioMoods" role="group" aria-label="试试她的表情">'+
+      Object.entries(express.buttons).map(([key,name])=>'<button type="button" data-mood="'+key+'">'+name+'</button>').join('')+
+      '</div><div class="studioWords" role="status"></div>':''
     dialog.innerHTML='<div class="studioTitle"><strong></strong>'+pair+'<button type="button" data-exit>收起</button></div>'+
       '<div class="lookRoom"><div class="lookStage"></div><div class="lookChoices">'+clothes+
       field('后发','rearHair',hair.map((v,i)=>[i-1,v]))+
@@ -80,9 +85,9 @@
       field('取景','crop',[['full','全身'],['neck','肩颈'],['waist','腰身']])+
       '</div></div>'+compass+'<div class="lookActions">'+Object.entries(action).map(([k,v])=>
         '<button type="button" data-pose="'+k+'">'+v+'</button>').join('')+'</div>'+
-      '<div class="studioNote"><small>仅预览，不扣金币，保留今日穿搭。</small>'+
+      choices+'<div class="studioNote"><small>仅预览，不扣金币，保留今日穿搭。</small>'+
       (compass?'<button type="button" data-greet hidden>打招呼</button>':'')+
-      '<button type="button" data-reset>恢复原样</button></div>'
+      show+'<button type="button" data-reset>恢复原样</button></div>'
     dialog.querySelector('strong').textContent=(staff||s.roster[id]).name+' · 动态试衣镜'
     const stage=dialog.querySelector('.lookStage')
     const together=dialog.querySelector('[data-pair-preview]')
@@ -96,20 +101,56 @@
       timer=null
       spin.textContent='原装走路'
     }
+    const reduced=root.matchMedia?.('(prefers-reduced-motion: reduce)')
+    const speak=express?.prepareMirror(dialog,id)
+    function selectPose(walking){
+      for(const el of dialog.querySelectorAll('[data-pose]'))el.setAttribute('aria-pressed',el.dataset.pose===task)
+      if(spin){
+        mark(walking)
+        dialog.querySelector('button[data-greet]').hidden=!walking||reduced?.matches
+      }
+    }
     function walk(n,animate=false){
       paired=false
       heading=n
+      task='approach'
       const stride=stage.querySelector('[data-stride]')
       if(stride){
         root.BayMotion.orient(stride,n,animate)
-        mark(true)
+        selectPose(true)
         return
       }
       T.slots.forEach((key,i)=>picks[key].value=row[i])
       picks.rearHair.value=-1
       picks.ornament.value=0
-      task='approach'
-      update()
+      update(true)
+    }
+    function answer(line,play=true){
+      if(paired||!express)return
+      const svg=stage.querySelector('svg')
+      if(!svg||svg.dataset.reaction||!svg.querySelector('[data-motion=talk] [data-attention]'))return
+      const words=line||svg.dataset.mirrorLine||express.mirrorLine(id)
+      svg.dataset.mirrorLine=words
+      note.textContent='「'+words+'」'
+      if(play)speak(svg,words)
+    }
+    function pose(next){
+      if(task===next){
+        // Once a phrase has ended, replay just the face on demand.
+        if(next==='chat')answer()
+        return
+      }
+      const stride=stage.querySelector('[data-stride]')
+      task=next
+      if(task!=='dine'&&task!=='chat')paired=false
+      if(stride&&next==='approach')return walk(heading,true)
+      if(!stride||paired||next==='dine'||reduced?.matches)return update(true)
+      // Announce the player's choice now, then finish the turn on the
+      // existing gait. A newer direction cancels this particular arrival.
+      selectPose(false)
+      root.BayMotion.orient(stride,0,true,false,()=>{
+        if(dialog.open&&stride.isConnected)update(true)
+      })
     }
     function crop(){
       if(!paired)root.BayPuppet.frameFigure(stage.querySelector('svg'),picks.crop.value)
@@ -117,7 +158,71 @@
     function mark(active){
       for(const el of dialog.querySelectorAll('[data-heading]'))el.setAttribute('aria-pressed',active&&Number(el.dataset.heading)===heading)
     }
-    function update(){
+    // Only the same painted joints have a continuous coordinate space.
+    // Let each one settle into its new live animation. No duplicate figure
+    // or per-frame JS, including when the toe was still off the ground.
+    const bones='[data-painting]:not([data-lower-original]) [data-bone]'
+    let settling=[],costume
+    function carry(){
+      if(paired||task==='dine'||reduced?.matches||!stage.animate||
+        stage.querySelector('.bay-seated,[data-waving]'))return
+      const before=Array.from(stage.querySelectorAll(bones),el=>
+        [el.dataset.bone,getComputedStyle(el).transform])
+      if(!before.length)return
+      const period=()=>parseFloat(stage.querySelector('[data-motion=walk]')?.style.getPropertyValue('--cast-period'))
+      const step=period()
+      return ()=>{
+        const after=stage.querySelectorAll(bones)
+        if(before.length!==after.length||before.some(([bone],i)=>bone!==after[i].dataset.bone))return
+        const duration=Math.round((step||period()||1080)*.17)
+        // Measure before writing. Add the difference to each *moving*
+        // joint so the last frame has exactly the live gait underneath it.
+        const targets=Array.from(after,part=>getComputedStyle(part).transform)
+        const matrix=s=>s==='none'?new DOMMatrix():new DOMMatrix(s)
+        const additive=root.DOMMatrix&&root.KeyframeEffect&&'composite' in KeyframeEffect.prototype
+        before.forEach(([bone,from],i)=>{
+          const to=targets[i]
+          if(from===to)return
+          const transform=additive?String(matrix(to).inverse().multiply(matrix(from))):from
+          settling.push(after[i].animate([{transform},{transform:additive?'none':to}],{
+            composite:additive?'add':'replace',
+            duration:duration+(bone==='skirt'||bone==='elbow'?48:0),
+            easing:'cubic-bezier(.22,.52,.34,1)'
+          }))
+        })
+      }
+    }
+
+    // DS has a separate sprite strip. Keep the current pose while its
+    // first step and turn load. Re-read the player's latest selection at
+    // completion, even if they changed direction or closed the mirror.
+    let warming=false
+    function prepareStep(){
+      selectPose(false)
+      mark(true)
+      if(warming)return
+      warming=true
+      const load=src=>{
+        const image=new Image()
+        image.src=src
+        return image.decode()
+      }
+      const done=ok=>{
+        warming=false
+        if(!dialog.open||task!=='approach'||paired)return
+        if(!ok){stop();task='wait'}
+        update(true,ok)
+        if(!ok)note.textContent='走路画面暂时没载入，可以再试一次。'
+      }
+      Promise.all(['shen_stride.png','shen_turn.png','shen_lids.png'].map(load))
+        .then(()=>done(true),()=>done(false))
+    }
+    function update(moving=false,prepared=false){
+      const settle=moving&&!(id==='shen'&&task==='approach')&&carry()
+      // Sample the previous blend above, then release it before a second
+      // tap adds another transform to the same joint.
+      for(const animation of settling)animation.cancel()
+      settling=[]
       const suit={...original}
       for(const key of T.slots){
         const index=Number(picks[key].value),g=T.product(key,index)
@@ -139,18 +244,81 @@
         stage.innerHTML=root.BayMotion.windowSeat(p,self,task)
         note.textContent=(staff||s.roster[id]).name+'和'+s.player.name+'的同桌预览，不扣金币。'
       }else{
-        stage.innerHTML=root.BayMotion.draw(p,{task,heading},true)
-        crop()
+        const reply=task==='chat'&&express?.mirrorLine(id,!!stage.querySelector('[data-stride]'))
+        const key=[...T.slots.map(k=>picks[k].value),p.rearHair,p.ornament].join('/')
+        const live=moving&&!reduced?.matches&&task!=='dine'&&key===costume&&stage.querySelector('[data-mirror-cast]')
+        if(live){
+          const svg=stage.firstElementChild
+          express?.stop(svg)
+          delete svg.dataset.mirrorLine
+          root.BayCastWalk.setPose(live,task)
+        }else{
+          const frame=root.BayMotion.draw(p,{task,heading:moving&&!reduced?.matches?0:heading,mirror:!reduced?.matches},true)
+          if(!prepared&&id==='shen'&&frame.includes('data-stride="shen"')&&Image.prototype.decode)return prepareStep()
+          stage.innerHTML=frame
+          costume=key
+          crop()
+        }
+        // A pose change starts with both feet down. Reset the gesture,
+        // never the independent blink inherited from the document clock.
+        const action=stage.querySelector('[data-motion]')
+        if(moving&&action&&(task==='chat'&&express||stage.querySelector(bones)))
+          action.style.setProperty('--beat','0ms')
         note.textContent=hint
+        if(reply)answer(reply,moving)
       }
-      if(spin){
-        const walking=!!stage.querySelector('[data-stride]')
-        mark(walking)
-        dialog.querySelector('button[data-greet]').hidden=!walking||root.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const stride=stage.querySelector('[data-stride]')
+      selectPose(!!stride)
+      if(settle)settle()
+      if(moving&&stride&&heading&&!reduced?.matches){
+        const aim=heading
+        root.requestAnimationFrame(()=>{
+          if(stride.isConnected&&task==='approach'&&heading===aim)root.BayMotion.orient(stride,aim,true)
+        })
       }
-      for(const el of dialog.querySelectorAll('[data-pose]'))el.setAttribute('aria-pressed',el.dataset.pose===task)
+    }
+    const cue=dialog.querySelector('[data-cue]')
+    let preview
+    function showMood(mood){
+      const line=mood==='listen'?express.mirrorLine(id):express.sample(id,mood)
+      const svg=stage.querySelector('svg')
+      express.play(svg,id,mood,line,true)
+      for(const b of dialog.querySelectorAll('[data-mood]'))b.setAttribute('aria-pressed',b.dataset.mood===mood)
+      dialog.querySelector('.studioWords').textContent=line?'「'+line+'」':'眨一下眼，再看看你。'
+    }
+    function previewFace(active){
+      if(!cue)return
+      dialog.classList.toggle('cueMode',active)
+      const label=active?'看表情':'动态试衣镜'
+      dialog.setAttribute('aria-label',label)
+      dialog.querySelector('strong').textContent=(staff||s.roster[id]).name+' · '+label
+      cue.setAttribute('aria-pressed',String(active))
+      cue.textContent=active?'回到试衣':'看表情'
+      if(active){
+        preview={task,paired,crop:picks.crop.value}
+        task='wait';paired=false;picks.crop.value='neck'
+        update()
+        const svg=stage.querySelector('svg'),eye=svg.querySelector('[data-attention]')
+        if(eye?.getScreenCTM()&&getComputedStyle(eye).display!=='none'){
+          // Existing eye and lip anchors also describe the scale of the
+          // painted face. Bound the crop so small faces read clearly without
+          // losing the silhouette of a larger head. Only the camera changes.
+          const {width,height,inset,roots,lips}=root.BayAttention
+          const centre=new DOMPoint(width/2,height/2).matrixTransform(svg.getScreenCTM().inverse().multiply(eye.getScreenCTM()))
+          const gap=lips[id][1]-roots[id][1]-inset-height/2
+          const span=Math.max(27,Math.min(45,Math.round(18+gap*.36)))
+          svg.setAttribute('viewBox',[centre.x-span/2,centre.y-span*16/35,span,span].join(' '))
+        }
+        note.textContent='表情预览，不发送消息。'
+        showMood('listen')
+      }else if(preview){
+        task=preview.task;paired=preview.paired;picks.crop.value=preview.crop
+        preview=null
+        update()
+      }
     }
     function reset(){
+      if(preview)previewFace(false)
       paired=false
       for(const key of T.slots)picks[key].value=original[key]
       if(work)picks.coat.value=-1
@@ -173,6 +341,8 @@
       const turning=!!timer
       stop()
       if(d.exit!==undefined)dialog.close()
+      else if(d.cue!==undefined)previewFace(!preview)
+      else if(d.mood&&preview)showMood(d.mood)
       else if(d.reset!==undefined)reset()
       else if(d.pairPreview!==undefined){
         paired=!paired
@@ -199,16 +369,18 @@
           if(index===0)stop()
         },1250)
       }
-      else if(d.pose){
-        task=d.pose
-        if(task!=='dine'&&task!=='chat')paired=false
-        update()
-      }
+      else if(d.pose)pose(d.pose)
     })
-    dialog.addEventListener('close',()=>{stop();dialog.remove()},{once:true})
+    dialog.addEventListener('close',()=>{
+      stop()
+      dialog.remove()
+      if(!document.querySelector('.lookStudio[open]'))document.body.classList.remove('inMirror')
+    },{once:true})
     reset()
     document.body.append(dialog)
     dialog.showModal()
+    document.body.classList.add('inMirror')
+    if(face)previewFace(true)
   }
   function preview(player,id){
     return id==='tote'?{coat:player.coat,look:{...F.dress(player.look,player.coat),bag:4}}:T.tryOn(player,T.find(id),F)

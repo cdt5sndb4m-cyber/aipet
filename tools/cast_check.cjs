@@ -9,7 +9,7 @@ const {chromium}=require('playwright')
 const root=path.resolve(__dirname,'..')
 const world=path.resolve(root,process.env.BAY_CAST_WORLD||'build/world')
 const version=fs.readFileSync(path.join(root,'clients/windows/BayTown.csproj'),'utf8').match(/<Version>([\d.]+)<\/Version>/)[1]
-const destination=path.join(root,'build/checks',version)
+const destination=process.env.BAY_CHECKS||path.join(root,'build/checks',version)
 const actors=Object.keys(require('../World/cast-guides'))
 const shot=(p,name)=>p.screenshot({path:path.join(destination,'bay-cast-'+name+'.png')})
 async function studio(p){
@@ -55,6 +55,9 @@ async function studio(p){
       for(const [n] of BayMotion.angles){
         el('angles').querySelector('button[value="'+n+'"]').click()
         check(actor.dataset.camera===String(n),id+' camera '+n)
+        const start=performance.now()
+        while(actor.dataset.noAngles==='loading'&&performance.now()-start<2000)await next()
+        check(!actor.hasAttribute('data-no-angles'),id+' missing painting '+n)
         const side=actor.querySelector('.cast-side'),front=actor.querySelector('.cast-front')
         check(getComputedStyle(n?side:front).visibility==='visible',id+' hidden '+n)
         check(getComputedStyle(n?front:side).visibility==='hidden',id+' doubled '+n)
@@ -66,7 +69,9 @@ async function studio(p){
           check(!!patch===(Math.abs(n)<=2),'misplaced blink '+id+' '+n)
           if(patch){
             const saved=lids.currentTime
-            for(const [phase,col] of [[.194,6],[.198,7],[.203,8],[.24,0]]){
+            const starts=lids.effect.getKeyframes().slice(1,5)
+            for(const [i,col] of [6,7,8,0].entries()){
+              const phase=starts[i].offset+.0001
               lids.currentTime=stagger+pulse*(Math.ceil(-stagger/pulse)+1+phase)
               const style=getComputedStyle(patch)
               check(+style.getPropertyValue('--lid')===col,'blink frame '+id+' '+col)
@@ -327,15 +332,67 @@ async function mirror(p,reduced){
       BayFitting.mirror(s,id)
       const dialog=document.querySelector('.lookStudio[open]'),stage=dialog?.querySelector('.lookStage')
       if(!stage||dialog.querySelectorAll('[data-heading]').length!==8)return 'compass'
+      const crop=dialog.querySelector('select[name=crop]')
+      const lens=name=>{
+        crop.value=name
+        crop.dispatchEvent(new Event('change',{bubbles:true}))
+        return stage.querySelector('svg').getAttribute('viewBox')
+      }
+      const full=stage.querySelector('svg').getAttribute('viewBox')
+      const shoulder=lens('neck')
+      const [,top,width,height]=shoulder.split(' ').map(Number)
+      if(top>1||top< -2||width!==height||width<45||width>65)return 'shoulder frame '+shoulder
+      if(lens('full')!==full)return 'lost full frame'
+      if(!reduced){
+        // Compare the last live joint transforms with the actual first
+        // sample of each new pose. An animation can exist yet lose its
+        // first frame to a CSS animation installed in the same task.
+        const joints=()=>Array.from(stage.querySelectorAll('[data-painting] [data-bone]'),part=>{
+          const value=getComputedStyle(part).transform
+          const m=value==='none'?new DOMMatrix():new DOMMatrix(value)
+          return [m.a,m.b,m.c,m.d,m.e,m.f]
+        })
+        const wait=async ms=>{
+          const t=performance.now()
+          while(performance.now()-t<ms)await new Promise(requestAnimationFrame)
+        }
+        const picture=stage.querySelector('[data-painting]')
+        const eye=stage.querySelector('.eye-film')
+        const pulse=eye.getAnimations().find(a=>a.animationName==='eyes-blink')
+        dialog.querySelector('[data-heading="0"]').click()
+        await wait(360)
+        // Switch again mid-settle to expose additive tweens stacking on
+        // a live joint, as well as jumps on the first frame after a tap.
+        for(const [action,ms] of [['wait',285],['chat',285],['approach',410],['chat',285],
+          ['wait',55],['chat',44],['approach',42],['wait',48],['chat',310]]){
+          const old=joints()
+          dialog.querySelector('[data-pose="'+action+'"]').click()
+          const current=joints()
+          if(!old.length||current.length!==old.length)return 'missing bones '+action
+          if(old.some((row,i)=>row.some((v,j)=>Math.abs(v-current[i][j])>(j<4 ? .0003 : .04))))
+            return 'jump on first frame of '+action
+          if(stage.querySelector('[data-painting]')!==picture||!pulse||!eye.getAnimations().includes(pulse))
+            return 'front or blink replaced '+action
+          const blends=stage.getAnimations({subtree:true}).filter(a=>!a.animationName&&a.effect.target.hasAttribute('data-bone'))
+          if(new Set(blends.map(a=>a.effect.target)).size!==blends.length)return 'stacked joint '+action
+          await wait(ms)
+        }
+      }
       dialog.querySelector('[data-heading="-3"]').click()
       const actor=stage.querySelector('[data-stride]')
-      if(actor?.dataset.camera!=='-3'||actor.dataset.stride!==id)return 'side'
-      const crop=dialog.querySelector('select[name=crop]')
-      crop.value='neck'
-      crop.dispatchEvent(new Event('change',{bubbles:true}))
-      if(!actor.isConnected)return 'crop reset'
-      crop.value='full'
-      crop.dispatchEvent(new Event('change',{bubbles:true}))
+      if(actor?.dataset.stride!==id)return 'no stride'
+      const firstClock=actor.querySelector('.cast-clock').getAnimations()[0]
+      const start=performance.now(),seen=new Set()
+      if(reduced&&actor.dataset.camera!=='-3')return 'reduced turn delayed'
+      while((actor.dataset.facing!=='-3'||actor.dataset.noAngles==='loading')&&performance.now()-start<2000){
+        seen.add(actor.dataset.camera)
+        await new Promise(requestAnimationFrame)
+      }
+      if(!reduced&&(!['0','-1','-2'].every(n=>seen.has(n))||
+        firstClock!==actor.querySelector('.cast-clock').getAnimations()[0]))return 'skipped turn'
+      if(actor.dataset.camera!=='-3'||getComputedStyle(actor.querySelector('.cast-side')).visibility!=='visible')return 'side'
+      if(lens('neck')!==shoulder||!actor.isConnected)return 'crop reset or reframed in turn'
+      if(lens('full')!==full)return 'full frame changed in turn'
       const wave=dialog.querySelector('button[data-greet]')
       if(wave.hidden!==reduced)return 'greet control'
       if(reduced){
@@ -379,6 +436,10 @@ async function run(){
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,150))})
     await studio(page)
     console.log('Offline studio:',actors.length*8,'directions, blink, pause, crop, 72 samples per stride and greet')
+    // The fixture below owns a synthetic room. Keep the background town
+    // from replacing it with an unrelated save's room at a minute boundary.
+    // eyes/wave_check.cjs separately exercises the real wall-clock refresh.
+    await page.addInitScript(()=>{const wall=Date.now();Date.now=()=>wall})
     await page.goto(pathToFileURL(path.join(world,'index.html')).href)
     await page.evaluate(()=>{for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close()})
     await street(page)

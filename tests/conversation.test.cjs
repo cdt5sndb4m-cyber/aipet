@@ -1,0 +1,451 @@
+'use strict'
+const assert=require('node:assert/strict')
+const test=require('node:test')
+const {E,P,M,R,all,advance,ask,chat,tell,send,yes,meetUp,answer,press,single,set,read,both}=require('../tools/resident_samples.cjs')
+const C=E.conversation,L=C.lines,D=E.DAY
+const saved=s=>E.save(s,true)
+const basic=s=>E.save(s,false)
+const load=raw=>E.load(raw).state
+function replay(s){
+  const raw=saved(s),copy=load(raw)
+  assert.deepEqual(copy,s)
+  assert.equal(saved(copy),raw)
+  return copy
+}
+function second(pick=0){
+  const s=single('gpt').read(2320,[],{seed:2})
+  yes(s,'gpt','books')
+  meetUp(s,'gpt',pick)
+  advance(s,8025)
+  return s
+}
+const say=(s,id,kind)=>chat(s,id,L[kind])
+function repeat(s,id,kind){
+  say(s,id,kind)
+  advance(s,s.now+1)
+  say(s,id,kind)
+}
+test('同一句“今天练了什么”逐人对照实际练习。工作只说当班或已结算的事',()=>{
+  const s=all(11040),lines=new Set()
+  for(const id of s.ids){
+    const a=s.actors[id],e=a.diary.skill.recent
+    assert.equal(E.day(e.at),E.day(s.now))
+    const line=say(s,id,'practice')
+    assert.ok(line.includes(E.stamp(e.at))&&line.includes(R.voice.fact(id,e)),id)
+    assert.ok(a.journal.some(j=>j.kind==='skill'&&j.time===e.at&&j.who[0]===id))
+    lines.add(line)
+    const job=say(s,id,'work')
+    assert.doesNotMatch(job,/正在在/)
+    if(a.mode==='work')assert.match(job,/还没收工/)
+    else if(E.day(a.diary.pay.recent.at)===E.day(s.now))assert.ok(job.includes(E.stamp(a.diary.pay.recent.at)))
+    else assert.match(job,/上一次/)
+  }
+  assert.equal(lines.size,16)
+  replay(s)
+})
+test('没结束、刚结束、当天收工之后的回答各有依据。比较只取上次同类经历，能从保存点接话',()=>{
+  const id='claude',s=all(1914)
+  assert.match(say(s,id,'practice'),/还在练.*没结束/)
+  advance(s,1915)
+  assert.match(say(s,id,'practice'),/07:55.*第 2 回/)
+  assert.match(say(s,id,'compare'),/说不准/)
+  advance(s,3980)
+  const earlier=structuredClone(s)
+  assert.match(E.reply(s,s.actors[id],L.practice),/第3天 07:55.*第 3 回/)
+  assert.deepEqual(s,earlier)
+  assert.match(say(s,id,'practice'),/第3天 07:55.*第 3 回/)
+  const r=replay(s)
+  assert.match(say(r,id,'compare'),/第2天 07:55.*第 2 回.*第 3 回/)
+  assert.match(say(r,id,'next'),/第3天 14:15.*修补旧书/)
+  assert.match(say(r,id,'where'),/大学图书馆/)
+  assert.doesNotMatch(say(r,id,'next'),/三明治|买了/)
+  replay(r)
+})
+test('旧帖对话锁定原帖，不能拿今天的新练习换掉它。换人、闲聊或三小时后先问清楚',()=>{
+  const s=all(3460),id='claude',k='claude.r1915'
+  assert.match(ask(s,id,'post',k),/第2天.*第 2 回/)
+  assert.match(say(s,'shen','next'),/哪一次/)
+  assert.match(say(s,id,'compare'),/说不准/)
+  ask(s,id,'post',k)
+  chat(s,id,'下午好')
+  assert.match(say(s,id,'next'),/哪一次/)
+  say(s,id,'practice')
+  advance(s,s.now+181)
+  assert.match(say(s,id,'compare'),/哪一次/)
+  assert.equal(C.topic(s,id,'在哪里？'),undefined)
+  replay(s)
+})
+test('小谷公开跑步前后，只碰过面、后读到、没读过和后来换了一篇的知识范围不同',()=>{
+  const q='小谷最近在忙什么？',s=all(10901)
+  assert.match(chat(s,'shen',q),/不知道/)
+  assert.doesNotMatch(say(s,'shen','how'),/跑步|第 5 回/)
+  advance(s,10902)
+  assert.match(chat(s,'shen',q),/第8天 13:42.*读过小谷.*跑步训练第 5 回/)
+  assert.match(say(s,'shen','how'),/见面时读了她的动态/)
+  assert.match(say(s,'shen','there'),/不能说当时也在场/)
+  assert.match(chat(s,'glm',q),/码头.*碰过面.*不知道/)
+  assert.doesNotMatch(chat(s,'claude',q),/跑步|训练|核对|钟楼/)
+  assert.match(chat(s,'qwen','小枫最近在忙什么？'),/不知道/)
+  advance(s,13390)
+  assert.equal(s.actors.shen.relations.read.id,'qwen')
+  assert.match(chat(s,'shen',q),/读过小谷.*跑步训练第 5 回/)
+  replay(s)
+})
+test('地点传闻不能变成事实。按当日亲历区分碰面、同路、自己练习与听说',()=>{
+  const s=all(11040),raw=basic(s),claims=structuredClone(s.actors.shen.relations)
+  const rumor='听说小谷昨天去了灯塔，是真的吗？'
+  const same='小谷今天去哪儿了？',key='gpt.r10502'
+  const posts=M.list(s,'all',0,300)
+  assert.match(chat(s,'claude',rumor),/没法确认/)
+  assert.match(chat(s,'claude',same),/说不准/)
+  assert.match(chat(s,'glm',same),/说不准/)
+  assert.match(chat(s,'shen',same),/第8天 13:42.*学生食堂/)
+  assert.match(chat(s,'shen','你和小谷今天一起去过食堂吗？'),/学生食堂.*不能说是一起出发/)
+  assert.match(chat(s,'shen','你和小谷今天一起去灯塔了吗？'),/学生食堂.*那个地方.*说不准/)
+  assert.match(chat(s,'gpt',same),/13:25.*老城广场.*收了工/)
+  assert.match(chat(s,'gpt','听说小谷今天去了操场，是真的吗？'),/07:02.*操场.*跑步训练/)
+  assert.match(chat(s,'gpt','我们今天一起去了灯塔吗？'),/没找到/)
+  assert.deepEqual(s.actors.shen.relations,claims)
+  assert.deepEqual(M.list(s,'all',0,300),posts)
+  assert.equal(basic(s),raw)
+  tell(s,key,rumor)
+  assert.match(M.view(s,key).comments.at(-1).text,/没法确认/)
+  send(s,'remove',{key,no:0})
+  assert.doesNotMatch(JSON.stringify(M.view(s,key)),/听说小谷/)
+  replay(s)
+  const t=single('gpt').read(2320,[],{seed:2})
+  yes(t,'gpt','books')
+  const q='我们今天一起去过图书馆吗？'
+  assert.match(chat(t,'gpt',q),/没找到/)
+  meetUp(t,'gpt',1)
+  assert.match(chat(t,'gpt',q),/第2天 18:30.*大学图书馆.*不能说是一起出发/)
+  replay(t)
+})
+test('第 8、15、22、29 天交叉问 16 位居民。960 对问答按本人证据区分读过、遇见和不知道',()=>{
+  const s=all(11040)
+  const stats={pairs:0,read:0,met:0,unknown:0,today:0}
+  for(const day of [8,15,22,29]){
+    advance(s,(day-1)*E.DAY+960)
+    const publicWorld=E.save(s,false)
+    const daily={pairs:0,read:0,met:0,unknown:0,today:0}
+    for(const who of s.ids){
+      const a=s.actors[who],r=a.relations
+      for(const id of s.ids){
+        if(who===id)continue
+        const peer=r?.friends[id]
+        const read=peer?.read||(r?.read?.id===id&&r.read)
+        const name=s.roster[id].name
+        const line=chat(s,who,name+'最近在忙什么？')
+        if(read){
+          assert.ok(line.includes('读过'+name)&&line.includes(E.stamp(read.seen))&&line.includes(R.voice.fact(id,read)),who+' '+id+' '+line)
+          daily.read++
+        }else if(peer?.shared){
+          assert.ok(line.includes(E.stamp(peer.at))&&line.includes(name)&&line.includes('不知道'),who+' '+id+' '+line)
+          daily.met++
+        }else{
+          assert.ok(line.includes('不知道')&&!line.includes('读过'),who+' '+id+' '+line)
+          daily.unknown++
+        }
+        const ask=chat(s,who,name+'今天去哪儿了？')
+        if(peer?.shared&&E.day(peer.at)===E.day(s.now)){
+          assert.ok(ask.includes(E.stamp(peer.at))&&ask.includes('见了面'),who+' '+id+' '+ask)
+          daily.today++
+        }else assert.ok(ask.includes('说不准'),who+' '+id+' '+ask)
+        assert.doesNotMatch(JSON.stringify(E.context(s,who).recent),/最近在忙什么|今天去哪儿了/)
+        daily.pairs++
+      }
+    }
+    assert.equal(publicWorld,E.save(s,false))
+    assert.equal(daily.pairs,240)
+    for(const k of Object.keys(stats))stats[k]+=daily[k]
+  }
+  assert.deepEqual(stats,{pairs:960,read:113,met:222,unknown:625,today:98})
+  replay(s)
+})
+test('提到自己的打算后能解释真实互评的影响。别人的名字、草稿和私信不会自动发帖',()=>{
+  const s=all(5280),id='qwen',key='qwen.r3665'
+  assert.match(ask(s,id,'aim'),/给速写找个题名/)
+  assert.match(say(s,id,'why'),/第3天 18:50.*小千千.*互看过草稿/)
+  assert.match(ask(s,id,'post',key),/第3天 13:05/)
+  assert.doesNotMatch(say(s,id,'why'),/互看|小千千/)
+  tell(s,key,'为什么想做这个？')
+  assert.doesNotMatch(JSON.stringify(M.view(s,key)),/互看|小千千/)
+  replay(s)
+})
+test('相识前的遇见只留在本人记录。跨夜回答按提问日核对，不把昨天说成今天',()=>{
+  const s=all(1100),earlier=s.actors.gemini.relations.friends.wenxin
+  assert.ok(earlier.at<s.player.contacts.wenxin.since)
+  assert.equal(earlier.shared,false)
+  assert.match(chat(s,'gemini','墨羽最近在忙什么？'),/不知道/)
+  assert.doesNotMatch(s.actors.gemini.messages.at(-1).text,/碰过面|织岸/)
+  advance(s,4290)
+  assert.equal(s.actors.shen.mode,'sleep')
+  say(s,'shen','practice')
+  const t=replay(s)
+  advance(t,t.actors.shen.next)
+  const m=t.actors.shen.messages.at(-1)
+  assert.match(m.text,/第3天 07:55，那天.*第 3 回/)
+  assert.doesNotMatch(m.text,/今天|第 4 回/)
+  assert.ok(C.prompt(t,t.actors.shen).includes(L.compare))
+  say(t,'shen','compare')
+  assert.ok(!C.prompt(t,t.actors.shen).includes(L.compare))
+  replay(t)
+})
+test('跟着同一条朋友圈在评论、私聊间追问。只取当时事实，撤回清掉每处引用',()=>{
+  const s=all(5280),id='qwen',k='qwen.r3665',words='这次和上次比怎么样？'
+  assert.match(M.view(s,k).difference,/早收工了 45 分钟/)
+  assert.ok(M.suggestions(s,k,'').includes(L.compare))
+  tell(s,k,words)
+  assert.match(M.view(s,k).comments.at(-1).text,/13:50.*45 分钟.*13:05.*准点/)
+  ask(s,id,'post',k)
+  assert.ok(chat(s,id,'我在那条下面留了什么？').includes(words))
+  assert.match(say(s,id,'reply'),/13:50.*45 分钟/)
+  const copy=replay(s)
+  send(copy,'remove',{key:k,no:0})
+  assert.ok(!JSON.stringify(copy).includes(words))
+  assert.ok(!copy.actors[id].messages.some(m=>m.text.includes('13:50')))
+  assert.match(say(copy,id,'reply'),/找不到/)
+  assert.equal(JSON.parse(basic(copy)).repliesAt,undefined)
+  replay(copy)
+})
+test('定向回复小鲸只能由小鲸接着说。原作者不能冒领，删帖后不补读',()=>{
+  const s=all(11040),k='gpt.r10502',words='你也在现场吗？'
+  assert.match(M.view(s,k).difference,/第 4 回.*4 天/)
+  tell(s,k,words,'shen')
+  assert.match(M.view(s,k).comments.at(-1).text,/读了这条.*不能说亲眼/)
+  ask(s,'gpt','post',k)
+  assert.match(say(s,'gpt','reply'),/还没收到/)
+  assert.match(ask(s,'shen','reply'),/你也在现场/)
+  assert.match(say(s,'shen','reply'),/不能说亲眼/)
+  send(s,'remove',{key:k,no:0})
+  assert.ok(!JSON.stringify(s).includes(words))
+  tell(s,k,'我当时也在现场吗？')
+  assert.match(M.view(s,k).comments.at(-1).text,/说不准/)
+  assert.equal(s.actors.gpt.relations.player,undefined)
+  replay(s)
+})
+test('一次收工与同一晴天，上次所留的一笔改变回答、原因及下一次实际约定',()=>{
+  for(const pick of [0,1]){
+    const s=second(pick),id='gpt',a=s.actors[id]
+    assert.equal(P.view(s,id).sky,'晴')
+    assert.match(say(s,id,'plan'),pick?/大学图书馆.*拍子/:/操场.*起跑点/)
+    assert.match(say(s,id,'reason'),pick?/呼吸的拍子.*摊开/:/起跑点.*跑一圈/)
+    assert.match(say(s,id,'mark'),pick?/大学图书馆.*拍子/:/大学图书馆.*起跑点/)
+    assert.equal(a.date,null)
+    yes(s,id)
+    assert.match(say(s,id,'plan'),/约好了.*第6天 18:30/)
+    meetUp(s,id,1-pick)
+    assert.equal(a.planMemory.place,pick?'books':'track')
+    assert.match(say(s,id,'mark'),pick?/第6天.*起跑点/:/第6天.*拍子/)
+    replay(s)
+  }
+})
+test('同一分钟连点不算学习，疑问、否定、转述和临时安排都不计入长期见面偏好',()=>{
+  const s=second(),id='gpt',a=s.actors[id]
+  for(const line of ['我更喜欢在室内见面？','我不喜欢在户外见面','小克说喜欢在室内见面','今天想在室内见面']){
+    chat(s,id,line)
+    assert.equal(a.meetingTaste,undefined)
+  }
+  const snapshot=structuredClone(s)
+  E.reply(s,a,L.inside)
+  assert.deepEqual(s,snapshot)
+  say(s,id,'inside');say(s,id,'inside')
+  assert.equal(a.meetingTaste.count,1)
+  assert.equal(P.view(s,id).choices[0],'track')
+  advance(s,8026)
+  say(s,id,'inside')
+  assert.equal(a.meetingTaste.count,2)
+  assert.equal(P.view(s,id).choices[0],'books')
+  assert.match(say(s,id,'reason'),/喜欢在室内.*大学图书馆/)
+  say(s,id,'outside')
+  assert.equal(a.meetingTaste.count,1)
+  assert.equal(P.view(s,id).choices[0],'track')
+  advance(s,8027)
+  say(s,id,'outside')
+  assert.match(say(s,id,'preference'),/户外/)
+  const t=replay(s)
+  say(t,id,'forget')
+  assert.doesNotMatch(saved(t),/不喜欢在户外|小克说喜欢|今天想在室内|喜欢在室内见面/)
+  replay(t)
+})
+test('小谷私下得知偏好后实际改约。只重排可达选项，已答应后清除不改变约定和赴约',()=>{
+  const s=second(),id='gpt',original=replay(s)
+  repeat(s,id,'inside')
+  advance(original,s.now)
+  const a=s.actors[id]
+  assert.deepEqual(a.intention,original.actors[id].intention)
+  assert.deepEqual(M.list(s,id),M.list(original,id))
+  assert.equal(basic(s),basic(original))
+  assert.match(say(s,id,'plan'),/大学图书馆/)
+  assert.ok(P.view(s,id).quote.includes('室内'))
+  yes(s,id)
+  const booking=structuredClone(a.date)
+  assert.equal(booking.place,'books')
+  say(s,id,'forget')
+  assert.equal(a.meetingTaste,undefined)
+  assert.deepEqual(a.date,booking)
+  assert.doesNotMatch(saved(s),/我更喜欢在室内见面/)
+  assert.doesNotMatch(JSON.stringify(a.messages),/更喜欢在室内/)
+  assert.deepEqual(load(basic(s)).actors[id].date,booking)
+  const t=replay(s)
+  meetUp(t,id,1)
+  assert.equal(t.actors[id].planMemory.place,'books')
+  assert.equal(t.actors[id].planMemory.count,2)
+  replay(t)
+})
+test('室内户外可直接更正。其他人不能知道，私聊不出现在朋友圈、上下文或公开导出',()=>{
+  const id='shen',s=all(11040),same=replay(s)
+  repeat(s,id,'inside')
+  assert.equal(P.view(s,id).choices[0],'books')
+  assert.match(say(s,id,'preference'),/喜欢在室内/)
+  assert.match(say(s,id,'reason'),/室内/)
+  advance(same,s.now)
+  for(const who of s.ids){
+    assert.doesNotMatch(JSON.stringify(E.context(s,who)),/喜欢在室内/)
+    if(who!==id)assert.deepEqual(s.actors[who],same.actors[who])
+  }
+  assert.equal(say(s,'claude','preference'),say(same,'claude','preference'))
+  assert.match(s.actors.claude.messages.at(-1).text,/还不知道/)
+  advance(s,14*D+960);advance(same,s.now)
+  assert.deepEqual(M.list(s,'all',0,300),M.list(same,'all',0,300))
+  assert.equal(basic(s),basic(same))
+  const t=replay(s)
+  chat(t,id,'把我的见面偏好改成户外')
+  assert.match(say(t,id,'preference'),/喜欢在户外/)
+  assert.doesNotMatch(saved(t),/我更喜欢在室内/)
+  say(t,id,'forget')
+  assert.doesNotMatch(saved(t),/改成户外|我更喜欢在室内/)
+  assert.ok(!t.actors[id].messages.filter(C.visible).some(m=>m.text.includes('相关答复已清除')))
+  replay(t)
+})
+test('有雨时不能为了迎合户外偏好增加地点。点击前、婉拒后和未见面都不冒认结果',()=>{
+  const s=all(4900),id='shen'
+  const old=P.view(s,id)
+  assert.equal(old.sky,'雨')
+  repeat(s,id,'outside')
+  const v=P.view(s,id)
+  assert.deepEqual(v.choices,old.choices)
+  assert.ok(!v.choices.includes('plaza'))
+  assert.match(say(s,id,'reason'),/户外.*雨.*潮汐书屋/)
+  assert.equal(s.actors[id].planMemory,undefined)
+  answer(s,id,'pass')
+  assert.match(say(s,id,'plan'),/还没定/)
+  assert.match(say(s,id,'mark'),/还没有/)
+  replay(s)
+})
+test('提问与追问之间已经改约，不把新地点的理由安在原提议上',()=>{
+  const s=all(4900),id='shen'
+  assert.match(say(s,id,'plan'),/12:15.*潮汐书屋/)
+  assert.ok(C.prompt(s,s.actors[id]).includes(L.reason))
+  answer(s,id,'later')
+  assert.equal(P.view(s,id).choices[0],'books')
+  assert.ok(!C.prompt(s,s.actors[id]).includes(L.reason))
+  const t=replay(s)
+  assert.match(say(t,id,'reason'),/提议已经变了.*21:30.*大学图书馆/)
+  assert.match(say(t,id,'reason'),/下雨|有雨/)
+  assert.equal(t.actors[id].date,null)
+  replay(t)
+})
+test('四周同源对照。16 人同时记不同偏好，逐周重启，消息窗口淘汰后仍可只清一人',()=>{
+  let s=all(11040)
+  const control=all(s.now),sides=Object.fromEntries(s.ids.map((id,i)=>[id,i%2?'inside':'outside']))
+  for(const id of s.ids)say(s,id,sides[id])
+  advance(s,s.now+1)
+  for(const id of s.ids)say(s,id,sides[id])
+  for(let day=1;day<=28;day++){
+    const now=11040+day*D
+    advance(s,now);advance(control,now)
+    const who=s.ids[day%s.ids.length]
+    assert.ok(say(s,who,'preference').includes(C.label(sides[who])))
+    if(day%7===0)s=replay(s)
+    assert.equal(basic(s),basic(control))
+    assert.deepEqual(M.list(s,'all',0,300),M.list(control,'all',0,300))
+    for(const id of s.ids){
+      const a=s.actors[id]
+      assert.equal(a.meetingTaste.count,2)
+      assert.equal(a.meetingTaste.side,sides[id])
+      assert.deepEqual(a.intention,control.actors[id].intention)
+      assert.ok(Object.keys(a.relations?.friends||{}).length<=R.limits.peers)
+      assert.ok(!a.diary?.skill?.previous?.previous&&!a.diary?.pay?.previous?.previous)
+    }
+  }
+  const id='gpt',a=s.actors[id]
+  for(let i=0;i<70;i++)say(s,id,['practice','plan','reason','preference','work'][i%5])
+  assert.equal(a.messages.length,60)
+  assert.ok(a.messages.every(m=>m.text!==L[sides[id]]))
+  assert.equal(a.meetingTaste.side,sides[id])
+  say(s,id,'forget')
+  assert.ok(!s.commands.some(c=>c.id===id&&c.localTalk===L[sides[id]]))
+  assert.ok(!a.messages.filter(C.visible).some(m=>m.text.includes('喜欢在')))
+  for(const who of s.ids)assert.equal(s.actors[who].meetingTaste?.side,who===id?undefined:sides[who])
+  assert.equal(basic(s),basic(control))
+  replay(s)
+})
+test('睡眠时只处理最后一封。清除和撤回当下生效，醒来不能再学到旧偏好或翻出删除的评论',()=>{
+  const s=all(4420),id='claude',key='claude.r3735',a=s.actors[id]
+  assert.equal(a.mode,'sleep')
+  say(s,id,'inside')
+  assert.equal(a.meetingTaste,undefined)
+  say(s,id,'forget')
+  assert.ok(!saved(s).includes(L.inside))
+  const t=replay(s)
+  advance(t,a.next)
+  assert.equal(t.actors[id].meetingTaste,undefined)
+  assert.match(t.actors[id].messages.at(-1).text,/已.*清除/)
+  tell(s,key,'那天的纸页边有一朵花')
+  ask(s,id,'post',key)
+  say(s,id,'reply')
+  assert.equal(a.inbox.length,1)
+  send(s,'remove',{key,no:0})
+  advance(s,a.next)
+  assert.doesNotMatch(JSON.stringify(s),/那天的纸页边/)
+  assert.equal(a.meetingTaste,undefined)
+  replay(s)
+})
+test('原咖啡口味和见面偏好分开撤销。删口味时不从邀请解释带回口味',()=>{
+  const s=read(800,both,2),id='tangli'
+  chat(s,id,'我喜欢软心')
+  advance(s,801)
+  chat(s,id,'我喜欢软心')
+  assert.match(say(s,id,'plan'),/大学图书馆/)
+  assert.match(say(s,id,'reason'),/喜欢软心/)
+  repeat(s,id,'outside')
+  assert.equal(P.view(s,id).choices[0],'pier')
+  set(s,id,'')
+  assert.equal(s.actors[id].meetingTaste.side,'outside')
+  assert.doesNotMatch(JSON.stringify(s.actors[id].messages),/喜欢软心/)
+  replay(s)
+  set(s,id,'crumb')
+  say(s,id,'forget')
+  assert.equal(s.actors[id].cafeTaste.choice,'crumb')
+  assert.equal(P.view(s,id).choices[0],'books')
+  replay(s)
+})
+test('继续回答页边悄悄话的原选择。手记笔迹、普通备忘和泛问地点分别判断',()=>{
+  const c=single('claude'),id='claude',s=c.read(c.at,[c.pick(1)])
+  press(s,{type:'note',id,text:'留给小克的第八页'})
+  assert.match(chat(s,id,'上次我选了什么？'),/一张旧车票/)
+  assert.match(say(s,id,'mark'),/还没有/)
+  assert.match(chat(s,id,'你记得我的备忘吗？'),/第八页/)
+  assert.doesNotMatch(chat(s,id,'你现在在哪里？'),/你指的是/)
+  replay(s)
+})
+test('v30 只接受可重新判定的本地私信，不接收伪造的经历、原文、线上标志或无效短评边界',()=>{
+  const s=all(3980),id='claude'
+  const source=JSON.parse(saved(s))
+  say(s,id,'practice')
+  const raw=JSON.parse(saved(s)),c=raw.commands.at(-1)
+  assert.equal(raw.version,30)
+  assert.equal(c.text,C.stub)
+  assert.equal(c.localTalk,L.practice)
+  assert.equal(JSON.parse(basic(s)).version,source.version)
+  for(const fields of [{text:'我今天已经去过灯塔'},{localTalk:'你和我去过灯塔'},{online:true},
+    {cause:'work'},{side:'outside'},{id:'guest1'},{type:'answer'},{spoken:true},{localTalk:''}])
+    assert.throws(()=>load(JSON.stringify({...raw,commands:[...source.commands,{...c,...fields}]})))
+  for(const patch of [{version:29},{version:28},{personal:false},{repliesAt:null},{repliesAt:0},{repliesAt:raw.commands.length}])
+    assert.throws(()=>load(JSON.stringify({...raw,...patch})))
+  const legacy=load(JSON.stringify({...source,commands:[...source.commands,{time:s.now,type:'chat',id,text:L.inside,online:false}]}))
+  assert.equal(legacy.actors[id].meetingTaste,undefined)
+  assert.equal(legacy.actors[id].messages.at(-1).resident,undefined)
+  replay(s)
+})

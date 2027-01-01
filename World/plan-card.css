@@ -1,0 +1,53 @@
+/* 纸条的颜色和留在纸上的一笔跟随写信人。 */
+#handset .plLetter{display:flex;flex:none;align-items:center;gap:9px;padding:10px 14px;min-height:45px;
+  color:#673e28;background:#ffefcffa;border:1px solid #fffaea;border-radius:15px;box-shadow:0 4px 14px #12233a2b}
+#handset .plLetter b{flex:1;color:inherit;text-align:left;font-size:14px;font-weight:700}
+.plLetter em{font-size:12px;font-style:normal}
+#handset[data-screen=planCard] #phList{padding:0 14px 16px;background:#f3f0e6}
+.plCard{--ink:#8b4725;--paper:#fffaf0;--faint:#f9e9d2;--line:#e8cda8;line-height:1.6;font-size:14px}
+.plCard[data-who=kimi]{--ink:#554980;--paper:#fffcfb;--faint:#efebfa;--line:#d9ccea}
+.plCard[data-who=yuanbao]{--ink:#94522d;--paper:#fffaf2;--faint:#ffe4bd;--line:#ebc995}
+.plCard[data-who=wenxin]{--ink:#1e6057;--paper:#fffef8;--faint:#e5efea;--line:#bfd8ce}
+.plHeading{display:flex;align-items:center;gap:10px;padding:10px 4px 6px;color:var(--ink)}
+.plHeading b{display:block;font-size:19px}
+.plSketch{width:89px;height:68px;flex:none;margin-left:auto;overflow:visible}
+.plPaper,.plHistory{background:var(--paper);border:1px solid var(--line);border-radius:17px;box-shadow:0 3px 0 #493a2310;padding:16px}
+.plPaper{border-top:4px solid var(--ink)}
+.plPaper h2{font-size:19px;color:var(--ink);margin:0 0 6px;line-height:1.35}
+.plOrigin{font-size:13px;padding-bottom:12px;color:#486169;border-bottom:1px dashed var(--line)}
+.plCard p{margin:10px 0;font-size:15px;line-height:1.65}
+.plCard .plSoft{color:var(--dim);font-size:13px;margin:7px 0}
+.plTime{display:flex;align-items:center;flex-wrap:wrap;gap:6px;color:var(--ink);margin:12px 0}
+.plTime span{font-size:13px;margin-left:auto}
+.plCard .phIcon{width:18px;height:18px}
+#handset .plCard button{display:flex;align-items:center;justify-content:center;gap:6px;background:var(--faint);color:var(--ink);
+  border-radius:12px;padding:8px 10px;min-height:43px;width:100%;margin-top:8px;font-size:14px;line-height:1.45}
+#handset .plCard .plMain{background:var(--ink);color:#fff}
+#handset .plCard .plOption{flex-direction:column;gap:1px}
+.plOption span{font-size:15px;font-weight:700}
+#handset .plOption small{color:inherit;opacity:.93}
+.plPair,.plConfirm{display:flex;gap:7px}
+#handset .plCard .plPair button{flex:1}
+#handset .plPaper .plPair button{background:none}
+.plPaper small{display:block;line-height:1.55}
+.plCard>.plPair{margin-top:5px}
+#handset .plCard>.plPair button{background:#fffcf6;border:1px solid var(--line)}
+.plConfirm{flex-wrap:wrap;margin-bottom:8px}
+.plConfirm p{width:100%;margin-bottom:0}
+#handset .plConfirm button{flex:1}
+#handset .plCard .plWarn{background:#8e3930;color:white}
+.plHistory{margin-top:12px;color:var(--ink)}
+.plHistory p{font-size:14px;color:#213f48}
+#handset .plCard .plChoice{justify-content:start;text-align:left}
+.plChoice .plSketch{height:49px;width:63px;margin:0 4px 0 0}
+@media(max-width:352px){
+  #handset[data-screen=planCard] #phList{padding-inline:9px}
+  .plPaper,.plHistory{padding:13px 11px}
+  .plHeading .plSketch{width:70px;height:55px}
+  .plHeading b{font-size:17px}
+}
+@media(max-height:435px){
+  .plHeading{padding:4px}
+  .plHeading .plSketch{height:48px}
+  .plPaper,.plHistory{padding-block:10px}
+}

@@ -6,7 +6,7 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright')
 const K=require('./film_samples.cjs')
 const root=path.resolve(__dirname,'..')
 const version=fs.readFileSync(path.join(root,'clients/windows/BayTown.csproj'),'utf8').match(/<Version>([\d.]+)<\/Version>/)[1]
-const dir=path.join(root,'build/checks',version)
+const dir=process.env.BAY_CHECKS||path.join(root,'build/checks',version)
 const file=pathToFileURL(path.join(root,'build/world/index.html')).href
 const key='aipet.bay.v1',errors=[]
 const stamp=name=>path.join(dir,'bay-light-'+name+'.png')
@@ -71,6 +71,7 @@ async function street(p,raw){
       const dark=[room.includes('arcade-evening.png'),book.includes('y="-256"'),coast.includes('#151d4a45')]
       const clockText=document.getElementById('time').textContent,forecast=document.getElementById('weather').textContent
       return {at,open,skies,dark,clockText,forecast,phase:map.dataset.light,rain:map.classList.contains('rain'),night:map.classList.contains('night'),
+        background:document.body.classList.contains('bay-night'),
         canvas:document.getElementById('paintedTown').dataset.light.split('/').slice(0,2),
         vehicle:style('.busItem .streetVehicle'),people:style('#pins .pin.walker .clerk'),
         lamps:style('.busItem .streetLamp','opacity'),pool:style('.busItem .streetPool','opacity'),street:style('.front .awning'),
@@ -87,6 +88,7 @@ async function street(p,raw){
     assert.equal(row.forecast.startsWith('雨'),rain)
     assert.equal(row.clockText.slice(-5),[Math.floor(at/60),at%60].map(n=>String(n).padStart(2,'0')).join(':'))
     assert.equal(row.night,phase==='night')
+    assert.equal(row.background,row.night)
     const sky=rain&&phase!=='night'?'rain':phase
     assert.deepEqual(row.skies,[phase,phase,sky,row.open?sky:null])
     assert.deepEqual(row.dark,Array(3).fill(row.night))

@@ -14,9 +14,6 @@ function neighborEyes(c,img,marks,index,pose){
       c.ellipse(lens[0],lens[1],lens[2]-.5,lens[3]-1.25,0,0,2*Math.PI)
       c.clip()
     }
-    // The low reading glasses on Zhou sit behind the open upper lashes.
-    // Continue that fine brass curve once the lashes drop below it.
-    const rim=index===17&&(close>0)
     c.translate(cx,cy)
     c.scale(side===1?1:-1,1)
     const len=Math.abs(outer-cx),a=Math.abs(inner-cx)
@@ -96,7 +93,7 @@ function neighborEyes(c,img,marks,index,pose){
       c.restore()
     }
     if(shut||close){
-      const w=strong?2.65:3.2
+      const w=strong?1.95:2.45
       const ink=c.createLinearGradient(-a,0,len,0)
       ink.addColorStop(0,'#8e4943');ink.addColorStop(.24,lash);ink.addColorStop(.63,lash);ink.addColorStop(1,'#5c2b28')
       line(new Path2D(upper(top-6.2)),'#a74c453d',1.2)
@@ -105,11 +102,6 @@ function neighborEyes(c,img,marks,index,pose){
       line(lid,lash,.96)
       if(!strong&&!shut&&!lens&&close<1)fill(new Path2D('M'+(len-10)+' '+(u-1+(top-u)*.46)+
         'l7 -4l-2 6Z'),lash)
-    }
-    if(rim){
-      const wire=new Path2D('M-29 0 C-24 -16 -1 -26 18 -16 Q29 -10 31 -3')
-      line(wire,'#654021',2.5)
-      line(wire,'#f8de85',1.25)
     }
     c.restore()
   }
@@ -133,7 +125,7 @@ function neighborSpeech(c,marks,index,size,frame){
   let skin='#'+marks.colors[index][3]
   if(mask){
     const shade=c.createRadialGradient(0,index===5?-24:-11,2,0,index===5?-24:-11,index===5?30:17)
-    shade.addColorStop(0,'#'+(['d67a4e','d4987b','f8b18f','dd8358','c5815c'][[5,11,16,18,19].indexOf(index)]))
+    shade.addColorStop(0,'#'+(['db9080','edb294','efb5a6','e8a28b','d98976'][[5,11,16,18,19].indexOf(index)]))
     shade.addColorStop(1,skin)
     skin=shade
   }
@@ -148,7 +140,7 @@ function neighborSpeech(c,marks,index,size,frame){
   const w=width*(frame===2?.47:frame===3?.74:.93)
   const h=depth*(frame===2?.9:1.04)
   c.lineJoin=c.lineCap='round'
-  const shadow=mask?'#702e20':'#782a28'
+  const shadow=mask?'#802f34':'#b24954'
   if(closed){
     const smile=frame===3?'M-.92 -.01Q-.03 .26 .92 -.08':'M-.93 -.07Q-.04 .49 .94 -.13'
     c.save()

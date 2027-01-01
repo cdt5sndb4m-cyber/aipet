@@ -1,41 +1,32 @@
 // 头像原稿不含肩颈。每格记录裁切边界与下巴，眼睛和嘴共用 attention.js 的原图坐标。
 (function(root){
   'use strict'
-  // 左、上、右、下、脸中心、下巴、肤色。透明边缘按每个发型单独定位。
+  // 两张图都是 1254 见方。每格的裁切边界、颈根 x、下巴底边、随身肤色。
+  // 颈根略靠近嘴部中线，以便头发不对称时围巾也能托住下巴。
   const harbor=[
-    [2,8,309,300,163,296,0],[310,6,619,306,467,291,0],[623,5,919,300,773,297,1],[923,25,1247,308,1086,298,1],
-    [2,326,320,615,170,606,0],[321,307,608,619,467,614,1],[609,311,933,619,761,612,0],[930,327,1247,617,1075,612,2],
-    [5,628,320,928,164,908,0],[312,624,613,920,473,909,1],[607,630,934,920,771,908,0],[935,626,1238,927,1084,915,1],
-    [3,931,307,1254,171,1227,0],[309,931,624,1246,472,1228,1],[626,933,917,1232,773,1226,1],[918,947,1247,1248,1082,1220,0]
+    [4,6,315,305,177,301,1],[315,0,628,306,480,295,2],[628,7,929,306,787,299,0],[929,16,1251,324,1100,295,2],
+    [0,320,325,620,183,606,2],[318,306,626,621,478,615,3],[615,306,954,638,782,611,0],[930,324,1254,622,1091,612,3],
+    [0,624,325,922,174,907,2],[312,620,621,919,482,910,0],[594,638,944,922,789,901,2],[931,622,1247,921,1101,910,0],
+    [4,922,325,1250,183,1236,2],[314,922,628,1248,485,1233,0],[628,924,924,1245,788,1235,1],[924,934,1254,1246,1101,1223,0]
   ]
   const hills=[
-    [10,12,320,308,173,302,1],[327,11,633,307,483,288,0],[643,16,920,300,781,294,1],[946,12,1254,307,1083,295,3],
-    [4,318,322,630,169,603,0],[317,320,629,611,478,603,1],[622,317,939,613,776,602,0],[938,313,1254,606,1095,603,1],
-    [3,631,318,947,172,899,0],[318,626,627,902,480,898,0],[631,626,943,914,790,898,3],[941,623,1254,905,1100,899,0],
-    [4,936,313,1247,167,1201,0],[321,925,621,1231,478,1206,0],[624,917,933,1211,782,1206,1],[934,927,1254,1246,1097,1201,0]
+    [19,21,312,310,179,299,0],[331,14,621,307,490,287,1],[639,20,917,295,783,285,3],[944,22,1240,303,1085,293,3],
+    [8,316,329,619,189,584,0],[329,320,631,610,494,586,1],[631,320,930,610,792,589,2],[934,317,1243,599,1095,590,0],
+    [20,637,320,928,190,880,2],[331,627,630,900,492,890,1],[630,630,942,915,802,883,2],[954,621,1248,899,1106,889,0],
+    [14,941,323,1233,179,1196,1],[323,930,622,1227,485,1200,2],[626,928,929,1215,791,1205,0],[934,935,1240,1236,1100,1197,1]
   ]
-  // Adjacent heads nest along the curls and ears. Follow those gaps
-  // without changing the original scale, mouth or eye coordinates.
+  // 发尾与邻格交错的位置沿透明缝转弯，不能直接按四等份裁。
   const contours={
-    0:'M2 8H312V191H307V300H2Z',
-    1:'M312 6H618V198H624V306H307V191H312Z',
-    2:'M618 5H919V300H624V198H618Z',
-    6:'M609 311H930V559H935V619H609Z',
-    7:'M930 327H1247V617H935V559H930Z',
-    8:'M5 628H312V811H319V932H5Z',
-    9:'M312 624H617V808H608V920H319V811H312Z',
-    10:'M617 630H935V920H608V808H617Z',
-    11:'M935 626H1238V927H935Z',
-    14:'M626 933H916V1143H912V1232H626Z',
-    15:'M916 947H1247V1248H912V1143H916Z',
-    20:'M4 318H327V439H318V625H4Z',
-    21:'M327 320H622V611H318V439H327Z',
-    22:'M622 317H939V613H622Z',
-    24:'M3 631H318V949H230V938H96V949H3Z',
-    25:'M318 625H629V782H628V902H318Z',
-    26:'M629 626H943V914H628V782H629Z',
-    28:'M4 949H96V938H230V949H313V1247H4Z',
-    29:'M316 925H623V1231H316Z'
+    4:'M0 320H318V502H324V620H0Z',
+    5:'M318 306H626V444H615V621H324V502H318Z',
+    6:'M626 306H932V549H954V638H675V620H615V444H626Z',
+    7:'M932 324H1254V622H950V549H932Z',
+    8:'M0 624H324V740H316V803H322V922H0Z',
+    9:'M324 620H615V743H618V837H599V919H322V803H316V740H324Z',
+    10:'M615 620H675V638H935V798H939V922H599V837H618V743H615Z',
+    11:'M950 622H1247V921H939V798H935V638H950Z',
+    12:'M4 922H322V1061H316V1135H325V1250H4Z',
+    13:'M322 922H628V1248H325V1135H316V1061H322Z'
   }
   const paint=['#b34639','#2c816b','#405e9d','#99496c','#865034','#70578d','#307b93',
     '#a9692e','#39547b','#a65476','#438078','#793e52','#936847','#444069']
@@ -177,6 +168,8 @@
     return {index:model,coat,color,skin:0,head,rear,tilt,jaw:jawAt,
       mouth:67+dy*Math.cos(rad)+dx*Math.sin(rad),mouthX:50+dx*Math.cos(rad)-dy*Math.sin(rad)}
   }
+  const cityIndex=n=>(n%32*13+Math.floor(n/32)*7)%32
+  const cityFrame=n=>frames[cityIndex(n)]
   function design(p,animate=true){
     const model=p.companion?.model||p.id
     if(typeof model==='string'&&Object.hasOwn(actors,model))return actor(model)
@@ -189,7 +182,7 @@
     if(match[1]==='city'){
       // 每 32 人轮换一次配装，街区边界不重置。一座城市内没有两套相同的搭配。
       const group=Math.floor(n/32)
-      index=(n%32*13+group*7)%32
+      index=cityIndex(n)
       coat=((uniforms[index]??index)+group)%4
       color=(Math.floor(group/4)+index*3)%paint.length
     }else{
@@ -200,16 +193,9 @@
     const local=index<16
     const seed=match[1]==='city'?32+n%9781:index
     const expression=animate?attention.resident(index,seed):''
-    return local?cut('harbor',1247,1261,harbor[index],index,coat,paint[color],expression):
+    return local?cut('harbor',1254,1254,harbor[index],index,coat,paint[color],expression):
       cut('hills',1254,1254,hills[index%16],index,coat,paint[color],expression)
   }
-  // The crop pivot also positions the eyes and mouth. Leave it fixed.
-  // At the centre of each face, measure the lower edge of the last
-  // opaque pixel relative to that pivot (including a beard when present).
-  const jawDelta=[
-    0,1,1,-3,1,0,0,0,0,0,-2,4,-1,-1,0,3,
-    0,1,1,2,-1,0,1,1,-8,0,-2,1,-2,0,0,2
-  ]
   function cut(file,w,h,[x,y,r,b,c,chin,skin],index,coat,color,expression){
     const [,,mx,my]=attention.neighbors.marks[index]
     const k=Math.min(65/(chin-y),81/(r-x))
@@ -219,10 +205,10 @@
     const head='<g transform="translate(50 '+anchor+') scale('+k+') translate(-'+c+' -'+chin+')">'+
       '<defs><clipPath id="'+clip+'"><path d="'+mask+'"/></clipPath></defs>'+
       '<image clip-path="url(#'+clip+')" width="'+w+'" height="'+h+'" href="folk-'+file+'.png"/>'+expression+'</g>'
-    const jaw=()=>[0,36+jawDelta[index]*k*.518]
+    const jaw=()=>[0,36]
     return {index,coat,color,frame:frames[index],tint:8+paint.indexOf(color),skin,head,jaw,mouthX:50+(mx-c)*k,mouth:anchor+(my-chin)*k}
   }
-  const api={design,illustration,frame}
+  const api={design,illustration,frame,cityFrame}
   if(typeof module==='object')module.exports=api
   else root.BayFolk=api
 })(globalThis)

@@ -27,10 +27,13 @@
 dialog:has(#atlas){width:min(515px,95vw)}
 dialog:has(#atlas) #dialogInner{gap:11px;padding:16px}
 #atlas:not([hidden]){display:grid;gap:10px}
-.atlasLand{position:relative;display:grid;grid-template-columns:repeat(4,1fr);aspect-ratio:480/232;background:#5795a2;isolation:isolate;border-radius:14px;overflow:hidden}
-.atlasLand svg{position:absolute;z-index:-1;width:100%;height:100%;pointer-events:none}
-.atlasLand button{place-self:center;transform:translateY(-7px);background:#153b4ee8;color:#fff6dc;border-radius:9px;font-size:13px;padding:6px 9px;box-shadow:0 2px 4px #173e5166}
-.atlasLand button[aria-pressed=true]{color:#402f21;background:#ffdf88;box-shadow:0 0 0 2px #ffeebb,0 3px 5px #173e5166}
+.atlasLand{position:relative;display:grid;grid-template:repeat(2,1fr)/repeat(4,1fr);aspect-ratio:480/232;background:#76bfc9;isolation:isolate;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px #bb894a}
+.atlasLand svg{position:absolute;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none}
+.atlasLand button,.atlasLand button:hover{position:relative;background:transparent;border:none;box-shadow:none;padding:0;border-radius:0;font-size:13px}
+.atlasLand button span{position:absolute;top:var(--height);left:50%;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;font-weight:700;line-height:1.5;padding:1px 8px;color:#143f56;background:linear-gradient(#fffdf1,#ffe6b9);border-radius:10px 2px;box-shadow:inset 0 0 0 1px #fff7d7,0 0 0 1px #926741,0 2px 4px #1427408c}
+.atlasLand button:hover span,.atlasLand button:focus-visible span{background:#fffcea;box-shadow:0 0 0 2px #d79744,0 2px 5px #173e5166}
+.atlasLand button[aria-pressed=true] span{background:linear-gradient(#25767a,#12455c);color:#fffce7;box-shadow:0 0 0 1.5px #ffdb85,0 2px 5px #173e51ac}
+.atlasLand:after{content:"";position:absolute;inset:2px;border:1px solid #ffedbfa8;border-radius:12px;pointer-events:none}
 .atlasFacts,.atlasTrip{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px}
 .atlasFacts span{font-size:12px;color:#48635f}
 .atlasHere:before{content:"";display:inline-block;width:8px;height:8px;background:#c23d30;border-radius:50%;margin-right:5px}
@@ -44,7 +47,8 @@ dialog:has(#atlas) #dialogInner{gap:11px;padding:16px}
 .atlasTrip b{font-size:13px}
 @media(max-width:420px){.atlasTrip{display:grid;grid-template-columns:1fr 1fr}.atlasTrip div{grid-column:span 2}.atlasTrip small{display:inline-block;white-space:nowrap;margin-left:5px}}
 #atlas+.street-index{max-height:none;overflow:visible}
-@media(max-width:385px){.atlasLand button{font-size:12px;padding:5px 6px}.atlasTrip{padding:7px}.atlasFacts,.atlasTrip{font-size:13px}}
+@media(max-width:420px){.atlasLand button,.atlasLand button:hover{font-size:12px}.atlasLand button span{padding:1px 5px}}
+@media(max-width:385px){.atlasTrip{padding:7px}.atlasFacts,.atlasTrip{font-size:13px}}
 
 .atlasSketch{font-size:13px;background:#e9f0df;color:#315545;padding:8px;line-height:1.4}
 
