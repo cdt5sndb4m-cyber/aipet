@@ -138,6 +138,17 @@ function createRoom({players,agents,now=Date.now,file}){
       {by:p.id,to,inviteUntil:trip.inviteUntil})
     p.site=null;p.trip=trip
   }
+  // 一人直达不推动整个房间，也不创建同行邀请或占用公交座位。
+  function direct(p,data){
+    fields(data,['from','to'])
+    if(data.from!==p.site)fail(409,'你的位置已变化，请重新选择目的地')
+    const to=data.to
+    if(!D.valid(to)||to===p.site)fail(400,'请选择另一个公共门牌')
+    clearOffers(p)
+    emit(p.site,'walk',p.name+'去了'+sites[to].title,{by:p.id,to,inviteUntil:null})
+    p.site=to
+    emit(to,'arrive',p.name+'到了'+sites[to].title,{by:p.id})
+  }
   function play(p,data,time){
     fields(data,['hand','round'])
     const b=blocks.get(p.site),a=b.waiting
@@ -254,6 +265,7 @@ function createRoom({players,agents,now=Date.now,file}){
           world.save()
           emit(member.site,'table',member.name+'提前离座了',{by:member.id})
         }
+        else if(data.action==='direct')direct(member,data)
         else if(data.action==='ride')ride(member,data,time)
         else if(data.action==='walk'||data.action==='follow')walk(member,data,time)
         else if(data.action==='pose')pose(member,data,time)
@@ -287,7 +299,7 @@ function createRoom({players,agents,now=Date.now,file}){
     }
     const events=(b?.events||[]).map(e=>e.kind==='photo'?{...e,sitters:e.sitters.map(visible)}:e)
     return {protocol,now:time,self:member.id,...(data.action==='join'?{session:key}:{}),
-      district:1,...(preview?{preview}:{}),town:T.snapshot(town,member,[...members.values()],time),
+      district:1,direct:true,...(preview?{preview}:{}),town:T.snapshot(town,member,[...members.values()],time),
       members:[...members.values()].map(p=>({...visible(p),site:p.site,trip:p.trip&&structuredClone(p.trip),
         ...(p.order?{...T.sitting(town,p,neighbor(p)),invite:p.invite}:{} )})),
       round:b?.round??0,waiting:b?.waiting?{id:b.waiting.id,until:b.waiting.until}:null,

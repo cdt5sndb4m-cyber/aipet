@@ -1,0 +1,168 @@
+'use strict'
+// 在隔离的 Edge 上从正常入口点地图、时钟和存档，不读取本机游戏目录。
+const assert=require('node:assert/strict')
+const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url')
+const {chromium}=require('playwright')
+const K=require('./kitchen_samples.cjs'),E=require('../World/session')
+const root=path.resolve(__dirname,'..'),key='aipet.bay.v1'
+const out=process.env.BAY_CHECKS||path.join(root,'build/checks',fs.readFileSync(path.join(root,'clients/windows/BayTown.csproj'),'utf8').match(/<Version>(.+?)<\/Version>/)[1])
+const errors=[],old=K.take(480,[K.avatar]),target='z2r0b20'
+async function start(browser,dir,save,width=390){
+  const p=await browser.newPage({viewport:{width,height:width===390?844:816},hasTouch:true,offline:true})
+  p.setDefaultTimeout(30000)
+  p.on('pageerror',err=>{errors.push(err.message);console.error(err)})
+  const wall=dir==='reference'?JSON.parse(old).wallTime:Date.parse('2001-07-12T04:32:00Z')
+  await p.clock.install({time:new Date(wall-20000)})
+  await p.clock.pauseAt(new Date(wall+1000))
+  await p.goto(pathToFileURL(path.join(root,'build',dir,'index.html')).href)
+  if(save){
+    await p.evaluate(([k,s])=>localStorage.setItem(k,s),[key,save])
+    await p.reload()
+  }
+  const shot=name=>p.screenshot({path:path.join(out,'bay-time-'+name+'.png')})
+  const state=async()=>E.load(await p.evaluate(k=>localStorage.getItem(k),key)).state
+  const click=q=>p.locator(q).first().click()
+  const close=()=>click('#dialog [data-action=close]')
+  async function select(site){
+    await click('#directory')
+    await p.locator('#finder').fill(E.city.sites[site].title)
+    await click('#roadIndex [data-site="'+site+'"]')
+  }
+  return {p,shot,state,click,close,select}
+}
+async function routes(browser,dir){
+  const {p,shot,state,click,close,select}=await start(browser,dir,old)
+  const before=dir==='reference',s=await state()
+  assert.equal(s.now,480)
+  const planned=E.presence.plan(s,target)
+  await select(target)
+  await shot(before?'before-route':'route')
+  await click('#dialog [data-depart]')
+  const t=await state()
+  if(before){
+    assert.equal(t.now,s.now)
+    assert.equal(t.player.trip.until,planned.arrival)
+    await shot('before-walk')
+  }else{
+    assert.equal(t.now,planned.arrival)
+    assert.equal(t.player.site,target)
+    assert.equal(t.player.trip,null)
+    assert.equal(await p.locator('#dialog[open] #door').count(),1)
+    await shot('arrived')
+    await close()
+    await click('header .clock')
+    await shot('controls')
+    for(const width of [320,360,390,864,1280]){
+      await p.setViewportSize({width,height:width===320?568:844})
+      const bad=await p.evaluate(()=>Array.from(document.querySelectorAll('header,header button,#dialog[open],#gameTime,#gameTime button'))
+        .filter(n=>n.offsetWidth&&(n.scrollWidth>n.clientWidth+2||n.getBoundingClientRect().right>innerWidth+1))
+        .map(n=>[n.id||n.className,n.scrollWidth,n.clientWidth]))
+      assert.deepEqual(bad,[],width+' '+JSON.stringify(bad))
+    }
+    await click('[data-pace=pause]')
+    await p.clock.fastForward(600000)
+    assert.equal((await state()).now,t.now)
+    await p.reload()
+    assert.equal((await state()).timeline.pace,'pause')
+    await select('boli88')
+    await click('#dialog [data-scenic]')
+    const walk=await state()
+    assert.equal(walk.player.site,null)
+    assert.ok(walk.player.trip.until>walk.now)
+    await click('header .clock')
+    await click('#gameTime [data-wait-till="'+(walk.now+1)+'"]')
+    assert.equal((await state()).now,walk.now+1)
+    await click('#panel [data-action=finishTask]')
+    const arrived=await state()
+    assert.equal(arrived.now,walk.player.trip.until)
+    assert.equal(arrived.player.site,'boli88')
+    await close()
+    await select('z63r8b3')
+    await click('#dialog [data-ride]')
+    const bus=await state()
+    assert.equal(bus.player.site,'z63r8b3')
+    assert.ok(bus.now>arrived.now&&!bus.player.trip)
+    await close()
+    await click('header .clock')
+    await click('#gameTime [data-wait-till="'+(bus.now+60)+'"]')
+    assert.equal((await state()).now,bus.now+60)
+    await click('header .clock')
+    await click('[data-pace=fast]')
+    for(let i=0;i<4;i++)await p.clock.fastForward(1000)
+    assert.equal((await state()).now,bus.now+61)
+    await p.clock.fastForward(6*3600000)
+    assert.equal((await state()).now,bus.now+61)
+    console.log('walk',s.now,'->',t.now,'scenic',walk.now,'->',arrived.now,'bus',arrived.now,'->',bus.now)
+  }
+  await p.close()
+}
+async function community(browser){
+  const {randomUUID}=require('node:crypto'),code=randomUUID()
+  const room=require('../server/plaza.cjs').createRoom({players:code,agents:randomUUID(),now:()=>Date.UTC(2026,10,12,2)})
+  const {p,click,shot}=await start(browser,'world',old)
+  const current=await p.evaluate(k=>localStorage.getItem(k),key)
+  const inputs=[]
+  await p.exposeFunction('localRoom',(data,auth)=>{
+    inputs.push(data)
+    return room.handle(auth,data)
+  })
+  await p.evaluate(()=>{
+    window.fetch=async (url,o)=>{
+      if(url!=='https://test.invalid/v1/room')throw Error('非本地测试房间')
+      const reply=await window.localRoom(JSON.parse(o.body),o.headers.Authorization.slice(7))
+      return new Response(JSON.stringify(reply))
+    }
+  })
+  await click('[data-action=plaza]')
+  await p.fill('#roomUrl','https://test.invalid/v1/room')
+  await p.fill('#roomCode',code)
+  await click('#connectRoom button')
+  const to=E.city.zones[63].market
+  await p.locator('#destination').selectOption(to)
+  await p.locator('#goDirect').scrollIntoViewIfNeeded()
+  await shot('online')
+  await click('#goDirect')
+  await p.waitForFunction(name=>document.querySelector('#myStreet')?.textContent.startsWith(name),E.city.sites[to].title)
+  assert.deepEqual(inputs.at(-1),{action:'direct',from:'zhonglou1',to})
+  assert.equal(await p.evaluate(k=>localStorage.getItem(k),key),current)
+  await p.close()
+  console.log('local community room, immediate arrival and unchanged private world')
+}
+async function main(){
+  fs.mkdirSync(out,{recursive:true})
+  const b=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,headless:true})
+  try{
+    await community(b)
+    if(process.argv.includes('--community'))return
+    if(process.argv.includes('--compare'))await routes(b,'reference')
+    await routes(b,'world')
+    const fresh=await start(b,'world',null,1280)
+    assert.equal((await fresh.state()).now,480)
+    await fresh.p.close()
+    const {p,click,shot,state}=await start(b,'world',K.take(482,[K.avatar,{type:'sketch',site:'boli88',time:480,id:'player'}]),1280)
+    const first=await state()
+    await click('header .clock')
+    await shot('sketch')
+    await click('#gameTime [data-action=finishTask]')
+    const done=await state()
+    assert.equal(done.now,first.player.busy.until)
+    assert.ok(!done.player.busy&&done.player.pages.length===1)
+    await p.reload()
+    assert.deepEqual(await state(),done)
+    await p.close()
+    const meal=await start(b,'world',K.pair(1068))
+    await meal.click('[data-action=bag]')
+    await meal.click('#dialog [data-action=finishTask]')
+    const kitchen=await meal.state()
+    assert.equal(kitchen.player.busy.kind,'potluck')
+    await meal.click('[data-heat=low]')
+    await meal.click('.mealMoment [data-wait-till]')
+    const table=await meal.state()
+    assert.ok(table.now>kitchen.now&&table.now<table.player.busy.until)
+    await meal.click('.mealMoment [data-action=finishTask]')
+    assert.equal((await meal.state()).now,table.player.busy.until)
+    assert.deepEqual(errors,[])
+    console.log('OK',out)
+  }finally{await b.close()}
+}
+main().catch(e=>{console.error(e);process.exitCode=1})

@@ -248,7 +248,8 @@
         '<button data-raise-cup="'+b.id+'">和'+name(s,b.id)+'一起举杯</button>':''
     return '<section class="mealMoment" aria-label="我的这顿饭" tabindex="-1">'+
       '<div class="dishHead"><b>'+dish+'</b><span>'+(age<served?'还有 '+(served-age)+' 分钟开饭':'还剩 '+(b.until-s.now)+' 分钟')+
-      '</span></div>'+timing(b,age)+tea+line+'</section>'
+      '</span></div>'+timing(b,age)+tea+line+
+      (age<served?'<button data-wait-till="'+(b.since+served)+'">等到开饭 · '+E.clock(b.since+served)+'</button>':'<button data-action="finishTask">吃完收桌 · '+E.clock(b.until)+'</button>')+'</section>'
   }
   function home(s,room){
     const p=s.player
@@ -266,7 +267,7 @@
       const {id}=invitation,room=C.roomFor(s,id,'home')
       return '<div class="bayRecipe enRoute" data-cooking-trip><b>'+name(s,id)+'在家等你 · '+F.course(invitation).dish+'</b>'+
         '<small>'+E.clock(p.trip.until)+' 到，进门再用两篮时蔬</small><div class="actions">'+
-        '<button data-room="'+room.key+'">看朋友家</button><button data-cancel-meal="'+id+'">取消饭局 · 仍走到楼下</button></div></div>'
+        '<button class="primary" data-action="finishTask">直接到达</button><button data-room="'+room.key+'">看朋友家</button><button data-cancel-meal="'+id+'">取消饭局 · 仍走到楼下</button></div></div>'
     }
     if(p.busy?.kind==='supper')return '<button class="dinnerLink" data-cooking-now data-room="'+P.home+
       '">回到灶台　<span>'+P.locate(s).label+' ›</span></button>'

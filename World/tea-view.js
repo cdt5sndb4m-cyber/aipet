@@ -32,7 +32,7 @@
     el.innerHTML=cue?cue.html():''
   }
   function slot(s){
-    const cue=prompt(s,Date.now()%60000)
+    const cue=prompt(s,E.real.subminute(s))
     return '<div class="teaSlot" data-prompt="'+(cue?.id||'')+'"'+(cue?'':' hidden')+'>'+
       (cue?cue.html():'')+'</div>'
   }
@@ -128,7 +128,7 @@
         if(!map.hidden)fill(map,null)
         return
       }
-      const cue=prompt(s,Date.now()%60000)
+      const cue=prompt(s,E.real.subminute(s))
       // Keep the map clear after passing. Only the journal or the stall
       // holds a brief trace, and no greeting can be claimed from it.
       fill(map,cue?.passed?null:cue)
@@ -137,7 +137,7 @@
     function show(step){
       const s=state()
       if(!s.player.tea)return
-      const html=step==='memory'?memory(s):instant(s,step,Date.now()%60000)
+      const html=step==='memory'?memory(s):instant(s,step,E.real.subminute(s))
       modal(step==='memory'?'口袋里的记忆':step==='meet'?'礁石茶摊':'路上见',html)
       dialog.scrollTop=0
       dialog.querySelector('.teaText button')?.focus({preventScroll:true})

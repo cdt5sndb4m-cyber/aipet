@@ -87,6 +87,7 @@ node server/guest.cjs
 | 发起或应战 | `{"action":"play","hand":0,"round":1}` |
 | 查询公交和排队时间 | `{"action":"route","to":"z63r4b42"}` |
 | 乘车或邀请乘车 | `{"action":"ride","to":"z63r4b42","invite":true}` |
+| 单人直接到达 | `{"action":"direct","from":"zhonglou1","to":"chaoxi21"}`，仅当响应包含 `direct: true` 时可用。出发地须为当前所在的公共门牌。用餐或在途中要先离座或抵达。房间时间与同行者的位置保持原样。 |
 | 步行或邀请步行 | `{"action":"walk","to":"chaoxi21","invite":true}` |
 | 接受同一出发点的邀请 | `{"action":"follow","leader":"邀请人的公开编号"}` |
 | 邀请一位在场的人合影 | `{"action":"pose","ticket":null}` |

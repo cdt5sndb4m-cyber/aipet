@@ -24,7 +24,7 @@
   }
   const drawing=(id,pick)=>'<svg class="plSketch" viewBox="0 0 100 74" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+
     picture[id][0]+(pick==null?'':picture[id][pick+1])+'</svg>'
-  function mount({state,esc,to,avatar,icon,act,tick,pending,go,route,note,redraw}){
+  function mount({state,esc,to,avatar,icon,act,tick,pending,go,route,note,redraw,changeTime}){
     const E=root.BayWorld,P=E.plans,B=root.BayCatalog
     const label=a=>a.intention.phase==='met'&&a.planMemory?.pick!=null?'已留一笔':status[a.intention.phase]
     const active=s=>P.list(s).filter(id=>{
@@ -86,8 +86,8 @@
             else if(s.player.site!==to){
               const walk=E.presence.plan(s,to)
               content+=line(walk.arrival>at?'现在出发会迟到。':'建议最迟 '+E.stamp(E.presence.leaveBy(s,to,at))+' 出发。','plSoft')
-              if(walk.arrival<at+15)content+=button('depart','步行前往 · '+walk.minutes+' 分钟','plMain')
-            }else content+=waiting?button('attend','我到了，和'+name+'见面','plMain'):line('你已到达，等她过来。','plSoft')
+              if(walk.arrival<at+15)content+=button('depart','步行直达 · '+walk.minutes+' 分钟','plMain')
+            }else content+=waiting?button('attend','我到了，和'+name+'见面','plMain'):at>s.now?button('wait','等到见面 · '+E.stamp(at),'plMain'):line('你已到达，等她过来。','plSoft')
           }
           if(!waiting&&!left)content+=button('cancelAsk','取消约定')
           if(waiting)content+=confirm==='miss'?check('miss','告诉她你这次不去了？下次约好后她会等你再确认。','这次不去'):button('missAsk','告诉她这次不去')
@@ -145,6 +145,10 @@
         act('plan',command,id)
       }else if(p.phase==='booked'&&a.date?.at===Number(d.when)){
         if(op==='depart')act('depart',{site:E.city.venues[a.date.place]},'player')
+        else if(op==='wait'&&!a.date.needsConfirmation&&state().player.site===E.city.venues[a.date.place]&&!state().player.busy){
+          changeTime({until:a.date.at})
+          return true
+        }
         else if(['attend','miss','confirm','cancel'].includes(op))act(op,{},id)
       }
       redraw()

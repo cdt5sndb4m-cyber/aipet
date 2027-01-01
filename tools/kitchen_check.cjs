@@ -11,18 +11,50 @@ const url=pathToFileURL(path.resolve(__dirname,'../build/world/index.html')).hre
 const errors=[]
 const widths=[280,320,360,390,680,799,800,1024,1280]
 async function open(browser,width=1280,height=840){
-  const page=await browser.newPage({viewport:{width,height},reducedMotion:'no-preference'})
-  page.setDefaultTimeout(11000)
+  const page=await browser.newPage({viewport:{width,height},reducedMotion:'no-preference',offline:true})
+  page.setDefaultTimeout(45000)
   page.on('pageerror',e=>errors.push(e.message))
   return page
 }
 async function seed(page,file){
-  if(!page.url().startsWith('file:'))await page.goto(url)
-  await page.evaluate(f=>localStorage.setItem('aipet.bay.v1',f),file)
-  await page.reload()
-  assert.match(await page.locator('#sync').textContent(),/实时/)
+  if(!page.url().startsWith('file:')){
+    await page.clock.install({time:new Date('2001-05-01T00:00:00Z')})
+    await page.clock.pauseAt(new Date('2001-05-01T00:01:00Z'))
+    await page.addInitScript(f=>{
+      if(localStorage.getItem('aipet.bay.v1')===null)localStorage.setItem('aipet.bay.v1',f)
+    },file)
+    await page.goto(url)
+  }else{
+    await page.evaluate(f=>localStorage.setItem('aipet.bay.v1',f),file)
+    await page.reload()
+  }
+  await checkTime(page,JSON.parse(file).now)
 }
 const saved=page=>page.evaluate(()=>localStorage.getItem('aipet.bay.v1'))
+async function checkTime(page,t){
+  const data=JSON.parse(await saved(page))
+  assert.equal(data.timeline.pace,'normal')
+  assert.equal(data.now,t)
+  assert.equal(await page.locator('#sync').textContent(),'游戏时间 · '+E.stamp(t))
+}
+// Keep the kitchen mounted throughout composition and cooking. Foreground
+// time runs five game milliseconds per browser millisecond. The first focus
+// resumes the client, and small steps avoid the long-suspension guard.
+function foreground(page){
+  let sub=0
+  page.on('load',()=>{sub=0})
+  const pulse=()=>page.evaluate(()=>window.dispatchEvent(new Event('focus')))
+  return async(t,ms=0)=>{
+    const savedAt=JSON.parse(await saved(page)).now
+    const elapsed=((t-savedAt)*60000+ms-sub)/5
+    assert.ok(Number.isSafeInteger(elapsed)&&elapsed>=0,'backwards clock at '+savedAt+' → '+t)
+    await pulse()
+    for(let left=elapsed;left>0;left-=3000)await page.clock.fastForward(Math.min(left,3000))
+    await pulse()
+    await checkTime(page,t)
+    sub=ms
+  }
+}
 const bag=page=>page.locator('button[data-action=bag]').first().click()
 const setView=(page,width)=>page.setViewportSize({width,height:width<360?640:840})
 async function fit(page,all=widths){
@@ -51,12 +83,9 @@ async function fit(page,all=widths){
 async function firstDay(browser){
   const page=await open(browser,336,740),d=page.locator('#dialog')
   const entry=page.locator('#panel .mealEntryPoint')
-  // Start with an entirely empty profile at 01:56 local time, before the
-  // morning harvest. Only the isolated test clock advances.
-  const start=JSON.parse(K.take(116,[])).wallTime
-  await page.clock.install({time:new Date(start-10000)})
-  await page.clock.pauseAt(new Date(start+2000))
-  await page.goto(url)
+  // Start at 01:56 in town, before harvest and before creating an avatar.
+  await seed(page,K.take(116,[]))
+  const advance=foreground(page)
   await d.locator('#nick').fill('小满')
   await d.locator('[data-page="6"]').click()
   assert.equal(await d.locator('[name=gender]:checked').inputValue(),'unspecified')
@@ -85,13 +114,13 @@ async function firstDay(browser){
   await page.reload()
   assert.match(await entry.innerText(),/胡萝卜浓汤/)
   await entry.click()
-  await page.clock.fastForward(60000)
+  await advance(117)
   assert.equal(await d.locator('.homeScene [data-kitchen-tool=knife]').count(),1)
-  await page.clock.fastForward(6*60000)
+  await advance(123)
   assert.match(await d.locator('.placeNames').innerText(),/揭盖看火候/)
-  await page.clock.fastForward(7*60000)
+  await advance(130)
   assert.equal(await d.locator('.homeScene [data-dish-art="21"]').count(),1)
-  await page.clock.fastForward(12*60000)
+  await advance(142)
   const done=E.load(await saved(page)).state
   assert.equal(done.player.suppers,1)
   assert.equal(done.player.greens,0)
@@ -104,17 +133,15 @@ async function firstDay(browser){
 async function encounter(browser){
   const page=await open(browser,392,820),d=page.locator('#dialog')
   const file=K.take(550,[K.avatar])
-  const start=JSON.parse(file).wallTime
-  await page.clock.install({time:new Date(start-10000)})
-  await page.clock.pauseAt(new Date(start+6000))
   await seed(page,file)
+  const advance=foreground(page)
   const card=page.locator('#panel .outings [data-site="chaoxi21"]')
   assert.match(await card.innerText(),/预计在场至/)
   await card.click()
-  await d.locator('[data-depart="chaoxi21"]').first().click()
+  await d.locator('[data-scenic="chaoxi21"]').first().click()
   const walk=E.load(await saved(page)).state
   assert.ok(walk.player.trip.until<585)
-  await page.clock.fastForward((585-550)*60000)
+  await advance(585)
   await card.click()
   await d.locator('button[data-meet="shen"]').first().click()
   await page.locator('#panel [data-plan-meal=shen]').click()
@@ -130,16 +157,11 @@ async function encounter(browser){
 }
 async function roundTrip(browser){
   const page=await open(browser,390),d=page.locator('#dialog')
-  const file=K.take(1020,K.known.slice(0,-2),19),time=JSON.parse(file).wallTime
-  await page.clock.install({time:new Date(time-10000)})
-  await page.clock.pauseAt(new Date(time+6000))
+  const file=K.take(1020,K.known.slice(0,-2),19)
   await seed(page,file)
-  let now=1020*60000+6000
+  const step=foreground(page)
   async function advance(t,ms=6000){
-    const next=t*60000+ms
-    await page.clock.fastForward(next-now)
-    now=next
-    assert.equal(await page.locator('#sync').textContent(),'东八区 · 实时')
+    await step(t,ms)
     assert.equal(await d.locator('#error').textContent(),'')
   }
   await bag(page)
@@ -217,6 +239,9 @@ async function roundTrip(browser){
   await advance(1098,2000)
   assert.equal(await raised.count(),2)
   await page.reload()
+  // Foreground interpolation is ephemeral. Revisit the same 2 s point
+  // after reopening to verify that the previous minute's toast resumes.
+  await step(1098,2000)
   await bag(page)
   await d.locator('[data-cooking-now]').click()
   assert.deepEqual(await raised.evaluateAll(els=>els.map(e=>e.style.getPropertyValue('--beat'))),['-2540ms','-3600ms'])
@@ -244,7 +269,7 @@ async function roundTrip(browser){
   assert.match(await d.innerText(),/小鲸掌勺，我泡茶。还一起举了杯/)
   await d.locator('.kitchenMarket').click()
   await advance(1110)
-  await d.locator('[data-depart="'+K.market+'"]').first().click()
+  await d.locator('[data-scenic="'+K.market+'"]').first().click()
   await advance(1232)
   await bag(page)
   await d.locator('.openRecipe').click()
@@ -254,7 +279,7 @@ async function roundTrip(browser){
   await d.locator('[data-action=bag]').first().click()
   await d.locator('.openRecipe').click()
   await d.locator('[data-room="boli88_2102"]').click()
-  await d.locator('[data-depart="boli88"]').click()
+  await d.locator('[data-scenic="boli88"]').click()
   await advance(1255)
   await bag(page)
   await d.locator('[data-room="boli88_2102"]').click()
@@ -311,9 +336,10 @@ async function roundTrip(browser){
 }
 async function edges(browser){
   const page=await open(browser,320,672),d=page.locator('#dialog')
+  const advance=foreground(page)
   const load=async(file,ms=8200)=>{
-    await page.clock.setFixedTime(new Date(JSON.parse(file).wallTime+ms))
     await seed(page,file)
+    await advance(JSON.parse(file).now,ms)
   }
   await load(K.take(1068,K.known,19))
   await bag(page)
@@ -362,8 +388,8 @@ async function edges(browser){
 async function privateReply(browser){
   const page=await open(browser),d=page.locator('#dialog')
   const file=K.cooked(1089,'wok','low')
-  await page.clock.setFixedTime(new Date(JSON.parse(file).wallTime+35000))
   await seed(page,file)
+  await foreground(page)(1089,35000)
   // Intercept locally. Neither the request nor a test key leaves the tab.
   await page.evaluate(()=>{
     window.requests=[]

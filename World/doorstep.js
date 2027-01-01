@@ -158,7 +158,7 @@
     }
     function apply(s,c){
       const p=s.player,w=p.wall||{rev:0},v=w.visit,pic=hung(s)
-      if(!s.timeline||!s.tailoring||!p.look)throw Error('请先在实时小镇创建角色。')
+      if(!s.timeline||!s.tailoring||!p.look)throw Error('请先创建角色。')
       if(c.rev!==w.rev)throw Error('门口的情况变了，重新看看吧。')
       if(c.ms!==undefined&&(!Number.isInteger(c.ms)||c.ms<0||c.ms>=60000))throw Error('手势时间无效。')
       if(c.step==='later'&&v?.phase==='ring')return leave(s,'later')

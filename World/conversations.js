@@ -146,7 +146,7 @@
       const read=again||F.active(s,id)?.id!==e.id||s.player.room!==C.roomFor(s,id,e.place).key
       // Take one sample for both portraits, the captions and the result.
       // A dialog may open just as the minute rolls over.
-      const sub=read?0:Math.max(0,Math.min(59999,Date.now()-E.real.wall(s)))
+      const sub=read?0:E.real.subminute(s)
       const age=read?0:Math.max(0,(s.now-e.time)*60000+sub-(e.ms||0))
       const special=e.hands||e.opening||e.kind==='review'
       const stage=scene(s,e,age),current=liveLines(s,e,age)

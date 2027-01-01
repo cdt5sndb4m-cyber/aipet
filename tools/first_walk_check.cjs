@@ -9,23 +9,33 @@ const key='aipet.bay.v1',errors=[]
 async function start(browser,minute,seed=77,newcomer=false,reducedMotion='no-preference',inputs=null){
   const file=K.save(minute,inputs||(newcomer?[]:[K.begin[0]]),seed)
   const time=JSON.parse(file).wallTime
-  const p=await browser.newPage({hasTouch:true,viewport:{width:390,height:844},reducedMotion})
+  const p=await browser.newPage({hasTouch:true,viewport:{width:390,height:844},reducedMotion,offline:true})
   p.on('pageerror',e=>errors.push(e.message))
-  p.setDefaultTimeout(12000)
+  p.setDefaultTimeout(45000)
   await p.clock.install({time:new Date(time-20000)})
   await p.clock.pauseAt(new Date(time+12000))
+  // Install only on first entry. Later reloads must use the player's actual
+  // progress saved in this disposable context, including an unfinished walk.
+  await p.addInitScript(([k,v])=>{
+    if(localStorage.getItem(k)===null)localStorage.setItem(k,v)
+  },[key,file])
   await p.goto(url)
-  await p.evaluate(([k,v])=>localStorage.setItem(k,v),[key,file])
-  await p.reload()
   const d=p.locator('#dialog'),front=p.locator('.firstStop')
   const read=async()=>E.load(await p.evaluate(k=>localStorage.getItem(k),key)).state
-  let now=minute
-  const move=async t=>{
-    await p.clock.fastForward((t-now)*60000)
-    assert.equal((await read()).now,t)
-    now=t
+  const arrived=async minute=>{
+    const s=await read()
+    assert.equal(s.now,minute)
+    assert.equal(s.player.trip,null)
+    assert.ok(s.player.site)
+    return s
   }
-  return {p,front,d,move,read}
+  const nextMinute=async()=>{
+    const at=(await read()).now+1
+    await p.locator('header .clock').tap()
+    await d.locator('#gameTime [data-wait-till="'+at+'"]').first().tap()
+    assert.equal((await read()).now,at)
+  }
+  return {p,front,d,arrived,nextMinute,read}
 }
 async function fit(p,view=true){
   const original=p.viewportSize()
@@ -106,7 +116,7 @@ async function face(p,kind,id){
 async function moments(browser){
   const table=await start(browser,1140,2)
   await table.front.tap()
-  await table.move(1142)
+  await table.arrived(1142)
   await table.front.tap()
   await table.d.locator('[data-first-meet]').tap()
   await face(table.p,'dine','qwen')
@@ -130,8 +140,35 @@ async function moments(browser){
   }
   console.log('actual costumes, finite first line, a meal, a free hand, a busy friend and reduced motion')
 }
+async function scenic(browser){
+  const {p,d,front,nextMinute,read,arrived}=await start(browser,800)
+  await p.locator('header .clock').tap()
+  await d.locator('[data-pace=pause]').tap()
+  await p.locator('#panel .entry-row[data-site=boli92]').first().tap()
+  await d.locator('[data-scenic=boli92]').tap()
+  const s=await read()
+  assert.equal(s.now,800)
+  assert.equal(s.player.trip.until,802)
+  assert.equal(s.player.firstLook.id,'kimi')
+  await nextMinute()
+  await p.reload()
+  assert.equal((await read()).timeline.pace,'pause')
+  assert.match(await front.innerText(),/还有 1 分钟/)
+  if(process.env.BAY_CHECKS)await p.screenshot({path:path.join(process.env.BAY_CHECKS,'bay-first-walk-scenic.png')})
+  await front.tap()
+  assert.equal(await d.locator('[data-meet]').count(),0)
+  assert.equal(await d.locator('[data-depart]').count(),0)
+  await d.locator('[data-action=close]').first().tap()
+  assert.deepEqual((await read()).commands,s.commands)
+  await p.locator('#panel [data-action=finishTask]').tap()
+  assert.equal((await arrived(802)).player.site,'boli92')
+  assert.equal(await d.locator('[data-first-face]').getAttribute('data-meet'),'kimi')
+  assert.deepEqual((await read()).commands,s.commands)
+  await p.close()
+  console.log('paused scenic walk → one minute → midway reload and preview → finish at the cafe')
+}
 async function meet(browser){
-  const {p,d,front,move,read}=await start(browser,800,77,true)
+  const {p,d,front,arrived,read}=await start(browser,800,77,true)
   await d.locator('#nick').fill('远舟')
   await d.locator('#addressMode').selectOption('custom')
   await d.locator('#nickname').fill('小舟')
@@ -140,19 +177,12 @@ async function meet(browser){
   await fit(p)
   await front.focus()
   await p.keyboard.press('Enter')
-  const s=await read()
-  assert.equal(s.player.trip.until,802)
+  const s=await arrived(802)
+  assert.equal(s.player.site,'boli92')
   assert.equal(s.player.firstLook.id,'kimi')
-  await move(801)
-  await p.reload()
-  assert.match(await front.innerText(),/还有 1 分钟/)
-  await front.tap()
-  assert.equal(await d.locator('[data-meet]').count(),0)
-  assert.equal(await d.locator('[data-depart]').count(),0)
-  await d.locator('[data-action=close]').first().tap()
-  assert.deepEqual((await read()).commands,s.commands)
-  await move(802)
   assert.match(await front.innerText(),/月光女仆就在里面/)
+  // Open the door before the arrival notice has timed out.
+  assert.equal(await p.locator('#notice').isVisible(),true)
   await front.tap()
   assert.equal(await d.locator('[data-first-face]').getAttribute('data-meet'),'kimi')
   assert.equal(await d.locator('button.primary[data-meet]').first().getAttribute('data-meet'),'kimi')
@@ -163,6 +193,7 @@ async function meet(browser){
   const card=p.locator('.firstWord')
   assert.match(await card.innerText(),/小舟，.*小月/)
   assert.equal(await p.locator('#notice').isVisible(),false)
+  if(process.env.BAY_CHECKS)await p.screenshot({path:path.join(process.env.BAY_CHECKS,'bay-first-walk-greeting.png')})
   const box=await card.boundingBox()
   assert.ok(box.y>=0&&box.y+box.height<=569,JSON.stringify(box))
   assert.equal((await read()).player.contacts.kimi.since,802)
@@ -175,14 +206,14 @@ async function meet(browser){
   assert.equal(await p.locator('.firstWord,.firstStop').count(),0)
   assert.equal((await read()).player.photos.length,1)
   await p.close()
-  console.log('creator → keyboard walk → midway reload and preview → one of four residents → greeting → photo → reload')
+  console.log('creator → keyboard direct walk → one of four residents → greeting → photo → reload')
 }
 async function night(browser){
-  const {p,d,front,move,read}=await start(browser,1410,1,false,'reduce')
+  const {p,d,front,arrived,read}=await start(browser,1410,1,false,'reduce')
   assert.match(await front.innerText(),/4 分钟.*23:34 到/)
   await fit(p)
   await front.tap()
-  await move(1414)
+  await arrived(1414)
   await front.tap()
   assert.equal(await d.locator('.blueStory').getAttribute('data-phase'),'folded')
   await d.locator('button.primary[data-blue=turnHandle]').tap()
@@ -212,11 +243,10 @@ async function locker(browser){
   console.log('opening the locker is free, pickup costs exactly the displayed price and is not pushed twice')
 }
 async function missed(browser){
-  const {p,d,front,read,move}=await start(browser,1210,2)
+  const {p,d,front,read,arrived,nextMinute}=await start(browser,1210,2)
   await front.tap()
-  await move(1212)
-  assert.equal((await read()).player.firstLook.id,'claude')
-  await move(1213)
+  assert.equal((await arrived(1212)).player.firstLook.id,'claude')
+  await nextMinute()
   assert.equal(await front.getAttribute('data-stop'),'missed')
   await front.tap()
   assert.equal(await d.locator('[data-first-meet],[data-first-face],[data-meet=claude]').count(),0)
@@ -224,7 +254,7 @@ async function missed(browser){
   await p.close()
   const swap=await start(browser,1120,12)
   await swap.front.tap()
-  await swap.move(1122)
+  await swap.arrived(1122)
   await swap.p.reload()
   assert.equal(E.presence.outings(await swap.read())[0].id,'wenxin')
   await swap.front.tap()
@@ -236,6 +266,7 @@ async function main(){
   const b=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined})
   try{
     await meet(b)
+    await scenic(b)
     await moments(b)
     await missed(b)
     await night(b)

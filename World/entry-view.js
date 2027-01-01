@@ -51,7 +51,7 @@
   const plaque=prop('doorPlate','1086 188 414 152')
   const bouquet=prop('doorFlower','1153 492 328 465')
   const empty=frame+'<span>留一张我们的合照</span>'
-  const elapsed=(s,t,ms=0)=>Math.max(0,(s.now-t)*60000+Date.now()%60000-ms)
+  const elapsed=(s,t,ms=0)=>Math.max(0,(s.now-t)*60000+E.real.subminute(s)-ms)
   // Enter with four full steps, then plant the trailing foot. On leaving,
   // let the first half-step land before she turns towards the corridor.
   const wayIn={line:[[0,0],[0,1],[-1,2],[-1,3]],length:[0,1.04,2.22,3.46],seconds:3.46,halfStep:'stop'}

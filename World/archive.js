@@ -107,11 +107,12 @@
          !Number.isSafeInteger(migration.time)||migration.time>data.now))throw Error('存档升级位置无效')
       const t=data.version>=5?data.timeline:null
       if(data.version>=5&&(!Number.isSafeInteger(t?.epochDay)||t.epochDay<0||t.epochDay>100000||
+        (t.pace!==undefined&&!api.real.validPace(t.pace))||
         !Number.isSafeInteger(t.count)||t.count<(migration?.count||0)||t.count>data.commands.length||
         !Number.isSafeInteger(t.start)||t.start>data.now||typeof t.fresh!=='boolean'||
         (t.fresh&&(migration||t.count!==0||t.start!==0||start!==0||cityAt!==0))||
         (!t.fresh&&t.start<1300)||api.real.wall({timeline:t,now:data.now})!==data.wallTime))
-        throw Error('实时时钟存档无效')
+        throw Error('存档时间无效')
       const rooms=data.version>=6?data.rooms:data.version===5?{start:data.now,count:data.commands.length}:null
       if(t&&(!Number.isSafeInteger(rooms?.start)||rooms.start<t.start||rooms.start>data.now||
         !Number.isSafeInteger(rooms.count)||rooms.count<t.count||rooms.count>data.commands.length))throw Error('场景启用时间无效')
@@ -162,7 +163,7 @@
         }
         if(i===t?.count){
           advance(s,t.start)
-          s.timeline={epochDay:t.epochDay,start:t.start,count:i,fresh:t.fresh}
+          s.timeline={epochDay:t.epochDay,start:t.start,count:i,fresh:t.fresh,...(t.pace?{pace:t.pace}:{})}
         }
         if(i===rooms?.count){
           advance(s,rooms.start)

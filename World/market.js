@@ -95,7 +95,7 @@
     const active=v=>v.host<0?t<v.at+3:t>=v.leave&&t<v.back
     return rows.sort((a,b)=>Number(active(b))-Number(active(a))||Number(b.host>=0)-Number(a.host>=0)||b.at-a.at)
   }
-  function fair(q,here,cash,online=false,held=0,walk=null){
+  function fair(q,here,cash,online=false,held=0,showingRoute=false){
     const z=C.zones[q.n]
     if(!z?.n||!Number.isInteger(q.stock)||q.stock<0||q.stock>46||![1,2,3].includes(q.price))throw Error('集市报价无效')
     const time=t=>String(Math.floor(t%1440/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')
@@ -121,7 +121,7 @@
       <div class="supplyNotes">${entries||'<small>等今天的第一车菜。</small>'}</div>
       <div class="fairTotals"><span>售出 ${esc(q.sold)} 篮</span><span>街坊备餐 ${esc(q.cooked)} 份</span></div>
       <div class="fairLinks"><button ${link}="${z.orchard}">看果蔬站</button>
-        ${walk?`<button class="primary" data-depart="${z.market}">步行 ${walk} 分钟</button>`:here?`<button class="primary" ${online?'data-trade="buy"':'data-greens="'+z.market+'"'} data-expected="时蔬篮/${q.price}" ${disabled?'disabled':''}>${!q.stock?'等补货':held>=3?'菜篮已满':cash<q.price?'零钱不足':'买一篮 · '+q.price+' 枚'}</button>`:
+        ${showingRoute?'':here?`<button class="primary" ${online?'data-trade="buy"':'data-greens="'+z.market+'"'} data-expected="时蔬篮/${q.price}" ${disabled?'disabled':''}>${!q.stock?'等补货':held>=3?'菜篮已满':cash<q.price?'零钱不足':'买一篮 · '+q.price+' 枚'}</button>`:
           `<button ${link}="${z.market}">集市路线</button>`}</div>
       ${online?'':held?`<button class="bayDepot" data-room="boli88_2102">随身 ${held} / 3 篮 · 回家做饭 <b>›</b></button>`:'<small>买菜后可以回海湾公寓 2102 室做饭</small>'}
       ${visits.length?card(z,visits[0],now,online):''}

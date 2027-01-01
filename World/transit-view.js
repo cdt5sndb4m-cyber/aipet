@@ -266,7 +266,8 @@
     const trip=B.predict(s.groceries,route)
     return `<div class="busOffer">
       <div class="rideTitle"><b>${trip.legs.length>1?'换乘一次':trip.legs.length?'直达公交':'末班满座'}</b><span>预计 ${when(trip,trip.until)} 到</span></div>
-      <button data-ride="${to}" data-run="${B.code(route)}">乘公交出发 · 约 ${trip.until-s.now} 分钟</button>
+      <div class="routeChoices"><button data-ride="${to}" data-run="${B.code(route)}">乘车即达 · 约 ${trip.until-s.now} 分钟</button>
+      <button data-follow-ride="${to}" data-run="${B.code(route)}">沿途看看</button></div>
       ${itinerary(trip)}</div>`
   }
   function detail(s,l){

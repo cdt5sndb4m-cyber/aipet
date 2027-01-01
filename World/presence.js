@@ -110,7 +110,7 @@
       p.trip=null
     }
     function depart(s,to,fast){
-      if(s.timeline&&fast)throw Error('实时时钟不允许快进')
+      if(s.timeline&&fast)throw Error('请通过游戏时钟结算行程')
       const p=s.player,{minutes,arrival}=plan(s,to)
       if(!minutes)return '已经到达'+C.sites[to].address
       if(arrival>api.DAY*3650)throw Error('行程超出世界时间范围')

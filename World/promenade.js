@@ -119,7 +119,7 @@
     const search=$('stopSearch')
     const options=Array.from(select.options)
     function allowWalk(enabled){
-      $('walkAlone').disabled=$('inviteWalk').disabled=!enabled
+      $('goDirect').disabled=$('walkAlone').disabled=$('inviteWalk').disabled=!enabled
       select.hidden=!enabled
     }
     function filter(){
@@ -137,6 +137,7 @@
     search.oninput=filter
     select.onchange=()=>{focusId=null;draw(last)}
     $('districtView').onclick=()=>{all=!all;focusId=null;draw(last)}
+    $('goDirect').onclick=()=>send({action:'direct',from:here.site,to:select.value})
     $('walkAlone').onclick=()=>send({action:'walk',to:select.value})
     $('inviteWalk').onclick=()=>send({action:'walk',to:select.value,invite:true})
     let estimate=null
@@ -319,6 +320,7 @@
         search.value=''
         for(const opt of options)opt.hidden=false
       }
+      $('goDirect').hidden=r.direct!==true
       allowWalk(search.validity.valid)
       const nearby=r.members.filter(m=>m.site===site)
       const path=me.trip?.bus?null:walking?D.path(me.trip.from,me.trip.to):D.path(site,select.value)
@@ -361,7 +363,8 @@
     <div id="visitorDetail" hidden></div>
     <details id="atDoor" open><summary>近看</summary><div id="doorStage" class="room"></div><div id="doorTables"></div></details>
     <div id="chooseRoad"><input id="stopSearch" type="search" placeholder="搜索全市公共门牌" aria-label="搜索全市公共门牌"><label>目的地<select id="destination"></select></label>
-    <div class="actions"><button type="button" id="walkAlone">步行出发</button><button class="primary" type="button" id="inviteWalk">邀请步行同行</button></div>
+    <button type="button" class="primary" id="goDirect" hidden>直接到达</button>
+    <div class="actions"><button type="button" id="walkAlone">沿途步行</button><button type="button" id="inviteWalk">邀请步行同行</button></div>
     <div id="busProposal"></div></div>
     <small id="eta"></small><div id="companions"></div>
   </div>`
