@@ -54,6 +54,7 @@
       if(kind==='care')save('care','有朋友看出我需要歇一歇，心里暖了一下。')
       if(kind==='check')save('care','朋友还记得上回的事，特意来问我好些没有。')
       if(kind==='stroll')save('care','有人陪我走了一段路，心里轻快了一点。')
+      if(kind==='kindness')save('care','朋友记着我的事，心里暖暖的。')
       if(kind==='cheer')save('cheer','合册后收到了朋友的祝贺，真高兴有人记得。')
     }
     function state(s,id){

@@ -222,7 +222,11 @@
       }
       return event
     }
-    return {enabled,holds,weight,exchange,review,outing,view,answer,contact}
+    function thank(s,from,to){
+      const r=row(s,from,to)
+      if(r&&!pending(r))adjust(r,to,1)
+    }
+    return {thank,enabled,holds,weight,exchange,review,outing,view,answer,contact}
   }
   if(typeof module==='object')module.exports=create
   else root.createBayFeelings=create

@@ -33,7 +33,9 @@
       const reach=c.op==='reach'||c.op==='quiet'
       const mood=c.op==='mood'||c.op==='steady'
       const career=c.op==='career'||c.op==='hold'
-      const valid=career?(c.op==='career')!==!!s.career?.active:
+      const giving=c.op==='giving'||c.op==='suspend'
+      const valid=giving?(c.op==='giving')!==!!s.giving?.active:
+        career?(c.op==='career')!==!!s.career?.active:
         mood?(c.op==='mood')!==!!s.moods?.active:
         reach?(c.op==='reach')!==!!s.checkIns?.active&&(!s.checkIns||E.feelings.enabled(s)):
         heart?s.friendLife?.active&&(c.op==='feel')!==!!s.feelings?.active:
@@ -43,6 +45,11 @@
       return c.op
     }
     function apply(s,c){
+      if(c.op==='giving'||c.op==='suspend'){
+        const book=s.giving??={pairs:{},last:{},parcels:{},received:{},history:[]}
+        book.active=c.op==='giving'
+        return book.active?'朋友间的心意会记在这里。':'暂停了人情往来，已买的礼物会保留到恢复后。'
+      }
       if(c.op==='career'||c.op==='hold'){
         const career=s.career??={people:{}}
         career.active=c.op==='career'
