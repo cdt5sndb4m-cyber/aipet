@@ -43,6 +43,7 @@
     if(kind==='meet'||kind==='play'||kind==='talk'||kind==='review')api.friendship.remember(s,event)
     if(kind==='review')api.friendLife.encounter(s,who,kind,event.place,event.id)
     if(kind==='review')api.feelings.review(s,event)
+    if(s.moods&&(kind==='pay'||kind==='workpiece'))api.moods.event(s,event)
     if(kind==='bakeNote'||kind==='breadInk'||kind==='potluck')api.cafeMemory.remember(s,event)
     if(kind==='pay'||kind==='skill'||kind==='kept'||kind==='lesson'||kind==='potluck'||kind==='meet'||kind==='review')
       api.residents.remember(s,event)
@@ -342,6 +343,7 @@
       if (!choices.length || (weather(s)==='雨' && a.place==='home' && p.id!=='glm') ||
           (t>=base+1425 && p.sleep>DAY+60) || energy<18)
         return walk(s,a,'home','cook')
+      if(s.moods)api.moods.meal(s,a,choices,k=>menu(s,k).price,room)
       return walk(s,a,choices[0],'meal')
     }
     if (energy>=24&&hunger<61&&api.dressing.shopping(s,a,room))return walk(s,a,'boutique','shop')
@@ -356,6 +358,7 @@
         (a.project && !open(hobby,t+minutes(s,a.place,hobby,a))) ? 'home' : hobby
       return walk(s,a,where,'practice')
     }
+    if(s.moods&&api.moods.leisure(s,a,room,walk))return
     if(s.player.shortFilm){
       const visit=api.film.trip(s,a,room,energy,hunger)
       if(visit)return walk(s,a,'bookshop',visit)
@@ -591,6 +594,7 @@
   api.sketches=(node?require('./sketches.js'):root.createBaySketches)(api)
   api.film=(node?require('./short-film.js'):root.createShortFilm)(api)
   api.friendLife=(node?require('./friend-life.js'):root.createBayFriendLife)(api,catalog)
+  api.moods=(node?require('./moods.js'):root.createBayMoods)(api,catalog)
   api.checkIns=(node?require('./check-ins.js'):root.createBayCheckIns)(api,catalog,walk)
   api.feelings=(node?require('./feelings.js'):root.createBayFeelings)(api,catalog)
   const week=(node?require('./week.js'):root.createBayWeek)({...api,roll},catalog)

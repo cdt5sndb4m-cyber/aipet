@@ -53,6 +53,8 @@
     if(/^(?:你|你的)?(?:长远打算|长期目标|生活手账)(?:是什么|怎么样了|呢)$/.test(t))return {kind:'collection'}
     if(/^(?:上回|上次)约的朋友(?:呢|见到了吗)$/.test(t))return {kind:'reunion'}
     for(const [kind,re] of questions)if(re.test(t))return {kind}
+    if(/^(?:你|你的)?(?:今天|最近|现在)?(?:的)?心情(?:怎么样|如何|好吗|还好吗)(?:呢|呀)?$/.test(t))return {kind:'mood'}
+    if(/^(?:你)?(?:最近|今天)?怎么调节心情(?:的|呢)?$/.test(t))return {kind:'coping'}
     const heart=/^你[和跟]([\p{Script=Han}·0-9]{2,8}?)(?:最近)?相处得怎么样(?:了|呢)?$/u.exec(t)
     if(heart)return {kind:'feeling',name:heart[1]}
     const peer=/^([\p{Script=Han}·0-9]{2,8})最近(?:在)?(?:忙什么|做什么|怎么样|做了什么)(?:呢)?$/u.exec(t)
@@ -74,6 +76,7 @@
     function topic(s,id,text){
       if(!R.known(s,id))return
       const q=parse(text)
+      if((q?.kind==='mood'||q?.kind==='coping')&&!s.moods)return
       if(q?.kind==='feeling'&&!s.feelings)return
       if(q?.kind==='reunion'&&!s.outings?.promises)return
       if((q?.kind==='company'||q?.kind==='collection')&&!s.friendLife)return
@@ -407,6 +410,8 @@
     function response(s,a,q){
       switch(q.kind){
         case 'reunion':return {text:E.outings.followUp(s,a.id)||'我这儿还没有自己再约的记录。'}
+        case 'mood':return {text:E.moods.answer(s,a.id,false),focus:{type:'mood'}}
+        case 'coping':return {text:E.moods.answer(s,a.id,true)}
         case 'feeling':return {text:E.feelings.answer(s,a.id,q.name)}
         case 'company':case 'collection':return {text:E.friendLife.reply(s,a.id,q.kind)}
         case 'goalPlan':case 'goalWhy':case 'goalResult':return E.goals.reply(s,a,q)
@@ -474,6 +479,7 @@
       const f=focus(a,s.now)
       if(!f)return []
       const last=parse(s.commands[a.messages.at(-1).localIndex]?.localTalk)?.kind
+      if(f.type==='mood')return s.moods?.active?['你最近怎么调节心情？']:[]
       if(f.type==='practiceResult'){
         if(a.goal?.last?.at!==f.at||a.goal.last.status!=='done')return [lines.goalPlan]
         const list=[lines.goalWhy,lines.goalPlan]

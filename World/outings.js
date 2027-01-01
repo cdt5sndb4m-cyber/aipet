@@ -49,6 +49,7 @@
       if(outside.has(dest)&&weather(s)==='雨')return {why:'下雨了，等放晴再去'}
       for(const a of people){
         const name=s.roster[a.id].name
+        if(E.moods.quiet(s,a))return {why:name+'想先安静一会儿'}
         if(a.mode!=='rest'||a.travel||a.outing||s.player.busy?.id===a.id||a.day!==day(s.now))
           return {why:name+(a.mode==='sleep'?'还在休息':a.mode==='work'?'还没下班':'手头还有事')}
         const n=needs(s,a)

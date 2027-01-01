@@ -11,6 +11,7 @@
   const key='aipet.bay.v1'
   const before31=key+'.before31'
   const before33=key+'.before33'
+  const before37=key+'.before37'
   const before36=key+'.before36'
   const before35=key+'.before35'
   const before34=key+'.before34'
@@ -108,7 +109,7 @@
       if(ios&&!commitFile)ios.postMessage({kind:'persist',data:change.after})
     }catch{
       undo?.()
-      throw Error('无法同时保存升级前的备份和新档，'+(backup===before36?'未开启主动联系':backup===before35?'未开启相处日记':backup===before34?'未开启生活手账':backup===before33?'未开启再约':'未开启练习')+'。请先导出个人存档，检查剩余空间。')
+      throw Error('无法同时保存升级前的备份和新档，'+(backup===before37?'未开启居民心情':backup===before36?'未开启主动联系':backup===before35?'未开启相处日记':backup===before34?'未开启生活手账':backup===before33?'未开启再约':'未开启练习')+'。请先导出个人存档，检查剩余空间。')
     }
     const finish=()=>{
       change.apply()
@@ -141,6 +142,7 @@
     if(switching)throw Error('正在切换存档，请稍候。')
     if (locked) throw Error('请先从设置恢复存档')
     if(type==='goal'&&opts.op==='start'&&!E.hasGoals(state))return upgrade(E.prepareGoals(state,id),before31)
+    if(type==='friendLife'&&opts.op==='mood'&&!state.moods)return upgrade(E.prepareLife(state,id,'mood'),before37)
     if(type==='friendLife'&&opts.op==='reach'&&!state.checkIns)return upgrade(E.prepareLife(state,id,'reach'),before36)
     if(type==='friendLife'&&opts.op==='feel'&&!state.feelings)return upgrade(E.prepareLife(state,id,'feel'),before35)
     if(type==='friendLife'&&opts.op==='start'&&!state.friendLife)return upgrade(E.prepareLife(state,id),before34)
@@ -477,6 +479,7 @@
   }
   function advancedVersion(){
     if(locked)return 0
+    if(state.moods)return 37
     if(state.checkIns)return 36
     if(state.feelings)return 35
     if(state.friendLife)return 34
@@ -489,7 +492,8 @@
     modal('本地存档','<small>东八区 · '+E.real.label(state)+'。离线时小镇照常运转，行程和活动按实际时间结束。旧版存档首次打开时会向前对齐到当前时刻。</small>'+
       (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':
         $('saveAlert').hidden?'':'<p class="warn">最新进度未写入，请先导出存档。</p>')+
-      (formatVersion===36?'<p class="warn">当前为 v36。普通导出保留居民主动联系。暂停不能降版，0.21.44 及更早版本无法打开。</p>':
+      (formatVersion===37?'<p class="warn">当前为 v37。普通导出保留居民心情和日程。暂停不能降版，0.21.45 及更早版本无法打开。</p>':
+       formatVersion===36?'<p class="warn">当前为 v36。普通导出保留居民主动联系。暂停不能降版，0.21.44 及更早版本无法打开。</p>':
        formatVersion===35?'<p class="warn">当前为 v35。普通导出也保留相处日记。暂停不能降版，0.21.43 及更早版本无法打开。</p>':
        formatVersion===34?'<p class="warn">当前为 v34。生活手账影响大家的日程，普通导出会保留。暂停不能降版，0.21.42 及更早版本无法打开。</p>':
        formatVersion===33?'<p class="warn">当前为 v33。普通导出保留再约日程，关闭再约不能降版。0.21.41 和更早的版本无法读取。</p>':
@@ -499,6 +503,8 @@
         '<div class="actions">'+button('preGoals','查看升级前的备份')+button('dropGoals','删除升级备份…')+'</div>':'')+
       (localStorage.getItem(before33)?'<small>再约前备份独立保留当时的私聊，可能来自另一份进度。清除当前记忆不会清除此副本。</small>'+
         '<div class="actions">'+button('preReunion','查看再约前备份')+button('dropReunion','删除再约前备份…')+'</div>':'')+
+      (localStorage.getItem(before37)?'<small>居民心情开启前的本机备份含当时的私聊，可能来自另一份进度。删除记忆不会清除这份副本。</small>'+
+        '<div class="actions">'+button('preMood','查看心情前备份')+button('dropMood','删除心情前备份…')+'</div>':'')+
       (localStorage.getItem(before36)?'<small>主动联系前的本机备份含当时的私聊，可能来自另一份进度。删除当前记忆不会清除这份副本。</small>'+
         '<div class="actions">'+button('preReach','查看联系前备份')+button('dropReach','删除联系前备份…')+'</div>':'')+
       (localStorage.getItem(before35)?'<small>相处日记开启前的本机备份含当时的私聊，可能来自另一份进度。删除记忆不会清除这份副本。</small>'+
@@ -506,7 +512,7 @@
       (localStorage.getItem(before34)?'<small>生活手账开启前的本机备份含当时的私聊，可能来自另一份进度。删除当前记忆不会清除这份副本。</small>'+
         '<div class="actions">'+button('preLife','查看手账前备份')+button('dropLife','删除手账前备份…')+'</div>':'')+
       '<label class="check"><input type="checkbox" id="history"> 同时导出私聊、群聊、朋友圈、结伴纪念品和私人记忆（个人存档）</label>'+
-      '<small>可读 v1 至 v36。普通导出保留入住、同款照片、明信片、已确认的行程、邀约决定和练习启停。勾选后还会带上页边悄悄话、搭把手、手机壁纸、结伴便签、接话、拼图、咖啡口味和近况互动。结伴或表情短句和新记忆共存时使用 v32，开启再约至少需要 v33，开启生活手账至少需要 v34，相处日记至少需要 v35，主动联系使用 v36。换档前请导出个人存档。</small>'+
+      '<small>可读 v1 至 v37。普通导出保留入住、同款照片、明信片、已确认的行程、邀约决定和练习启停。勾选后还会带上页边悄悄话、搭把手、手机壁纸、结伴便签、接话、拼图、咖啡口味和近况互动。结伴或表情短句和新记忆共存时使用 v32，开启再约至少需要 v33，开启生活手账至少需要 v34，相处日记至少需要 v35，主动联系至少需要 v36，居民心情使用 v37。换档前请导出个人存档。</small>'+
       '<small>导出文件为明文，包含自定义立绘与设定、身份、约定、合照与背面留言、来访、厨房手记、速写、借画、口感卡、路上挥手、同行看灯和介绍朋友的经历。朋友圈只在个人世界显示。模型密钥不会导出。</small>'+
       '<div class="actions">'+button('export','导出存档',true)+button('import','导入存档')+'</div><hr>'+
       '<div class="actions">'+(selected?button('model','智能体设置'):'')+button('new','另开新档')+'</div>'+
@@ -531,6 +537,7 @@
       const elapsed=savedAt&&savedMinute!==next.state.now&&(current||version>=31||source==='升级前')
       const hint=current&&version<current?
         '这是恢复旧档，不能把 v'+current+' 转为旧版。新进度不会合并。当前 v'+current+' 会存入上次换档备份，再次换档会替换它。建议先导出个人存档。':
+        version===37&&current!==37?'这份 v37 存档需要 0.21.46 或更新版本，不能合并到原档。':
         version===36&&current!==36?'这份 v36 存档需要 0.21.45 或更新版本，不能合并到原档。':
         version===35&&current!==35?'这份 v35 存档需要 0.21.44 或更新版本，不能合并到原档。':
         version===34&&current!==34?'这份 v34 存档需要 0.21.43 或更新版本，不能合并到原档。':
@@ -692,6 +699,10 @@
     dropReunion:()=>modal('删除再约前备份','<p>只删除这份含私聊的本机副本，无法撤销。当前进度和其他备份不受影响。</p>'+
       button('clearReunion','确认删除再约前备份',true)+button('saveHelp','保留备份')),
     clearReunion:()=>{localStorage.removeItem(before33);settings()},
+    preMood:()=>importData(localStorage.getItem(before37),'心情前'),
+    dropMood:()=>modal('删除心情前备份','<p>只删除居民心情开启前的个人备份，无法撤销。当前进度和其他备份会保留。</p>'+
+      button('clearMood','确认删除心情前备份',true)+button('saveHelp','保留备份')),
+    clearMood:()=>{localStorage.removeItem(before37);settings()},
     preReach:()=>importData(localStorage.getItem(before36),'联系前'),
     dropReach:()=>modal('删除联系前备份','<p>只删除主动联系开启前的个人备份，无法撤销。当前进度和其他备份会保留。</p>'+
       button('clearReach','确认删除联系前备份',true)+button('saveHelp','保留备份')),
