@@ -34,7 +34,9 @@
       const mood=c.op==='mood'||c.op==='steady'
       const career=c.op==='career'||c.op==='hold'
       const giving=c.op==='giving'||c.op==='suspend'
-      const valid=giving?(c.op==='giving')!==!!s.giving?.active:
+      const buddies=c.op==='buddies'||c.op==='freeze'
+      const valid=buddies?(c.op==='buddies')!==!!s.buddies?.active:
+        giving?(c.op==='giving')!==!!s.giving?.active:
         career?(c.op==='career')!==!!s.career?.active:
         mood?(c.op==='mood')!==!!s.moods?.active:
         reach?(c.op==='reach')!==!!s.checkIns?.active&&(!s.checkIns||E.feelings.enabled(s)):
@@ -45,6 +47,7 @@
       return c.op
     }
     function apply(s,c){
+      if(c.op==='buddies'||c.op==='freeze')return E.buddies.switchOn(s,c.op==='buddies')
       if(c.op==='giving'||c.op==='suspend'){
         const book=s.giving??={pairs:{},last:{},parcels:{},received:{},history:[]}
         book.active=c.op==='giving'
@@ -107,7 +110,12 @@
       return score(s,id,b)+E.feelings.weight(s,id,b)+bond+willing+(novel&&!met?16:0)+(revisit||newFace?10:0)
     }
     function choose(s,a,present){
-      if(!s.friendLife?.active||!eligible(a.id)||present.length<2)return present[0]
+      if(!eligible(a.id)||present.length<2)return present[0]
+      if(s.buddies?.active){
+        const scoreFor=b=>(s.friendLife?.active?rank(s,a.id,b.id):Math.min(s.bonds[E.pair(a.id,b.id)]||0,8))+E.buddies.preference(s,a.id,b.id)
+        return present.reduce((best,b)=>scoreFor(b)>scoreFor(best)?b:best)
+      }
+      if(!s.friendLife?.active)return present[0]
       // Stable ties retain the ordinary bond order. A preference cannot
       // create a meeting or bypass the engine's introduction check.
       return present.reduce((best,b)=>rank(s,a.id,b.id)>rank(s,a.id,best.id)?b:best)
@@ -143,6 +151,7 @@
       delete row.social
     }
     function encounter(s,ids,kind,place,proof,selected=false){
+      if(s.buddies?.active)E.buddies.encounter(s,ids,kind,place,proof)
       const life=s.friendLife
       if(!life?.active||ids.length!==2||ids[0]===ids[1]||!ids.every(eligible)||place==='home'||
         !ids.every(id=>s.actors[id]?.place===place&&!s.actors[id].travel))return

@@ -56,6 +56,8 @@
     }
     function record(s,r,kind,event,lead,lines){
       const item={kind,at:s.now,place:event.place,proof:event.id,lead,lines}
+      if(s.buddies?.active&&['care','repair','stroll'].includes(kind))
+        E.buddies.encounter(s,Object.keys(r.trust),'care',event.place,event.id)
       if(s.moods)E.moods.social(s,kind,lead,Object.keys(r.trust).find(id=>id!==lead),event.id)
       r.history.push(item)
       if(r.history.length>4)r.history.shift()

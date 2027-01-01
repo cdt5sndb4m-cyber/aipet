@@ -3,8 +3,9 @@
   function archive(api,record,privateTypes,advance){
     const format='aipet-bay'
     // v28 是出游线，v27、v29 至 v31 是记忆线。按导出后实际留下的指令决定是否需要 v32。
-    const supported=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39]
+    const supported=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40]
     const life=c=>c?.type==='friendLife'
+    const buddies=c=>life(c)&&['buddies','freeze'].includes(c.op)
     const giving=c=>life(c)&&['giving','suspend'].includes(c.op)
     const career=c=>life(c)&&['career','hold'].includes(c.op)
     const mood=c=>life(c)&&['mood','steady'].includes(c.op)
@@ -76,6 +77,7 @@
       if(commands.some(mood))version=37
       if(commands.some(career))version=38
       if(commands.some(giving))version=39
+      if(commands.some(buddies))version=40
       const repliesAt=personal?s.repliesAt:undefined
       return JSON.stringify({format,version,tailoring,arrivals,correspondents,routesAt:s.groceries?.transit.routesAt,socialAt:s.groceries?.socialAt,chain,service,rooms,timeline,migration,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,repliesAt,commands})
     }
@@ -84,8 +86,9 @@
       const data=JSON.parse(raw)
       if(!data||data.format!==format||!supported.includes(data.version)||!Number.isInteger(data.seed)||
         !Number.isSafeInteger(data.now)||!Array.isArray(data.commands)||data.commands.length>20000||
-        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('此版本支持海湾生活 v1 至 v39 存档')
-      if((data.version===39)!==data.commands.some(giving))throw Error('人情往来与存档版本不符')
+        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('此版本支持海湾生活 v1 至 v40 存档')
+      if((data.version===40)!==data.commands.some(buddies))throw Error('长期友谊与存档版本不符')
+      if(data.version<40&&(data.version===39)!==data.commands.some(giving))throw Error('人情往来与存档版本不符')
       if(data.version<39&&(data.version===38)!==data.commands.some(career))throw Error('收支与职业记录与存档版本不符')
       if(data.version<38&&(data.version===37)!==data.commands.some(mood))throw Error('居民心情与存档版本不符')
       if(data.version<38&&(data.version>=36)!==data.commands.some(reach))throw Error('主动联系与存档版本不符')
@@ -260,14 +263,15 @@
     }
     function prepareLife(s,id,op='start'){
       api.real.sync(s)
-      if(op==='giving'?s.giving:op==='career'?s.career:op==='mood'?s.moods:op==='reach'?s.checkIns:op==='start'?s.friendLife:op!=='feel'||s.feelings||!s.friendLife?.active)throw Error('请重新查看生活手账。')
+      if(op==='buddies'?s.buddies:op==='giving'?s.giving:op==='career'?s.career:op==='mood'?s.moods:op==='reach'?s.checkIns:op==='start'?s.friendLife:op!=='feel'||s.feelings||!s.friendLife?.active)throw Error('请重新查看生活手账。')
       const next={...s,commands:s.commands.slice()}
       const line=record(next,{type:'friendLife',op,id},false,true)
       let applied=false
       return {before:save(s,true),after:save(next,true),line,apply(){
         if(applied)return
         applied=true
-        if(op==='giving')s.giving=next.giving
+        if(op==='buddies')s.buddies=next.buddies
+        else if(op==='giving')s.giving=next.giving
         else if(op==='career')s.career=next.career
         else if(op==='reach'||op==='mood'){
           if(op==='mood')s.moods=next.moods

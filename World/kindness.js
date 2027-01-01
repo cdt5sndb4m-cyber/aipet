@@ -41,6 +41,7 @@
       if(k.history.length>96)k.history.pop()
       s.bonds[key]=Math.min(100,(s.bonds[key]||0)+1)
       E.feelings.thank(s,from,to)
+      if(s.buddies?.active)E.buddies.encounter(s,[from,to],'care',a.place,source)
       if(s.moods)E.moods.social(s,'kindness',from,to,source)
     }
     function host(s,a,price){

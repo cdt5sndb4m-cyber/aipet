@@ -52,6 +52,11 @@
 #handset .rsCard .rsMain{color:white;background:var(--ink)}
 #handset .rsCard .rsDate{border:1px solid var(--line);background:var(--paper);font-weight:600}
 #handset .rsNav button{margin-top:1px;background:var(--paper);border:1px solid var(--line)}
+.rsCard .rsBuddies .rsFriend{padding:10px 12px;background:var(--faint);border-radius:12px;margin-top:8px}
+.rsCard .rsBuddies .rsFriend h3{margin:0 0 6px}
+.rsCard .rsBuddies .rsFriend small{display:block;margin-top:6px;color:var(--ink);line-height:1.5}
+.rsCard .rsBuddies .rsFriend p{margin:6px 0}
+.rsCard .rsBuddies .rsGather{border-block:1px dashed var(--line);padding:8px 0}
 .rsCard .rsGiving .rsToken{padding:9px 11px;background:var(--faint);border-radius:12px;margin:8px 0}
 .rsCard .rsGiving .rsToken p{margin:4px 0}
 .rsCard .rsGiving .rsToken small{color:var(--ink);line-height:1.45}
