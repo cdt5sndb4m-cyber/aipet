@@ -1,0 +1,138 @@
+/* The phone camera crops the same two actors above the knee. The street
+   and the room keep the full silhouettes, names and existing click targets. */
+.outingStage{
+  isolation:isolate;position:relative;overflow:hidden;container-type:inline-size;
+  width:100%;aspect-ratio:1.38;border-radius:14px;background:#d7d4bb
+}
+.outingStage .outingBack{position:absolute;inset:0;background:center/cover no-repeat}
+.outingStage[data-place=books] .outingBack{background-image:url(scene-library.png)}
+.outingStage[data-place=plaza] .outingBack{background-image:url(scene-square.png)}
+.outingStage[data-place=cafe] .outingBack{background-image:url(scene-windowseat.png)}
+.outingStage[data-place=pier] .outingBack{background-image:url(scene-finder-pier.png)}
+.outingStage[data-light=night]:not([data-place=track]) .outingBack{background-color:#6b709e;background-blend-mode:multiply}
+.outingStage[data-light=night][data-place=pier] .outingBack{background-image:url(scene-tideway.png);background-size:cover;background-position:50% 100%;background-blend-mode:normal}
+.outingStage[data-light=dusk]:not([data-place=track]) .outingBack{background-color:#ffd1a8;background-blend-mode:multiply}
+.outingStage .outingFigure{position:absolute;top:4%;left:-15%;width:85%;display:block;pointer-events:none}
+.outingStage .outingFigure[data-side="1"]{left:30%}
+.outingStage .outingFigure>svg{display:block;width:100%;height:auto;overflow:visible}
+.outingStage .outingFigure svg *{will-change:contents}
+.outingStage .outingLines{position:absolute;inset:auto 3% 4%}
+.outingLines{display:grid;pointer-events:none;z-index:1;text-align:left;align-items:end;min-width:0}
+.outingLines>span{
+  grid-area:1/1;opacity:0;line-height:1.44;font-size:clamp(12px,4.15cqw,19px);
+  overflow-wrap:anywhere;font-weight:500;padding:.53em .76em;border-radius:12px;
+  box-shadow:0 2px 8px #24132e3b;background:#fff9ebf5;color:#2e3041;border:1px solid #f3dbac
+}
+.outingLines>span[data-side="0"]{border-top-left-radius:2px;margin-right:6%}
+.outingLines>span[data-side="1"]{border-top-right-radius:2px;margin-left:6%}
+.outingLines>span strong{display:inline;font-weight:800;margin-right:.7em;color:#186461}
+.outingLines>span[data-side="1"] strong{color:#844469}
+.outingStreet{display:none}
+@media(min-height:560px){
+  .closeStreet .outingStreet{
+    position:absolute;display:block;z-index:9;pointer-events:none;width:94px;
+    transform:translate(-50%,calc(-100% - 85px))
+  }
+  .outingStreet .outingLines>span{
+    font-size:5.65px;line-height:1.34;padding:.4em .7em;
+    border-width:.35px;border-radius:4px;box-shadow:0 1px 3px #24132e38
+  }
+  .outingStreet .outingLines>span[data-side="0"]{border-bottom-left-radius:.6px}
+  .outingStreet .outingLines>span[data-side="1"]{border-bottom-right-radius:.6px}
+}
+
+.room .present:has(.outingPair){z-index:5;scroll-snap-type:x proximity}
+.room .present.aisle:has(.outingPair){left:20%;right:20%}
+/* Stand in the foreground, in front of the table legs and handcart.
+   Put the name above the head instead of lifting the feet to make room. */
+.room .present.aisle:has(.outingPair),
+.room:has([data-fixture=cart]) .present:has(.outingPair){bottom:1%}
+.room .present.aisle:has(.outingPair) b,
+.room:has([data-fixture=cart]) .present:has(.outingPair) b{grid-row:1}
+/* Include the player in the foreground without putting anyone behind
+   the fixed writing desk, the post box or the wharf's tide staff. */
+.room:has([data-fixture=studio]) .present:not(.aisle):has(.outingPair){left:0;right:39%}
+.room:has([data-fixture=post]) .present:not(.aisle):has(.outingPair){left:39%;right:0}
+.room .present:not(.aisle):has(.outingPair)>button[data-zoom-art=""] .clerk{
+  width:min(19cqw,118px)
+}
+.room .present .outingPair[data-company]{
+  --actor:min(21cqw,153px);display:grid;position:relative;align-items:end;
+  grid-template-columns:repeat(2,minmax(0,1fr));flex:none;width:calc(var(--actor) * 1.82);
+  padding:0;scroll-snap-align:center;gap:0
+}
+.room .present:not(.aisle):has(.outingPair):has(>:nth-child(2))>.outingPair[data-company]{
+  --actor:min(19.7cqw,140px);width:calc(var(--actor) * 1.82);min-width:0
+}
+.room .present.aisle .outingPair[data-company]{--actor:min(19cqw,128px)}
+.room .outingBanner{
+  position:absolute;inset:3% 3% auto;z-index:6;display:flex;gap:.5em;
+  align-items:start;justify-content:center;pointer-events:none
+}
+.room .outingBanner .outingLines{max-width:440px;flex:1}
+.room .outingLines>span{
+  font-size:clamp(11px,3.75cqw,16px);padding:.36em .65em;line-height:1.38;
+  box-shadow:0 2px 4px #24132e22;border-radius:8px
+}
+.room .outingLines>span[data-side="0"]{margin-right:0;justify-self:start}
+.room .outingLines>span[data-side="1"]{margin-left:0;justify-self:end}
+.room .outingLines>span strong{margin-right:.35em}
+.room .present .outingPair .outingGuest{
+  flex:none;width:100%;min-width:0;display:grid;padding:0;
+  border:0;box-shadow:none;background:none;justify-items:center;opacity:1
+}
+.room .present .outingPair .outingGuest:disabled{cursor:default}
+.room .present .outingPair .outingGuest .clerk{
+  display:block;width:var(--actor);height:auto;max-width:none;aspect-ratio:100/122
+}
+.room .present .outingPair .outingGuest b{
+  max-width:100%;font-size:clamp(10px,2.72cqw,14px);line-height:1.24;white-space:nowrap;
+  color:#114d48;background:#fff9e6;overflow:hidden;text-overflow:ellipsis
+}
+.room .present .outingPair .outingGuest:last-child b{color:#6d356a}
+.underGlass .present .outingPair[data-company]{--actor:17cqw}
+.underGlass .present .outingPair .outingGuest b{display:none}
+
+#town.replacingPins :is(#pins,#streetShops){display:none}
+/* Reveal both friends together once the two side paintings can be
+   drawn. A failed sheet falls back to the actor's complete front. */
+[data-scene=outing] [data-no-angles=loading],
+.outingStage:has([data-no-angles=loading]) :is(.outingFigure,.outingLines){visibility:hidden}
+.outingSay{display:none}
+[data-outing] [data-joint=head]{transform-origin:var(--neck)}
+[data-outing] [data-joint=chest]{transform-origin:var(--waist)}
+[data-outing] :is([data-joint=hand],[data-joint=axe]){transform-origin:var(--grip)}
+[data-outing] [data-joint=trail]{transform-origin:var(--lock)}
+@media(prefers-reduced-motion:no-preference){
+  .outingLines>span{animation:var(--cue) var(--loop) linear var(--delay) infinite}
+  #pins [data-outing] .outingSay{
+    display:inline;animation:var(--outing-turn) var(--until) steps(1,end) infinite
+  }
+  [data-outing] .outingAngle{
+    animation:eyes-blink var(--pulse) steps(1,end) infinite,var(--outing-eyes) var(--until) steps(1,end) infinite;
+    animation-delay:calc(var(--eye-time,var(--beat)) + var(--stagger)),var(--beat)!important
+  }
+  [data-outing] [data-lids]{display:inline;--road-eye:var(--look,2)}
+  [data-outing] .outingIris{
+    transform:translate(1.45px,var(--aim,0px))
+  }
+  [data-outing] [data-joint=trail]{animation:outing-trail 4.7s ease-in-out infinite}
+  [data-outing] [data-painting] [data-bone=shoulder]{animation:none}
+  [data-outing] :is([data-joint=head],.bay-glance),
+  [data-outing] [data-painting] [data-bone=neck]{animation:var(--outing-head) var(--until) ease-in-out infinite}
+  [data-outing] :is([data-joint=chest],.bay-breath),
+  [data-outing] [data-painting] [data-bone=spine]{animation:var(--outing-body) var(--until) ease-in-out infinite}
+  [data-outing] :is([data-joint=hand],[data-joint=axe],.bay-reach-b),
+  [data-outing] .outingAngle[data-actor=qianqian] [data-joint=trail],
+  [data-outing] [data-painting] [data-bone=shoulder]+[data-bone=shoulder]{
+    animation:var(--outing-hand) var(--until) ease-in-out infinite
+  }
+  [data-outing] :is(.eye-film,.player-focus){--regard:var(--outing-eyes);--span:var(--until)}
+  [data-motion=talk][data-outing] :is(.lip-film,.player-speech){
+    animation:var(--turns) var(--until) steps(1,end) infinite;animation-delay:var(--beat)!important
+  }
+  @keyframes outing-trail{0%,100%{transform:rotate(-.36deg)}55%{transform:rotate(.61deg)}}
+}
+@media(prefers-reduced-motion:reduce){
+  .outingLines>span:first-child{opacity:1}
+}

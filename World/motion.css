@@ -24,10 +24,14 @@
   .shen-strip{animation:shen-stride var(--shen-step) steps(12,end) infinite}
   .shen-half{animation:shen-weight calc(2 * var(--shen-step)) steps(1,end) infinite}
   .shen-eyes{display:inline}
-  /* 8 visible angles × 12.5 units per expression. --intent temporarily
-     overrides idle glances when the route turns. Zero exposes the base face. */
-  .shen-gaze{
-    animation:shen-attention 11.35s steps(1,end) infinite;
+  /* 8 visible angles × 12.5 units per expression. The stride atlas uses
+     rows 4/5/4 on the common blink clock. The lens reads the resolved
+     --mood too. Only a deliberate studio override can hold a single row. */
+  [data-stride=shen] .shen-gaze{
+    --blink-down:4;--blink-shut:5;--blink-up:4;
+    --mood:var(--lid,var(--shen-turn,var(--shen-look,0)));
+    animation:shen-attention 11.35s steps(1,end) infinite,eyes-blink var(--pulse) steps(1,end) infinite;
+    animation-delay:var(--beat),calc(var(--eye-time,var(--beat)) + var(--stagger))!important;
     transform:translateY(calc((1 - var(--intent,var(--mood,0)))*100px - var(--face-row)*12.5px))
   }
   /* 隐藏行走图层时保留动画时钟，切回后仍由原来的脚承重。 */
@@ -50,13 +54,11 @@
 }
 /* 1、2 左右看，3 低头看路，4、5 半闭和闭眼，6 到 8 从浅笑到弯眼笑。 */
 @keyframes shen-attention{
-  0%,11%,24%,39%,54%,67%,85%,100%{--mood:0}
-  5%{--mood:1}
-  15.4%,16.5%,51.8%,53%,82.8%,84%{--mood:4}
-  15.9%,52.3%,83.3%{--mood:5}
-  17%,74%{--mood:2}
-  34%{--mood:3}
-  60%{--mood:6}
+  0%,11%,24%,39%,67%,85%,100%{--shen-look:0}
+  5%{--shen-look:1}
+  17%,74%{--shen-look:2}
+  34%{--shen-look:3}
+  60%{--shen-look:6}
 }
 @media(prefers-reduced-motion:reduce){
   [data-greet] image{visibility:hidden}

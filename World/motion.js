@@ -17,11 +17,13 @@
   const tea=node?require('./tea-acting.js'):root.BayTeaActing
   const sea=node?require('./lantern-acting.js'):root.BayLanternActing
   const cast=node?require('./cast-walk.js'):root.BayCastWalk
+  const attention=node?require('./attention.js'):root.BayAttention
+  const outings=node?require('./outing-motion.js'):root.BayOutingMotion
   const identity=node?require('./identity.js'):root.BayIdentity
   const directional=id=>id==='shen'||cast.has(id)
   const actions={brush:'brush',stamp:'stamp',knead:'knead',scope:'scope',oven:'oven',light:'light',plate:'plate',serve:'idle',wait:'idle',write:'write',approach:'walk',cook:'pan',pour:'pour',fetch:'lift',carry:'walk',place:'lift',
     dine:'eat',chat:'talk',serveDish:'walk',clear:'walk',wipe:'wipe'}
-  function pose({mode,site,point,partner,trip,task,left,spot,indoors},id=''){
+  function pose({mode,site,point,partner,trip,task,left,spot,indoors,encounter},id=''){
     if(typeof task==='string'&&Object.hasOwn(actions,task))
       return {action:actions[task],id,task,spot,indoors,left:typeof left==='boolean'?left:!!partner&&id>partner}
     const action=trip||mode==='walk'?'walk':
@@ -30,11 +32,13 @@
       mode==='cook'?'pan':mode==='sketch'?'write':
       mode==='work'?(site==='boli92'||site==='dengshou5'||site==='yunshang9'?'pour':
         kitchen.includes(site)?'pan':site==='chaoxi11'||site==='tushu1'?'write':'lift'):'idle'
-    return {action,id,left:action==='walk'?(typeof left==='boolean'?left:!!point?.left):!!partner&&id>partner}
+    const turn=encounter?.kind==='outing'?encounter.who?.[1]===id:id>partner
+    return {action,id,left:action==='walk'?(typeof left==='boolean'?left:!!point?.left):!!partner&&turn}
   }
   function local(s,a){
     const busy=s.player.busy
     if(a.travel)return {mode:'walk'}
+    if(a.mode==='outWait'||a.mode==='outing')return outings?.current(s,a)||{mode:a.mode}
     const shared=peers.current(s,a.id)
     if(shared)return shared
     if(busy?.id===a.id)return {mode:busy.kind}
@@ -54,20 +58,31 @@
       const friend=p.site&&people.find(q=>!seen.has(q.id)&&q.id===p.partner&&q.partner===p.id&&p.site===q.site)
       if(friend){
         seen.add(friend.id)
-        rows.push((p.id<friend.id?[p,friend]:[friend,p]).map(q=>({...q,mode:'talk'})))
+        const first=p.encounter?.kind==='outing'?p.encounter.who?.[0]===p.id:p.id<friend.id
+        rows.push((first?[p,friend]:[friend,p]).map(q=>({...q,mode:'talk'})))
       }else rows.push([p])
     }
     return rows
   }
   function slots(people,counts,step){
-    const positions=new Map()
-    for(const row of groups(people)){
+    const positions=new Map(),reserved=new Set()
+    const together=row=>row.length===2&&row[0].encounter?.kind==='outing'
+    const rows=groups(people)
+    // Keep the two speakers together in the first row. On the curved
+    // kerb the second row is shifted by 21 px. Leave the middle clear
+    // so a player looking at them does not stand over either face.
+    if(rows.some(together))rows.sort((a,b)=>Number(together(b))-Number(together(a)))
+    for(const row of rows){
       const site=row[0].site
       if(!site)continue
       let n=counts.get(site)||0
       if(row.length===2)n=Math.ceil(n/3)*3
+      const pair=together(row)
+      if(!n&&pair)reserved.add(site)
+      if(reserved.has(site)&&n>=3&&n<6&&(n===5||row.length===2))n=6
       for(const p of row){
-        const dx=row.length===2?n%3-.5:[0,-1,1][n%3]
+        const wing=reserved.has(site)&&n>=3&&n<5
+        const dx=wing?(n===3?-1.9:1.1):row.length===2?(n%3-.5)*(pair?.87:1):[0,-1,1][n%3]
         positions.set(p.id,{dx:dx*step,dy:Math.floor(n/3)*step*1.2,state:p})
         n++
       }
@@ -76,7 +91,12 @@
     return positions
   }
   function phase(p){
-    const t=root.document?.timeline?.currentTime||0
+    const t=Math.round(root.document?.timeline?.currentTime||0)
+    // A new seat, partner or job changes the hands and gaze, but the
+    // eyelids keep the character's position on the document timeline.
+    return taskPhase(p,t)+';--eye-time:-'+t+'ms'
+  }
+  function taskPhase(p,t){
     const hash=s=>Array.from(s).reduce((n,c)=>(n*31+c.charCodeAt(0))%2371,0)
     if(p.batch)return '--beat:-'+p.batch.age+'ms'
     if(p.desk)return '--beat:-'+p.subminute+'ms'
@@ -279,10 +299,10 @@
     el.style.setProperty('--shen-view',rowFor(n))
     el.style.setProperty('--face-row',faceRow(n))
     el.style.setProperty('--near-foot',weight(n))
-    if(focus===null)el.style.removeProperty('--intent')
-    else el.style.setProperty('--intent',focus)
+    if(focus===null)el.style.removeProperty('--shen-turn')
+    else el.style.setProperty('--shen-turn',focus)
   }
-  function orient(el,n,animate=false,greet=false){
+  function orient(el,n,animate=false,greet=false,arrived){
     if(!isFacing(n))return
     if(greet&&greetings.has(el))return
     greetings.get(el)?.()
@@ -297,6 +317,7 @@
     function arrive(){
       showAngle(el,n)
       if(greet&&!reduced?.matches&&n===0)wave(el)
+      arrived?.()
     }
     if(!plan.length)return arrive()
     // Follow the existing stride clock. Pausing the mirror pauses the turn
@@ -334,7 +355,7 @@
       let previous,started
       const add=(t,n,end='',focus=null)=>{
         if(p.cast)turns.push([t/100,n,focus])
-        else frames.push(`${t}%${end}{transform:${turn(n)};--shen-view:${rowFor(n)};--near-foot:${weight(n)};--face-row:${faceRow(n)};--intent:${focus??'initial'}}`)
+        else frames.push(`${t}%${end}{transform:${turn(n)};--shen-view:${rowFor(n)};--near-foot:${weight(n)};--face-row:${faceRow(n)};--shen-turn:${focus??'initial'}}`)
       }
       for(let i=1;i<line.length;i++){
         if(length[i]<=length[i-1])continue
@@ -367,7 +388,7 @@
       '<image href="shen_stride.png" x="5" y="2.5" width="800" height="1440"/>'+
       '<image href="shen_turn.png" x="805" y="2.5" width="1280" height="1440"/></g></g></g>')
     const body=`<g data-stride="shen" data-facing="${angle}" style="transform:${turn(angle)};--shen-view:${rowFor(angle)};--near-foot:${weight(angle)};--face-row:${faceRow(angle)}${route}">`+
-      poses+'<g class="shen-eyes">'+eyes+'</g></g>'
+      poses+'<g class="shen-eyes" style="'+attention.blinkTiming('shen')+'">'+eyes+'</g></g>'
     // First / last column of the greeting carries the planted foot over
     // the change from a full stride to an upright stance. Face forward
     // and land on an even heel strike before switching to this half-step.
@@ -443,6 +464,7 @@
     {fill(){},anchor:()=>(x,y)=>[x,y-drop]})
   function rig(p,art){
     const {action}=p
+    if(p.outing)return outings.draw(art,p)
     const prop=p.basket?'basket':p.teaTray?'teaTray':p.task==='carry'?'lift':p.task==='serveDish'||p.carryMeal?'tray':p.task==='clear'?'clear':action
     // Both eyes and the held tool read the same clock. Mirroring the actor
     // mirrors the two eyes as well, including when facing a table partner.
@@ -477,6 +499,10 @@
     const facing=body=>(line?.sheet||'')+(stance?.sheet||'')+`<g data-motion="${action}"${sip}${tearing}${acting}${welcome}${benchWork} data-task="${p.task||''}" data-regard="${regard}" style="${phase(p)+contact+cues+gaze}"><g class="bay-facing" transform="${p.left?'translate(100 0) scale(-1 1)':''}">${body}</g></g>`
     const seated=action==='eat'&&!p.spot||['idle','talk','eat'].includes(action)&&/^seat\d+$/.test(p.spot)
     if(art.signatureTop&&p.stride&&p.shipment&&!p.basket)return onPier(p,art)
+    // The solo mirror hides the speech bubble. Use one front for all
+    // three standing actions, and keep other modes on their normal rigs.
+    if(p.mirror&&art.original&&(prop==='idle'||prop==='talk'))
+      return cast.walk(p,art.original(),phase(p),0,[])
     if(prop==='idle'&&!seated&&!p.behind)return facing(art.rest())
     if(prop==='walk'&&art.original&&(p.stride||p.cast))return stride(p,art)
     if(art.original&&!p.encounter&&!seated&&(prop==='walk'||prop==='talk'))
@@ -596,7 +622,8 @@
     const p=pose(state,person.id)
     p.partner=typeof state.partner==='string'?state.partner:''
     if(p.action==='talk'&&p.partner&&state.encounter){
-      const peer=peers.read(person.id,state)
+      p.outing=state.encounter.kind==='outing'&&!state.task&&outings?.read(person.id,state)
+      const peer=p.outing?null:peers.read(person.id,state)
       if(peer&&peer.friend===p.partner){
         p.encounter=peer
         if(peer.close&&typeof foreground==='function')p.foreground=foreground
@@ -652,6 +679,7 @@
       // The harbour, stair landing and loaded boxes have their own poses.
       p.stride=p.id==='shen'
       p.cast=!p.stride
+      p.mirror=p.cast&&state.mirror===true
       p.heading=isFacing(state.heading)?state.heading:(p.left?-2:2)
       p.course=state.course
     }

@@ -49,12 +49,12 @@
     0%,100%{transform:rotate(calc(-1 * var(--cast-follow)))}
     50%{transform:rotate(var(--cast-follow))}
   }
-  .cast-front .eye-film{--frame:var(--cast-focus,var(--lid,var(--look,0)))}
+  [data-stride] .cast-front .eye-film{--frame:var(--lid,var(--cast-focus,var(--look,var(--front,0))))}
   /* The clock belongs to the camera shell. Replacing the side painting
      in the middle of a turn keeps the original blink in progress. */
   [data-motion=walk] .cast-side{
     animation:eyes-blink var(--pulse) steps(1,end) infinite;
-    animation-delay:calc(var(--beat) + var(--stagger))!important
+    animation-delay:calc(var(--eye-time,var(--beat)) + var(--stagger))!important
   }
   [data-motion=walk] [data-lids]{display:inline}
   .cast-lashes{
@@ -68,17 +68,24 @@
     transform:translateY(calc(clamp(0,var(--lid,0) - 7,1) * -13px))
   }
   [data-lids] image{
-    transform:translateX(calc((1 - var(--lid,var(--road-eye,0))) * var(--eye-cell)))
+    transform:translateX(calc((1 - var(--expression,var(--lid,var(--road-eye,0)))) * var(--eye-cell)))
+  }
+  /* Column 9 intentionally exposes the smiling original. On the road
+     keep looking along the route, with a short glance to the front. */
+  .cast-bed{
+    --cell:var(--expression,var(--lid,var(--road-eye,0)));
+    opacity:calc(1 - clamp(0,10 - var(--cell),var(--cell) - 8))
   }
   :is([data-stride=qwen],[data-stride=claude]) .cast-side{
-    animation-name:eyes-blink,cast-smile;
+    animation-name:eyes-blink,cast-glance;
     animation-duration:var(--pulse),10.7s;
-    animation-delay:calc(var(--beat) + var(--stagger)),var(--beat)!important
+    animation-delay:calc(var(--eye-time,var(--beat)) + var(--stagger)),var(--beat)!important
   }
-  @keyframes cast-smile{
+  @keyframes cast-glance{
     0%,32%,87%,100%{--road-eye:2}
     18%,65%{--road-eye:10}
-    24%,73%{--road-eye:9}
+    49.2%{--road-eye:5}
+    53.7%{--road-eye:2}
   }
   [data-greet]:not([data-greet=""]) :is([data-bone],.eye-film,.lip-film){animation:none!important}
   [data-greet]:not([data-greet=""]) :is([data-attention],[data-speech]){display:inline}

@@ -26,12 +26,16 @@ def check():
     rgba.update({f"{key}_idle.png": square if key in ("gpt", "claude", "qwen") else tall
                  for key in CAST})
     rgba.update({"cast_eyes.png": (3320, 16 * 144), "cast_lips.png": (384, 16 * 80),
+                 "cast_tiles.png": (768, 576),
                  "wear-sisters.png": square, "wear-curls.png": square})
     sizes = {**rgba, "scene-folio-sisters.png": (1536, 1024), "scene-phone.png": tall}
     sizes.update({f"scene-group-{key}.png": (1536, 1024)
                   for key in ("fans", "moon", "run", "ink")})
     sizes.update({f"scene-finder-{key}.png": (1536, 1024)
                   for key in ("pier", "plaza", "books", "cafe")})
+    sizes.update({f"scene-outing-{key}.png": (1536, 1024)
+                  for key in ("moon", "thread", "tide", "shell", "pace", "ink",
+                              "soup", "cloud", "bell", "crust", "clock")})
     sheets = ["bay", "terrace", "keepsakes", "moon", "wharf", "harbor"]
     sheets.extend(f"life{i}" for i in range(8))
     sheets.extend(f"card-{place}" for place in ("pier", "plaza", "books", "cafe"))

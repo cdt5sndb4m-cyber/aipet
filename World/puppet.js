@@ -218,9 +218,21 @@
     const neck=lens==='neck'
     let x=50,y=neck?35:62,span=neck?45:49
     const painted=svg.querySelector('[data-painting]:not([data-lower-original])')
-    const plate=plates[svg.dataset.original||painted?.dataset.painting]
+    const id=svg.dataset.original||painted?.dataset.painting||
+      (neck&&svg.querySelector('[data-stride="shen"]')?'shen':null)
+    const plate=plates[id]
     if(plate){
-      const [u,v]=plate[neck?'neck':'waist']
+      let [u,v]=plate[neck?'neck':'waist']
+      if(neck){
+        // Keep one shoulder frame through all headings. Placing the
+        // neck at the centre used to cut through horns, hats and ears.
+        // Allow tall portraits room down to the hands and collar. The
+        // centre of Shen's atlas is fixed even when her idle head tilts.
+        span=Math.max(span,Math.ceil((1+v*.393)*1.55))
+        if(id==='shen')u=150
+        if(id==='glm'){span=56;u=150}
+        v=Math.min(v,(span/2-(id==='tangli'?2:.6))/.393)
+      }
       if(svg.dataset.original){x=u;y=v;span/=.393}
       else{
         x=50+(u-150)*.393

@@ -8,7 +8,7 @@ const {visit}=require('./whisper_samples.cjs')
 const root=path.resolve(__dirname,'..')
 const world=path.resolve(root,process.env.BAY_WORLD||'build/world')
 const version=fs.readFileSync(path.join(root,'clients/windows/BayTown.csproj'),'utf8').match(/<Version>([\d.]+)<\/Version>/)[1]
-const dir=path.join(root,'build/checks',version)
+const dir=process.env.BAY_CHECKS||path.join(root,'build/checks',version)
 const key='aipet.bay.v1'
 const qs=id=>'[data-post-key="'+id+'"]'
 const snaps=place=>Object.entries(subjects[place]).map(([id,[x,y]])=>({type:'finder',id,x,y,time:1100}))

@@ -5,6 +5,7 @@
   const cook=typeof module==='object'?require('./cookware'):root.BayCookware
   const books=typeof module==='object'?require('./bookshop'):root.BayBookshop
   const arcade=typeof module==='object'?require('./arcade'):root.BayArcade
+  const outings=typeof module==='object'?require('./outing-motion'):root.BayOutingMotion
   const marks={pierGoods:[370,210],accounts:[370,204],ink:[364,210],mail:[110,210],bench:[54,133],rail:[117,210],lantern:[342,210],stall0:[126,209],stall1:[241,209],stall2:[356,209],till:[212,149],dock:[111,141],brew:[94,147],stove:[94,147],kettle:[185,147],
     coffee:[152,146],pastry:[279,130],pierTruck:[424,212],shelf:[332,142],entry:[240,231],seat0:[62,222],seat1:[151,222],seat2:[329,222],seat3:[418,222],
     tray0:[98,214],tray1:[115,214],tray2:[365,214],tray3:[382,214]}
@@ -195,7 +196,11 @@
         }
       }
     }
-    for(const {state:base,link,art,name} of cast){
+    const company=outings?.room(cast,age)
+    if(company)visitors+=company.html
+    for(const guest of cast){
+      if(company?.members.has(guest))continue
+      const {state:base,link,art,name}=guest
       const state=exchange&&base.id==='supply3'?{...base,spot:'pierTruck',shipment}:base
       const {spot,from}=state
       const tag=link?'button':'div'
@@ -262,7 +267,7 @@
     const counter=bookshop?svg('worktop',books.counter(t,feature?.sample,cast.some(c=>c.state.mode==='folio'))):
       shop||seated?svg('worktop',arcade.rail(furnishing,shop)):''
     const room=bookshop?books.room(t,rain,stock,feature):theme?arcade.wall(theme,t,rain):BayRoomArt(b,t,rain,stock,local,ms,rack,{roomKey,cooking,live:true})
-    return (css?'<style>'+css+'</style>':'')+room+svg('behind',back)+actors+inset+counter+svg('infront',front)+
+    return (css?'<style>'+css+'</style>':'')+room+svg('behind',back)+actors+inset+counter+svg('infront',front)+(company?.banner||'')+
       `<div class="present ${cooking?'living':home?'lounge':seated?'aisle':''}">${visitors}</div>`
   }
   const api={render,marks,floor,path,clear,portrait}

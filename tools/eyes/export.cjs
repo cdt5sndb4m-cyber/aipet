@@ -16,6 +16,13 @@ async function main(){
   try{
     const page=await browser.newPage()
     await page.addScriptTag({path:path.join(__dirname,'paint.js')})
+    await page.addScriptTag({path:path.join(__dirname,'lids.js')})
+    await page.evaluate(async src=>{
+      window.readingArt=new Image()
+      readingArt.src=src
+      await readingArt.decode()
+      if(readingArt.naturalWidth!==1536||readingArt.naturalHeight!==1024)throw Error('Check reading.png')
+    },'data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'reading.png')).toString('base64'))
     const {width,height,columns,inset,roots,roster}=A
     await page.evaluate(s=>{
       window.sheet=document.createElement('canvas')
@@ -34,13 +41,17 @@ async function main(){
         source.src=src
         await source.decode()
         // Mirror the SVG image's xMidYMid meet in the common 1254 px square.
-        let img=source
-        if(source.naturalWidth!==1254||source.naturalHeight!==1254){
+        function square(read=false){
+          if(source.naturalWidth===1254&&source.naturalHeight===1254)return source
           if(source.naturalWidth*3!==source.naturalHeight*2)throw Error('Check painting size: '+id)
-          img=document.createElement('canvas')
-          img.width=img.height=1254
-          img.getContext('2d').drawImage(source,209,0,836,1254)
+          const canvas=document.createElement('canvas')
+          canvas.width=canvas.height=1254
+          canvas.getContext('2d',read?{willReadFrequently:true}:{}).drawImage(source,209,0,836,1254)
+          return canvas
         }
+        // Keep lip generation unchanged. Frequent readback of the eyes
+        // should not switch the sampling backend halfway through a row.
+        const img=square(),eyes=square(true)
         const lips=speech.getContext('2d')
         for(let k=0;k<size.columns;k++){
           const u=size.width*k,v=size.height*row
@@ -48,13 +59,13 @@ async function main(){
           paintLips(lips,img,anchor,size,shape,rig[2],k)
           lips.restore()
         }
-        const c=sheet.getContext('2d')
+        const c=sheet.getContext('2d',{willReadFrequently:true})
         for(let k=1;k<=columns;k++){
           if(k===10&&!rig.slice(6).some(eye=>eye?.[4].startsWith('#')))continue
           const u=width*(k-1),v=height*row
           c.save();c.beginPath();c.rect(u,v,width,height);c.clip()
           c.translate(u-inset,v-inset);c.scale(.5,.5)
-          paintEyes(c,img,rig,poses[k],fringe)
+          paintCast(c,eyes,readingArt,id,rig,poses[k],fringe)
           c.restore()
           const bytes=c.getImageData(u,v,width,height).data
           const border=(x,y)=>{
@@ -72,6 +83,7 @@ async function main(){
       fs.writeFileSync(path.join(directory,'art',output),bytes)
       console.log(output+': '+roster.length+' residents, '+bytes.readUInt32BE(16)+' × '+bytes.readUInt32BE(20)+', '+bytes.length+' bytes')
     }
+    await require('./tiles.cjs')(page)
   }finally{await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

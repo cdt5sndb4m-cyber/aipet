@@ -4,6 +4,7 @@
   const api=node?require('./engine.js'):root.BayWorld
   const base=node?require('./catalog.js'):root.BayCatalog
   api.smallTalk=node?require('./small-talk.js'):root.BaySmallTalk
+  const expressive=node?require('./expression.js'):root.BayExpression
   const X=node?require('./supply.js'):root.BaySupply
   const H=node?require('./handoff.js'):root.BayHandoff
   const kitchen=node?require('./fixtures.js'):root.BayFixtures
@@ -17,7 +18,7 @@
   api.dayPlan=(node?require('./day-plan.js'):root.createDayPlan)(api)
   const redacted='（旧备忘已移除）'
   const safePlace=['store','cafe','pier','canteen','books']
-  const privateTypes=['note','chat','answer','whisper','handwork','group','moment']
+  const privateTypes=['note','chat','answer','whisper','handwork','group','moment','keepsake']
   const slots=[480,735,1110,1290,1410]
   const lessonMinutes=25
   function lessonConflict(s,id) {
@@ -480,6 +481,7 @@
     if(c.type==='sisters')return api.welcome(s,'sisters')
     // 小群只从命令记录重放，不写入私信、居民活动或见面记忆。
     if(c.type==='group')return ''
+    if(c.type==='outing'||c.type==='keepsake')return api.outings.apply(s,c)
     if(c.type==='moment')return api.moments.apply(s,c)
     if(c.type==='finder'){
       if(!s.timeline||!s.tailoring||!s.player.look)throw Error('请先进入个人世界。')
@@ -569,12 +571,14 @@
         return a.note?'只让'+p.name+'记住了':'已清除这条备忘'
       case 'chat':{
         const here=s.player.busy?.kind==='potluck'&&s.player.busy.id===a.id
+        const line=c.spoken?expressive.shortReply(a.id,c.text):null
+        if(c.spoken&&(!line||a.mode==='sleep'||c.online))throw Error('这句私信没有现场回应。')
         message(a,t,c.text,'user')
         api.lantern.tell(s,a.id,c.text)
         if(here)a.messages.at(-1).table=true
         if (a.mode==='sleep') { a.inbox=[c.text]; return '她睡了，醒来再回复' }
         if(!c.online){
-          message(a,t,reply(s,a,c.text))
+          message(a,t,line||reply(s,a,c.text))
           if(here)a.messages.at(-1).table=true
         }
         return ''
@@ -600,7 +604,7 @@
       if(['name','go','clock'].includes(input.type))throw Error('实时小镇不支持这项操作')
       if(!s.player.look&&input.type!=='avatar')throw Error('请先创建你的角色')
     }else if(input.type==='avatar')throw Error('此存档尚未切换到实时模式')
-    const town=H.actions.includes(input.type)||['lantern','teapot','door','bread','film','heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','sisters','group','moment','acceptJob','collect','deliver'].includes(input.type)
+    const town=H.actions.includes(input.type)||['lantern','teapot','door','bread','film','heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','sisters','group','moment','outing','keepsake','acceptJob','collect','deliver'].includes(input.type)
     if(!town && !s.ids.includes(input.id)) throw Error('角色或操作无效')
     const c={time:s.now,id:town?'player':input.id,type:input.type}
     if(c.type==='moveIn'){
@@ -642,8 +646,9 @@
     }
     else if(c.type==='mealTalk')c.topic=input.topic
     else if(c.type==='raiseCup')c.ms=input.ms
-    else if(town&&c.type!=='publish'&&c.type!=='sisters'&&c.type!=='group'&&c.type!=='moment')c.site=input.site
-    if(c.type==='moment')Object.assign(c,api.moments.check(s,input))
+    else if(town&&!['publish','sisters','group','moment','outing','keepsake'].includes(c.type))c.site=input.site
+    if(c.type==='outing'||c.type==='keepsake')Object.assign(c,api.outings.check(s,input))
+    else if(c.type==='moment')Object.assign(c,api.moments.check(s,input))
     else if(c.type==='finder'){
       if(Object.keys(input).some(k=>!['type','id','time','x','y'].includes(k)))throw Error('请在取景框内拍照。')
       c.x=input.x;c.y=input.y
@@ -660,7 +665,13 @@
       if (typeof input.text!=='string' || input.text.length>(c.type==='note'?200:1500)) throw Error('文字过长')
       c.text=input.text.trim()
       if (!c.text && c.type!=='note') throw Error('消息为空')
-      if(c.type==='chat') c.online=input.online===true
+      if(c.type==='chat'){
+        c.online=input.online===true
+        if(input.spoken!==undefined){
+          if(input.spoken!==true||legacy||!s.tailoring)throw Error('私信格式不符。')
+          c.spoken=true
+        }
+      }
       if(c.type==='answer'&&!legacy&&input.proposal)c.proposal=input.proposal
     }
     if(c.type==='sketch'&&input.mark!==undefined)c.mark=input.mark
@@ -706,6 +717,10 @@
     // recordings still resolve their slot from the recorded input minute.
     if(input?.type==='invite'&&input.expectedAt!==undefined&&input.expectedAt!==upcoming(s,input.minute))
       throw Error('原时段已不足半小时，请重新选择见面时间。')
+    // Old records have no spoken flag. Reopening a save must never
+    // rewrite a conversation with today's expanded offline vocabulary.
+    if(input?.type==='chat'&&s.tailoring&&!input.online&&s.actors[input.id]?.mode!=='sleep'&&
+        expressive.shortReply(input.id,input.text))input={...input,spoken:true}
     const gesture=['raiseCup','acquaint','teapot','lantern'].includes(input?.type)||input?.type==='door'&&['pin','open','inscribe','bye'].includes(input.step)
     return record(s,gesture?{...input,ms:Date.now()%60000}:input)
   }

@@ -115,7 +115,7 @@
   [data-motion][data-scene=play] :is([data-attention],.player-focus){--regard:peerPlay;--span:10s}
   [data-motion][data-scene=steps] :is([data-attention],.player-focus){--regard:peerPoint;--span:17s}
   [data-motion][data-scene] :is(.eye-film,.player-focus){
-    animation-delay:var(--meeting-time),calc(var(--beat,0ms) + var(--stagger))!important
+    animation-delay:var(--meeting-time),calc(var(--eye-time,var(--beat,0ms)) + var(--stagger))!important
   }
   .peerRain{animation:peer-rain .9s linear infinite}
   .stepTide{animation:tideAgainstStep 5.4s ease-in-out infinite alternate}
@@ -242,7 +242,7 @@
   [data-motion][data-round=win] .eye-film{
     animation:peerPlay 10s steps(1,end) infinite,eyes-blink var(--pulse) steps(1,end) infinite,
       peerWin .72s steps(1,end) 1;
-    animation-delay:var(--meeting-time),calc(var(--beat,0ms) + var(--stagger)),calc(var(--meeting-time) + 2.91s)!important
+    animation-delay:var(--meeting-time),calc(var(--eye-time,var(--beat,0ms)) + var(--stagger)),calc(var(--meeting-time) + 2.91s)!important
   }
   [data-motion][data-scene=review][data-position="1"] :is([data-attention],.player-focus){--regard:peerStudy}
   [data-motion][data-scene=steps][data-position="1"] :is([data-attention],.player-focus){--regard:peerFollow}
@@ -255,7 +255,7 @@
       eyes-blink var(--pulse) steps(1,end) infinite;
     animation-delay:var(--meeting-time),calc(var(--turn-end,15s) + var(--meeting-time) + var(--read-offset,0s)),
       calc(var(--meeting-time) + var(--listen-at,0s)),calc(var(--meeting-time) + var(--detail-at,0s)),
-      calc(var(--beat,0ms) + var(--stagger))!important
+      calc(var(--eye-time,var(--beat,0ms)) + var(--stagger))!important
   }
   .peerCaption p{animation:showTurn var(--hold) steps(1,end) var(--cue) 1 forwards}
   .peerCaption p:last-child{animation-name:lastTurn}
@@ -266,7 +266,7 @@
 @keyframes showTurn{from{opacity:1}to{opacity:0}}
 @keyframes lastTurn{from,to{opacity:1}}
 @keyframes peerWin{
-  0%{--look:8}12%{--look:9}88%{--look:6}100%{--look:2}
+  0%{--look:6;--expression:6}12%{--look:9;--expression:9}88%{--look:8;--expression:8}100%{--look:2;--expression:initial}
 }
 @keyframes followNote{0%,76%,100%{--look:2}22%{--look:5}}
 @keyframes studyNote{from,to{--look:var(--page-look,3)}}
@@ -296,10 +296,10 @@
     animation-delay:var(--meeting-time)!important
   }
   [data-motion][data-first-words]:not([data-regard=paint],[data-motion=stamp]) .eye-film{
-    --frame:var(--lid,var(--greeting-look,var(--look,0)));
+    --frame:var(--expression,var(--lid,var(--greeting-look,var(--look,var(--front,0)))));
     animation:var(--regard,eyes-rest) var(--span,16.2s) steps(1,end) infinite,
       eyes-blink var(--pulse) steps(1,end) infinite,meetEyes var(--intro-span) steps(1,end) 1;
-    animation-delay:var(--desk-time,var(--beat,0ms)),calc(var(--beat,0ms) + var(--stagger)),var(--meeting-time)!important
+    animation-delay:var(--desk-time,var(--beat,0ms)),calc(var(--eye-time,var(--beat,0ms)) + var(--stagger)),var(--meeting-time)!important
   }
   [data-motion][data-first-words=wave] [data-attention]{--start-look:var(--front,0);--back-to:var(--front,0)}
   [data-motion][data-first-words=busy]:is([data-task=write],[data-task=serve],[data-task=knead]) .bay-head{
@@ -316,9 +316,11 @@
   0%{--greeting-look:var(--start-look,3)}
   4%,46%,71%{--greeting-look:var(--guest-eye)}
   12%,34%,80%{--greeting-look:var(--front,0)}
-  23%{--greeting-look:8}
-  24%{--greeting-look:9}
-  31%{--greeting-look:6}
+  0%,32%,100%{--expression:initial}
+  23%{--greeting-look:6;--expression:6}
+  24%{--greeting-look:9;--expression:9}
+  31%{--greeting-look:8;--expression:8}
+  32%{--greeting-look:var(--front,0)}
   60%{--greeting-look:var(--back-to,3)}
   95%{--greeting-look:var(--back-to,4)}
 }

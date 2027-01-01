@@ -142,7 +142,7 @@ header button:hover,header button.quiet:hover,.compass button:hover,#directory:h
     url('scene-postcards.png') center top/100% 201% no-repeat;
   box-shadow:inset 0 0 0 2px #ffedbb99
 }
-body:has(#map.night) #panel .welcome{background-position:center,center bottom}
+body.bay-night #panel .welcome{background-position:center,center bottom}
 #panel .welcome>div{max-width:65%}
 #panel .welcome h2{max-width:none;color:white;font-size:24px;margin:4px 0 7px;line-height:1.22}
 #panel .welcome small{color:#ffebbc;font-size:12px}

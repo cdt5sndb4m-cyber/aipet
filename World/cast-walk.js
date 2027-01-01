@@ -64,16 +64,19 @@
   // eye, its gaze and the edge of the bangs from the original angle.
   function lids(id,{marks,palette:[skin,blush,ink]}){
     const key='cast-lid-'+(++sequence)
-    const tone='<defs><linearGradient id="'+key+'" gradientUnits="userSpaceOnUse" x1="0" y1="-86" x2="0" y2="92">'+
-      '<stop stop-color="'+blush+'"/><stop offset=".54" stop-color="'+skin+'"/><stop offset="1" stop-color="'+blush+'"/>'+
+    // The painted lower rim is 40–55 units below the lid, not at the
+    // bottom of its 100-unit local cell. Reach the cheek tone by that rim.
+    const tone='<defs><linearGradient id="'+key+'" gradientUnits="userSpaceOnUse" x1="0" y1="-86" x2="0" y2="49">'+
+      '<stop stop-color="'+blush+'"/><stop offset=".32" stop-color="'+skin+'"/>'+
+      '<stop offset=".56" stop-color="'+skin+'"/><stop offset="1" stop-color="'+blush+'"/>'+
       '</linearGradient></defs>'
     const paint=d=>'<path fill="url(#'+key+')" d="'+d+'"/>'
     const lash=d=>'<path fill="'+ink+'" d="'+d+'"/>'
     const fold='<path d="M10 -19Q39 -32 86 -17Q41 -27 10 -19Z" fill="'+ink+'" opacity=".18"/>'
     const shut=P.group('class="cast-shut"',paint('M-50 -135H150V100H-50Z')+fold+
-      lash('M-7 -7Q25 10 102 -2Q67 18 23 12L8 15L13 9L-5 1L5 0Z'))
+      lash('M-20 -9Q26 9 102 -2Q67 18 23 12L6 15L11 9L-18 1L0 -1Z'))
     const lower=P.group('class="cast-lowering"',paint('M-50 -135H150V7Q41 -22 -50 4Z')+
-      lash('M-9 -10L5 -8Q64 -23 104 0Q64 -9 16 5L-5 -1L5 -3Z'))
+      lash('M-18 -12L5 -8Q64 -23 104 0Q64 -9 16 5L-15 0L2 -3Z'))
     const pieces=marks.map(([x,y,u,v,h,rim])=>{
       // Draw in a local frame running along the natural slant of the
       // eyelid. X changes sign on the far eye, keeping lashes outside.
@@ -89,10 +92,13 @@
     // open eyes between smiles, keeping the forelock above the lash.
     const row=A.roster.indexOf(id),{width,height,columns,roster}=A
     const atlas='<image href="cast_eyes.png" y="'+(-row*height)+'" width="'+(width*columns)+'" height="'+(height*roster.length)+'"/>'
-    const patches=eyes.film.map(([[u,v,w,h],[x,y,dx,dy,rim]],i)=>{
+    const patches=eyes.film.map(([[u,v,w,h],[x,y,dx,dy,rim,bed]],i)=>{
       const window='M'+i*width/2+' 0h'+width/2+'v'+height+'h-'+width/2+'Z'
       const map=translate(x,y)+' scale('+round(dx/w)+' '+round(dy/h)+') '+translate(-u,-v)
-      return P.clip(rim,P.move(map,P.clip(window,atlas)))
+      // A tilt stretches the distance from tear duct to temple. A clean
+      // skin bed under the film hides the painted smile between corners.
+      const clean='<path class="cast-bed" d="'+bed+'" fill="'+(id==='claude'?'#ffdfd3':'#ffdbd0')+'"/>'
+      return clean+P.clip(rim,P.move(map,P.clip(window,atlas)))
     })
     // Soften the scaled eye strip to match the painted edge. Limit the
     // filter to the two eyes, never allocate a surface for the full atlas.
@@ -101,7 +107,7 @@
       'color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation=".36"/></filter></defs>'
     return soft+P.group('data-lids="'+id+'" style="--eye-cell:'+width+'px" filter="url(#'+key+')"',patches.join(''))
   }
-  function side(id,n){
+  function side(id,n,expression=null){
     const cell=Math.abs(n)-1,q=guides[id]?.[cell]
     if(!q)return ''
     const {x,top,sole,neck,waist,flutter,held,hem,lining,legs,profile,erase,cutoff=768,sweep}=q
@@ -118,7 +124,8 @@
     const seams=[flutter?.[2],held?.[3]].filter(Boolean).map(seam)
     const definitions='<defs>'+filter+seams.map(s=>s.definition).join('')+'</defs>'
     const base=seams.reduce((body,s)=>s.keep(body),image)
-    const head=part('head',P.clip(band(0,neck+5),base+eyelids(id,q.eyes)))
+    const face=expression?expression(image):''
+    const head=part('head',P.clip(band(0,neck+5),base+face+eyelids(id,q.eyes)))
     const chest=part('chest',P.clip(band(neck-5,waist+7),base))
     const bottom=()=>P.clip(band(waist-6,cutoff),base)
     const cloth=part('cloth',P.clip(hem,bottom()))
@@ -262,6 +269,9 @@
     return pose
   }
 
+  const clockTag='<g class="cast-clock"></g>'
+  const sideTag=(id,view,at='')=>'<g class="cast-side" data-cell="'+Math.abs(view)+
+    '" style="'+A.blinkTiming(id)+at+'">'+side(id,view)+'</g>'
   function walk(p,front,phase,n,turns){
     const id=p.id,view=camera(n)
     const [period,,lift,follow]=actors[id]
@@ -269,10 +279,35 @@
     const route=turns.length?' data-bends="'+JSON.stringify(turns)+'"':''
     const style=phase+';--cast-period:'+period+'ms;--cast-lift:'+round(lift*.35)+'px'+
       ';--cast-flex:'+round(lift*.24)+'deg;--cast-follow:'+follow+'deg'
-    return '<g data-motion="walk" data-task="'+(p.task||'')+'" style="'+style+'">'+
-      '<g data-stride="'+id+'" data-facing="'+n+'" data-camera="'+view+'"'+route+'>'+
-      '<g class="cast-clock"></g><g class="cast-front"'+(a[2]>b[2]?' data-swapped=""':'')+'>'+front+'</g>'+
-      '<g class="cast-side" data-cell="'+Math.abs(view)+'" style="'+A.blinkTiming(id)+'">'+side(id,view)+'</g></g></g>'
+    const pose=p.mirror?p.action:'walk'
+    const stride=pose==='walk'?' data-stride="'+id+'" data-facing="'+n+'" data-camera="'+view+'"'+route+(view?pending():''):''
+    return '<g data-motion="'+pose+'" data-task="'+(p.task||'')+'" style="'+style+'">'+
+      '<g'+(p.mirror?' data-mirror-cast="'+id+'"':'')+stride+'>'+
+      (stride?clockTag:'')+'<g class="cast-front"'+(a[2]>b[2]?' data-swapped=""':'')+'>'+front+'</g>'+
+      (stride?sideTag(id,view):'')+'</g></g>'
+  }
+  // In the mirror only, keep the original painting, its mask IDs and
+  // its eyelid clock. A side layer exists only during an actual walk.
+  function setPose(el,task){
+    if(task==='approach'){
+      const id=el.dataset.mirrorCast
+      el.dataset.stride=id
+      el.dataset.facing='0'
+      el.dataset.camera='0'
+      el.insertAdjacentHTML('afterbegin',clockTag)
+      const time=Math.round(root.document.timeline?.currentTime||0)
+      el.insertAdjacentHTML('beforeend',sideTag(id,0,';--eye-time:-'+time+'ms'))
+    }else if(el.dataset.stride){
+      walkers.delete(el)
+      el.querySelector('.cast-clock').remove()
+      el.querySelector('.cast-side').remove()
+      delete el.dataset.stride
+      delete el.dataset.facing
+      delete el.dataset.camera
+      delete el.dataset.noAngles
+    }
+    el.parentNode.dataset.motion=task==='wait'?'idle':task==='chat'?'talk':'walk'
+    el.parentNode.dataset.task=task
   }
 
   // One clock per walker. No document scans and no running timer between
@@ -320,7 +355,7 @@
     for(const node of w.parts)node.setAttribute('transform',at[node.dataset.joint])
   }
   function attach(el){
-    if(walkers.has(el))return
+    if(walkers.has(el)||el.dataset.camera==='0'&&!el.dataset.bends)return
     const clock=el.querySelector('.cast-clock')?.getAnimations?.()[0]
     if(!clock)return
     const {delay,duration}=clock.effect.getTiming()
@@ -343,16 +378,64 @@
       if(el)el.dataset.noAngles=''
     },true)
   }
+  // A street walker or outing may start already facing sideways. The
+  // client inserts markup synchronously. Resolve the new group by its own
+  // id, without observing or scanning the rest of the town.
+  // A minute tick can replace the room while the same sheet is already
+  // on screen. Do not blank it during the new decode promise. Keep only
+  // the last successful node id per actor, never images or detached rooms.
+  const shown=new Map()
+  function pending(actor,fallback){
+    if(node)return ''
+    const key='cast-view-'+(++sequence)
+    const last=shown.get(actor)
+    const state=last&&root.document.getElementById(last)?'warm':'loading'
+    queueMicrotask(()=>reveal(root.document.getElementById(key),actor,fallback))
+    return ' id="'+key+'" data-no-angles="'+state+'"'
+  }
+  // Eyes and lining can paint before the heavier side sheet. Keep the
+  // moving front until the sheet behind the cut-outs has actually decoded.
+  // A later camera may already have replaced the image by then.
+  function reveal(el,actor,fallback){
+    const state=el?.dataset.noAngles
+    if(state!=='loading'&&state!=='warm')return
+    const image=el.querySelector('image[href$="_angles.png"]')
+    if(!image)return
+    const done=ok=>{
+      if(!el.isConnected||el.dataset.noAngles!==state||!el.contains(image))return
+      if(ok){
+        delete el.dataset.noAngles
+        if(actor)shown.set(actor,el.id)
+      }else{
+        el.dataset.noAngles=''
+        if(fallback)el.innerHTML=fallback()
+      }
+    }
+    if(image.decode)image.decode().then(()=>done(true),()=>done(false))
+    else{
+      const sheet=new root.Image()
+      sheet.onload=()=>done(true)
+      sheet.onerror=()=>done(false)
+      sheet.src=image.getAttribute('href')
+    }
+  }
   function setCamera(el,n,focus){
     const view=camera(n),layer=el.querySelector('.cast-side')
-    if(view&&+layer.dataset.cell!==Math.abs(view)){
-      layer.innerHTML=side(el.dataset.stride,view)
-      layer.dataset.cell=Math.abs(view)
+    // Start loading on the anticipatory glance, while the front is
+    // still meant to show. Both directions share one sheet.
+    const cell=Math.abs(view)||(!+layer.dataset.cell&&focus!=null?1:0)
+    if(cell&&+layer.dataset.cell!==cell){
+      if(!+layer.dataset.cell)el.dataset.noAngles='loading'
+      layer.innerHTML=side(el.dataset.stride,cell)
+      layer.dataset.cell=cell
+      reveal(el)
     }
-    el.dataset.camera=view
-    el.dataset.facing=n
-    if(focus===null)el.style.removeProperty('--cast-focus')
-    else el.style.setProperty('--cast-focus',focus)
+    if(+el.dataset.camera!==view)el.dataset.camera=view
+    if(+el.dataset.facing!==n)el.dataset.facing=n
+    const eye=el.querySelector('.cast-front .eye-film')
+    if(!eye)return
+    if(focus===null)eye.style.removeProperty('--cast-focus')
+    else eye.style.setProperty('--cast-focus',focus)
   }
   function face(el,n,focus){
     setCamera(el,n,focus)
@@ -386,7 +469,12 @@
       rotate(arm,lift*(reach*.8+flutter*.29))
       rotate(cuff,knot?-reach*1.4:lift*(reach*.44+flutter*.35))
       rotate(hem,-lift*.17*pulse(ms,195,1640))
-      const look=ms<210?side?2:1:ms<300?6:ms<400?7:ms<480?8:ms>1110&&ms<1590?9:0
+      const front=id==='qwen'||id==='claude'?10:0
+      const first=knot?345:tide?110:210
+      const laugh=id==='claude'?1640:id==='qwen'?1030:1110
+      const until=laugh+(id==='claude'?350:tide?530:435)
+      const look=ms<first?side?2:1:ms<first+41?6:ms<first+112?7:ms<first+165?8:
+        ms<laugh?front:ms<laugh+43?6:ms<until?9:ms<until+59?8:front
       eyes.style.setProperty('--frame',look)
       const index=Math.floor((ms-375)/144)
       const vowel=!letters[index]||/[，。！？～、！]/.test(letters[index])?0:index%3===1?2:1
@@ -437,7 +525,7 @@
     step()
     return actors[id][7]
   }
-  const api={has,walk,face,greet,frame,solve,camera}
+  const api={has,walk,setPose,face,greet,frame,solve,camera,side,pending}
   if(node)module.exports=api
   else root.BayCastWalk=api
 })(globalThis)

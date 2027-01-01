@@ -61,7 +61,7 @@
   .clothNote{animation:unfoldTag .48s ease-out}
   [data-regard=binding] .eye-film{
     animation:lookAtParcel 60s steps(1,end) var(--wrap-time) both,
-      eyes-blink var(--pulse) steps(1,end) calc(var(--wrap-time) + var(--stagger)) infinite
+      eyes-blink var(--pulse) steps(1,end) calc(var(--eye-time,var(--wrap-time)) + var(--stagger)) infinite
   }
   @keyframes lookAtParcel{
     0%,38%,47%,58%,67%,77%,89%,98%{--look:3}
