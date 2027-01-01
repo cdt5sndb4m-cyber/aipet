@@ -125,6 +125,7 @@
       if(complete){
         api.friendLife.piece(s,a,record)
         api.career.piece(s,a)
+        if(s.buddies?.active)api.buddies.piece(s,a,record)
       }
     }
     // 只有实际聊过天的两个人能约下一次。预留最慢的往返路程和可能的加班。

@@ -235,6 +235,7 @@
       if(s.now>=s.cityAt)offerHelp(s,a)
       return choose(s,a)
     }
+    if (task==='gather')return api.buddies.arrive(s,a)
     if (task==='stroll')return api.checkIns.arrive(s,a)
     if (task==='outing')return api.outings.arrive(s,a)
     if (task==='shop')return api.dressing.arrive(s,a)
@@ -341,8 +342,11 @@
     if (room>=travel*2+activityMinutes.meal && (hunger>=68 || (night && !a.nightTried && hunger>=32))) {
       if (night) a.nightTried=true
       const choices=shops.filter(k=>open(k,t+minutes(s,a.place,k,a)) && a.cash>=menu(s,k).price&&(!s.floor?.supply||s.stores[k].stock>0))
-      const score=k=>(k===(night?'store':p.food)?6:0)+(k===a.place?3:0)-menu(s,k).price/3+
-        (s.floor&&s.stores[k].stock&&api.daily.companion(s,a,city.venues[k],t+minutes(s,a.place,k,a))?8:0)
+      const score=k=>{
+        const peer=s.floor&&s.stores[k].stock&&api.daily.companion(s,a,city.venues[k],t+minutes(s,a.place,k,a))
+        return (k===(night?'store':p.food)?6:0)+(k===a.place?3:0)-menu(s,k).price/3+
+          (peer?8+api.buddies.mealWeight(s,a.id,peer.id):0)
+      }
       choices.sort((b,c)=>score(c)-score(b))
       if (!choices.length || (weather(s)==='雨' && a.place==='home' && p.id!=='glm') ||
           (t>=base+1425 && p.sleep>DAY+60) || energy<18)
@@ -380,6 +384,7 @@
     const p=s.roster[a.id], t=s.now
     if(a.mode==='queue')return enter(s,a,'meal')
     if(a.travel?.task==='doorbell'||a.mode==='ring'||a.mode==='signWall')return api.doorstep.tick(s,a)
+    if(s.buddies?.active&&a.mode==='eat'&&a.dining)api.buddies.table(s,a)
     delete a.dining
     if (a.mode==='sleep') return wake(s,a)
     if (a.mode==='walk') {
@@ -466,6 +471,7 @@
       if(s.floor)api.daily.settle(s)
       const arriving=s.player.trip?.until===tick
       api.presence.settle(s)
+      if(s.buddies?.trip?.end===tick)api.buddies.finish(s)
       if(s.checkIns?.trip?.end===tick)api.checkIns.finish(s)
       if(s.outings?.trip&&s.outings.next===tick)api.outings.finish(s)
       if (tick===s.delivery) {
@@ -488,6 +494,7 @@
       }
       if(s.outings?.next===tick)api.outings.schedule(s)
       if(s.checkIns)api.checkIns.pulse(s)
+      if(s.buddies?.active)api.buddies.pulse(s)
       if(tick===crossing){
         api.lantern.pass(s)
         crossing=api.lantern.next(s)
@@ -583,6 +590,7 @@
   api.dressing=(node?require('./wardrobe.js'):root.createBayWardrobe)(api,roll)
   api.bread=(node?require('./bread-note.js'):root.createBreadNote)(api)
   api.cafeMemory=(node?require('./cafe-memory.js'):root.createBayCafeMemory)(api)
+  api.buddies=(node?require('./buddies.js'):root.createBayBuddies)(api,catalog,walk)
   api.daily=(node?require('./daily.js'):root.createBayDaily)({...api,roll,places,off:(s,id,d)=>week.isOff(s,id,d)})
   api.circle=(node?require('./circle.js'):root.createBayCircle)(api,catalog,roll)
   api.social=(node?require('./social.js'):root.createBaySocial)({...api,roll},catalog)

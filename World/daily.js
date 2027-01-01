@@ -6,7 +6,7 @@
   const X=typeof module==='object'?require('./supply.js'):root.BaySupply
   const H=typeof module==='object'?require('./handoff.js'):root.BayHandoff
   const createShifts=typeof module==='object'?require('./shifts.js'):root.createBayShifts
-  function daily({city:C,dressing,day,weather,log,roll,places,clock,off,bread}){
+  function daily({city:C,dressing,buddies,day,weather,log,roll,places,clock,off,bread}){
     const staff=C.staff, byId=id=>staff.find(n=>n.id===id)
     const bond=(a,b)=>[a,b].sort().join('/')
     const retail=staff.filter(n=>C.sites[n.site].goods)
@@ -243,7 +243,7 @@
       const affinity=b=>s.bonds[[a.id,b.id].sort().join('/')]||0
       return Object.values(s.actors).filter(b=>b!==a&&b.mode==='eat'&&b.dining?.site===site&&
         b.next>=eta+8&&affinity(b)>0&&free(s,site,b.id)===F.opposite(b.dining.seat))
-        .sort((b,c)=>affinity(c)-affinity(b))[0]
+        .sort((b,c)=>buddies.mealWeight(s,a.id,c.id)-buddies.mealWeight(s,a.id,b.id)||affinity(c)-affinity(b))[0]
     }
     function low(s,site){
       if(s.floor.supply&&X.kitchen(site)){
