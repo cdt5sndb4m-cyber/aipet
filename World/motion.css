@@ -94,6 +94,8 @@ svg:is([data-look],[data-folk],[data-wearing],[data-rig]):has([data-motion=walk]
 .bay-glance{transform-origin:50px 37px}
 .bay-breath,.bay-balance,.bay-hem{transform-origin:50px 59px}
 .bay-mantle{transform-origin:50px 52px}
+.bay-cloak{transform-origin:50px 38px}
+[data-motion=walk] .bay-cloak{animation:bay-trail 1.8s ease-in-out infinite}
 .bay-reach-a{transform-origin:39px 45px}
 .bay-reach-b{transform-origin:61px 45px}
 .bay-elbow,.bay-wrist{transform-origin:0 0}
@@ -111,7 +113,7 @@ svg:is([data-look],[data-folk],[data-wearing],[data-rig]):has([data-motion=walk]
   [data-motion=walk] :is(.bay-arm-a,.bay-arm-b) [data-bone=elbow]{animation:bay-cuff .9s ease-in-out infinite}
   [data-motion=walk] .bay-arm-b [data-bone=elbow]{--arm-side:-1}
   [data-stance] .bay-hem{animation:bay-silk var(--breath) ease-in-out infinite}
-  [data-stance] .bay-mantle{animation:bay-trail var(--breath) ease-in-out infinite}
+  [data-stance] :is(.bay-mantle,.bay-cloak){animation:bay-trail var(--breath) ease-in-out infinite}
   [data-stance=grace] .bay-reach-b,[data-stance=spark] .bay-reach-a{animation:bay-invite var(--breath) ease-in-out infinite}
   [data-gesture=float] .bay-wrist{animation:bay-relax var(--breath) ease-in-out infinite}
   :is([data-gesture=heart],[data-gesture=cheek]) .bay-elbow{animation:bay-touch var(--breath) ease-in-out infinite}

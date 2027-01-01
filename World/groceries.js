@@ -124,7 +124,8 @@
     const occasion=p.mode==='work'?'work':home?'home':
       p.visiting||p.visitRoom||p.mode==='visit'||p.partner?'social':'out'
     const f=typeof module==='object'?require('./faces.js'):root.BayFaces
-    return T.fit(p,T.wear(w,data.sky,occasion).suit,f,p.mode==='work')
+    const folk=typeof module==='object'?require('./folk.js'):root.BayFolk
+    return T.fit(p,T.wear(w,data.sky,occasion,null,p.id,folk.cityFrame(p.ix)).suit,f,p.mode==='work')
   }
   function step(g,e,t,rain){
     const {n,kind,index:i}=e,r=g.rows[n],p=r.homes[i]

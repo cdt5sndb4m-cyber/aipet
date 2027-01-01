@@ -75,10 +75,35 @@
     const row=signature(id)
     return row&&row[i]===suit[k]?row[i+3]:F.options[k][suit[k]]
   })
-  function wear(w,sky,occasion,trial,id){
+  // 老城的常服与工作服共用主色。上衣、下装、鞋、衣色、下装色、赴约上衣。
+  // 这些是自带基础款，商店单品仍按原来的偏好和库存逐件替换。
+  const locals=[
+    [0,2,0,0,6,3],[1,1,1,1,1,3],[2,2,0,2,6,3],
+    [3,1,1,3,3,1],[1,3,1,7,1,3],[0,2,0,1,6,3],[1,1,1,0,0,3],
+    [2,2,0,2,6,3],[1,5,1,4,4,3],[0,2,0,5,6,2],[3,5,1,4,2,2],[2,2,0,6,6,3],
+    [3,5,1,3,0,1],[0,2,0,0,6,3],[2,2,0,7,2,3],[1,1,1,3,4,3],
+    [2,2,0,1,6,3],[3,5,1,4,4,1],[2,2,0,6,2,3],[0,2,0,0,6,2]
+  ]
+  const local=id=>/^npc\d+$/.test(id)?locals[Number(id.slice(3))]:null
+  // 布料的暗部用夜灰或同色，方便相邻的衣摆、长裤和鞋子连成一套。
+  function townClothes(w,sky,occasion,id,frame){
+    const kit=local(id),home=occasion==='home',social=occasion==='social'
+    if(kit&&!(sky==='雨'&&['out','shop'].includes(occasion))){
+      const [coat,bottom,shoes,dye,hem,date]=kit
+      return {coat:home?0:social?date:coat,bottom:home&&bottom===5?1:bottom,shoes:home?2:shoes,dye,hem,sole:shoes?hem:6}
+    }
+    const [coat,bottom,shoes]=outfit(w.style,occasion,sky)
+    if(frame!=null){
+      const trousers=frame!==0||bottom===2
+      return {coat,bottom:trousers?2:bottom,shoes:trousers?home?2:0:shoes,
+        dye:w.tint,hem:trousers?6:[0,1,2,3,4,0,2,2][w.tint],sole:trousers?6:w.tint}
+    }
+    return {coat,bottom,shoes,dye:w.tint,hem:(w.tint+5)%8,sole:6}
+  }
+  function wear(w,sky,occasion,trial,id,frame){
     const row=signature(id)
-    const part=row||outfit(w.style,occasion,sky)
-    const suit={coat:part[0],bottom:part[1],shoes:part[2],dye:w.tint,hem:(w.tint+5)%8,sole:6}
+    const suit=row?{coat:row[0],bottom:row[1],shoes:row[2],dye:w.tint,hem:(w.tint+5)%8,sole:6}:
+      townClothes(w,sky,occasion,id,frame)
     // 试穿优先于日程。上班穿西装，赴约穿礼裙，在外遇雨先换防雨单品。
     const matches=g=>!row||(
       sky==='雨'&&occasion!=='work'?g.sky==='雨':
@@ -111,7 +136,7 @@
     w.receipts.push({id:g.id,at})
   }
   const skyAt=t=>['晴','多云','晴','雨','多云','雨'][((Math.floor((t-300)/1440)%6)+6)%6]
-  const api={skyAt,site,goods,find,product,slots,tones,dyeNames,palette,styles,occasions,labels,owns,rack,wardrobe,owned,choose,signature,names,wear,fit,tryOn,check,sale}
+  const api={skyAt,site,goods,find,product,slots,tones,dyeNames,palette,styles,occasions,labels,owns,rack,wardrobe,owned,choose,signature,local,names,wear,fit,tryOn,check,sale}
   if(typeof module==='object')module.exports=api
   else root.BayTailor=api
 })(globalThis)

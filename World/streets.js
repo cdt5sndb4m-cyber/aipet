@@ -66,7 +66,7 @@
         const blocks=BayAtlas.map(n,here,trip)
         atlas.innerHTML=`<div class="atlasFacts"><b>${C.wards.length} 区　${C.zones.length} 街区</b><span>${C.streets.length} 条街 · ${Object.keys(C.sites).length} 栋楼</span></div>
           <div class="atlasLand"><svg viewBox="0 0 480 232" preserveAspectRatio="none" aria-hidden="true">${blocks}</svg>
-          ${C.wards.map(([name],i)=>`<button data-ward="${i}" aria-pressed="${i===z.ward}">${name}区</button>`).join('')}</div>
+          ${BayAtlas.labels(n,here,trip)}</div>
           <div class="atlasFacts"><b>${z.region} · ${z.theme}</b><span class="atlasHere">我在${C.zones[here].name}</span></div>
           <div class="atlasZones">${C.zones.filter(q=>q.ward===z.ward).map(q=>`<button data-zone="${q.n}" aria-pressed="${q.n===n}">${q.name}</button>`).join('')}</div>
           <div class="atlasTrip"><div><b>${C.sites[entry].title}</b><small>${s.player.trip?'抵达后 · ':''}${path.meters?path.meters+' 米 · 步行 '+C.duration(path,rain())+' 分钟':'你就在这里'}</small></div>

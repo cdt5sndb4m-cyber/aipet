@@ -529,7 +529,7 @@ test('用餐和等餐时已落座，走向座位和在柜台交谈时保持站�
       const html=M.draw(p,{task,spot:'seat1'})
       assert.match(html,/bay-seated/)
       if(id==='shen')assert.match(html,/data-lower-original="shen"/)
-      else if(id==='player'){
+      else if(id==='player'||id==='city110'){
         assert.match(html,/data-lap="trousers"/)
         assert.doesNotMatch(html,/scale\(1\.04 \.34\)/)
       }else assert.match(html,/scale\(1\.04 \.34\)/)
@@ -570,10 +570,11 @@ test('定制角色保留四种眼型和独立的肩肘，店员穿工作服也�
     assert.match(html,/wear-eyes\.png/)
     checkPaint(html)
   }
-  for(const id of ['npc3','npc5','npc12','supply0','city1700','player']){
+  const shirts={npc3:'quay',npc5:'quay',npc12:'promenade',supply0:'quay',city1700:'harbor',player:'promenade'}
+  for(const [id,shirt] of Object.entries(shirts)){
     const html=M.draw({id,coat:3,look:F.wardrobe},{task:'wait'})
     for(const pin of ['shoulder','elbow'])assert.equal(html.split('data-bone="'+pin+'"').length-1,2)
-    assert.match(html,/wear-(quay|promenade|boutique)\.png/)
+    assert.ok(html.includes('href="wear-'+shirt+'.png"'),id)
     checkPaint(html)
   }
 })

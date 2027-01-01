@@ -20,12 +20,14 @@
     ['#55435f','#776285','#94869e','#bbaec8','#c5c3d8','#e0e0ee','#e8bcd8','#fffff9'],
     ['#773348','#984155','#c76172','#e58191','#f9a1b3','#ffc7c9','#ffac96','#fff5f4']
   ].map(([ink,deep,shade,base,light,shine,bounce,rim])=>({ink,deep,shade,base,light,shine,bounce,rim}))
+  // 五个旧色号继续随存档和来宾协议传递，脸、手、颈、脚踝共用这张色卡。
+  const skinNames=['珍珠','月白','樱粉','蜜桃','暖杏']
   const skinTones=[
-    ['#944558','#df887d','#ffb7a1','#ffe4d5','#fff5ed','#ff7779'],
-    ['#883e50','#cc6e62','#f59a77','#ffc29c','#ffdfbd','#f45d63'],
-    ['#733445','#ad5049','#d07551','#e99a6b','#ffc28c','#f35059'],
-    ['#512436','#80333b','#a74e3f','#b96c4d','#e99260','#fc6065'],
-    ['#391c34','#552539','#72373b','#874839','#b9654b','#db4d64']
+    ['#924356','#de8988','#ffb9af','#ffe9df','#fff6ef','#ff797f'],
+    ['#85506d','#d699a0','#ffc6bd','#fff3f1','#fffcfb','#fa8195'],
+    ['#923d5d','#db8093','#ffb0ae','#ffdee0','#fff5f5','#fb6882'],
+    ['#984550','#dc7d73','#ffb296','#ffdac4','#fff0df','#f86f70'],
+    ['#91484b','#d37e68','#f6ad8c','#f9ceb0','#ffe9cf','#ed6f64']
   ].map(([ink,shadow,shade,base,light,rose])=>({ink,shadow,shade,base,light,rose}))
   const fabrics=[
     ['#562a43','#843142','#c1443e','#ed6846','#ffac65','#314477'],
@@ -48,7 +50,7 @@
   const wardrobe={...layers,bottom:0,hem:6,sole:0}
   // 旧版没有 frame。新建时选中中性轮廓，身份和称呼不参与绘制。
   const frames=['柔和','硬朗','中性']
-  const starter=()=>({coat:0,look:{...wardrobe,frame:2,hair:4,color:1,eye:2,iris:2,brow:0,dye:1,bottom:2,hem:6,sole:6}})
+  const starter=()=>({coat:2,look:{...wardrobe,frame:2,hair:0,color:0,eye:2,iris:3,brow:1,clip:1,dye:2,bottom:2,hem:6,sole:6}})
   const options={shape:['圆脸','鹅蛋脸','小尖脸'],hair:['碎短发','齐肩发','双丸子','羊毛卷','侧分短发','长卷发','高马尾','双麻花','飞翘短发'],
     eye:['杏眼','笑眼','圆眼','丹凤眼'],brow:['平眉','弯眉','挑眉','浓眉'],mouth:['微笑','抿嘴','开怀','猫猫嘴'],
     nose:['小巧','翘鼻','圆鼻'],cheek:['自然','雀斑','泪痣','爱心'],extra:['无','金丝圆镜','方框眼镜'],
@@ -175,25 +177,15 @@
   }
 
   const ribbon='#382640',gold='#edaa51',pearl='#fff1bc',cream='#fffaf0'
-  function gem(b,x,y,r,c){
-    const {p,l,o,at,star,lin}=b
-    at(x,y,r,r,()=>{
-      p('M0 -1.28L.43 -.5 1.05 0 .42 .52 0 1.27 -.44 .49 -1.05 0 -.44 -.53Z',lin(-.6,-1,.5,1,pearl,gold,'#be6847',pearl),ribbon,.16)
-      p('M0 -.9L.64 0 0 .9 -.64 0Z',lin(0,-.95,0,.95,c.deep,c.base,c.light),c.ink,.09)
-      p('M0 -.9L0 0H-.64ZM0 .9V0H.64Z','#ffffff66')
-      l('M-.72 -.22L-.45 -.51M.42 .45L.69 .17',cream,.1)
-      o(-.17,-.4,.115,.12,cream)
-      star(.27,.07,.18)
-    })
-  }
-
-  const eyeLine=f=>46+(f.height-3)*.82
-  const eyeSpan=f=>13.5+(f.gap-3)*.82
+  const eyeLine=f=>45.4+(f.height-3)*.82
+  const eyeSpan=f=>12.65+(f.gap-3)*.82
   function complexion(b,f,s){
     const {p,l,o,sun,pair,at}=b
     // 底稿已有腮红，雀斑与面饰随眼睛的位置独立绘制。
     pair(()=>{
-      o(32.6,53.7,8.8,5.8,sun(32.6,53.6,8.6,s.rose+'25',s.rose+'12',s.rose+'00'))
+      o(32.6,52.8,10,5.8,sun(32.6,52.8,9.8,s.rose+'40',s.rose+'18',s.rose+'00'))
+      o(33,51.4,.68,.36,'#fffcf5bf')
+      o(34.8,51.1,.34,.24,'#fff9edb0')
       at(50-eyeSpan(f),eyeLine(f),1,1,()=>l('M-9 -.5Q-6 -6 0 -6Q4 -6 8 -2',s.shadow+'26',.56))
       if(f.cheek===1){
         for(const [x,y,r] of [[29,53,.62],[32,54,.68],[34,52,.62],[36,54.7,.52],[39,53.6,.48],[43,54.2,.39]])
@@ -243,7 +235,7 @@
   function features(f,action){
     const mark=(i,y)=>{
       const area=marks[i],img=cutout('wear-expression',area,50,y,area[4],area[5])
-      return i>=3&&i<=5?img:puppet.group('style="filter:contrast(1.2) brightness('+(1-f.skin*.105)+')"',img)
+      return i>=3&&i<=5?img:puppet.group('style="filter:contrast(1.09)"',img)
     }
     const speech=action==='talk'||action==='eat'
     const y=lipHeight(f)
@@ -423,8 +415,31 @@
     })
   }
 
-  function ornaments(b,f,c){
-    const {p,l,o,at,pair,star,lin}=b
+  // 发饰随头转，领花固定在胸前。两者都放在染色层外，保留金线和宝石本色。
+  const filigree=[
+    [26,16,410,400],[424,10,828,385],[851,19,1236,412],
+    [46,438,374,777],[440,415,826,799],[856,424,1226,765],
+    [3,797,403,1250],[427,814,818,1232],[833,804,1249,1241]
+  ]
+  const ornament=(index,x,y,w,h=w)=>'<g data-filigree="'+index+'">'+cutout('wear-filigree',filigree[index],x,y,w,h)+'</g>'
+  function barrette(f){
+    if(!f.clip)return ''
+    const [x,y,w]=[[74,26,24],[74,25,25],[75,21,29],[73,25,17]][f.clip-1]
+    return ornament(f.clip-1,x,y,w)
+  }
+  function lapel(coat,f,town){
+    if(coat===0)return f.frame?ornament(4,56,43.5,7.6):ornament(5,55.4,43.4,7.8,7.3)
+    if(coat===1)return f.frame?ornament(7,50,43.5,10.5,10.8):ornament(5,55.3,43.5,7,6.5)
+    if(coat===2){
+      if(!f.frame)return ornament(4,55.4,45,7)
+      const jabot=ornament(6,50,43.1,9,10.8)
+      return town?jabot:jabot+ornament(8,41.3,47.5,16.8,18.3)
+    }
+    if(coat===3)return f.frame?ornament(4,56.1,43.5,7.9):ornament(5,55,43.6,7.4,7.1)
+    return ''
+  }
+  function spectacles(b,f){
+    const {p,l,o,at,lin}=b
     if(f.extra){
       const span=eyeSpan(f),y=eyeLine(f),r=Math.min(9.15,span-1.7)
       at(50,y,1,1,()=>{
@@ -445,40 +460,6 @@
           o(side*9,-1.7,1.16,1.16,pearl,ribbon,.47)
         })
       })
-    }
-    if(f.clip===2){
-      for(let i=0;i<5;i++){
-        const a=2*Math.PI*i/5-.3,x=74+5.85*Math.cos(a),y=25+5.85*Math.sin(a)
-        o(x,y,4,4,lin(x,y-3,x,y+4,cream,'#ffefdc','#ecb3ab'),ribbon,.5)
-        o(x-.95,y-1.4,1.65,.8,'#fffef4')
-      }
-      o(74,25,3.48,3.48,lin(72,22,76,27,pearl,gold,'#c95d2a'),ribbon,.45)
-      star(72,23.3,1.86)
-    }else if(f.clip===3){
-      at(74,20,1,1,()=>{
-        for(const d of [-1,1])at(0,0,d,1,()=>{
-          p('M0 0L7 2L11 13L6 11L3 14Z',c.shade,ribbon,.75)
-          p('M0 0Q10 -12 12 -5Q15 0 12 7Q8 9 0 2Z',lin(8,-7,10,8,c.deep,c.light,c.base,c.shade),ribbon,.85)
-          l('M1 0L8 -2L4 1L7 3',c.deep,.73)
-          l('M9 -6.2Q12 -4 12 -1',pearl,.66)
-        })
-        gem(b,0,.65,3.56,c)
-      })
-    }else if(f.clip===4){
-      for(const d of ['M67 21L79 30','M67 30L78 19']){
-        l(d,ribbon,3.3);l(d,'#de4255',2.2);l(d,'#ffbd93',.62)
-      }
-    }
-    if(f.clip===1){
-      p('M72 23L85 18L83 26L88 30L77 31L81 39L69 34Z',c.deep,ribbon,.71)
-      l('M73 26L83 22L81 27L85 29L74 30',gold,.64)
-      p('M74 16L76.8 22L84 23L79 27.4L80 34L74 31L68 34L69.2 27L64 23L71.2 22Z',lin(70,16,77,35,cream,gold,pearl,gold),ribbon,.8)
-      p('M74 25L74 16L77 22L84 23L74 25L80 34L74 31L68 34L74 25L69 27L64 23Z','#b45646a8')
-      gem(b,74,25.6,3.65,c)
-      star(70,21,2.5)
-      star(80,18,2.02,pearl)
-      star(67,37,1.8,pearl)
-      o(83,34,1.23,1.23,pearl,ribbon,.52)
     }
   }
 
@@ -562,13 +543,17 @@
     const layered=tailored||(!resident&&player.look.iris!==undefined)
     const id=localActor?player.id:'',set=baseSet
     const cloth=tailored?palettes.dye[f.dye]:motif?.coat||resident?.color
-    const bag=set?0:tailored?f.bag:+(coat===0),shoes=tailored?f.shoes:set?set[2]:coat%2
+    const town=typeof resident?.index==='number',kit=town&&shop.local(player.id)
+    const bag=set||town?0:tailored?f.bag:+(coat===0)
+    const shoes=tailored?f.shoes:set?set[2]:town?kit?.[2]??(f.frame?0:1):coat%2
     const base=fabrics[coat]||fabrics[coat===4?0:2]
     const c=cloth?dye(base,cloth):base
-    const bottom=tailored?f.bottom:set?set[1]:coat%2?1:-1
+    const bottom=tailored?f.bottom:set?set[1]:town?kit?.[1]??(f.frame?2:[3,1,3,5][coat]):coat%2?1:-1
     const stance=posture.choose(resident?.index,f.hair,coat,bottom,f.frame)
     const trousers=bottom===2||bottom===6
-    const uniform=(!player.dressed||player.uniform)&&typeof resident?.index==='number'?player.id:''
+    const uniform=(!player.dressed||player.uniform)&&town?player.id:''
+    const finery=!set&&!motif&&!atelier.uniformName(uniform)
+    const cloak=finery&&!town&&coat<4
     const model=typeof resident?.index==='string'?resident.index:''
     const jaw=resident?.jaw?.(!!rig)||[0,resident?36:34.7]
     const outfit=atelier.wardrobe({id,model,set,coat,bottom,shoes,f,uniform,tailored,jaw,skinFilter:(art,source)=>toneSkin(skin,art,source),
@@ -585,7 +570,7 @@
     const piece=(name,keys,fn)=>layer(name+':'+id+':'+keys.join(':')+(motif?.hair||'')+(cloth||''),fn,pixel)
     const hair=[f.hair,f.color]
     // 玩家画稿的横幅比居民宽。以下巴为支点校正，后发、镜框、表情和聊天口型沿同一条中线移动。
-    const headWidth=f.frame===1?.7:f.frame===2?.717:.738,chin=64.4
+    const headWidth=f.frame===1?.716:f.frame===2?.745:.758,chin=64.4
     const headLayer=resident?atHead:art=>atHead(place('profile',
       'translate(50 '+chin+') scale('+headWidth+' .89) translate(-50 -67)',art))
     const part={
@@ -596,7 +581,8 @@
       atHead:headLayer,atChest,ink,paper,dot,line,path,
       prop:(key,paint)=>layer('prop:'+key,paint,pixel),
       fixedMantle:!!outfit.custom,
-      get back(){return (model?outfit.back:atChest(motif?.back))+(outfit.custom?.lining||'')+outfit.train},
+      get mantle(){return cloak?outfit.mantle:''},
+      get back(){return (model?outfit.back:atChest(motif?.back))+part.mantle+(outfit.custom?.lining||'')+outfit.train},
       get hairBack(){
         if(resident?.rear&&!(player.rearHair>=0)){
           const locks=rig&&resident.tilt?puppet.move('rotate('+resident.tilt+' 50 67)',resident.rear):resident.rear
@@ -620,7 +606,7 @@
         const eyes=playerEyes.draw(f,eyeLine(f),eyeSpan(f),portrait&&!detail)
         const top=layered?locks.draw(f.hair,f.color):piece('front',hair,b=>frontHair(b,f,h))
         const brow=puppet.group('class="player-brows"',piece('brow',[f.color,f.brow,f.gap,f.height,+!!f.extra,f.frame],b=>brows(b,f,h)))
-        const extra=f.extra||f.clip?piece('extra',[f.extra,f.clip,f.gap,f.height,coat],b=>ornaments(b,f,c)):''
+        const extra=(f.extra?piece('glasses',[f.extra,f.gap,f.height],b=>spectacles(b,f)):'')+barrette(f)
         return face+features(f,action)+'<g class="bay-eyes">'+eyes+'</g>'+top+brow+extra+(motif?.top||'')
       },
       get train(){return outfit.train},
@@ -652,7 +638,10 @@
       arms:action=>posture.arms(part,action,stance),
       stanceLegs:()=>posture.legs(part,stance),
       standingPants:()=>[0,1].map(i=>place('foot','translate(0 0)',outfit.step(i).foot)).join('')+outfit.standingPants(),
-      get upper(){return (outfit.custom||outfit.collared?atChest(outfit.upper):outfit.upper)+(!player.dressed&&!localActor?atChest(motif?.front):'')},
+      get upper(){
+        const cloth=outfit.custom||outfit.collared?atChest(outfit.upper):outfit.upper
+        return cloth+(finery?lapel(coat,f,town):'')+(!player.dressed&&!localActor?atChest(motif?.front):'')
+      },
       get sleeve(){return outfit.sleeve},
       tailoredArm:outfit.custom?.arm,
       reachSleeve:outfit.custom?.reach,
@@ -704,12 +693,12 @@
   function sample(person,key){
     const art=draw({...person,look:{...person.look,bag:0}},true,p=>{
       const pair=k=>p[k]+'<g transform="translate(100 0) scale(-1 1)">'+p[k]+'</g>'
-      return key==='coat'?p.upper+(p.tailoredArm?p.tailoredArm(0)+p.tailoredArm(1):pair('sleeve')):key==='bottom'?p.train+p.lower:p.footwear
+      return key==='coat'?p.mantle+p.upper+(p.tailoredArm?p.tailoredArm(0)+p.tailoredArm(1):pair('sleeve')):key==='bottom'?p.train+p.lower:p.footwear
     })
     const pants=[2,6].includes(person.look.bottom)
     return art.replace('0 0 100 92',({coat:'19 33 62 45',bottom:pants?'30 57 40 58':'20 55 60 59',shoes:'30 94 40 28'})[key])
   }
-  const api={draw,atChest,frames,starter,basic,sample,staffLook,validName,validate,dress,classic,palettes,options,defaults,limits,wardrobe,ranges,layers,previous,suit,closet,maxSuits,tryOn,ownsTote}
+  const api={draw,atChest,skinNames,frames,starter,basic,sample,staffLook,validName,validate,dress,classic,palettes,options,defaults,limits,wardrobe,ranges,layers,previous,suit,closet,maxSuits,tryOn,ownsTote}
   if(typeof module==='object')module.exports=api
   else root.BayFaces=api
 })(globalThis)

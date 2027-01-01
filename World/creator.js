@@ -3,7 +3,7 @@
   const F=BayFaces,P=BayWorld.presence
   const labels={shape:'脸型',skin:'肤色',hair:'发型',color:'发色',eye:'眼型',gap:'眼距',height:'眼高',brow:'眉形',mouth:'嘴型',
     extra:'眼镜',coat:'上装',bottom:'下装',hem:'下装色',sole:'鞋色',iris:'瞳色',nose:'鼻子',cheek:'脸颊',clip:'发饰',dye:'上装色',shoes:'鞋子',bag:'挎包'}
-  const colors={skin:['杏仁','蜜桃','琥珀','棕榈','可可'],color:['墨黑','栗棕','红茶','亚麻','松青','雾紫','月白','樱粉'],
+  const colors={skin:F.skinNames,color:['墨黑','栗棕','红茶','亚麻','松青','雾紫','月白','樱粉'],
     iris:['紫藤','琥珀','碧海','靛蓝','石榴','星空'],dye:BayTailor.dyeNames}
   colors.hem=colors.sole=colors.dye
   const drafts=new WeakMap()
@@ -13,12 +13,12 @@
   ]
   const set=(title,coat,look)=>({title,coat,look:{...F.wardrobe,bottom:coat%2,hem:coat%2?look.dye:6,sole:look.dye,...look}})
   const sets=[
-    set('潮汐邮差',0,{hair:0,color:0,bag:1,dye:0,brow:3,bottom:2,hem:6,sole:6}),
-    set('林间写生',1,{hair:1,color:1,iris:2,extra:1,clip:3,dye:1,shoes:1,eye:2,brow:1}),
-    set('远洋领航',2,{hair:4,color:0,iris:3,skin:1,brow:3,eye:3,cheek:1,dye:2,bottom:2,hem:2,sole:6}),
-    set('花园茶会',3,{hair:2,color:4,iris:1,clip:2,dye:4,shoes:1,shape:1,mouth:3}),
-    set('晚风漫游',0,{hair:8,color:6,iris:5,dye:6,skin:2,extra:2,shoes:2,mouth:2,bottom:4,hem:2,sole:2}),
-    set('星夜来信',1,{hair:7,color:5,iris:0,eye:2,clip:1,bag:3,cheek:2,dye:3,brow:1,shoes:1})
+    set('潮汐邮差',0,{hair:8,color:1,bag:1,dye:0,brow:1,clip:4,eye:0,iris:1,bottom:2,hem:6,sole:6}),
+    set('林间写生',1,{hair:1,color:1,iris:2,extra:1,clip:2,dye:1,shoes:1,eye:0,brow:1,bottom:1}),
+    set('远洋领航',2,{hair:4,color:0,iris:3,skin:1,brow:1,eye:3,clip:1,cheek:1,dye:2,bottom:2,hem:6,sole:6}),
+    set('花园茶会',3,{hair:5,color:6,iris:0,clip:2,dye:4,shoes:1,shape:1,eye:0,brow:1,bottom:5,skin:2}),
+    set('晚风漫游',0,{hair:6,color:4,iris:5,dye:6,skin:3,clip:1,shoes:2,eye:2,bottom:4,hem:2,sole:2}),
+    set('星夜来信',2,{hair:7,color:5,iris:0,eye:2,clip:3,cheek:2,dye:2,brow:1,shoes:1,bottom:3,hem:4,sole:2})
   ]
 
   function open(player,modal,start='normal'){
@@ -237,7 +237,17 @@
         const values=Array.from({length:n},(_,i)=>i).filter(i=>available(key,i))
         return values[pick(values.length)]
       }
-      apply({coat:random('coat',F.options.coat.length),look:Object.fromEntries(Object.entries(F.ranges).map(([k,n])=>[k,random(k,k==='bag'&&!unlocked?n-1:n)]))})
+      const coat=random('coat',F.options.coat.length)
+      const look=Object.fromEntries(Object.entries(F.ranges).map(([k,n])=>[k,random(k,k==='bag'&&!unlocked?n-1:n)]))
+      // 随机也按配色成套试穿。手调依然可以自由混搭所有染料和五官位置。
+      const accent=[3,7,4,0,2,0,2,1][look.dye]
+      look.hem=[0,2,4,6].includes(look.bottom)?[6,2,6][pick(3)]:[accent,look.dye,look.dye][pick(3)]
+      look.sole=look.shoes===1?look.hem:6
+      look.gap=2+pick(3)
+      look.height=2+pick(3)
+      if(pick(3))look.extra=0
+      if(pick(2))look.bag=0
+      apply({coat,look})
     }
     if(start==='tote'&&unlocked)form.elements.namedItem('bag').value='4'
     show(start==='suits'?5:start==='shop'?3:start==='tote'?4:6)

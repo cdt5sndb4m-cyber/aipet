@@ -986,9 +986,11 @@ test('不猜测老存档的性别，拒绝无效身份和外形且不污染命�
   assert.throws(()=>e.load(JSON.stringify(saved)))
 })
 
+// 固定旧档的第一身衣服，以便和后来的领航制服、灯塔斗篷逐件比较。
+const pierOutfit=()=>({coat:0,look:{...F.wardrobe,frame:2,hair:4,color:1,eye:2,iris:2,brow:0,dye:1,bottom:2,hem:6,sole:6}})
 function meetAtPier(){
   const {api:e,wait}=worldAt('2026-12-26T16:00:00Z'),s=e.real.fresh(1)
-  const avatar={type:'avatar',...F.starter(),name:'林舟',identity:{gender:'male',mode:'custom',nickname:'阿舟'}}
+  const avatar={type:'avatar',...pierOutfit(),name:'林舟',identity:{gender:'male',mode:'custom',nickname:'阿舟'}}
   const next=m=>{wait(m);e.real.sync(s)}
   const walk=site=>{e.command(s,{type:'depart',site});next(s.player.trip.until-s.now)}
   const ask=text=>e.reply(s,s.actors.shen,text)
@@ -1106,7 +1108,7 @@ test('自定义居民有自己的日程与双人相册，共用原型也不共�
   const {api:e,wait}=worldAt('2026-12-26T16:00:00Z'),s=e.real.fresh(1)
   const until=t=>{assert.ok(t>=s.now);wait(t-s.now);e.real.sync(s)}
   const depart=site=>{e.command(s,{type:'depart',site});until(s.player.trip.until)}
-  const avatar={type:'avatar',...F.starter(),name:'林月'}
+  const avatar={type:'avatar',...pierOutfit(),name:'林月'}
   const id='guest1',home=e.city.vacancies.find(h=>!e.city.occupied(s,h))
   e.command(s,avatar)
   e.command(s,{type:'moveIn',name:'曦湾铃',home,model:'shen',tint:45,template:'gpt',job:'gpt',bio:'我叫曦湾铃'})
