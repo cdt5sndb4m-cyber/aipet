@@ -25,7 +25,7 @@
   function create(E,B,walk){
     const {day,DAY,pair,needs,set,stamp}=E
     const enabled=s=>s.checkIns?.active&&E.feelings.enabled(s)
-    const available=(s,a)=>!a.travel&&!a.outing&&s.player.busy?.id!==a.id&&
+    const available=(s,a)=>!E.moods.quiet(s,a)&&!a.travel&&!a.outing&&s.player.busy?.id!==a.id&&
       ['rest','eat'].includes(a.mode)&&a.next>s.now
     function care(s,lead,peer,event,food){
       if(!enabled(s))return
@@ -64,11 +64,12 @@
       const [helper,target]=people
       const n=needs(s,target),hungry=n.hunger>=65||target.missedFood
       const tired=n.energy<=30
-      const reply=hungry?'我正惦记着吃点东西。':tired?'现在还是想歇一会儿。':'现在还好。谢谢你还记得。'
+      const space=E.moods.needsSpace(s,target.id)
+      const reply=space?'今天我想自己安静一会儿。谢谢你还惦记我。':hungry?'我正惦记着吃点东西。':tired?'现在还是想歇一会儿。':'现在还好。谢谢你还记得。'
       const follow=send(s,q,'check',[(q.food?'那天没买到吃的':'那天看你有点累')+'，今天怎么样了？',reply])
       const r=s.feelings.pairs[q.key]
       r.thread=[q.care,follow]
-      if(hungry||tired||needs(s,helper).energy<=30||r.trust[target.id]<2){
+      if(space||E.moods.needsSpace(s,helper.id)||hungry||tired||needs(s,helper).energy<=30||r.trust[target.id]<2){
         send(s,q,'later',['那我们先各自歇歇，别赶时间。','嗯，有空再聊吧。'])
         return false
       }

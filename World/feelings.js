@@ -56,6 +56,7 @@
     }
     function record(s,r,kind,event,lead,lines){
       const item={kind,at:s.now,place:event.place,proof:event.id,lead,lines}
+      if(s.moods)E.moods.social(s,kind,lead,Object.keys(r.trust).find(id=>id!==lead),event.id)
       r.history.push(item)
       if(r.history.length>4)r.history.shift()
       r.last=day(s.now)

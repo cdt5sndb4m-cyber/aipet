@@ -31,7 +31,9 @@
     function check(s,c){
       const heart=c.op==='feel'||c.op==='calm'
       const reach=c.op==='reach'||c.op==='quiet'
-      const valid=reach?(c.op==='reach')!==!!s.checkIns?.active&&(!s.checkIns||E.feelings.enabled(s)):
+      const mood=c.op==='mood'||c.op==='steady'
+      const valid=mood?(c.op==='mood')!==!!s.moods?.active:
+        reach?(c.op==='reach')!==!!s.checkIns?.active&&(!s.checkIns||E.feelings.enabled(s)):
         heart?s.friendLife?.active&&(c.op==='feel')!==!!s.feelings?.active:
         ['start','pause'].includes(c.op)&&(c.op==='start')!==!!s.friendLife?.active
       if(!E.residents.known(s,c.id)||!eligible(c.id)||!valid||
@@ -39,6 +41,16 @@
       return c.op
     }
     function apply(s,c){
+      if(c.op==='mood'||c.op==='steady'){
+        if(!s.moods){
+          s.friendLife={since:s.now,people:{},...s.friendLife,active:true}
+          s.feelings={pairs:{},...s.feelings,active:true}
+          s.checkIns={queue:[],sent:{},walked:{},...s.checkIns,active:true}
+          s.moods={people:{}}
+        }
+        s.moods.active=c.op==='mood'
+        return s.moods.active?'大家会把近期心情带进日常安排。':'心情记录已暂停。已经开始的事会继续。'
+      }
       if(c.op==='reach'||c.op==='quiet'){
         if(!s.checkIns){
           s.friendLife={since:s.now,people:{},...s.friendLife,active:true}
@@ -106,6 +118,7 @@
       if(!row.social||!row.works[0]||!row.works[1])return
       const proof={at:s.now,volume:row.volume,works:row.works,social:row.social}
       row.last=proof
+      if(s.moods)E.moods.note(s,id,'volume',row.volume,'《'+profiles[id][0]+'》第 '+row.volume+' 册合好了，真有成就感。')
       // Just the first volume gets a permanent public key. Later volumes
       // never overwrite a post the player could have commented on.
       if(!row.first&&E.residents.known(s,id))row.first={...proof}

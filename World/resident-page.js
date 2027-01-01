@@ -14,7 +14,7 @@
       const heading='<section class="rsGoal"><h3>'+icon('plan')+'她的小目标'+
         (v?'<span>'+esc(v.state)+'</span>':'')+'</h3>'
       const subject='<strong>'+esc(E.week.plans[a.id][1])+'</strong>'
-      const format=s.checkIns?36:s.feelings?35:s.friendLife?34:s.outings?.promises?33:E.hasOuting(s)?32:31
+      const format=s.moods?37:s.checkIns?36:s.feelings?35:s.friendLife?34:s.outings?.promises?33:E.hasOuting(s)?32:31
       if(!v)return heading+subject+(confirm?
         '<p>让她按天气、班表和进度安排自己的练习。可以暂停，已经出发的练习会做完。</p>'+
         '<small>日程会改变，练习进度可能影响收入。</small>'+
@@ -51,6 +51,22 @@
         (v.pick?'<p class="rsIdea">'+esc(v.pick)+'</p>':'')+(v.read?'<small>'+esc(v.read)+'</small>':'')+
         '<div class="rsPair">'+talk('company','问她喜欢和谁来往')+talk('collection','聊长远打算')+'</div>'+
         button(active?'pause':'start',active?'暂停全镇生活手账':'继续全镇生活手账')+'</section>'
+    }
+    function mood(s,id,page){
+      const button=(op,label,main=false)=>'<button type="button" data-rs-mood="'+op+'" class="'+(main?'rsMain':'')+'">'+label+'</button>'
+      const v=E.moods.view(s,id)
+      const head='<section class="rsMood"><h3>'+icon('talk')+'此刻心情'+(s.moods?'<time>'+esc(v?.label||'已暂停')+'</time>':'')+'</h3>'
+      if(!s.moods)return head+(page.moodConfirm?
+        '<p>为全镇主要居民开启心情，同时开启或恢复生活手账、相处日记和主动联系。加班、手头余钱、朋友来往和作品进度会影响她们的回答与安排。</p>'+
+        '<small>普通导出保留这些经历。存档升级至 v37，0.21.45 及更早版本无法打开，暂停也不能降版。将替换本机心情前备份（含私聊），请先导出要保留的进度。</small>'+
+        '<div class="rsPair">'+button('back','先不改')+button('mood','备份并开启',true)+'</div>':
+        '<p>那班下得晚，今天还想出去走走吗？</p>'+button('preview','了解居民心情'))+'</section>'
+      if(!v)return head+'<p>暂停期间不记录新心情，原来的感受会随时间淡去。</p>'+button('mood','继续全镇居民心情')+'</section>'
+      const causes=v.causes.map(c=>'<div class="rsCause"><time>'+esc(c.time)+'</time>'+esc(c.text)+'</div>').join('')
+      return head+'<strong>'+esc(v.voice)+'</strong>'+(causes||'<p>这会儿没什么特别挂心的。</p>')+
+        (v.change?'<p class="rsIdea">'+esc(v.change)+'</p>':'')+
+        '<div class="rsPair">'+button('ask','今天心情如何',true)+button('plan','怎么调节心情')+'</div>'+
+        button('steady','暂停全镇居民心情')+'</section>'
     }
     function reach(s,id,page){
       const button=(op,label,main=false,peer='')=>'<button type="button" data-rs-reach="'+op+'" data-peer="'+esc(peer)+'" class="'+(main?'rsMain':'')+'">'+label+'</button>'
@@ -159,7 +175,7 @@
       const goal=practice(s,a,goalConfirm,talk)
       const priority=a.goal&&!key
       return '<div class="rsCard" data-who="'+id+'">'+heading+'<small class="rsHint">'+hint+'</small>'+(priority?goal:'')+post+
-        reach(s,id,page)+life(s,id,talk,lifeConfirm)+heart(s,id,page)+agenda+(priority?'':goal)+prefs+relation+mail+'<div class="rsPair rsNav"><button '+to('thread',id)+'>'+icon('talk')+' 私聊</button>'+
+        mood(s,id,page)+reach(s,id,page)+life(s,id,talk,lifeConfirm)+heart(s,id,page)+agenda+(priority?'':goal)+prefs+relation+mail+'<div class="rsPair rsNav"><button '+to('thread',id)+'>'+icon('talk')+' 私聊</button>'+
         '<button type="button" data-person-feed="'+id+'">'+icon('moments')+' 朋友圈</button></div></div>'
     }
     function render(s,page,first){
@@ -179,11 +195,28 @@
         return true
       }
       const page=route()
-      if((!d.rsAsk&&!d.rsTalk&&!d.rsGoal&&!d.rsLife&&!d.rsHeart&&!d.rsReach)||page?.screen!=='resident')return false
+      if((!d.rsAsk&&!d.rsTalk&&!d.rsGoal&&!d.rsLife&&!d.rsHeart&&!d.rsReach&&!d.rsMood)||page?.screen!=='resident')return false
       tick()
       if(route()!==page||!btn.isConnected){note('近况有变化，再看一眼吧。');return true}
       const id=page.id
       if(pending.has(id)){note('等她回完上一句再聊。');return true}
+      if(d.rsMood){
+        const op=d.rsMood
+        if(op==='mood'&&!page.moodConfirm&&!state().moods)return true
+        if(op==='ask'||op==='plan'){
+          act('chat',{text:op==='ask'?'你今天心情怎么样？':'你最近怎么调节心情？'},id)
+          go('thread',id)
+          redraw()
+          return true
+        }
+        if(op==='mood'||op==='steady')note(act('friendLife',{op},id))
+        page.moodConfirm=op==='preview'
+        page.reachConfirm=page.heartConfirm=page.lifeConfirm=page.goalConfirm=page.forget=false
+        render(state(),page,false)
+        document.querySelector('.rsMood')?.scrollIntoView({block:'start'})
+        return true
+      }
+      page.moodConfirm=false
       if(d.rsReach){
         const op=d.rsReach
         if(op==='reach'&&!page.reachConfirm&&!state().checkIns)return true
