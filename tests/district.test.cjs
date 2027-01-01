@@ -54,7 +54,32 @@ test('九街三十处公共门牌共享路线和时长，住宅与邻居家不�
   }
 })
 
-test('服务端签发路程，拒绝跨地聊天、瞬移、跟随过期邀请及未到场互动',()=>{
+test('单人直达只移动自己，清掉原地邀请，保留房间时间和其他人的位置',()=>{
+  const {user,other,send,wait}=fixture()
+  const to=C.zones[63].market
+  const go={action:'direct',from:D.start,to}
+  assert.equal(user.direct,true)
+  send(user,hand)
+  wait(1500)
+  for(const patch of [{from:'boli66'},{to:D.start},{to:'boli88'},{to:null},{invite:true},{now:1}])
+    assert.throws(()=>send(user,{...go,...patch}))
+  const before=send(other)
+  assert.equal(before.waiting.id,user.self)
+  const after=send(user,go)
+  assert.equal(after.now,before.now)
+  assert.equal(after.events.at(-1).kind,'arrive')
+  assert.equal(after.events.at(-1).site,to)
+  assert.ok(after.members.some(m=>m.id===user.self&&m.site===to&&!m.trip))
+  assert.ok(after.members.some(m=>m.id===other.self&&m.site===D.start&&!m.trip))
+  assert.equal(send(other).waiting,null)
+  wait(1500)
+  assert.throws(()=>send(user,go),/位置/)
+  send(other,walk)
+  wait(1500)
+  assert.throws(()=>send(other,go),/步行中/)
+})
+
+test('服务端签发路程，拒绝跨地聊天、跳过已出发的行程、跟随过期邀请及未到场互动',()=>{
   const {user,other,agent,wait,send}=fixture()
   for(const to of ['__proto__','boli88','chaoxi19',D.start,{},null])assert.throws(()=>send(user,{...walk,to}))
   for(const patch of [{now:0},{until:1},{from:'boli66'},{invite:1}])assert.throws(()=>send(user,{...walk,...patch}))

@@ -55,7 +55,7 @@
     const hour=width=>'<path d="M0 9V-'+(width===9?44:60)+'" stroke="#3e2922" stroke-width="'+width+'" stroke-linecap="round" transform="rotate('+
       (width===9?t*.5:t*6)+')"/>'
     const sky=night?'#091838ea':rain?'#13456463':phase==='dawn'?'#9c759c37':low?'#ff743635':'none'
-    const ms=Date.now()%60000
+    const ms=E.real.subminute(s)
     const drops=rain?Array.from({length:58},(_,j)=>'<path d="M'+(j*47%404)+' '+(j*157%713-135)+'l-9 '+(19+10*(j%3))+
       '" stroke="#ecf9ff9c" stroke-width="'+(2+j%2)+'" stroke-linecap="round" style="--rain:-'+
       ((j*673+ms)%1500)+'ms"/>').join(''):''

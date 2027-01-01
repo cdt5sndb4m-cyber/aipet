@@ -122,7 +122,7 @@
   function mount({state,modal,act,render,notify}){
     const dialog=document.getElementById('dialog')
     function show(mark,side,zoom=false){
-      const s=state(),ms=Date.now()%60000,x=L.memory(s)
+      const s=state(),ms=E.real.subminute(s),x=L.memory(s)
       if(!x)return
       if(!mark&&(!L.view(s,ms)||L.present(s)?.close!==x.close))mark=true
       modal(mark?'海堤与那扇窗':spot(x.side),mark?memory(s,side):scene(s,x,ms,zoom))

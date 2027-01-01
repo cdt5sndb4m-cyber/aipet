@@ -70,7 +70,7 @@
     if(watch)ticker=setInterval(move,125)
   }
   function worldTime(s){
-    return s.now+Math.max(0,Math.min(.99999,(Date.now()-E.real.wall(s))/60000))
+    return s.now+E.real.subminute(s)/60000
   }
   function layout(){
     const w=visible(),h=view.clientHeight
@@ -324,8 +324,8 @@
   function render(s,selected,browse=false){
     const a=s.actors[selected],weather=E.weather(s),rain=weather==='雨'
     const map=$('map'),light=BayScenery.phase(s.now%1440)
-    $('time').textContent=E.real.label(s)
-    $('weather').textContent=weather+' · '+(rain?'雨天慢行':'栖澜市')
+    $('time').textContent=E.stamp(s.now)
+    $('weather').textContent=weather+' · '+(s.timeline.pace==='pause'?'已暂停':s.timeline.pace==='fast'?'快进中':'调时间')+' ▾'
     if(!browse&&!watch&&!s.player.trip&&!a?.travel&&sceneState===s&&sceneSelected===selected&&
        behindPair()&&light===map.dataset.light&&rain===map.classList.contains('rain')){
       if(!covered){
@@ -371,8 +371,8 @@
       const path=trip&&!trip.run?C.route(trip.from,trip.to):C.trip(s,a,a.place,a.travel.dest)
       route=svg(C.width,C.height,`<polyline points="${path.points.map(p=>C.project(p,area)).map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="#ffe78a" stroke-width="8" stroke-linecap="round" stroke-dasharray="11 11"/>`)
     }
-    const tracks=[],minute=s.now,wall=E.real.wall(s)
-    const now=()=>minute+Math.max(0,Math.min(.99999,(Date.now()-wall)/60000))
+    const tracks=[],minute=s.now
+    const now=()=>minute+E.real.subminute(s)/60000
     const track=fn=>{tracks.push(fn);return 'data-route'}
     // A curved road straddles two administrative tiles. A traveller can
     // enter this tile before the next whole-minute mount. Draw once in

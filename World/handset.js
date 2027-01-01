@@ -27,7 +27,7 @@
   const nearEnd=el=>el.scrollHeight-el.scrollTop-el.clientHeight<18
   const shortcuts={...BayMomentsView.navs,...BayOutingView.navs,talk:'栖信',people:'通讯录',plan:'日程',album:'相册',mail:'信箱',street:'街坊闲聊',groups:'小群聊',group:'群聊回放'}
   const $=id=>document.getElementById(id)
-  function mount({state,esc,card,drafts,pending,models,post,quickLines,quick,pick,external,tick,error,act,travel,redraw}){
+  function mount({state,esc,card,drafts,pending,models,post,quickLines,quick,pick,external,tick,error,act,travel,redraw,changeTime}){
     const box=$('handset'),launcher=$('phone'),phone=BayPhone.create()
     const route=()=>stack.at(-1)
     let stack=[],toastTimer,frame
@@ -35,7 +35,7 @@
     const to=(page,id='')=>'type="button" data-go="'+page+'"'+(id?' data-id="'+id+'"':'')
     const groups=BayGroupView.mount({esc,to,icon,avatar})
     const cafe=BayCafePage.mount({state,esc,to,icon,avatar,act,tick,pending,go,route,refresh,note})
-    const plans=BayPlanCard.mount({state,esc,to,icon,avatar,act,tick,pending,go,route,note,redraw})
+    const plans=BayPlanCard.mount({state,esc,to,icon,avatar,act,tick,pending,go,route,note,redraw,changeTime})
     const residents=BayResidentPage.mount({state,esc,to,icon,avatar,act,tick,pending,go,route,note,redraw})
     const moments=BayMomentsView.mount({state,box,to,esc,avatar,icon,route,go,tick,act,refresh,close,travel})
     const outings=BayOutingView.mount({state,box,to,esc,icon,route,go,tick,act,refresh,redraw,close,travel,note})
@@ -137,7 +137,7 @@
     }
     function desk(s,{rows,unread,ready}){
       const latest=rows.find(r=>r.unread)||rows[0],datesSoon=dates(s,rows)
-      const now=E.real.label(s)
+      const now=E.stamp(s.now)
       let preview
       if(latest){
         const r=latest,sub=r.unread?r.unread+' 条新消息':pending.has(r.id)?'正在回复…':r.queued?'已留言':r.asleep?'休息中':'继续聊天'

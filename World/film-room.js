@@ -85,7 +85,7 @@
     if(busy){
       const percent=(s.now-busy.since)/(busy.until-busy.since)
       return '<div class="drawingNow" style="--sheet:'+Math.round(percent*100)+'%">'+picture+'</div>'+
-        '<b>铅笔落在纸上 · '+F.marks[mark]+'</b><small>'+E.clock(busy.until)+' 收笔。现在合上手账，离线也能画完。</small>'
+        '<b>铅笔落在纸上 · '+F.marks[mark]+'</b><small>'+E.clock(busy.until)+' 收笔。可以点左上方时钟，直接画完。</small>'
     }
     const choices=Object.entries(F.marks).map(([key,label])=>'<button data-film-ink="'+key+
       '" aria-pressed="'+(mark===key)+'">'+label+'</button>').join('')

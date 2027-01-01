@@ -41,7 +41,7 @@
   }
   function replace(next,ready) {
     if(switching)return
-    E.real.sync(next)
+    E.real.resume(next)
     const raw=E.save(next,true)
     const finish=()=>{
       for(const id of pending.keys())stopReply(id)
@@ -88,9 +88,10 @@
   function tick() {
     if(!state||locked||switching)return
     try{
-      if(!E.real.sync(state)){
+      const playing=!document.hidden&&!!state.player.look&&!$('gameTime')?.closest('dialog[open]')
+      if(!E.real.tick(state,playing)){
         if(state.player.trip?.stroll&&!$('forecast').hasAttribute('data-meeting')){
-          const caption=P.describe(state,state.now+Date.now()%60000/60000)
+          const caption=P.describe(state,state.now+E.real.subminute(state)/60000)
           if($('forecast').textContent!==caption)$('forecast').textContent=caption
         }
         tea.tick()
@@ -100,8 +101,9 @@
       if(dialog.open&&$('invite'))refreshInvite()
       else if(!hands.refresh()&&!whispers.refresh()&&!lantern.refresh()&&!tea.refresh()&&!hall.refresh()&&!friends.refresh())street.refresh()
     }catch(err){
-      if($('sync').textContent!=='请检查设备时间')notify(err.message)
-      $('sync').textContent='请检查设备时间'
+      if(!$('sync').classList.contains('alert'))notify(err.message)
+      $('sync').textContent='游戏时间已暂停'
+      E.real.setPace(state,'pause')
       $('sync').classList.add('alert')
     }
   }
@@ -166,6 +168,7 @@
     }
     // Only the greeting just delivered at the door belongs on the card.
     // Never promote a later private message or an imported conversation.
+    if(type==='introduce'){$('notice').hidden=true;clearTimeout(timer)}
     hello=type==='introduce'?{id,at:Date.now(),line:state.actors[id].messages.at(-1)}:null
     persist()
     return result
@@ -183,7 +186,7 @@
   const circles=BayCircleView.mount({state:()=>state,modal,act,tick,render,notify,
     textFriend:id=>handset.open(id)})
   const handset=BayHandset.mount({state:()=>state,esc,card,drafts,pending,models,quickLines,tick,error,
-    act,travel:site=>street.click({site}),redraw:()=>{render(true);street.refresh()},
+    act,changeTime,travel:site=>street.click({site}),redraw:()=>{render(true);street.refresh()},
     pick:(group,round,pick)=>act('group',{group,round,pick},'player'),
     post:(id,text)=>send(text,null,id),
     quick:(id,line)=>{
@@ -250,7 +253,7 @@
       '<button type="button" class="heroArt" data-zoom-art aria-label="放大查看'+p.name+'的立绘">'+BayExpression.portrait(card(p,'idle'),a.id,a.mode==='sleep')+'</button></div>'
   }
   function drawMap() {
-    $('sync').textContent='东八区 · 实时'
+    $('sync').textContent='游戏时间 · '+E.stamp(state.now)
     $('sync').classList.remove('alert')
     BayView.render(state,selected)
     $('people').innerHTML='<button data-action="outside" class="myself">我 · 出门</button>'+BayEntry.bell(state)+Object.keys(state.player.contacts).map(id=>`<button class="${state.actors[id].date?'booked':''}" aria-pressed="${id===selected}" data-person="${id}">${card(state.roster[id],'px_head')}<span>${state.roster[id].name}</span></button>`).join('')
@@ -265,7 +268,7 @@
       link.dataset.person=next.id
       link.textContent=status+' · '+state.roster[next.id].name+' · '+places[next.date.place].name+' ›'
       link.setAttribute('aria-label','查看约定，'+state.roster[next.id].name+'，'+E.stamp(next.date.at)+'，'+places[next.date.place].name+'，'+status)
-    }else forecast.textContent=P.describe(state,state.now+Date.now()%60000/60000)
+    }else forecast.textContent=P.describe(state,state.now+E.real.subminute(state)/60000)
     if(win) win.postMessage(selected?{kind:'pet',id:state.roster[selected].model||selected,picture:state.roster[selected].picture||null,caption:state.roster[selected].name+' · '+E.location(state,selected)}:{kind:'player'})
   }
   function events(rows) {
@@ -277,7 +280,7 @@
   function walkLabel(a,label){
     if(state.player.trip||state.player.busy)return label
     const {minutes}=P.plan(state,P.locate(state,a.id).site)
-    return minutes?'步行前往 · '+minutes+' 分钟':label
+    return minutes?'步行直达 · '+minutes+' 分钟':label
   }
   function together(kind){
     const a=state.actors[selected],to=P.locate(state,selected).site
@@ -285,7 +288,7 @@
     if(minutes&&arrival>=a.next)throw Error('步行需要 '+minutes+' 分钟，赶不上了。')
     const result=minutes?act('depart',{site:to}):act(kind)
     if(dialog.open)dialog.close()
-    notify(minutes?result+'，抵达后再确认。':result)
+    notify(minutes?result+'，请再确认活动。':result)
     render()
   }
   function booking(a) {
@@ -300,6 +303,8 @@
       const when=walk.arrival>a.date.at?'现在出发会迟到':'建议最迟 '+E.stamp(P.leaveBy(state,to,a.date.at))+' 出发'
       route='<small>'+when+'</small><button data-depart="'+to+'">前往约定地点 · '+walk.minutes+' 分钟</button>'
     }
+    if(!a.date.needsConfirmation&&state.player.site===to&&!state.player.busy&&a.date.at>state.now)
+      route+=waitUntil(a.date.at,'等到见面时间')
     return '<div class="prom"><strong>'+E.stamp(a.date.at)+' · '+places[a.date.place].name+'</strong>'+route+'<div class="actions">'+controls+'</div></div>'
   }
   function inviteTimes(){
@@ -498,7 +503,7 @@
   }
   function settings() {
     const formatVersion=advancedVersion()
-    modal('本地存档','<small>东八区 · '+E.real.label(state)+'。离线时小镇照常运转，行程和活动按实际时间结束。旧版存档首次打开时会向前对齐到当前时刻。</small>'+
+    modal('本地存档','<small>游戏时间 · '+E.stamp(state.now)+'。离开游戏时暂停，旧档从保存时刻继续。点左上方时钟可以调速或快进。</small>'+
       (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':
         $('saveAlert').hidden?'':'<p class="warn">最新进度未写入，请先导出存档。</p>')+
       (formatVersion===40?'<p class="warn">当前为 v40。普通导出保留友谊、聚会与共同心愿。暂停不能降版，0.21.48 及更早版本无法打开。</p>':
@@ -539,7 +544,7 @@
   function saveSummary(s,title) {
     const p=s.player
     const where=p.look?P.describe(s):'还没创建角色'
-    return '<section class="savePreview"><small>'+title+' · '+E.real.label(s)+'</small><b>'+
+    return '<section class="savePreview"><small>'+title+' · '+E.stamp(s.now)+'</small><b>'+
       (p.look?esc(p.name):'新旅程')+'</b><span>'+esc(where)+'</span><small>认识 '+Object.keys(p.contacts).length+
       ' 人 · 厨房手记 '+(p.recipes?.length||0)+' 道 · '+p.cash+' 金币</small></section>'
   }
@@ -547,12 +552,10 @@
     if(switching)return
     try {
       const next=E.load(text)
-      const savedAt=next.state.timeline&&E.real.label(next.state),savedMinute=next.state.now
-      E.real.sync(next.state)
+      E.real.resume(next.state)
       const current=advancedVersion()
       const prior=locked?'<p class="warn">本机存档无法读取，已有备份会保留。</p>':saveSummary(state,current?'本机 v'+current:'本机')
       const version=next.version
-      const elapsed=savedAt&&savedMinute!==next.state.now&&(current||version>=31||source==='升级前')
       const hint=current&&version<current?
         '这是恢复旧档，不能把 v'+current+' 转为旧版。新进度不会合并。当前 v'+current+' 会存入上次换档备份，再次换档会替换它。建议先导出个人存档。':
         version===40&&current!==40?'这份 v40 存档需要 0.21.49 或更新版本，不能合并到原档。':
@@ -566,7 +569,7 @@
         version===32&&current!==32?'这份 v32 混合存档旧版无法打开，不能合并到原档。':
         version===31&&!current?'这份 v31 存档旧版无法打开。暂停练习或普通导出也不能降版。':''
       modal('确认更换存档','<div class="saveComparison">'+prior+saveSummary(next.state,source+' v'+version)+'</div>'+
-        (elapsed?'<small>这份存档保存于 '+savedAt+'。上面显示的是按它的日程走到现在的结果。</small>':'')+
+        '<small>从保存的游戏时间继续，离开期间没有补算。</small>'+
         (hint?'<p class="warn">'+hint+'</p>':'')+
         (E.missingTalk(next.state)?'<p class="warn">这份文件里有近况私聊只剩占位提示，无法恢复原话或据此重建偏好。若有重存前的个人备份，请优先使用。</p>':'')+
         '<small>共 '+next.state.commands.length+' 次操作，'+(next.personal?'包含':'不含')+'私人记录。'+
@@ -683,7 +686,54 @@
       BayMomentsView.huntLink(state,id)+BayGroupView.album(state,id))
     dialog.scrollTop=0
   }
+  function waitUntil(at,label){
+    return '<button type="button" data-wait-till="'+at+'">'+label+' · '+E.stamp(at)+'</button>'
+  }
+  const speeds={pause:['暂停','手动推进'],normal:['悠闲','12 秒过 1 分钟'],fast:['快速','3 秒过 1 分钟']}
+  function gameTime(){
+    if(locked)throw Error('请先从设置恢复存档。')
+    if(!state.player.look)return actions.rename()
+    const {now,player,timeline}=state,task=player.trip||player.busy
+    const morning=E.day(now)*E.DAY+480+(now%E.DAY>=480?E.DAY:0)
+    const appointment=state.ids.map(id=>state.actors[id]).filter(a=>a.date&&a.date.at>now)
+      .sort((a,b)=>a.date.at-b.date.at)[0]
+    let meet=''
+    if(appointment){
+      const {at,place,needsConfirmation}=appointment.date,to=E.city.venues[place]
+      const when=!task&&player.site!==to?P.leaveBy(state,to,at):at
+      meet='<p>'+E.stamp(at)+' · '+state.roster[appointment.id].name+'在'+places[place].name+'等你'+
+        (needsConfirmation?'，记得确认出发。':'。')+'</p>'
+      if(!task&&!needsConfirmation&&when>now)
+        meet+=waitUntil(when,player.site===to?'等到见面时间':'等到建议出发时间')
+    }
+    const skip=task?button('finishTask',(player.trip?'直接到达':'完成这段活动')+' · '+E.stamp(task.until),true):''
+    modal('游戏时间','<section id="gameTime"><div class="timePlace"><b>'+E.stamp(now)+'</b><small>'+
+      P.describe(state)+'</small></div>'+skip+meet+
+      '<h3>时间流速</h3><div class="timeChoices">'+Object.entries(speeds).map(([key,[name,hint]])=>
+        '<button type="button" data-pace="'+key+'" aria-pressed="'+(key===timeline.pace)+'">'+name+'<small>'+hint+'</small></button>').join('')+
+      '</div><h3>等一会儿</h3><div class="timeChoices">'+[1,10,60].map(n=>
+        '<button type="button" data-wait-till="'+(now+n)+'">＋'+(n===60?'1 小时':n+' 分钟')+'<small>'+E.clock(now+n)+'</small></button>').join('')+
+      '</div>'+waitUntil(morning,'等到早上')+
+      '<small>出门默认直接到达。快进时街坊照常行动，可能错过约定。打开这个面板或离开游戏时暂停。</small></section>')
+    E.real.tick(state,false)
+  }
+  function changeTime({pace,until,finish}){
+    if(locked||switching||!state.player.look)throw Error('暂时不能调整时间。')
+    const trip=state.player.trip,room=dialog.open&&$('door')?.value
+    if(pace)E.real.setPace(state,pace)
+    else if(finish)E.real.finish(state)
+    else E.real.skip(state,until)
+    if(dialog.open)dialog.close()
+    persist()
+    render(keepDraft())
+    if(trip&&!state.player.trip){
+      BayView.control('focus',state,null)
+      street.click(state.player.room?{room:state.player.room}:{site:state.player.site})
+    }else if(room)street.click({room})
+    notify((pace?'已切换到'+speeds[pace][0]+' · ':'现在是 ')+E.stamp(state.now))
+  }
   const actions={
+    gameTime,finishTask:()=>changeTime({finish:true}),
     gather,plaza:()=>state.player.look?plaza.open():actions.rename(),directory:street.directory,neighbors:street.neighbors,newcomer:street.newcomer,bag:street.bag,
     close:()=>dialog.close(),chat:()=>{tab='chat';render()},
     outside:()=>choose(null),
@@ -698,7 +748,7 @@
       const reason=E.lessonConflict(state,selected), p=state.roster[selected]
       P.ensureFree(state)
       modal('陪'+p.name+'练习',reason?'<p>'+reason+'</p>':
-        '<p>和她一起'+p.lesson+'，需要 '+E.lessonMinutes+' 分钟。到场后才能开始，离线时练习会继续。</p>'+button('beginLesson',walkLabel(state.actors[selected],'一起练 '+E.lessonMinutes+' 分钟'),true))
+        '<p>和她一起'+p.lesson+'，需要 '+E.lessonMinutes+' 分钟。到场后才能开始。点时钟可以直接练完。</p>'+button('beginLesson',walkLabel(state.actors[selected],'一起练 '+E.lessonMinutes+' 分钟'),true))
     },
     beginLesson:()=>together('coach'),
     proposal:()=>{
@@ -749,7 +799,7 @@
       button('clearLife','确认删除手账前备份',true)+button('saveHelp','保留备份')),
     clearLife:()=>{localStorage.removeItem(before34);settings()},
     new:()=>modal('另开新档','<p>将重新生成天气和工作安排。本机保留最近一次被替换的存档，如需长期保留请先导出。</p>'+button('reset','确认另开新档',true)),
-    reset:()=>replace(E.real.fresh(1+Math.floor(Math.random()*2147483646)),()=>actions.rename())
+    reset:()=>replace(E.real.start(1+Math.floor(Math.random()*2147483646)),()=>actions.rename())
   }
   document.addEventListener('input',e=>{
     if(e.target.id==='mealDraft')mealDrafts.set(e.target.form.dataset.peer,e.target.value)
@@ -793,6 +843,8 @@
       if(!state.player.look&&el.closest('main')&&el.id!=='settings'&&!d.map&&d.action!=='gather'){
         actions.rename();return
       }
+      if(d.pace)return changeTime({pace:d.pace})
+      if(d.waitTill)return changeTime({until:Number(d.waitTill)})
       if(circles.click(el)||hands.click(el)||whispers.click(el)||lantern.click(el)||tea.click(el)||hall.click(el)||friends.click(el))return
       if(d.quickLine){
         tick()
@@ -890,16 +942,20 @@
       if (raw) {
         const restored=E.load(raw)
         if(restored.version<5 && !localStorage.getItem(key+'.previous'))localStorage.setItem(key+'.previous',raw)
-        E.real.sync(restored.state)
+        E.real.resume(restored.state)
         state=restored.state
-      }else state=E.real.fresh()
-    }catch(err){locked=true;state=E.real.fresh();notify('读档失败，已暂停保存。'+err.message)}
+      }else state=E.real.start()
+    }catch(err){locked=true;state=E.real.start();notify('读档失败，已暂停保存。'+err.message)}
     render();persist()
     if(!locked&&!state.player.look)actions.rename()
     // The map's ResizeObserver moves the camera and updates visible
     // sprites. Rebuilding every actor here also restarts their gestures.
     if(!window.ResizeObserver)window.addEventListener('resize',drawMap)
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()})
+    document.addEventListener('visibilitychange',()=>{
+      E.real.tick(state,false)
+      if(!document.hidden)tick()
+    })
+    window.addEventListener('pagehide',()=>E.real.tick(state,false))
     window.addEventListener('focus',tick)
     setInterval(tick,1000)
   }

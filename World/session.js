@@ -369,7 +369,7 @@
     if(c.type==='go'||c.type==='depart')return P.depart(s,c.site,c.type==='go')
     P.ensureFree(s)
     if(c.type==='ride'){
-      if(!s.groceries)throw Error('需先启动实时世界')
+      if(!s.groceries)throw Error('需先进入小镇')
       const B=G.transit,g=s.groceries,route=B.plan(p.site,c.site,s.now,api.weather(s)==='雨')
       if(!route||B.code(route)!==c.run)throw Error('直达或换乘班次已变，请重新看时刻表')
       const trip=B.predict(g,route)
@@ -629,9 +629,9 @@
   function record(s,input,legacy=false,live=false) {
     if (!input || typeof input.type!=='string') throw Error('角色或操作无效')
     if(s.timeline){
-      if(['name','go','clock'].includes(input.type))throw Error('实时小镇不支持这项操作')
+      if(['name','go','clock'].includes(input.type))throw Error('小镇不支持这项操作')
       if(!s.player.look&&input.type!=='avatar')throw Error('请先创建你的角色')
-    }else if(input.type==='avatar')throw Error('此存档尚未切换到实时模式')
+    }else if(input.type==='avatar')throw Error('此存档尚未启用角色创建')
     const town=H.actions.includes(input.type)||['lantern','teapot','door','bread','film','heat','pickup','cookNote','collectMail','ride','greens','leaveGreens','supper','avatar','sketch','publish','name','depart','go','dine','stand','purchase','moveIn','sisters','group','moment','outing','keepsake','acceptJob','collect','deliver'].includes(input.type)
     if(!town && !s.ids.includes(input.id)) throw Error('角色或操作无效')
     const c={time:s.now,id:town?'player':input.id,type:input.type}
@@ -747,7 +747,7 @@
   }
   api.real=(node?require('./time.js'):root.createBayTime)(api,advance)
   api.advance=(s,until)=>{
-    if(s.timeline)throw Error('实时小镇不支持调节时间')
+    if(s.timeline)throw Error('请通过游戏时钟调整时间')
     return advance(s,until)
   }
   const command=(s,input)=>{
@@ -770,7 +770,14 @@
     if(input?.type==='chat'&&s.tailoring&&!input.online&&s.actors[input.id]?.mode!=='sleep'&&
         expressive.shortReply(input.id,input.text))input={...input,spoken:true}
     const gesture=['raiseCup','acquaint','teapot','lantern'].includes(input?.type)||input?.type==='door'&&['pin','open','inscribe','bye'].includes(input.step)
-    return record(s,gesture?{...input,ms:Date.now()%60000}:input,false,true)
+    const result=record(s,gesture?{...input,ms:api.real.subminute(s)}:input,false,true)
+    // 先留下正常的出发记录，再让整个小镇走到到达时刻。旧档的在途指令仍由 record 逐条重放。
+    if(s.timeline?.pace&&!input.scenic&&s.player.trip&&['depart','ride'].includes(input.type)){
+      const from=s.now
+      api.real.finish(s)
+      return clock(s.now)+' 已到'+C.sites[s.player.site].title+' · 用时 '+(s.now-from)+' 分钟'
+    }
+    return result
   }
   Object.assign(api,{context,reply,command,counter,quote,upcoming,availability,slots,safePlace,lessonConflict,lessonMinutes})
   api.plans=(node?require('./plans.js'):root.createBayPlans)(api,base,book)

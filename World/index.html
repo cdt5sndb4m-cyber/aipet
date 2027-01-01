@@ -47,7 +47,7 @@
 <body>
 <header>
   <div class="brand"><h1>海湾生活</h1></div>
-  <div class="clock"><strong id="time"></strong><span id="weather"></span></div>
+  <button type="button" class="clock" data-action="gameTime" title="游戏时间 · 暂停、调速或快进" aria-haspopup="dialog"><strong id="time"></strong><span id="weather"></span></button>
   <button id="phone" type="button" aria-label="手机" aria-haspopup="dialog" aria-controls="handset" title="手机">
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" aria-hidden="true"><rect x="5" y="1.8" width="14" height="20.4" rx="3.4"/><path d="M10 5h4M11 19h2M8 13q2-2 4-.6t4-.6"/></svg>
     <span>手机</span><b hidden></b>
@@ -85,7 +85,7 @@
       <div id="forecast"></div>
       <div id="teaMoment" aria-live="polite" hidden></div>
     </div>
-    <div class="livebar"><span id="sync">东八区 · 实时</span>
+    <div class="livebar"><span id="sync">游戏时间</span>
       <button data-action="gather">街坊闲聊</button>
       <button data-action="plaza" class="primary">联机街区</button>
     </div>

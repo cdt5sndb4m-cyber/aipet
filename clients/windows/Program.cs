@@ -138,7 +138,7 @@ internal sealed class TownWindow : Form
                         const click=q=>$(q).click()
                         const read=()=>BayWorld.load(localStorage.getItem('aipet.bay.v1')).state
                         try {
-                          if(!$('#avatar') || $('[data-step],#pace,#jump,[data-go]')) throw Error('creation or live time')
+                          if(!$('#avatar') || !$('header .clock[data-action=gameTime]')) throw Error('creation or game clock')
                           if(!$('#avatar [name=gender][value=unspecified]:checked') || !$('#facePreview [data-frame="2"]'))throw Error('player defaults')
                           $('#avatar [name=gender][value=male]').click()
                           if(!$('#facePreview [data-frame="2"]'))throw Error('gender changed frame')
@@ -183,8 +183,11 @@ internal sealed class TownWindow : Form
                           click('#avatar .primary')
                           const game=read()
                           if(game.player.identity?.gender!=='male'||game.player.look?.frame!==1||game.player.closet?.[0]?.bottom!==3 || game.player.look?.hair!==7 || game.player.coat!==1 || game.player.name!=='远舟')throw Error('avatar')
-                          if($('.walker svg')?.dataset.look!==code||$('.portrait-mini svg')?.dataset.look!==code||!$('#sync').textContent.includes('东八区'))throw Error('player')
-                          if(Math.abs(Date.now()-BayWorld.real.wall(game))>61000) throw Error('UTC+8')
+                          if($('.walker svg')?.dataset.look!==code||$('.portrait-mini svg')?.dataset.look!==code||!$('#sync').textContent.includes('游戏时间'))throw Error('player')
+                          if(game.now!==480||game.timeline.pace!=='normal')throw Error('game start')
+                          click('header .clock')
+                          click('#gameTime [data-pace=pause]')
+                          if(read().timeline.pace!=='pause')throw Error('game pause')
                           click('[data-action="gather"]')
                           if(!$('#dialog').textContent.includes('公共场所'))throw Error('gather')
                           click('#dialog [data-action="close"]')
@@ -541,7 +544,11 @@ internal sealed class TownWindow : Form
                           click('#dialog [data-depart]')
                           const save=localStorage.getItem('aipet.bay.v1')
                           const s=BayWorld.load(save).state
-                          if(!s.player.trip||s.player.site||s.player.trip.until<=s.now||save.includes('local-check'))throw Error('walk')
+                          if(s.player.trip||s.player.site!=='zhonglou1'||s.now!==487||save.includes('local-check'))throw Error('instant walk')
+                          click('#dialog [data-action="close"]')
+                          click('#directory')
+                          click('#roadIndex [data-site="boli88"]')
+                          click('#dialog [data-scenic]')
                           if(!$('.traveling[data-route] [data-motion=walk]'))throw Error('pin')
                           click('[data-action="rename"]')
                           return 'ok'

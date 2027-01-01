@@ -234,10 +234,12 @@
       const warning=line=>line?'<small class="tripNote">'+line+'</small>':''
       const guidance=warning(routeAlert)+warning(boxHint)
       const atMeal=room.key===s.player.room&&['potluck','supper'].includes(busy?.kind)
-      const travel=atMeal?'':busy?'<small>'+P.describe(s)+' · 还需 '+(busy.until-s.now)+' 分钟</small>':minutes?`<small>${route} · 约 ${path.meters} 米</small><button data-depart="${ref}" class="primary">步行出发 · ${minutes} 分钟</button>`:b.kind==='home'&&room.key!==s.player.room?'<small>你就在这栋楼，可以换房号拜访邻居。</small>':'<small>你现在就在这里。</small>'
+      const travel=atMeal?'':busy?'<small>'+P.describe(s)+' · 还需 '+(busy.until-s.now)+' 分钟</small><button data-action="finishTask">'+(s.player.trip?'直接到达':'完成这段活动')+'</button>':minutes?`<small>${route} · 约 ${path.meters} 米</small><div class="routeChoices"><button data-depart="${ref}" class="primary">步行直达 · ${minutes} 分钟</button><button data-scenic="${ref}">沿途看看</button></div>`:b.kind==='home'&&room.key!==s.player.room?'<small>你就在这栋楼，可以换房号拜访邻居。</small>':'<small>你现在就在这里。</small>'
+      const directions=minutes&&!busy?`<div class="tripChoices"><strong>出发即到 · 只消耗游戏时间</strong>
+        ${travel}${BayBusView.option(s,ref)}</div>`:''
       const depot=s.floor?.supply&&['xingang70',...BaySupply.sources.flat()].includes(ref)?
         BayMarket.board(BaySupply.report(s.floor.supply,s.now),s.floor.fund,E.clock):''
-      const fair=s.groceries&&(b.bazaar||b.orchard)?BayMarket.fair(E.groceries.report(s.groceries,b.zone),!minutes&&b.bazaar,s.player.cash,false,s.player.greens||0,b.bazaar&&!busy?minutes:null):''
+      const fair=s.groceries&&(b.bazaar||b.orchard)?BayMarket.fair(E.groceries.report(s.groceries,b.zone),!minutes&&b.bazaar,s.player.cash,false,s.player.greens||0,!!(b.bazaar&&directions)):''
       const z=C.zones[b.zone],i=z.locals.findIndex(p=>p.room===room.key)
       const h=i>=0&&s.groceries?.rows[b.zone].homes[i]
       const today=h&&S.details(s.groceries.rows[z.n],z,s.now,i)[0]
@@ -279,10 +281,10 @@
       const scene=inside(b,room.key)
       modal(b.title,`<small>${C.roads[b.road].block} · ${b.address}</small>
         <select id="door" ${fair||outside?'hidden':''} aria-label="楼层和房号">${list}</select>${ref===E.teaTrail.shop||ref===E.lantern.tower?BayTea.slot(s):''}${mailbox}
-        ${room.key===P.home?scene+BayEntry.link(s,true):''}${kitchen}${blue}${films}${guidance}${room.key===P.home?'':scene}${fitting}
+        ${directions}${room.key===P.home?scene+BayEntry.link(s,true):''}${kitchen}${blue}${films}${guidance}${room.key===P.home?'':scene}${fitting}
         <p ${fair||h||atMeal?'hidden':''}>${person&&!P.known(s,person)?'这里住着一位邻居。08:00 到 22:00 可以来敲门。':person && room.kind==='vacant'?esc(s.roster[person].bio)||'新搬来的邻居。':ref==='boli66'?'全天营业，三班店员轮流照看货架。':room.detail}</p>
         ${!minutes&&s.player.look&&offer?.staff&&!fitting&&!receipt&&!(ref===E.teaTrail.shop&&E.teaTrail.returnVisit(s))?'<small data-greeting>'+offer.staff.name+'说「'+P.callName(s.player)+'，'+(!offer.stock?'今天这份卖完了，等补货再来吧。':seats.length?'坐下吃，还是带走？':'要来一份'+offer.item+'吗？')+'」</small>':''}
-        ${BayLantern.hint(s,ref)}${receipt&&!fitting?'<strong>'+receipt+'</strong>':''}${family}${BayBusView.option(s,ref)}${fair}${fair&&b.bazaar&&!busy&&s.player.greens>=2?BayKitchen.join:''}${fair&&b.bazaar&&!busy?nextDoor(s,z):''}${fair&&b.bazaar&&!busy&&minutes?'<small>'+route+' · 约 '+path.meters+' 米</small>':travel}${!atMeal?BayKitchen.noteLink(s,room.key):''}${social}${draw}${submit}${warning(shipping)}${request}${depot}${checkout}${personInfo}${!request?task(s.player):""}
+        ${BayLantern.hint(s,ref)}${receipt&&!fitting?'<strong>'+receipt+'</strong>':''}${family}${fair}${fair&&b.bazaar&&!busy&&s.player.greens>=2?BayKitchen.join:''}${fair&&b.bazaar&&!busy?nextDoor(s,z):''}${directions?'':travel}${!atMeal?BayKitchen.noteLink(s,room.key):''}${social}${draw}${submit}${warning(shipping)}${request}${depot}${checkout}${personInfo}${!request?task(s.player):""}
         <div class="actions"><button data-action="directory">其他街道</button><button data-action="bag">我的口袋</button></div>`)
       $('door').onchange=e=>visit(ref,e.target.value)
     }
@@ -627,18 +629,28 @@
         const line=act('sketch',{site:d.sketch})
         choose(null);notice(line)
       }
-      else if(d.depart){
-        const line=act('depart',{site:d.depart})
-        choose(null);afterTravel();notice(line)
+      else if(d.depart||d.scenic||d.ride||d.followRide){
+        const site=d.depart||d.scenic||d.ride||d.followRide,bus=d.ride||d.followRide
+        const door=$('door')?.value,inside=$('dialog').open
+        const line=act(bus?'ride':'depart',{site,run:d.run,scenic:!!(d.scenic||d.followRide)})
+        if(state().player.trip){
+          choose(null)
+          if(bus)V.watchBus('me')
+          notice(line)
+        }else if(inside){
+          choose(null)
+          visit(site,C.doors[door]?.site===site?door:undefined,line)
+          $('dialog').scrollTop=0
+        }else{
+          afterTravel()
+          V.control('focus',state(),null)
+          notice(line)
+        }
       }
       else if(d.bus!==undefined)station(Number(d.bus))
       else if(d.commuter!==undefined)modal('通勤与串门',BayBusView.detail(state(),BayTransit.riders[Number(d.commuter)]))
       else if(d.line)lineInfo(Number(d.line),Number(d.zone))
       else if(d.platform){$('dialog').close();V.unwatch();V.focus(C.stops[d.platform],true)}
-      else if(d.ride){
-        const line=act('ride',{site:d.ride,run:d.run})
-        choose(null);afterTravel();V.watchBus('me');notice(line)
-      }
       else if(d.watch){$('dialog').close();V.watchBus(d.watch)}
       else if(d.unfollow!==undefined)V.unwatch()
       else if(d.dinners!==undefined)dinners()
@@ -762,7 +774,7 @@
     function finishSip(){
       if(!$('dialog').open)return
       const sip=$('dialog').querySelector('.room [data-raising]')
-      if(sip&&Number(sip.dataset.raising)+Date.now()%60000>=BayCookware.sipDuration)refresh()
+      if(sip&&Number(sip.dataset.raising)+E.real.subminute(state())>=BayCookware.sipDuration)refresh()
     }
     function transcript(event){
       const s=state(),b=s.player.busy,form=$('mealCompose')
