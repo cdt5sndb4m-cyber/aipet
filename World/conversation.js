@@ -53,6 +53,8 @@
     if(/^(?:你|你的)?(?:长远打算|长期目标|生活手账)(?:是什么|怎么样了|呢)$/.test(t))return {kind:'collection'}
     if(/^(?:上回|上次)约的朋友(?:呢|见到了吗)$/.test(t))return {kind:'reunion'}
     for(const [kind,re] of questions)if(re.test(t))return {kind}
+    const heart=/^你[和跟]([\p{Script=Han}·0-9]{2,8}?)(?:最近)?相处得怎么样(?:了|呢)?$/u.exec(t)
+    if(heart)return {kind:'feeling',name:heart[1]}
     const peer=/^([\p{Script=Han}·0-9]{2,8})最近(?:在)?(?:忙什么|做什么|怎么样|做了什么)(?:呢)?$/u.exec(t)
     if(peer&&!['我们','你们','咱们','大家','你自己'].includes(peer[1]))return {kind:'peer',name:peer[1]}
     // 传闻只能用来查证。必须有明确日期和问法，避免把邀请或单纯的陈述当作见面。
@@ -72,6 +74,7 @@
     function topic(s,id,text){
       if(!R.known(s,id))return
       const q=parse(text)
+      if(q?.kind==='feeling'&&!s.feelings)return
       if(q?.kind==='reunion'&&!s.outings?.promises)return
       if((q?.kind==='company'||q?.kind==='collection')&&!s.friendLife)return
       if(q?.kind.startsWith('goal')&&!s.actors[id].goal)return
@@ -404,6 +407,7 @@
     function response(s,a,q){
       switch(q.kind){
         case 'reunion':return {text:E.outings.followUp(s,a.id)||'我这儿还没有自己再约的记录。'}
+        case 'feeling':return {text:E.feelings.answer(s,a.id,q.name)}
         case 'company':case 'collection':return {text:E.friendLife.reply(s,a.id,q.kind)}
         case 'goalPlan':case 'goalWhy':case 'goalResult':return E.goals.reply(s,a,q)
         case 'removed':return {text:redacted}
