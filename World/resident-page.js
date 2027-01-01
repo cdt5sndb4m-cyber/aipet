@@ -14,7 +14,7 @@
       const heading='<section class="rsGoal"><h3>'+icon('plan')+'她的小目标'+
         (v?'<span>'+esc(v.state)+'</span>':'')+'</h3>'
       const subject='<strong>'+esc(E.week.plans[a.id][1])+'</strong>'
-      const format=s.moods?37:s.checkIns?36:s.feelings?35:s.friendLife?34:s.outings?.promises?33:E.hasOuting(s)?32:31
+      const format=s.career?38:s.moods?37:s.checkIns?36:s.feelings?35:s.friendLife?34:s.outings?.promises?33:E.hasOuting(s)?32:31
       if(!v)return heading+subject+(confirm?
         '<p>让她按天气、班表和进度安排自己的练习。可以暂停，已经出发的练习会做完。</p>'+
         '<small>日程会改变，练习进度可能影响收入。</small>'+
@@ -36,7 +36,7 @@
       const heading='<section class="rsLife"><h3>'+icon('people')+'生活手账'
       if(!v)return heading+'</h3><p>她和谁常碰面？下一件作品想做什么？</p>'+
         (confirm?'<small>为全镇主要居民开启。今后的见面会影响交友和选题，周作品和交往经历一起记入手账。可以随时暂停。</small>'+
-          '<p>存档将升级至 v34，旧版无法打开，暂停也不能降版。会替换本机手账前备份（含私聊）。请先导出要保留的进度。</p>'+
+          '<p>'+(s.career?'当前仍用 v38。':'存档将升级至 v34，旧版无法打开，暂停也不能降版。')+'会替换本机手账前备份（含私聊）。请先导出要保留的进度。</p>'+
           '<div class="rsPair">'+button('back','先不改')+button('start','备份并开启',true)+'</div>':
           button('preview','了解大家的生活手账'))+'</section>'
       const active=s.friendLife.active
@@ -52,13 +52,34 @@
         '<div class="rsPair">'+talk('company','问她喜欢和谁来往')+talk('collection','聊长远打算')+'</div>'+
         button(active?'pause':'start',active?'暂停全镇生活手账':'继续全镇生活手账')+'</section>'
     }
+    function career(s,id,page){
+      const button=(op,label,main=false)=>'<button type="button" data-rs-career="'+op+'" class="'+(main?'rsMain':'')+'">'+label+'</button>'
+      const v=E.career.view(s,id)
+      const head='<section class="rsCareer"><h3>'+icon('plan')+'职业手账'+(v?'<time>'+esc(s.career.active?v.level:'已暂停')+'</time>':'')+'</h3>'
+      if(!v)return head+(page.careerConfirm?
+        '<p>全镇主要居民从现在起按自己的目标存钱、选餐和练习。职业进阶看实际领薪和作品，津贴从街区工资中支付。其他开关保持原样。</p>'+
+        '<small>普通导出保留这些安排。存档升级至 v38，0.21.46 及更早版本无法打开，暂停也不能降版。将替换本机职业前备份（含私聊），请先导出想保留的进度。</small>'+
+        '<div class="rsPair">'+button('back','先不改')+button('career','备份并开启',true)+'</div>':
+        '<p>她在攒钱买什么？以后想做什么工作？</p>'+button('preview','了解职业手账'))+'</section>'
+      if(!s.career.active)return head+'<p>暂停期间日常收支照旧，职业进度和津贴暂停，不补记。</p>'+button('career','继续全镇职业手账')+'</section>'
+      const work=page.careerWork
+      return head+'<div class="rsPair">'+button('wallet','攒钱计划',!work)+button('work','职业心愿',work)+'</div>'+
+        (work?'<p><strong>我想'+esc(v.dream)+'。</strong></p><small>偏爱的选题 · '+esc(v.practice)+'</small>'+
+          '<p class="rsIdea">'+esc(v.progress)+'</p><p>下一步 · '+esc(v.steps)+'</p><small>'+esc(v.last+v.award)+'</small>'+
+          '<p>'+esc(v.wage)+'</p><div class="rsPair">'+button('ambition','聊聊职业理想',true)+button('earnings','问问收入')+'</div>':
+          '<h3>'+esc(v.title)+'<time>现有 '+v.cash+' / 目标 '+v.target+' 枚</time></h3>'+
+          '<progress aria-label="攒钱进度" max="'+v.target+'" value="'+Math.min(v.cash,v.target)+'"></progress>'+
+          '<p>'+esc(v.goal+v.action)+'</p><small>'+esc(v.style)+'</small>'+
+          v.history.map(x=>'<p class="rsIdea">'+esc(x)+'</p>').join('')+button('saving','问问攒钱计划',true))+
+        button('hold','暂停全镇职业手账')+'</section>'
+    }
     function mood(s,id,page){
       const button=(op,label,main=false)=>'<button type="button" data-rs-mood="'+op+'" class="'+(main?'rsMain':'')+'">'+label+'</button>'
       const v=E.moods.view(s,id)
       const head='<section class="rsMood"><h3>'+icon('talk')+'此刻心情'+(s.moods?'<time>'+esc(v?.label||'已暂停')+'</time>':'')+'</h3>'
       if(!s.moods)return head+(page.moodConfirm?
         '<p>为全镇主要居民开启心情，同时开启或恢复生活手账、相处日记和主动联系。加班、手头余钱、朋友来往和作品进度会影响她们的回答与安排。</p>'+
-        '<small>普通导出保留这些经历。存档升级至 v37，0.21.45 及更早版本无法打开，暂停也不能降版。将替换本机心情前备份（含私聊），请先导出要保留的进度。</small>'+
+        '<small>普通导出保留这些经历。'+(s.career?'当前仍用 v38。':'存档升级至 v37，0.21.45 及更早版本无法打开，暂停也不能降版。')+'将替换本机心情前备份（含私聊），请先导出要保留的进度。</small>'+
         '<div class="rsPair">'+button('back','先不改')+button('mood','备份并开启',true)+'</div>':
         '<p>那班下得晚，今天还想出去走走吗？</p>'+button('preview','了解居民心情'))+'</section>'
       if(!v)return head+'<p>暂停期间不记录新心情，原来的感受会随时间淡去。</p>'+button('mood','继续全镇居民心情')+'</section>'
@@ -74,7 +95,7 @@
       const head='<section class="rsReach"><h3>'+icon('talk')+'主动联系'+(s.checkIns?'<time>'+(active?'已开启':'已暂停')+'</time>':'')+'</h3>'
       if(!s.checkIns)return head+(page.reachConfirm?
         '<p>为全镇主要居民同时开启或恢复生活手账、相处日记和主动联系。朋友会记着当面看到的烦恼，过几天发消息，有空一起散心。读到合册动态的人也会私下祝贺。</p>'+
-        '<small>普通导出保留这些经历。将升级到 v36，0.21.44 及更早版本无法打开，暂停也不能降版。将替换本机联系前备份（含私聊），请先导出要保留的进度。</small>'+
+        '<small>普通导出保留这些经历。'+(s.career?'当前仍用 v38。':'将升级到 v36，0.21.44 及更早版本无法打开，暂停也不能降版。')+'将替换本机联系前备份（含私聊），请先导出要保留的进度。</small>'+
         '<div class="rsPair">'+button('back','先不改')+button('reach','备份并开启',true)+'</div>':
         '<p>朋友那天那么累，后来好些了吗？</p>'+button('preview','了解主动联系'))+'</section>'
       const items=E.feelings.view(s,id).map(v=>{
@@ -96,7 +117,7 @@
       const head='<section class="rsHeart"><h3>'+icon('people')+'相处日记'+(s.feelings&&!active?'<time>已暂停</time>':'')+'</h3>'
       if(!s.feelings)return !s.friendLife.active?'':head+(page.heartConfirm?
         '<p>全镇一起开启。居民会记住谁在累的时候关心过自己，也会因为没被听完而失望。下回见面，她们会自己决定先找谁聊。</p>'+
-        '<small>从现在起记录。普通导出会保留日记。存档升级至 v35，0.21.43 及更早版本无法打开，暂停也不能降版。会替换本机日记前备份（含私聊），请先导出想保留的进度。</small>'+
+        '<small>从现在起记录。普通导出会保留日记。'+(s.career?'当前仍用 v38。':'存档升级至 v35，0.21.43 及更早版本无法打开，暂停也不能降版。')+'会替换本机日记前备份（含私聊），请先导出想保留的进度。</small>'+
         '<div class="rsPair">'+button('back','先不改')+button('feel','备份并开启',true)+'</div>':
         '<p>一句话没说完，后来她们聊开了吗？</p>'+button('preview','了解相处日记'))+'</section>'
       const rows=E.feelings.view(s,id)
@@ -175,7 +196,7 @@
       const goal=practice(s,a,goalConfirm,talk)
       const priority=a.goal&&!key
       return '<div class="rsCard" data-who="'+id+'">'+heading+'<small class="rsHint">'+hint+'</small>'+(priority?goal:'')+post+
-        mood(s,id,page)+reach(s,id,page)+life(s,id,talk,lifeConfirm)+heart(s,id,page)+agenda+(priority?'':goal)+prefs+relation+mail+'<div class="rsPair rsNav"><button '+to('thread',id)+'>'+icon('talk')+' 私聊</button>'+
+        career(s,id,page)+mood(s,id,page)+reach(s,id,page)+life(s,id,talk,lifeConfirm)+heart(s,id,page)+agenda+(priority?'':goal)+prefs+relation+mail+'<div class="rsPair rsNav"><button '+to('thread',id)+'>'+icon('talk')+' 私聊</button>'+
         '<button type="button" data-person-feed="'+id+'">'+icon('moments')+' 朋友圈</button></div></div>'
     }
     function render(s,page,first){
@@ -195,11 +216,30 @@
         return true
       }
       const page=route()
-      if((!d.rsAsk&&!d.rsTalk&&!d.rsGoal&&!d.rsLife&&!d.rsHeart&&!d.rsReach&&!d.rsMood)||page?.screen!=='resident')return false
+      if((!d.rsAsk&&!d.rsTalk&&!d.rsGoal&&!d.rsLife&&!d.rsHeart&&!d.rsReach&&!d.rsMood&&!d.rsCareer)||page?.screen!=='resident')return false
       tick()
       if(route()!==page||!btn.isConnected){note('近况有变化，再看一眼吧。');return true}
       const id=page.id
       if(pending.has(id)){note('等她回完上一句再聊。');return true}
+      if(d.rsCareer){
+        const op=d.rsCareer
+        if(op==='career'&&!page.careerConfirm&&!state().career)return true
+        const question={saving:'你在攒什么？',ambition:'你的职业理想是什么？',earnings:'你最近收入有什么变化？'}[op]
+        if(question){
+          act('chat',{text:question},id)
+          go('thread',id)
+          redraw()
+          return true
+        }
+        if(op==='career'||op==='hold')note(act('friendLife',{op},id))
+        page.careerConfirm=op==='preview'
+        page.careerWork=op==='work'
+        page.moodConfirm=page.reachConfirm=page.heartConfirm=page.lifeConfirm=page.goalConfirm=page.forget=false
+        render(state(),page,false)
+        document.querySelector('.rsCareer')?.scrollIntoView({block:'start'})
+        return true
+      }
+      page.careerConfirm=false
       if(d.rsMood){
         const op=d.rsMood
         if(op==='mood'&&!page.moodConfirm&&!state().moods)return true

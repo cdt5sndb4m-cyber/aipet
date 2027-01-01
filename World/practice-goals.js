@@ -249,6 +249,9 @@
       if(c.from==='mark')return mark(a,c)+(c.why?cause(c.why,c.site):'')
       if(c.why)return cause(c.why,c.site)
       if(c.from==='indoor')return '另一条路得去露天的地方，下雨天我选了室内。'
+      if(c.from==='career')return '这道题跟我的职业心愿有关，想多练几次。'
+      if(c.from==='breadth')return '另一种选题做得少，我想补上这一页。'
+      if(c.from==='nearby')return '上次晚下了班，这次选离家近的地方。'
       if(c.from==='collection')return '生活手账里还差这一页，我想先把它补齐。'
       if(c.from==='company')return '这几天和朋友在那儿碰过面，我想把那个地方放进作品里。'
       if(c.from==='suggested')return '这是你帮我选的题，我想接着做。'
@@ -311,6 +314,9 @@
       if(r.from==='mark')return mark(a,r)
       if(r.from==='suggested')return '你帮我选过这个题，我想把它做好。'
       if(r.from==='indoor')return '那天下雨，我换了一个在室内就能做的题。'
+      if(r.from==='career')return '这次练的是我想做的那份工作用得上的本事。'
+      if(r.from==='breadth')return '这次补的是之前做得少的那种题。'
+      if(r.from==='nearby')return '那次我想少赶一点路，选了离家近的地方。'
       if(r.from==='collection')return '这一页是当时手账里缺的那一页。'
       if(r.from==='company')return '选这个地方，是因为那几天和朋友在那儿碰过面。'
       if(r.from==='alternate')return '上一件是《'+r.previous+'》，这回我想换个角度。'

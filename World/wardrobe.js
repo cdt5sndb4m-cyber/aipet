@@ -72,7 +72,10 @@
       if(held)b.rack[g.id]++
       if(!clerk||cash<g.price+4||!b.rack[g.id]||T.owned(w,g))return false
       T.sale(w,g,b.rack,s.now)
-      if(a)a.cash-=g.price
+      if(a){
+        a.cash-=g.price
+        E.career.sale(s,a,g)
+      }
       else s.floor.wallets[id]-=g.price
       s.floor.fund+=g.price
       b.sales=(b.sales||0)+g.price
@@ -117,7 +120,8 @@
       if(!C.onDuty(site,at)||!C.onDuty(site,at+tryMinutes)||
         there+tryMinutes+minutes(s,'boutique',a.place,a)>room)return false
       const w=s.dressers[a.id],occasion=a.date||a.visit?'social':!a.worked?'work':'out'
-      const g=T.choose(w,a.cash,box(s).rack,weather(s),occasion,at)
+      const g=E.career.active(s,a.id)?E.career.shop(s,a,w,box(s).rack,weather(s),occasion,at):
+        T.choose(w,a.cash,box(s).rack,weather(s),occasion,at)
       if(!g)return false
       a.shoppingDay=day(s.now);w.fitting=g.id
       return true
