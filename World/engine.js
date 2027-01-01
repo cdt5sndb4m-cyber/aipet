@@ -230,6 +230,7 @@
       if(s.now>=s.cityAt)offerHelp(s,a)
       return choose(s,a)
     }
+    if (task==='stroll')return api.checkIns.arrive(s,a)
     if (task==='outing')return api.outings.arrive(s,a)
     if (task==='shop')return api.dressing.arrive(s,a)
     if (task==='folio'||task==='cinema')return api.film.arrive(s,a,task)
@@ -456,6 +457,7 @@
       if(s.floor)api.daily.settle(s)
       const arriving=s.player.trip?.until===tick
       api.presence.settle(s)
+      if(s.checkIns?.trip?.end===tick)api.checkIns.finish(s)
       if(s.outings?.trip&&s.outings.next===tick)api.outings.finish(s)
       if (tick===s.delivery) {
         if (tick%DAY===300) {
@@ -476,6 +478,7 @@
         if(!arriving&&s.player.room&&s.player.contacts[id])api.encounters?.remember(s,id)
       }
       if(s.outings?.next===tick)api.outings.schedule(s)
+      if(s.checkIns)api.checkIns.pulse(s)
       if(tick===crossing){
         api.lantern.pass(s)
         crossing=api.lantern.next(s)
@@ -588,6 +591,7 @@
   api.sketches=(node?require('./sketches.js'):root.createBaySketches)(api)
   api.film=(node?require('./short-film.js'):root.createShortFilm)(api)
   api.friendLife=(node?require('./friend-life.js'):root.createBayFriendLife)(api,catalog)
+  api.checkIns=(node?require('./check-ins.js'):root.createBayCheckIns)(api,catalog,walk)
   api.feelings=(node?require('./feelings.js'):root.createBayFeelings)(api,catalog)
   const week=(node?require('./week.js'):root.createBayWeek)({...api,roll},catalog)
   api.week=week

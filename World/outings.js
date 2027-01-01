@@ -338,7 +338,7 @@
       return '已用回原来的壁纸。'
     }
     return {stories,story,known,chapters,count,remaining,possible,reward,record,live,scene,view,
-      reason,schedule,arrive,finish,wallpaper,check,apply,followUp}
+      slot,reason,schedule,arrive,finish,wallpaper,check,apply,followUp}
   }
   if(node)module.exports=create
   else root.createBayOutings=create

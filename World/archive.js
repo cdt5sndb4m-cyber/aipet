@@ -3,9 +3,10 @@
   function archive(api,record,privateTypes,advance){
     const format='aipet-bay'
     // v28 是出游线，v27、v29 至 v31 是记忆线。按导出后实际留下的指令决定是否需要 v32。
-    const supported=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35]
+    const supported=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36]
     const life=c=>c?.type==='friendLife'
-    const heart=c=>life(c)&&['feel','calm'].includes(c.op)
+    const reach=c=>life(c)&&['reach','quiet'].includes(c.op)
+    const heart=c=>reach(c)||life(c)&&['feel','calm'].includes(c.op)
     const reunion=c=>c?.type==='outing'&&['mutual','regular'].includes(c.op)
     const planned=c=>c.type==='plan'||c.type==='planTalk'
     const resident=c=>c.type==='residentTalk'||c.type==='chat'&&c.localTalk!==undefined||planned(c)&&api.residents.extra(c.id)||
@@ -68,6 +69,7 @@
       if(commands.some(reunion))version=33
       if(commands.some(life))version=34
       if(commands.some(heart))version=35
+      if(commands.some(reach))version=36
       const repliesAt=personal?s.repliesAt:undefined
       return JSON.stringify({format,version,tailoring,arrivals,correspondents,routesAt:s.groceries?.transit.routesAt,socialAt:s.groceries?.socialAt,chain,service,rooms,timeline,migration,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,repliesAt,commands})
     }
@@ -76,8 +78,9 @@
       const data=JSON.parse(raw)
       if(!data||data.format!==format||!supported.includes(data.version)||!Number.isInteger(data.seed)||
         !Number.isSafeInteger(data.now)||!Array.isArray(data.commands)||data.commands.length>20000||
-        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('此版本支持海湾生活 v1 至 v35 存档')
-      if((data.version===35)!==data.commands.some(heart))throw Error('相处日记与存档版本不符')
+        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('此版本支持海湾生活 v1 至 v36 存档')
+      if((data.version===36)!==data.commands.some(reach))throw Error('主动联系与存档版本不符')
+      if((data.version>=35)!==data.commands.some(heart))throw Error('相处日记与存档版本不符')
       if((data.version>=34)!==data.commands.some(life))throw Error('生活手账与存档版本不符')
       if(data.version<34&&(data.version===33)!==data.commands.some(reunion))throw Error('再约记录与存档版本不符')
       if(data.version===32&&(!data.commands.some(outing)||!data.commands.some(memory)))throw Error('混合存档缺少结伴或记忆指令')
@@ -248,14 +251,18 @@
     }
     function prepareLife(s,id,op='start'){
       api.real.sync(s)
-      if(op==='start'?s.friendLife:op!=='feel'||s.feelings||!s.friendLife?.active)throw Error('请重新查看生活手账。')
+      if(op==='reach'?s.checkIns:op==='start'?s.friendLife:op!=='feel'||s.feelings||!s.friendLife?.active)throw Error('请重新查看生活手账。')
       const next={...s,commands:s.commands.slice()}
       const line=record(next,{type:'friendLife',op,id},false,true)
       let applied=false
       return {before:save(s,true),after:save(next,true),line,apply(){
         if(applied)return
         applied=true
-        if(op==='feel')s.feelings=next.feelings
+        if(op==='reach'){
+          s.checkIns=next.checkIns
+          s.friendLife=next.friendLife
+          s.feelings=next.feelings
+        }else if(op==='feel')s.feelings=next.feelings
         else s.friendLife=next.friendLife
         s.commands.push(next.commands.at(-1))
       }}

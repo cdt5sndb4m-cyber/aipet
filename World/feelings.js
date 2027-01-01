@@ -41,7 +41,7 @@
     yuanbao:'今天是不是很累呀？消息可以等，人要先歇一歇。'
   }
   const resident=id=>Object.hasOwn(direct,id)||Object.hasOwn(gentle,id)
-  const labels={clash:'没说完的话',sorry:'听到了道歉',repair:'重新说开了',care:'主动关心',kept:'如约看稿',outing:'结伴回来',respect:'先问再说'}
+  const labels={check:'隔天问候',invite:'约好散心',later:'先歇一歇',cheer:'为你庆祝',stroll:'一起散了心',missed:'这回没约成',clash:'没说完的话',sorry:'听到了道歉',repair:'重新说开了',care:'主动关心',kept:'如约看稿',outing:'结伴回来',respect:'先问再说'}
   function create(E,B){
     const {day,pair,stamp}=E
     const enabled=s=>s.friendLife?.active&&s.feelings?.active
@@ -163,7 +163,8 @@
           gentle[target.id]?'嗯……今天确实有点累。谢谢你看出来了。':'好啊，先喘口气。谢谢你！']
       r.careDay=today
       adjust(r,target.id,1)
-      say('care',helper.id,lines)
+      const care=say('care',helper.id,lines)
+      E.checkIns.care(s,helper.id,target.id,care,target.missedFood)
       return true
     }
     function view(s,id){
@@ -176,10 +177,10 @@
         const trust=r.trust[id]
         const state=pending(r)?r.phase==='sorry'?id===r.listener?'等她做到':'记着承诺':id===r.listener?'有些失望':'话说急了':
           trust>=5?'很信赖':trust>=3?'放心':r.phase==='mended'?'重归于好':'慢慢了解'
-        const events=[r.dispute,r.apology,r.repair,...r.history].filter(Boolean)
+        const events=[r.dispute,r.apology,r.repair,...(r.thread||[]),r.cheer,...r.history].filter(Boolean)
         const history=[...new Map(events.map(e=>[e.proof,e])).values()].sort((a,b)=>a.at-b.at)
         list.push({peer,name:s.roster[peer].name,state,kind:last.kind,at:last.at,history:history.map(e=>({
-          time:stamp(e.at),place:B.places[e.place].name,label:labels[e.kind],kind:e.kind,
+          time:stamp(e.at),...(e.seen?{read:stamp(e.seen)}:{}),place:e.place?B.places[e.place].name:e.kind==='missed'?'散心取消':'栖信 · 好友消息',label:labels[e.kind],kind:e.kind,
           lines:e.lines.map((text,i)=>({id:i%2?e.lead===id?peer:id:e.lead,text}))
         }))})
       }
@@ -193,6 +194,8 @@
         '上次聊到「'+r.title+'」，我还没说完，她就想改。我有点失望，想先缓一缓。'
       if(r.phase==='sorry')return speaker?'我已经道过歉了。下次得让我自己记住，先问她想不想听意见。':
         '她向我道歉了。我听到了，也想看看下次她会不会先问我。'
+      const note=E.checkIns.answer(s,id,v.peer,E.checkIns.status(s,id,v.peer)?r.thread.at(-1):r.history.at(-1))
+      if(note)return note
       if(v.kind==='care'){
         const e=r.history.at(-1)
         return stamp(e.at)+'，'+(e.lead===id?'我跟'+name+'说：「'+e.lines[0]+'」':name+'问起我的情况。'+e.lines[1])
@@ -205,7 +208,20 @@
         (r.trust[id]>=3?'有她在，我挺放心。':'我还想再多了解她一点。')
     }
     const holds=(s,a,b)=>enabled(s)&&pending(find(s,a.id,b.id))
-    return {enabled,holds,weight,exchange,review,outing,view,answer}
+    function contact(s,kind,ids,lines,source,place){
+      const [lead,peer]=ids
+      const r=s.feelings.pairs[pair(lead,peer)]??={trust:{[lead]:1,[peer]:1},history:[]}
+      const event=record(s,r,kind,{place,id:kind+'/'+source},lead,lines)
+      if(kind==='cheer'){
+        r.cheer=event
+        adjust(r,peer,1)
+      }else{
+        if(kind!=='check')r.thread.push(event)
+        if(kind==='stroll')for(const id of ids)adjust(r,id,1)
+      }
+      return event
+    }
+    return {enabled,holds,weight,exchange,review,outing,view,answer,contact}
   }
   if(typeof module==='object')module.exports=create
   else root.createBayFeelings=create

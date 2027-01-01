@@ -30,20 +30,34 @@
     const {day,stamp}=E
     function check(s,c){
       const heart=c.op==='feel'||c.op==='calm'
-      const valid=heart?s.friendLife?.active&&(c.op==='feel')!==!!s.feelings?.active:
+      const reach=c.op==='reach'||c.op==='quiet'
+      const valid=reach?(c.op==='reach')!==!!s.checkIns?.active&&(!s.checkIns||E.feelings.enabled(s)):
+        heart?s.friendLife?.active&&(c.op==='feel')!==!!s.feelings?.active:
         ['start','pause'].includes(c.op)&&(c.op==='start')!==!!s.friendLife?.active
       if(!E.residents.known(s,c.id)||!eligible(c.id)||!valid||
          Object.keys(c).some(k=>!['type','id','op','time'].includes(k)))throw Error('请在朋友近况中确认当前的生活手账状态。')
       return c.op
     }
     function apply(s,c){
+      if(c.op==='reach'||c.op==='quiet'){
+        if(!s.checkIns){
+          s.friendLife={since:s.now,people:{},...s.friendLife,active:true}
+          s.feelings={pairs:{},...s.feelings,active:true}
+          s.checkIns={queue:[],sent:{},walked:{}}
+        }
+        s.checkIns.active=c.op==='reach'
+        if(!s.checkIns.active)E.checkIns.cancel(s)
+        return s.checkIns.active?'大家会记住朋友的近况，主动联系。':'已暂停。出发的散心行程会走完。'
+      }
       if(c.op==='feel'||c.op==='calm'){
+        if(s.checkIns&&c.op==='calm')E.checkIns.cancel(s)
         const heart=s.feelings??={pairs:{}}
         heart.active=c.op==='feel'
         return heart.active?'相处日记已开启。':'相处日记已暂停，先前的经历会保留。'
       }
       const life=s.friendLife??={since:s.now,people:{}}
       life.active=c.op==='start'
+      if(s.checkIns&&!life.active)E.checkIns.cancel(s)
       return life.active?'生活手账已开启。大家会从现在开始记。':'生活手账已暂停，先前的记忆和约定会保留。'
     }
     // Real conversations on separate days matter more than a string of
@@ -128,6 +142,7 @@
           post.peerPlace=place
           const reader=life.people[other]??=fresh()
           reader.read={id,at:s.now,place,title:profiles[id][0]}
+          E.checkIns.read(s,other,id,post,profiles[id][0])
         }
         settle(s,id,row)
       }
