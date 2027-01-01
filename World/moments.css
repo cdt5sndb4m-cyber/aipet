@@ -30,6 +30,15 @@
 #handset .mmOwner{position:absolute;right:16px;bottom:-18px;display:flex;align-items:center;gap:12px;max-width:calc(100% - 32px)}
 .mmOwner .phFace{background:#f6e7ce;border:3px solid white;box-shadow:0 1px 8px #0a424936;flex:none;width:68px;height:68px;border-radius:19px}
 .mmOwner strong{color:white;text-shadow:0 1px 5px #0e364d;font-size:17px;margin:-13px 0 0;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mmShared{margin:10px 12px;padding:12px 14px;background:#eef6f1;color:#275a55;border-radius:14px;font-size:14px;line-height:1.55}
+.mmShared p{margin:6px 0}
+.mmShared>div,.mmAsk{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.mmShared>div{justify-content:space-between}
+#handset .mmShared button,#handset .mmAsk button{border-radius:10px;color:#215b58;background:#e5f2ed;min-height:36px;padding:6px 10px;font-size:13px}
+#handset .mmShared button{background:#fff}
+#handset .mmShared button[data-mm-share=shareDay],#handset .mmShared button[data-mm-share=preview]{color:white;background:#24675f}
+.mmAsk{margin-top:10px;font-size:12px;color:#52736a}
+#handset .mmTabs [data-tab-feed]{white-space:nowrap;min-width:0}
 .mmTabs,.mmShort{display:flex;align-items:center;gap:3px;border-bottom:1px solid #e7eeec;padding:0 10px;background:#fff;position:sticky;top:0;z-index:2}
 #handset .mmTabs button,#handset .mmShort button{flex:1;font-size:14px;color:var(--hint);padding:12px 0 9px;border-radius:0;display:flex;gap:5px;align-items:center;justify-content:center;border-bottom:3px solid transparent}
 #handset .mmTabs button[aria-pressed=true]{border-bottom-color:var(--sea);color:var(--sea);font-weight:700}

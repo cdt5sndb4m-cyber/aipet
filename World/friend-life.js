@@ -35,7 +35,9 @@
       const career=c.op==='career'||c.op==='hold'
       const giving=c.op==='giving'||c.op==='suspend'
       const buddies=c.op==='buddies'||c.op==='freeze'
-      const valid=buddies?(c.op==='buddies')!==!!s.buddies?.active:
+      const share=c.op==='shareDay'||c.op==='quietDay'
+      const valid=share?(c.op==='shareDay')!==!!s.chatter?.active:
+        buddies?(c.op==='buddies')!==!!s.buddies?.active:
         giving?(c.op==='giving')!==!!s.giving?.active:
         career?(c.op==='career')!==!!s.career?.active:
         mood?(c.op==='mood')!==!!s.moods?.active:
@@ -47,6 +49,7 @@
       return c.op
     }
     function apply(s,c){
+      if(c.op==='shareDay'||c.op==='quietDay')return E.chatter.toggle(s,c.op==='shareDay')
       if(c.op==='buddies'||c.op==='freeze')return E.buddies.switchOn(s,c.op==='buddies')
       if(c.op==='giving'||c.op==='suspend'){
         const book=s.giving??={pairs:{},last:{},parcels:{},received:{},history:[]}

@@ -99,11 +99,12 @@
     }
     function get(s,key){
       if(!active(s)||typeof key!=='string'||key.length>38)return
-      const parts=/^([a-z][a-z0-9]*)\.(d|w|p|b|r|u|f)(0|[1-9]\d{0,7})$/.exec(key)
+      const parts=/^([a-z][a-z0-9]*)\.(d|w|p|b|r|u|f|s)(0|[1-9]\d{0,7})$/.exec(key)
       if(!parts)return
       const [,id,kind,num]=parts,n=Number(num)
       if(kind==='p')return id==='player'?s.player.moments?.mine[key]:undefined
       if(!member(s,id))return
+      if(kind==='s')return E.chatter.story(s,key)
       if(kind==='f')return n===1?E.friendLife.post(s,id):undefined
       if(kind==='u'){
         const r=E.outings.record(s,n)
@@ -176,7 +177,8 @@
       }
       return {likes,comments}
     }
-    function choices(row,to=''){
+    function choices(s,row,to=''){
+      if(row.shared)return E.chatter.choices(s,row.shared,to||row.author)
       if(!to)return row.choices||[]
       if(row.media?.kind==='card'&&mood(row.text)!=='low'&&row.comments.some(m=>m.id===to))
         return voices.follow(to)
@@ -185,7 +187,7 @@
     function suggestions(s,key,to){
       const row=get(s,key)
       if(!row||to&&!view(s,key).comments.some(c=>c.id===to))return []
-      return choices(row,to).map(c=>c[0])
+      return choices(s,row,to).map(c=>c[0])
     }
     function view(s,key){
       const row=get(s,key)
@@ -197,6 +199,8 @@
       if(mine){
         for(const hit of row.likes)if(hit.time<=s.now)likes.push(hit.id)
         row.comments.forEach(add)
+      }else if(row.shared){
+        row.shared.lines.forEach(add)
       }else if(peer&&member(s,peer)){
         // 旧动态的互评时刻只按固定作息重建，连续翻看时不取当前动作。
         const at=peerTime??available(s,peer,Math.max(time,s.player.contacts[peer].since),false)
@@ -219,11 +223,13 @@
       const activity=Math.max(time,comments.at(-1)?.time||0,mark?.time||0,
         ...(mine?row.likes.map(m=>m.time<=s.now?m.time:0):[]))
       return {key,author,mine,time,text,media,first,liked:!!mark?.liked,likes,comments,activity,
+        ...(row.shared?{shared:true}:{}),
         ...(row.resident?{difference:E.conversation.difference(row.resident)}:{}),
         suggestions:row.choices?.map(c=>c[0])||[]}
     }
     function recent(s,id){
       const keys=E.residents.recent(s,id),start=latest(s,id)
+      if(s.chatter)for(const p of s.chatter.posts)if(p.author===id&&day(s.now)-day(p.time)<7)keys.push(p.key)
       const life=E.friendLife.post(s,id)
       if(life&&day(s.now)-day(life.time)<7)keys.push(life.key)
       if(s.outings?.promises)for(const r of s.outings.book){
@@ -249,7 +255,9 @@
       if(!active(s))return {rows:[],total:0}
       const mine=filter==='mine',involved=filter==='interactions'
       if(mine||filter==='all'||involved)for(const key of Object.keys(book?.mine||{}))keys.add(key)
-      if(!mine){
+      if(filter==='shared'){
+        for(const p of s.chatter?.posts||[])if(day(s.now)-day(p.time)<7)keys.add(p.key)
+      }else if(!mine){
         if(involved)for(const key of Object.keys(book?.marks||{}))keys.add(key)
         else for(const id of contacts(s)){
           if(filter==='all'||filter===id)for(const key of recent(s,id))keys.add(key)
@@ -334,7 +342,7 @@
       }
       const row=get(s,key)
       const m=book.marks[key]??={comments:[],liked:false,...(row.piece?{piece:row.piece}:{}),
-        ...(row.resident?{resident:row.resident}:{})}
+        ...(row.shared?{shared:row.shared}:{}),...(row.resident?{resident:row.resident}:{})}
       m.time=s.now
       if(op==='like')m.liked=c.on
       if(op==='remove')m.comments=m.comments.filter(x=>x.no!==c.no)
@@ -342,10 +350,10 @@
         const msg={time:s.now,no:rev,text,to:c.to}
         const id=c.to||row.author
         if(id!=='player'){
-          const direct=choices(row,c.to).find((x,i)=>x[0]===text&&(!row.resident||i<2))
-          const contextual=(live||s.repliesAt!=null)&&E.conversation.publicReply(row,id,text)
+          const direct=choices(s,row,c.to).find((x,i)=>x[0]===text&&(!row.resident||i<2))
+          const contextual=!row.shared&&(live||s.repliesAt!=null)&&E.conversation.publicReply(row,id,text)
           if(contextual)s.repliesAt??=s.commands.length
-          const answer=direct?direct[1]:contextual||E.residents.respond(s,row,id,text)||E.cafeMemory.eventReply(s,id,key,text)||voices.answer(id,text,'comment')
+          const answer=direct?direct[1]:row.shared?E.chatter.respond(s,row.shared,id,text):contextual||E.residents.respond(s,row,id,text)||E.cafeMemory.eventReply(s,id,key,text)||voices.answer(id,text,'comment')
           msg.reply={time:available(s,id,s.now),id,to:'player',text:answer}
           E.residents.index(s,id,key,rev,msg.reply.time)
         }
