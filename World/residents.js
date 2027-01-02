@@ -224,6 +224,15 @@
     function topic(s,id,text,key){
       if(!known(s,id)||typeof text!=='string'||text.length>48)return
       const line=clean(text)
+      if(s.memoir&&key===undefined){
+        for(const peer of s.ids){
+          if(peer===id||!known(s,peer))continue
+          const name=s.roster[peer].name
+          if(line==='你和'+name+'最近聊起什么往事'||line==='你和'+name+'有什么共同回忆')return {kind:'sharedPast',peer}
+          if(line==='还记得'+name+'第一次帮你吗')return {kind:'firstAid',peer}
+          if(line==='你和'+name+'闹过别扭吗')return {kind:'settledPast',peer}
+        }
+      }
       if(s.reputation&&key===undefined){
         const peer=s.ids.find(x=>x!==id&&known(s,x)&&E.influence.favourite(x)&&
           ['你怎么看'+s.roster[x].name,'你信任'+s.roster[x].name+'吗'].includes(line))
@@ -252,6 +261,7 @@
     }
     function response(s,a,q){
       const id=a.id,v=view(s,id)
+      if(['sharedPast','firstAid','settledPast'].includes(q.kind))return {text:E.memoir.answer(s,id,q.peer,q.kind)}
       if(q.kind==='opinion')return {text:E.reputation.answer(s,id,q.peer)}
       if(q.kind==='mutual'||q.kind==='socialLife'||q.kind==='reaction')return {text:E.network.answer(s,id,q.kind)}
       if(q.kind==='clubExit')return {text:E.clubs.exitReply(s,id)}

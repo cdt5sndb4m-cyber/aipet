@@ -189,6 +189,7 @@
     const dest=recipient==='player'?'给你带了一份':recipient===a.id?'买了一份':'给'+s.roster[recipient].name+'带了一份'
     const sale=log(s,'sale',host?[host.id,a.id]:recipient==='player'||recipient===a.id?[a.id]:[a.id,recipient],
       s.roster[buyer.id].name+'在'+item.name+(host?'请'+s.roster[a.id].name+'吃':dest)+item.item,{place:a.place, paid:item.price, recipient,...(s.now>=s.cityAt?{clerk:clerk.id}:{})})
+    if(!host&&recipient!=='player'&&recipient!==a.id)api.memoir.take(s,a.id,recipient,'meal',sale.id,a.place,item.item)
     if(host)api.kindness.treat(s,host,a,sale,item.item)
     return true
   }
@@ -609,6 +610,7 @@
   api.clubs=(node?require('./clubs.js'):root.createBayClubs)(api,catalog,walk)
   api.influence=(node?require('./influence.js'):root.createBayInfluence)(api,catalog,walk)
   api.chatter=(node?require('./chatter.js'):root.createBayChatter)(api,catalog)
+  api.memoir=(node?require('./memoir.js'):root.createBayMemoir)(api,catalog)
   api.buddies=(node?require('./buddies.js'):root.createBayBuddies)(api,catalog,walk)
   api.daily=(node?require('./daily.js'):root.createBayDaily)({...api,roll,places,off:(s,id,d)=>week.isOff(s,id,d)})
   api.circle=(node?require('./circle.js'):root.createBayCircle)(api,catalog,roll)

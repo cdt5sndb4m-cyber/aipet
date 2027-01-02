@@ -56,6 +56,15 @@
 .rsCard .rsBuddies .rsFriend h3{margin:0 0 6px}
 .rsCard .rsBuddies .rsFriend small{display:block;margin-top:6px;color:var(--ink);line-height:1.5}
 .rsCard .rsBuddies .rsFriend p{margin:6px 0}
+.rsMemoir{border-block:1px solid var(--line);margin:12px 0;padding:12px 0}
+.rsMemoir label{display:flex;align-items:center;gap:8px;margin:8px 0}
+.rsMemoir select{min-width:0;max-width:55%;font-size:16px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.rsEcho{background:var(--faint);padding:12px;border-radius:12px;margin:8px 0;font-size:13px;line-height:1.6}
+.rsMemoir b,.rsMemoir small{color:var(--ink)}
+.rsMemoir small{display:block;font-size:12px}
+.rsCard .rsEcho p{font-size:14px;margin:8px 0}
+.rsMemoir ol{list-style:none;padding:0 0 0 12px;margin-left:5px;border-left:2px solid var(--line)}
+.rsMemoir li{margin:10px 0}
 .rsCard .rsBuddies .rsGather{border-block:1px dashed var(--line);padding:8px 0}
 .rsCard .rsGiving .rsToken{padding:9px 11px;background:var(--faint);border-radius:12px;margin:8px 0}
 .rsCard .rsGiving .rsToken p{margin:4px 0}

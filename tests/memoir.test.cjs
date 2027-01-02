@@ -1,0 +1,160 @@
+'use strict'
+const test=require('node:test'),assert=require('node:assert/strict'),equal=require('node:util').isDeepStrictEqual
+const {E,all,press,advance,chat}=require('../tools/resident_samples.cjs')
+const toggle=(s,op)=>press(s,{type:'friendLife',op,id:'qwen'})
+const load=raw=>E.load(raw).state
+const M=E.memoir
+function start(seed=1,ops=['mood','career','giving','buddies','shareDay','inspire','clubs','connectFriends','opinions','memoir']){
+  const s=all(1100,[],{seed})
+  for(const op of ops)toggle(s,op)
+  return s
+}
+test('仅依赖长期友谊，升级到 v46 前备份，暂停不追加，拒绝冒用版本',()=>{
+  const s=start(1,[])
+  assert.throws(()=>toggle(s,'memoir'))
+  toggle(s,'buddies')
+  E.real.resume(s)
+  E.real.setPace(s,'pause')
+  const raw=E.save(s,true),change=E.prepareLife(s,'qwen','memoir')
+  assert.equal(change.before,raw)
+  assert.equal(JSON.parse(raw).version,40)
+  assert.equal(s.memoir,undefined)
+  change.apply();change.apply()
+  assert.equal(E.save(s,true),change.after)
+  assert.equal(JSON.parse(E.save(s)).version,46)
+  assert.throws(()=>load(JSON.stringify({...JSON.parse(raw),version:46})),/共同回忆/)
+  assert.throws(()=>load(JSON.stringify({...JSON.parse(change.after),version:45})),/共同回忆/)
+  assert.throws(()=>toggle(s,'memoir'))
+  toggle(s,'pauseMemoir')
+  advance(s,9300)
+  assert.deepEqual(s.memoir.pairs,{})
+  toggle(s,'memoir')
+  advance(s,26000)
+  assert.ok(Object.values(s.memoir.pairs).some(x=>x.talks.length))
+  assert.equal(s.feelings,undefined)
+  toggle(s,'freeze')
+  const before=JSON.stringify(s.memoir)
+  advance(s,28900)
+  assert.equal(JSON.stringify(s.memoir),before)
+  assert.ok(equal(s,load(E.save(s,true))))
+})
+test('共同朋友的介绍要到散场才算，旧交不伪造初识；玩家私聊不进入共同记忆',()=>{
+  const s=start()
+  advance(s,1155)
+  assert.equal(M.view(s,'claude','gpt'),undefined)
+  advance(s,1156)
+  const intro=M.view(s,'claude','gpt').rows[0]
+  assert.equal(intro.kind,'first')
+  assert.equal(intro.at,1156)
+  assert.match(intro.text,/小格介绍我认识了小谷/)
+  const before=JSON.stringify(s.memoir)
+  assert.match(chat(s,'gpt','你和小克有什么共同回忆？'),/小格介绍我认识了小克/)
+  assert.equal(JSON.stringify(s.memoir),before)
+  assert.ok(!E.save(s).includes('你和小克有什么共同回忆'))
+  advance(s,15390)
+  const early=M.view(s,'gpt','yuanbao').rows[0]
+  assert.equal(early.kind,'early')
+  assert.doesNotMatch(early.text,/初识|介绍|第一次认识/)
+  assert.ok(equal(s.memoir,load(E.save(s)).memoir))
+})
+test('重逢要在实际碰面时，双方记得同一件事，读档和重复查看不会多说一次',()=>{
+  const s=start()
+  advance(s,12720)
+  assert.ok(!M.view(s,'grok','claude').talks.length)
+  const replay=load(E.save(s,true))
+  advance(s,12780)
+  advance(replay,12721)
+  advance(replay,12780)
+  const first=M.view(s,'grok','claude').talks[0]
+  assert.equal(first.reason,'reunion')
+  assert.equal(first.at,12721)
+  assert.match(first.lines[0],/隔了8天.*新港便利店/)
+  assert.deepEqual(first,M.view(s,'claude','grok').talks[0])
+  assert.ok(equal(s,replay))
+  assert.match(chat(s,'claude','你和小格最近聊起什么往事？'),/小格先开了口/)
+  assert.match(chat(s,'grok','你和小克最近聊起什么往事？'),/我先开了口/)
+  assert.equal(M.view(s,'grok','claude').talks.length,1)
+})
+test('牵挂和人情来自实际往来，故地重游时受助者主动讲起，回忆不触发第二笔支付',()=>{
+  const s=start()
+  advance(s,25452)
+  const key=E.pair('tangli','yuanbao'),p=s.memoir.pairs[key].pages['help/tangli']
+  assert.equal(p.from,'yuanbao')
+  assert.ok(s.giving.history.some(e=>e.kind==='help'&&e.source===p.proof&&e.at===p.at))
+  const before=JSON.stringify(p)
+  advance(s,35370)
+  const t=s.memoir.pairs[key].talks[0]
+  assert.equal(t.reason,'return')
+  assert.equal(t.place,p.place)
+  assert.equal(t.memory.proof,p.proof)
+  assert.equal(t.lead,'tangli')
+  assert.ok(!s.giving.history.some(e=>e.at===t.at&&e.source===p.proof))
+  assert.match(chat(s,'tangli','还记得金铃第一次帮你吗？'),/第18天.*金铃.*帮了我/)
+  assert.doesNotMatch(JSON.stringify([s.network.log,s.clubs.log,s.chatter.posts]),/多亏你帮了我|第一次帮你/)
+  advance(s,53300)
+  assert.equal(JSON.stringify(s.memoir.pairs[key].pages['help/tangli']),before)
+})
+test('争执、道歉和真正说开分开，讲述立场随人改变，回忆关联当时的稿件',()=>{
+  const s=start(),key=E.pair('claude','doubao')
+  advance(s,13451)
+  const pages=s.memoir.pairs[key].pages
+  assert.equal(pages.clash.at,4070)
+  assert.equal(s.feelings.pairs[key].phase,'sorry')
+  assert.equal(pages.repair,undefined)
+  assert.doesNotMatch(M.answer(s,'claude','doubao','settledPast'),/和好/)
+  advance(s,13452)
+  assert.equal(pages.repair.at,13452)
+  assert.match(M.answer(s,'claude','doubao','settledPast'),/没听我讲完.*我们和好了/)
+  assert.match(M.answer(s,'doubao','claude','settledPast'),/我急着提意见.*我先听小克说完/)
+  advance(s,48060)
+  const latest=M.view(s,'claude','doubao').talks[0]
+  assert.match(latest.lines[0],/码头.*旧书页边/)
+  assert.equal(latest.who[0],'小豆')
+  assert.ok(!JSON.stringify(s.network.log).includes('太心急'))
+})
+test('纪念日等到齐才说，第三位来宾听不到私事，中途读档保留对白，不提前结算',()=>{
+  const s=start(),key=E.pair('chengxi','wandeng')
+  advance(s,42608)
+  const t=s.buddies.trip
+  assert.equal(t.kind,'anniversary')
+  assert.equal(t.key,key)
+  assert.equal(t.ids.length,3)
+  assert.ok(!s.memoir.pairs[key].talks.some(x=>x.reason==='anniversary'))
+  advance(s,42609)
+  const v=s.memoir.pairs[key].talks[0]
+  assert.equal(v.reason,'anniversary')
+  assert.equal(v.memory.kind,'first')
+  assert.match(v.lines[0],/纪念日.*第2天.*码头/)
+  for(const id of t.ids)assert.deepEqual(s.actors[id].scene.lines,v.lines)
+  assert.ok(!s.buddies.history.some(x=>x.serial===t.serial))
+  const replay=load(E.save(s))
+  assert.ok(equal(s,replay))
+  for(const w of [s,replay])advance(w,t.end)
+  assert.ok(equal(s,replay))
+  assert.equal(s.buddies.history.filter(x=>x.serial===t.serial).length,1)
+  assert.equal(s.memoir.pairs[key].talks.filter(x=>x.reason==='anniversary').length,1)
+})
+test('多种子下每对仅保留三段近期对话，事件有依据，暂停与开启不改变账目和任务',()=>{
+  for(const seed of [2,11]){
+    const s=start(seed),off=load(E.save(s,true))
+    toggle(off,'pauseMemoir')
+    for(const w of [s,off])advance(w,47991)
+    assert.ok(equal(s.bonds,off.bonds))
+    assert.equal(s.serial,off.serial)
+    assert.ok(equal(s.giving,off.giving))
+    for(const id of s.ids){
+      assert.equal(s.actors[id].cash,off.actors[id].cash)
+      assert.equal(s.actors[id].skill,off.actors[id].skill)
+    }
+    const pairs=Object.values(s.memoir.pairs)
+    assert.ok(pairs.some(x=>x.talks.length))
+    for(const {pages,talks} of pairs){
+      assert.ok(Object.keys(pages).length<=8&&talks.length<=3)
+      for(const [i,t] of talks.entries()){
+        assert.ok(t.memory.at<t.at&&t.at<=s.now)
+        if(t.reason==='return')assert.equal(t.place,t.memory.place)
+        if(i&&talks[i-1].reason!=='anniversary')assert.ok(talks[i-1].at-t.at>=4*E.DAY)
+      }
+    }
+  }
+})

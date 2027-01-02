@@ -11,6 +11,7 @@
   const key='aipet.bay.v1'
   const before31=key+'.before31'
   const before33=key+'.before33'
+  const before46=key+'.before46'
   const before45=key+'.before45'
   const before44=key+'.before44'
   const before43=key+'.before43'
@@ -119,7 +120,7 @@
       if(ios&&!commitFile)ios.postMessage({kind:'persist',data:change.after})
     }catch{
       undo?.()
-      throw Error('无法同时保存升级前的备份和新档，'+(backup===before45?'未开启朋友口碑':backup===before44?'未开启朋友牵线':backup===before43?'未开启兴趣小圈子':backup===before42?'未开启读帖邀约':backup===before41?'未开启朋友圈接话':backup===before40?'未开启长期友谊':backup===before39?'未开启人情往来':backup===before38?'未开启职业手账':backup===before37?'未开启居民心情':backup===before36?'未开启主动联系':backup===before35?'未开启相处日记':backup===before34?'未开启生活手账':backup===before33?'未开启再约':'未开启练习')+'。请先导出个人存档，检查剩余空间。')
+      throw Error('无法同时保存升级前的备份和新档，'+(backup===before46?'未开启共同回忆':backup===before45?'未开启朋友口碑':backup===before44?'未开启朋友牵线':backup===before43?'未开启兴趣小圈子':backup===before42?'未开启读帖邀约':backup===before41?'未开启朋友圈接话':backup===before40?'未开启长期友谊':backup===before39?'未开启人情往来':backup===before38?'未开启职业手账':backup===before37?'未开启居民心情':backup===before36?'未开启主动联系':backup===before35?'未开启相处日记':backup===before34?'未开启生活手账':backup===before33?'未开启再约':'未开启练习')+'。请先导出个人存档，检查剩余空间。')
     }
     const finish=()=>{
       change.apply()
@@ -152,6 +153,7 @@
     if(switching)throw Error('正在切换存档，请稍候。')
     if (locked) throw Error('请先从设置恢复存档')
     if(type==='goal'&&opts.op==='start'&&!E.hasGoals(state))return upgrade(E.prepareGoals(state,id),before31)
+    if(type==='friendLife'&&opts.op==='memoir'&&!state.memoir)return upgrade(E.prepareLife(state,id,'memoir'),before46)
     if(type==='friendLife'&&opts.op==='opinions'&&!state.reputation)return upgrade(E.prepareLife(state,id,'opinions'),before45)
     if(type==='friendLife'&&opts.op==='connectFriends'&&!state.network)return upgrade(E.prepareLife(state,id,'connectFriends'),before44)
     if(type==='friendLife'&&opts.op==='clubs'&&!state.clubs)return upgrade(E.prepareLife(state,id,'clubs'),before43)
@@ -500,6 +502,7 @@
   }
   function advancedVersion(){
     if(locked)return 0
+    if(state.memoir)return 46
     if(state.reputation)return 45
     if(state.network)return 44
     if(state.clubs)return 43
@@ -521,7 +524,8 @@
     modal('本地存档','<small>游戏时间 · '+E.stamp(state.now)+'。离开游戏时暂停，旧档从保存时刻继续。点左上方时钟可以调速或快进。</small>'+
       (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':
         $('saveAlert').hidden?'':'<p class="warn">最新进度未写入，请先导出存档。</p>')+
-      (formatVersion===45?'<p class="warn">当前为 v45。普通导出保留朋友口碑和居民选择，不含玩家私聊和留言。暂停不能降版，0.21.55 及更早版本无法打开。</p>':
+      (formatVersion===46?'<p class="warn">当前为 v46。普通导出保留共同经历和老朋友之间的回忆，不含玩家私聊。暂停不能降版，0.21.57 及更早版本无法打开。</p>':
+       formatVersion===45?'<p class="warn">当前为 v45。普通导出保留朋友口碑和居民选择，不含玩家私聊和留言。暂停不能降版，0.21.55 及更早版本无法打开。</p>':
        formatVersion===44?'<p class="warn">当前为 v44。普通导出保留朋友牵线、联谊和居民的决定，不含玩家私聊和留言。暂停不能降版，0.21.54 及更早版本无法打开。</p>':
        formatVersion===43?'<p class="warn">当前为 v43。普通导出保留小圈子成员、活动与来往，不含玩家私聊和留言。暂停不能降版，0.21.52 及更早版本无法打开。</p>':
        formatVersion===42?'<p class="warn">当前为 v42。普通导出会保留读帖邀约和行程，不含玩家私聊和留言。暂停不能降版，0.21.51 及更早版本无法打开。</p>':
@@ -540,6 +544,8 @@
         '<div class="actions">'+button('preGoals','查看升级前的备份')+button('dropGoals','删除升级备份…')+'</div>':'')+
       (localStorage.getItem(before33)?'<small>再约前备份独立保留当时的私聊，可能来自另一份进度。清除当前记忆不会清除此副本。</small>'+
         '<div class="actions">'+button('preReunion','查看再约前备份')+button('dropReunion','删除再约前备份…')+'</div>':'')+
+      (localStorage.getItem(before46)?'<small>回忆前的本机备份含当时的私聊，可能来自另一份进度。删除记忆不会清除这份副本。</small>'+
+        '<div class="actions">'+button('preMemoir','查看回忆前备份')+button('dropMemoir','删除回忆前备份…')+'</div>':'')+
       (localStorage.getItem(before45)?'<small>口碑前的本机备份含当时的私聊，可能来自另一份进度。删除记忆不会清除这份副本。</small>'+
         '<div class="actions">'+button('preOpinions','查看口碑前备份')+button('dropOpinions','删除口碑前备份…')+'</div>':'')+
       (localStorage.getItem(before44)?'<small>牵线前的本机备份含当时的私聊，可能来自另一份进度。删除记忆不会清除这份副本。</small>'+
@@ -565,7 +571,7 @@
       (localStorage.getItem(before34)?'<small>生活手账开启前的本机备份含当时的私聊，可能来自另一份进度。删除当前记忆不会清除这份副本。</small>'+
         '<div class="actions">'+button('preLife','查看手账前备份')+button('dropLife','删除手账前备份…')+'</div>':'')+
       '<label class="check"><input type="checkbox" id="history"> 同时导出私聊、群聊、朋友圈、结伴纪念品和私人记忆（个人存档）</label>'+
-      '<small>可读 v1 至 v45。普通导出保留入住、同款照片、明信片、已确认的行程、邀约决定和练习启停。勾选后还会带上页边悄悄话、搭把手、手机壁纸、结伴便签、接话、拼图、咖啡口味和近况互动。结伴或表情短句和新记忆共存时使用 v32，开启再约至少需要 v33，开启生活手账至少需要 v34，相处日记至少需要 v35，主动联系至少需要 v36，居民心情至少需要 v37，职业手账至少需要 v38，人情往来至少需要 v39，长期友谊至少需要 v40，朋友圈接话至少需要 v41，读帖邀约至少需要 v42，兴趣小圈子至少需要 v43，朋友牵线至少需要 v44，朋友口碑使用 v45。换档前请导出个人存档。</small>'+
+      '<small>可读 v1 至 v46。普通导出保留入住、同款照片、明信片、已确认的行程、邀约决定和练习启停。勾选后还会带上页边悄悄话、搭把手、手机壁纸、结伴便签、接话、拼图、咖啡口味和近况互动。结伴或表情短句和新记忆共存时使用 v32，开启再约至少需要 v33，开启生活手账至少需要 v34，相处日记至少需要 v35，主动联系至少需要 v36，居民心情至少需要 v37，职业手账至少需要 v38，人情往来至少需要 v39，长期友谊至少需要 v40，朋友圈接话至少需要 v41，读帖邀约至少需要 v42，兴趣小圈子至少需要 v43，朋友牵线至少需要 v44，朋友口碑至少需要 v45，共同回忆使用 v46。换档前请导出个人存档。</small>'+
       '<small>导出文件为明文，包含自定义立绘与设定、身份、约定、合照与背面留言、来访、厨房手记、速写、借画、口感卡、路上挥手、同行看灯和介绍朋友的经历。朋友圈只在个人世界显示。模型密钥不会导出。</small>'+
       '<div class="actions">'+button('export','导出存档',true)+button('import','导入存档')+'</div><hr>'+
       '<div class="actions">'+(selected?button('model','智能体设置'):'')+button('new','另开新档')+'</div>'+
@@ -588,6 +594,7 @@
       const version=next.version
       const hint=current&&version<current?
         '这是恢复旧档，不能把 v'+current+' 转为旧版。新进度不会合并。当前 v'+current+' 会存入上次换档备份，再次换档会替换它。建议先导出个人存档。':
+        version===46&&current!==46?'这份 v46 存档需要 0.21.58 或更新版本，不能合并到原档。':
         version===45&&current!==45?'这份 v45 存档需要 0.21.56 或更新版本，不能合并到原档。':
         version===44&&current!==44?'这份 v44 存档需要 0.21.55 或更新版本，不能合并到原档。':
         version===43&&current!==43?'这份 v43 存档需要 0.21.53 或更新版本，不能合并到原档。':
@@ -805,6 +812,10 @@
     dropReunion:()=>modal('删除再约前备份','<p>只删除这份含私聊的本机副本，无法撤销。当前进度和其他备份不受影响。</p>'+
       button('clearReunion','确认删除再约前备份',true)+button('saveHelp','保留备份')),
     clearReunion:()=>{localStorage.removeItem(before33);settings()},
+    preMemoir:()=>importData(localStorage.getItem(before46),'回忆前'),
+    dropMemoir:()=>modal('删除回忆前备份','<p>只删除开启共同回忆前的个人备份，无法撤销。当前进度和其他备份会保留。</p>'+
+      button('clearMemoir','确认删除回忆前备份',true)+button('saveHelp','保留备份')),
+    clearMemoir:()=>{localStorage.removeItem(before46);settings()},
     preOpinions:()=>importData(localStorage.getItem(before45),'口碑前'),
     dropOpinions:()=>modal('删除口碑前备份','<p>只删除开启朋友口碑前的个人备份，无法撤销。当前进度和其他备份会保留。</p>'+
       button('clearOpinions','确认删除口碑前备份',true)+button('saveHelp','保留备份')),

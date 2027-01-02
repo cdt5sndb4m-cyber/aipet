@@ -40,7 +40,9 @@
       const clubs=c.op==='clubs'||c.op==='pauseClubs'
       const network=c.op==='connectFriends'||c.op==='pauseNetwork'
       const opinions=c.op==='opinions'||c.op==='pauseOpinions'
-      const valid=opinions?E.network.enabled(s)&&(c.op==='opinions')!==!!s.reputation?.active:
+      const memoir=c.op==='memoir'||c.op==='pauseMemoir'
+      const valid=memoir?s.buddies?.active&&(c.op==='memoir')!==!!s.memoir?.active:
+        opinions?E.network.enabled(s)&&(c.op==='opinions')!==!!s.reputation?.active:
         network?s.clubs?.active&&(c.op==='connectFriends')!==!!s.network?.active:
         clubs?(c.op==='clubs')!==!!s.clubs?.active:
         plans?s.chatter?.active&&(c.op==='inspire')!==!!s.influence?.active:
@@ -57,6 +59,7 @@
       return c.op
     }
     function apply(s,c){
+      if(c.op==='memoir'||c.op==='pauseMemoir')return E.memoir.toggle(s,c.op==='memoir')
       if(c.op==='opinions'||c.op==='pauseOpinions')return E.reputation.toggle(s,c.op==='opinions')
       if(c.op==='connectFriends'||c.op==='pauseNetwork')return E.network.toggle(s,c.op==='connectFriends')
       if(c.op==='clubs'||c.op==='pauseClubs')return E.clubs.toggle(s,c.op==='clubs')

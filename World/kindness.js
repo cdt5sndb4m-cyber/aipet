@@ -40,6 +40,7 @@
       k.history.unshift(e)
       if(k.history.length>96)k.history.pop()
       s.bonds[key]=Math.min(100,(s.bonds[key]||0)+1)
+      if(kind==='help'||kind==='meal')E.memoir.take(s,from,to,kind,source,a.place,kind==='meal'?item:undefined)
       E.feelings.thank(s,from,to)
       if(kind!=='meal')E.reputation.note(s,to,from,kind,source)
       if(s.buddies?.active)E.buddies.encounter(s,[from,to],'care',a.place,source)
