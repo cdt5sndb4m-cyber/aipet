@@ -81,6 +81,12 @@
 .part label:hover span{background:#dcece1}
 .part label input:checked+span{background:var(--ink);color:white}
 .part label input:focus-visible+span{outline:2px solid #dc8c45}
+.part.features>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.part.features legend{line-height:50px}
+.part.features label span{display:grid;grid-template-columns:100%;gap:1px;text-align:center;padding:3px;line-height:18px}
+.part.features i,.part.features svg{display:block;width:100%;height:25px;border-radius:6px;overflow:hidden;pointer-events:none}
+.part.features label input{z-index:1}
+.part.features label input:checked+span{background:var(--ink);color:white}
 .part span.paint{font-size:0;padding:4px;gap:0}
 .part .paint:before,.part .outfit:before{content:'';display:block;width:25px;height:25px;background:var(--swatch);border-radius:6px;box-shadow:inset 0 0 0 1px #58321a12}
 .part .outfit:before{border-radius:50%;width:14px;height:14px;border:1px solid #ffffff67}

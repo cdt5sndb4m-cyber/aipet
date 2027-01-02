@@ -56,6 +56,17 @@
     [234,253,'M181 101Q225 78 271 98C222 135 213 196 250 220Q220 215 215 192Q218 236 248 257Q202 242 194 211L202 245Q164 208 181 101Z'],
     [170,352,'M82 186Q116 135 157 149C126 211 122 243 171 292Q150 286 137 267C139 294 168 318 179 336Q150 315 145 309Q166 336 170 352Q108 300 103 245Q97 267 100 286Q75 263 82 186Z']
   ]
+  // 额发的暗线和细高光跟着裁片染色、缩放。根部被主发束遮住，发梢保留松散的细线。
+  const strands=[
+    ['M582 940C578 992 587 1024 631 1055C585 1029 575 995 582 940M603 946Q583 1019 645 1053Q581 1024 603 946M644 926Q618 1029 666 1048C632 1041 624 1006 644 926',
+      'M590 962Q587 1009 607 1027Q584 1006 590 962M630 952Q617 1007 644 1031Q615 1010 630 952'],
+    ['M631 147Q629 238 550 264Q625 232 631 147M654 132Q681 239 593 266Q674 239 654 132M625 189Q608 249 563 256Q606 243 625 189',
+      'M644 178Q631 229 586 249Q629 225 644 178M651 190Q650 225 618 251Q648 223 651 190'],
+    ['M188 123Q165 205 234 249Q165 212 188 123M204 119Q183 208 234 252Q180 209 204 119M235 128Q195 194 245 219Q192 198 235 128M188 160Q176 234 207 250Q173 235 188 160',
+      'M196 141Q178 209 225 232Q182 206 196 141M218 165Q211 213 231 232Q209 215 218 165'],
+    ['M105 197Q93 277 167 350Q88 282 105 197M124 194Q106 266 172 293Q101 271 124 194M129 256Q136 311 177 337Q134 316 129 256',
+      'M119 245Q124 289 152 321Q120 286 119 245']
+  ]
   // 裁片、发梢坐标、横纵比、倾斜。负横比用于反向分缝。
   const insets=[
     [[0,52,46,-.188,.208,7],[2,55,49,.197,.167,-6],[3,34,59,.168,.14,-3],[3,68,58,-.14,.13,2]],
@@ -71,18 +82,19 @@
   function draw(hair,color){
     const [x,y,r,b,center,top,w,h]=locks[hair]
     const under=id=>{
-      const strands=insets[hair].map(([i,u,v,sx,sy,angle],j)=>{
+      const fringe=insets[hair].map(([i,u,v,sx,sy,angle],j)=>{
         const [cx,cy,edge]=wisps[i],key=id+'-strand-'+j
         // 压暗藏在分缝下的发根。老画稿的高光留在发梢，避免额前多出横向亮边。
         const root=i!==0?'':'<defs><linearGradient id="'+key+'-shade" x2="0" y2="1">'+
           '<stop offset=".28" stop-color="#412333bf"/><stop offset=".68" stop-color="#45293700"/></linearGradient></defs>'+
-          '<path d="'+edge+'" fill="url(#'+key+'-shade)"/>'+
-          '<path d="M580 947Q568 1024 641 1055Q564 1027 580 947M649 937Q624 1024 666 1048Q620 1024 649 937" fill="#511e3396"/>'
+          '<path d="'+edge+'" fill="url(#'+key+'-shade)"/>'
+        const [ink,light]=strands[i]
         return '<g transform="translate('+u+' '+v+') rotate('+angle+') scale('+sx+' '+sy+') translate(-'+cx+' -'+cy+')">'+
           '<defs><clipPath id="'+key+'"><path d="'+edge+'"/></clipPath></defs>'+
-          '<use href="#'+id+'-paint" clip-path="url(#'+key+')"/>'+root+'</g>'
+          '<use href="#'+id+'-paint" clip-path="url(#'+key+')"/>'+root+
+          '<path d="'+ink+'" fill="#50203569"/><path d="'+light+'" fill="#ffddbd8c"/></g>'
       }).join('')
-      return '<g transform="translate('+center+' '+y+') scale('+(r-x)/w+' '+(b-y)/h+') translate(-50 -'+top+')">'+strands+'</g>'
+      return '<g transform="translate('+center+' '+y+') scale('+(r-x)/w+' '+(b-y)/h+') translate(-50 -'+top+')">'+fringe+'</g>'
     }
     return crop('look-hair',color,locks[hair],
       'translate(50 '+top+') scale('+w/(r-x)+' '+h/(b-y)+') translate(-'+center+' -'+y+')',

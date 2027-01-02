@@ -18,8 +18,11 @@ async function compare(kind){
     player({frame:1,hair:4,color:4,brow:0,clip:0,eye:0,iris:1,dye:6},0),BayIdentity.local({id:'gpt'}),
     player({frame:0,hair:6,color:0,skin:3,shape:2,iris:0,clip:0,eye:2,brow:2,bottom:1,dye:2}),BayIdentity.local({id:'glm'})
   ]
-  const full=kind==='figure',sheet=kind==='hair'
-  const list=sheet?Array.from({length:18},(_,i)=>player({frame:Math.floor(i/6),hair:i%9,color:i%8,skin:i%5,
+  // 同一行只换配饰。眼距最大、眼位最低时，检查眉尾、下睑、镜框和脸饰之间的留白。
+  const full=kind==='figure',sheet=kind==='hair',detail=kind==='detail'
+  const list=detail?[0,1,2].flatMap(frame=>[0,1,2,0].map((extra,i)=>player({
+    frame,extra,gap:6,height:6,hair:4,clip:0,eye:2,brow:2,cheek:i===3?2:3,mouth:i===3?2:0
+  }))):sheet?Array.from({length:18},(_,i)=>player({frame:Math.floor(i/6),hair:i%9,color:i%8,skin:i%5,
     gap:i%2?6:0,height:i%2?0:6,brow:i%4,eye:[0,2,3,1][i%4],iris:i%6,extra:i%3,clip:i%5,shape:i%3})):people
   const host=document.createElement('dialog')
   host.id='styleCompare'
@@ -34,7 +37,7 @@ async function compare(kind){
     panel.innerHTML=F.draw(who,!full)
     const svg=panel.firstElementChild
     svg.style.cssText='width:100%;height:100%;display:block'
-    if(!full)svg.setAttribute('viewBox','5 0 90 82')
+    if(!full)svg.setAttribute('viewBox',detail?'24 20 52 48':'5 0 90 82')
     host.append(panel)
   }
   document.body.append(host)
@@ -65,6 +68,32 @@ function contact(){
   host.remove()
   return {count,maxDrift}
 }
+// 在手机宽度下从真实表单切换眼型和瞳色。小样点击应只改变相应选项。
+function editor(){
+  const form=document.querySelector('#avatar')
+  form.querySelector('[data-page="2"]').click()
+  const inputs=[...form.querySelectorAll('.features input')]
+  const sample=input=>input.nextElementSibling.querySelector('svg')
+  const fit=inputs.every(input=>{
+    const el=sample(input),r=el.getBoundingClientRect()
+    return r.width>30&&r.left>=0&&r.right<=innerWidth&&el.getAttribute('aria-hidden')==='true'
+  })
+  const eyes=inputs.filter(el=>el.name==='eye')
+  const before=sample(eyes[0])
+  const iris=form.elements.namedItem('iris').value
+  const swap=(Number(iris)+1)%6
+  form.querySelector('input[name="iris"][value="'+swap+'"]').click()
+  const changed=sample(eyes[0])
+  const colors=changed.innerHTML.includes(BayFaces.palettes.iris[swap])&&!before.isConnected
+  const gap=form.elements.namedItem('gap')
+  gap.value='6'
+  gap.dispatchEvent(new Event('input',{bubbles:true}))
+  const reused=sample(eyes[0])===changed
+  eyes[1].click()
+  const f=BayCreator.read(form).look
+  return {count:inputs.length,fit,colors,reused,selected:f.eye===1&&f.iris===swap&&f.gap===6&&
+    !!form.querySelector('#facePreview [data-rest="smile"]')}
+}
 async function main(){
   fs.mkdirSync(dir,{recursive:true})
   const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined})
@@ -74,17 +103,19 @@ async function main(){
     page.on('pageerror',e=>errors.push(e.message))
     await page.goto(pathToFileURL(path.join(root,'build/world/index.html')).href)
     await page.locator('#avatar').waitFor()
-    for(const kind of ['faces','figure','hair']){
+    for(const kind of ['faces','figure','hair','detail']){
       const {width,height,players,residents,broken}=await page.evaluate(compare,kind)
-      assert.deepEqual([players,residents,broken],kind==='hair'?[18,0,0]:[6,6,0])
+      assert.deepEqual([players,residents,broken],kind==='hair'?[18,0,0]:kind==='detail'?[12,0,0]:[6,6,0])
       await page.screenshot({path:path.join(dir,'bay-player-style-'+kind+'.png'),clip:{x:0,y:0,width,height},animations:'disabled'})
       await page.evaluate(()=>{const d=document.querySelector('#styleCompare');d.close();d.remove()})
     }
     const result=await page.evaluate(contact)
     assert.equal(result.count,27)
     assert.ok(result.maxDrift<.001,JSON.stringify(result))
+    await page.setViewportSize({width:360,height:780})
+    assert.deepEqual(await page.evaluate(editor),{count:12,fit:true,colors:true,reused:true,selected:true})
     assert.deepEqual(errors,[])
-    console.log('已采集同机位头像、全身、九种发型和眼距边界组合。用餐对位',result)
+    console.log('已采集同机位头像、全身、九种发型和眼距边界组合。手机宽度下已切换五官小样。用餐对位',result)
   }finally{await browser.close()}
 }
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1})

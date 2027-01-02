@@ -169,31 +169,35 @@
   }
 
   const ribbon='#382640',gold='#edaa51',pearl='#fff1bc',cream='#fffaf0'
-  const eyeLine=f=>49.1+(f.height-3)*.61
-  const eyeSpan=f=>12.45+(f.gap-3)*.6
+  const eyeLine=f=>(f.frame===1?48.25:f.frame===2?48.83:49.18)+(f.height-3)*.61
+  const eyeSpan=f=>(f.frame===1?12.04:f.frame===2?12.17:12.32)+(f.gap-3)*.6
   function complexion(b,f,s){
-    const {p,o,l,sun,pair,at}=b
-    const y=eyeLine(f)
-    // 额前和太阳穴收暗，鼻梁和两颊保留底稿的高光。腮红不越过下颌线。
-    at(50,33,1,.72,()=>o(0,0,26,26,sun(0,0,26,s.shadow+'65',s.shadow+'36',s.shadow+'00')))
-    o(50,50,4,5,sun(50,50,4,s.light+'96',s.light+'00'))
-    o(49.8,54.7,.55,.39,'#fffdf0ed')
+    const {p,o,sun,pair,at}=b
+    const y=eyeLine(f),hard=f.frame===1
+    // 底稿已经画了脸颊的斜线和高光。保留原有笔触，分开刘海的冷投影和眼下的暖色。
+    at(48,34,1,.68,()=>o(0,0,25,25,sun(0,0,25,'#68395576',s.shadow+'37',s.shadow+'00')))
+    at(49.5,51,.55,1,()=>o(0,0,6,6,sun(0,0,6,s.light+'e3',s.light+'00')))
+    at(50.17,55.65,1,.58,()=>o(0,0,2,2,sun(0,0,2,s.shadow+'53',s.shadow+'00')))
+    o(49.67,54.84,.54,.37,'#fffdf0f2')
     pair(()=>{
-      at(34,54.4+.44*(y-49),1,.56,()=>{
-        o(0,0,9.3,9.3,sun(0,0,9.3,s.rose+'73',s.rose+'38',s.rose+'00'))
-        l('M-3 .3l.9 -1.8M-1.9 1.6l1.55 -3.3M-.3 2l1.64 -3.7M1.4 1.8l1.3 -2.9M3.1 1.3l.79 -1.9',s.ink+'41',.16)
-        o(-2.36,-1.6,.55,.51,'#fff8e5dd')
-        o(-.93,-1.49,.32,.27,'#fff4dbac')
+      at(34.6,54.1+.5*(y-49),1,hard?.45:.54,()=>{
+        o(0,0,9,9,sun(0,0,9,s.rose+(hard?'41':f.frame?'61':'79'),s.rose+'28',s.rose+'00'))
+        p('M-2.17 2.22L-.94 -.76L-1.86 2.2M-.68 2.63L.96 -1.43L-.32 2.53M1 2.12L2.1 -.83L1.33 2',s.ink+'47')
+        o(1.7,-.75,.53,.45,'#fff6e3ce')
       })
-      at(50-eyeSpan(f),y-2.7,1,.66,()=>o(0,0,11,11,sun(0,0,11,s.shadow+'74',s.shadow+'24',s.shadow+'00')))
+      // 闭眼时也能看见这层底色，中央保留肤色，靠近眉骨才略微加深。
+      at(49-eyeSpan(f),y-3.4,1,.52,()=>o(0,0,11,11,sun(0,0,11,s.shade+'32',s.shadow+'29',s.shadow+'00')))
+      at(29.7,44,.45,1,()=>o(0,0,11,11,sun(0,0,11,'#70405b67',s.ink+'00')))
       if(f.cheek===1)for(const [x,cy,r] of [[31,54,.46],[32,55.4,.5],[34,54.2,.5],[36,55.7,.37],[39,54.8,.42],[43,55.3,.34]])
         o(x,cy,r*.85,r*.72,s.ink+'9e')
     })
-    if(f.cheek===2)o(65,55,.95,.9,'#512e37')
-    if(f.cheek===3){
-      p('M67 54C64 50 61 54 67 57.6C73 54 70 50 67 54','#d73e59',s.ink,.33)
-      o(65.4,53.9,.45,.45,cream)
-    }
+    // 从下睑量起，极低的圆眼也给泪痣、爱心留出空隙。
+    const markY=y+(f.extra?5.41:5.91),markX=50+eyeSpan(f)+2.64
+    if(f.cheek===2)o(markX,markY,.56,.5,'#512e37')
+    if(f.cheek===3)at(markX,markY,f.extra?.388:.55,f.extra?.346:.53,()=>{
+      p('M0 0C-3 -4 -6 0 0 3.6C6 0 3 -4 0 0','#dc536a',s.ink,.31)
+      o(-1.6,-.1,.45,.45,cream)
+    })
   }
 
   // 底稿以耳根与下巴定位，最外层沿用颈部支点。肤色只调这层，保留瞳孔、牙齿的本色。
@@ -210,7 +214,8 @@
   function foundation(f){
     const row=f.frame===1?1:0,area=jawlines[row][f.shape]
     const h=row?55:57
-    const face=cutout('wear-complexion',area,50,68-h/2,row?67:65,h)
+    const width=(row?65:f.frame===2?62.2:63.6)-[0,1.5,.5][f.shape]
+    const face=cutout('wear-complexion',area,50,68-h/2,width,h)
     return toneSkin(f.skin,face)
   }
   function toneSkin(skin,face,source){
@@ -225,43 +230,58 @@
   }
   // 同一行是闭口表情，第二行是开口与收口，最后一行是鼻尖。末两列为脸部局部尺寸。
   const marks=[
-    [90,196,359,308,10.3,2.1],[521,211,734,267,8.6,1.9],[922,194,1166,285,9.3,2.6],
+    null,[521,211,734,267,8.6,1.9],[922,194,1166,285,9.3,2.6],
     [78,563,369,728,11.1,5.2],[518,573,734,715,8,4.6],[979,563,1109,704,4.2,3.6],
     [149,980,279,1114,3.8,3.8],[568,992,680,1105,3.2,2.8],[974,970,1108,1097,4.1,3.4]
   ]
+  // 以唇心为原点，保留两侧不同的收笔。闭口、说话和用餐共用同一支点。
+  function smile(f,y){
+    const [lip,light]=[
+      ['M-3.33 -.56Q-1.87 .22 -.38 .12C.48 .4 2.65 -.06 3.52 -.83Q2.57 .6 .02 .48Q-2.71 .4 -3.33 -.56','M-2.48 .28Q-.45 .94 2.68 .25Q.22 2.37 -2.48 .28'],
+      ['M-3.39 .12Q-1.91 -.14 -.48 .02Q2.76 .21 4.28 -1.01Q3.1 .49 .04 .42Q-2.64 .19 -3.39 .12','M-1.88 .52Q.3 .79 2.36 .33Q.52 1.68 -1.88 .52'],
+      ['M-3.69 -.38C-2.04 -.12 -1.31 .16 -.31 .17Q1.97 .09 3.79 -.85C3.15 .04 .99 .62 -.31 .59Q-1.89 .51 -3.69 -.38','M-2.42 .24Q-.35 1.15 2.39 .25Q.24 1.98 -2.42 .24']
+    ][f.frame??0]
+    const warmth=skinTones[f.skin].rose
+    return puppet.move('translate(50 '+y+') scale(1 '+(f.eye===1?1.21:1)+')',
+      '<path d="'+light+'" fill="'+warmth+'" opacity=".42"/>'+
+      '<path d="'+lip+'" fill="#93424af2"/>'+
+      (f.frame===1?'':'<ellipse cx="-.48" cy=".87" rx=".59" ry=".13" fill="#fff7ef"/>'))
+  }
   function features(f,action){
     const mark=(i,y)=>{
-      const area=marks[i],img=cutout('wear-expression',area,50,y,area[4],area[5])
+      const area=marks[i],large=i===3||i===4
+      const img=cutout('wear-expression',area,50,y,area[4]*(large?1.04:1),area[5]*(large&&f.frame===1?.86:1))
       return i>=3&&i<=5?img:puppet.group('style="filter:contrast(1.09)"',img)
     }
     const speech=action==='talk'||action==='eat'
     const y=lipHeight(f)
     const mouth=(name,i)=>{
-      const edge=skinTones[f.skin],at=y+(i>=3?marks[i][5]*.4:.67)
-      const light='<ellipse cx="50" cy="'+at+'" rx="'+(i===5?1:1.84)+'" ry=".34" fill="'+edge.rose+'29"/>'
-      // 嘴角轻收，唇线中段不靠放大贴图来加深。开口时仍以同一位置接住勺尖。
-      const smile=i===0?'<path d="M45.8 '+(y-.62)+'q3.8 1.7 8.4 -.07" fill="none" stroke="#99465388" stroke-width=".25" stroke-linecap="round"/>':''
+      if(i===0)return puppet.group('data-mouth="rest" data-lip="0"',smile(f,y))
+      const at=y+(i>=3?marks[i][5]*.4:.55)
+      const light='<ellipse cx="50" cy="'+at+'" rx="'+(i===5?1:1.84)+'" ry=".34" fill="'+skinTones[f.skin].rose+'39"/>'
       return puppet.group('data-mouth="'+name+'" data-lip="'+i+'"'+(name==='rest'?'':' opacity="0"'),
-        light+mark(i,y-(i>=3?0:.12))+smile)
+        light+mark(i,y-(i>=3?0:.12)))
     }
     // 选了开怀大笑也要能在音节间闭嘴。
     const rest=mouth('rest',speech&&f.mouth===2?0:[0,1,3,2][f.mouth])
+    if(action==='mouth')return rest
     return mark([7,6,8][f.nose],55.45)+(speech?
       puppet.group('class="player-speech" style="--lip-line:'+y+'px"',rest+mouth('say',f.mouth===2?3:4)+mouth('round',5)):rest)
   }
 
   // 两端收尖，眉峰和发丝保留一点发色。眉型跟着眼距和镜框让出空间。
   function brows({p,l,pair,at,lin},f,h){
-    const weight=f.frame===1?.89:.66
+    const weight=f.frame===1?1:f.frame===2?.72:.63
     const [edge,strand]=[
       ['M-7.5 -8.64Q-3 -11 4.84 -9.04Q5.43 -8.7 5.6 -8.04Q4.15 -8.5 2.9 -8.61Q-2.55 -9.76 -7.5 -8.64','M-5.84 -9.5Q-1.2 -10.56 3.6 -9.4'],
       ['M-7.1 -7.5Q-3.6 -12.8 4.56 -9.9Q5.3 -9.51 5.04 -8.75Q-2.64 -11.44 -7.1 -7.5','M-5.46 -9.43Q-2.66 -11.87 2.32 -10.6'],
       ['M-7.18 -11.52C-4.39 -12.77 .82 -9.78 4.78 -8.38Q5.19 -8.13 5.26 -7.21Q4 -7.29 2.27 -8.31Q-4.4 -11.74 -7.18 -11.52','M-5.66 -11.96Q-2.81 -12.33 1.25 -9.91'],
       ['M-7.8 -9.3C-5.5 -10.69 -1.2 -11.76 5.04 -9.65L5.67 -9.36L5.08 -9.31Q5.64 -8.7 5.6 -7.69Q4.41 -7.78 2.92 -8.35C.7 -9.05 -3.82 -9.85 -7.8 -9.3','M-6.38 -10.23Q-3.68 -11.62 3 -10.24']
     ][f.brow]
-    pair(()=>at(50-eyeSpan(f),eyeLine(f)-(f.extra?1.45:0)+(weight-.79)*10,1.08,weight,()=>{
-      p(edge,lin(-7,-10,5.7,-10,h.deep+'6a',h.ink+'ae',h.ink+'b6',h.deep+'61'))
-      l(strand,h.shade+'84',.145)
+    const rise=f.extra?(f.extra===1?2.67:2.45):f.frame===1?-1.44:f.frame===2?-.62:0
+    pair(side=>at(50-eyeSpan(f),eyeLine(f)-rise+(weight-.79)*10+(side===1?-.46:.11),f.frame===1?1.13:1.04,weight,()=>{
+      p(edge,lin(-7,-10,5.7,-10,h.deep+'80',h.ink+'c3',h.ink+'b5',h.deep+'46'))
+      l(strand,h.shade+'8d',.175)
     }))
   }
 
@@ -440,20 +460,24 @@
       const span=eyeSpan(f),y=eyeLine(f),r=Math.min(9.15,span-1.7)
       at(50,y,1,1,()=>{
         const gap=span-r
-        l('M-'+gap+' -.44Q0 -2.55 '+gap+' -.44',ribbon,1.46)
-        l('M-'+gap+' -.86Q0 -2.65 '+gap+' -.86',gold,.5)
-        for(const side of [-1,1])at(span*side,0,r/9,r/9,()=>{
-          l('M'+8*side+' -2l'+5*side+' -2',ribbon,1.07)
+        const metal=lin(0,-8,1.2,8,'#784337','#e9a969','#6c3135','#e4a351','#885337')
+        l('M-'+gap+' -.44Q0 -2.55 '+gap+' -.44','#603141',.87)
+        l('M-'+gap+' -.67Q0 -2.77 '+gap+' -.67',pearl,.27)
+        for(const side of [-1,1])at(span*side,0,r/9,r/9.38,()=>{
+          l('M'+8*side+' -2l'+5*side+' -2','#583142',.72)
           if(f.extra===2){
-            p('M-9 -5Q-9 -8 -6 -8H6Q9 -8 9 -5V3Q9 7.7 5 7.7H-5Q-9 7.7 -9 3Z',lin(0,-7,0,8,'#9ccbee3b','#fffaff09','#8bddff2c'),ribbon,1.15)
-            l('M-7 -7.7H6M-7 6.8L-6 7.4H4','#7d84a5',.42)
-            l('M-7 -3L-4 -6M-4 -4L-2 -6','#fff9',.63)
+            p('M-9 -5Q-9 -8 -6 -8H6Q9 -8 9 -5L8.55 3Q8.38 7.7 4 7.7H-4Q-8.38 7.7 -8.55 3Z',
+              lin(0,-7,0,8,'#9ccbee26','#fffaff00','#8bddff27'),lin(0,-7,1,8,ribbon,'#48394d','#926d67'),.72)
+            l('M-8.94 -4.62Q-9.1 -8 -6 -8H6Q9.16 -8 8.94 -4.62',ribbon,.91)
+            l('M-7.5 -7.67Q-6.86 -7.94 -4.65 -7.88H4.85M-6 7.36L-4 7.58H2.67','#d8c9ddab',.25)
+            l('M-7 -3.5L-4.5 -6.1M-4 -5L-3 -6','#fff9',.49)
+            o(side*8.88,-3.74,.46,.42,pearl)
             return
           }
-          o(0,0,9,8.8,lin(0,-8,0,8,'#efdbff26','#fffaff04','#91eaff2e'),'#734340',.92)
-          l('M-8.68 1Q-6.48 11.53 3.33 8M4.5 7.56L6 6.58',gold,.74)
-          l('M-7.12 -2.73Q-6.5 -4.65 -4.38 -5.91M-2.88 -6.62L-2.31 -6.81','#fff9',1.01)
-          o(side*9,-1.7,1.16,1.16,pearl,ribbon,.47)
+          o(0,0,9,8.8,lin(0,-8,0,8,'#efdbff26','#fffaff00','#91eaff2e'),metal,.64)
+          l('M-8.72 1Q-7 11.24 3.33 8M4.5 7.56L6 6.58',pearl,.28)
+          l('M-7.12 -2.73Q-6.5 -4.65 -4.38 -5.91M-2.88 -6.62L-2.31 -6.81','#fffb',.68)
+          o(side*9,-1.7,.81,.84,pearl,'#653642',.32)
         })
       })
     }
@@ -612,11 +636,11 @@
           const head=resident.head+outfit.clip+(!localActor&&motif?outfits.pin(player.companion,68,32,7):'')
           return rig&&resident.tilt?puppet.move('rotate('+resident.tilt+' 50 67)',head):head
         }
-        const face=foundation(f)+piece('face',[f.skin,f.cheek,f.gap,f.height],b=>complexion(b,f,s))
+        const face=foundation(f)+piece('face',[f.skin,f.cheek,f.gap,f.height,f.frame,+!!f.extra],b=>complexion(b,f,s))
         const eyes=playerEyes.draw(f,eyeLine(f),eyeSpan(f),portrait&&!detail)
         const top=layered?locks.draw(f.hair,f.color):piece('front',hair,b=>frontHair(b,f,h))
-        const brow=puppet.group('class="player-brows"',piece('brow',[f.color,f.brow,f.gap,f.height,+!!f.extra,f.frame],b=>brows(b,f,h)))
-        const extra=(f.extra?piece('glasses',[f.extra,f.gap,f.height],b=>spectacles(b,f)):'')+barrette(f)
+        const brow=puppet.group('class="player-brows"',piece('brow',[f.color,f.brow,f.gap,f.height,f.extra,f.frame],b=>brows(b,f,h)))
+        const extra=(f.extra?piece('glasses',[f.extra,f.gap,f.height,f.frame],b=>spectacles(b,f)):'')+barrette(f)
         return face+features(f,action)+'<g class="bay-eyes">'+eyes+'</g>'+brow+top+extra+(motif?.top||'')
       },
       get train(){return outfit.train},
@@ -708,7 +732,25 @@
     const pants=[2,6].includes(person.look.bottom)
     return art.replace('0 0 100 92',({coat:'19 33 62 45',bottom:pants?'30 57 40 58':'20 55 60 59',shoes:'30 94 40 28'})[key])
   }
-  const api={draw,atChest,skinNames,frames,starter,basic,sample,staffLook,validName,validate,dress,classic,palettes,options,defaults,limits,wardrobe,ranges,layers,previous,suit,closet,maxSuits,tryOn,ownsTote}
+  // 五官小样与头像共用绘制函数。固定间距和高度，横向比较时只改变一个部位。
+  function featureSample(look,key,index){
+    const f={...look,gap:3,height:3,extra:0,[key]:index}
+    let art,view
+    if(key==='eye'){
+      art=playerEyes.draw(f,eyeLine(f),eyeSpan(f),true)
+      view='25 40 50 18'
+    }else if(key==='brow'){
+      const pen=brush()
+      brows(pen,f,hairTones[f.color])
+      art=pen.finish()
+      view='26 33 48 16'
+    }else if(key==='mouth'){
+      art=features(f,'mouth')
+      view='40 '+(lipHeight(f)-3.45)+' 20 6.9'
+    }else throw Error('五官部位无效')
+    return '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="'+view+'" style="background:'+skinTones[f.skin].base+'">'+art+'</svg>'
+  }
+  const api={draw,atChest,skinNames,frames,starter,basic,sample,featureSample,staffLook,validName,validate,dress,classic,palettes,options,defaults,limits,wardrobe,ranges,layers,previous,suit,closet,maxSuits,tryOn,ownsTote}
   if(typeof module==='object')module.exports=api
   else root.BayFaces=api
 })(globalThis)

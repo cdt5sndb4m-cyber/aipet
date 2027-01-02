@@ -662,6 +662,29 @@ test('玩家额发复用本人的发稿，换发型不挪动进食的位置',()=
   assert.deepEqual(old.look,{...F.defaults,hair:2})
 })
 
+test('捏脸小样复用头像的眉眼和嘴型，切换瞳色、外形、笑眼不串图或改动原选项',()=>{
+  const original=Object.freeze(F.starter().look)
+  const all=[]
+  for(const frame of [0,1,2]){
+    const look=Object.freeze({...original,frame,color:frame,iris:frame+2})
+    for(const key of ['eye','brow','mouth']){
+      const art=F.options[key].map((_,i)=>F.featureSample(look,key,i))
+      assert.equal(new Set(art.map(strip)).size,4)
+      for(const [index,sample] of art.entries()){
+        assert.doesNotMatch(sample,/data-lid=|player-focus|player-speech|wear-complexion|data-fabric/)
+        const content=sample.slice(sample.indexOf('>')+1,-6)
+        const avatar=F.draw({coat:2,look:{...look,[key]:index}},true)
+        assert.ok(strip(avatar).includes(strip(content)),frame+' '+key+' '+index)
+      }
+      all.push(...art)
+    }
+  }
+  assert.equal(new Set([0,1,2].map(frame=>strip(F.featureSample({...original,frame},'mouth',0)))).size,3)
+  assert.notEqual(strip(F.featureSample(original,'eye',2)),strip(F.featureSample({...original,iris:5},'eye',2)))
+  assert.notEqual(strip(F.featureSample(original,'mouth',0)),strip(F.featureSample({...original,eye:1},'mouth',0)))
+  checkPaint(all.join(''))
+})
+
 test('捏脸保留四种表情，交谈和用餐分离静止、开口和收口，笑眼不再叠画眼睑',()=>{
   for(const [mouth,lip] of [0,1,3,2].entries()){
     const p={id:'player',coat:3,look:{...F.wardrobe,frame:0,hair:5,mouth,eye:mouth,skin:mouth}}

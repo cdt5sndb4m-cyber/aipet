@@ -60,43 +60,46 @@
     ['#202248','#3846aa','#8691fa','#9eeeff']
   ]
   let ticket=0
-  const iris=(tone,side,sheet,eye,anchor)=>{
+  const iris=(tone,side,sheet,eye,anchor,unskew)=>{
     const [opening,x,y,w,h,dx,dy]=rims[sheet][eye][side]
     const [ink,mid,base,sky]=tones[tone]
     const id='cornea-'+(++ticket)
     const gradient=(suffix,stops)=>'<linearGradient id="'+id+suffix+'" x2="0" y2="1">'+
       stops.map(([at,c])=>'<stop offset="'+at+'" stop-color="'+c+'"/>').join('')+'</linearGradient>'
-    const defs='<defs>'+gradient('',[[0,'#a57585'],[.43,'#f6e4e2'],[.8,'#fff9f2'],[1,'#ffddd4']])+
-      gradient('-iris',[[0,ink],[.31,ink],[.58,mid],[.81,base],[.94,sky],[1,mid]])+
-      gradient('-lid',[[0,'#331830a6'],[.35,'#7430540d'],[.84,'#fff5d900'],[1,'#ec877342']])+'</defs>'
+    const defs='<defs>'+gradient('',[[0,'#8a6075'],[.42,'#f8e4e6'],[.81,'#fffaf5'],[1,'#ffd5cd']])+
+      '<radialGradient id="'+id+'-iris" cx=".42" cy=".91" r=".76">'+
+      '<stop stop-color="'+sky+'"/><stop offset=".23" stop-color="'+base+'"/>'+
+      '<stop offset=".6" stop-color="'+mid+'"/><stop offset="1" stop-color="'+ink+'"/></radialGradient>'+
+      gradient('-lid',[[0,'#231528bf'],[.41,'#74305408'],[.8,'#fff5d900'],[1,'#ef807647']])+'</defs>'
     const sclera='<path d="'+opening+'" fill="url(#'+id+')"/>'
     // 保持上睑压住虹膜。两眼的高光来自同一个方向，不随左右眼镜像。
-    const radius=sheet?(eye===2?1.2:1.28):1.04
+    const radius=sheet?(eye===2?1.23:1.3):1.07
     const narrow=eye===3||sheet&&eye===0
-    // 深色外圈留在下睑以内。把受光面分成几笔冷暖色，不让圆形高光盖住瞳孔。
-    const pupil=P.move('translate('+(x+(side?-5:5))+' '+(y+(eye===2?2:-1))+') scale('+(w*radius/50)+' '+(h*(eye===2?1.12:1.04)/50)+')',
-      '<circle r="50" fill="url(#'+id+'-iris)" stroke="'+ink+'" stroke-opacity=".78" stroke-width="3.8"/>'+
-      '<path d="M-47 5Q-37 22 -21 22L-26 14Q-3 38 25 15L20 24Q36 22 46 0C42 26 29 36 4 39Q-35 36 -47 5" fill="'+base+'" opacity=".52"/>'+
-      '<path d="M-43 12L-32 17L-40 5L-21 19L-29 2L-11 14L9 10L21 19L40 3L34 14L42 12Q38 31 19 35L21 28L8 33L4 26L-8 34L-14 25L-21 31Z" fill="'+mid+'" opacity=".53"/>'+
-      '<ellipse cy="-5" rx="17.5" ry="24" fill="'+ink+'"/>'+
-      '<path d="M-39 25L-22 32L-25 24L-12 32L-5 26L3 34L13 26L11 33L24 27L20 35L34 28Q9 53 -17 42Z" fill="'+sky+'" opacity=".61"/>'+
-      '<path d="M-38 -17Q-26 -38 -5 -24L-16 -15L-13 -7Q-27 -4 -38 -17M16 -12Q26 -22 44 -10L31 1L18 -1" fill="'+base+'" opacity=".37"/>'+
-      '<path d="M-36 1l11 8-9 -1m2 13 10 4-6 1M-9 37l5 -8 5 11m21 -18 16 -12 -8 12" fill="'+sky+'" opacity=".64"/>'+
-      '<ellipse cx="-21" cy="'+(narrow?0:-10)+'" rx="7.8" ry="7.1" fill="#fffefa"/>'+
-      '<circle cx="-32" cy="9" r="3" fill="#ffefdb"/><circle cx="27" cy="21" r="4.6" fill="'+sky+'"/>'+
-      '<path d="M27 -9L29 -4L36 -2L29 0L27 6L25 0L20 -2L25 -4Z" fill="#fff5d8" opacity=".85"/>')
+    // 上部的瞳孔融进睑影，下面用透光弧和暖反光留出层次。窄眼的主光点略低。
+    const pupil=P.move('translate('+(x+(side?-6:6))+' '+(y+(eye===2?0:-1))+') scale('+(w*radius/50)+' '+(h*(eye===2?1.15:1.07)/50)+')',
+      '<circle r="50" fill="url(#'+id+'-iris)" stroke="'+ink+'" stroke-opacity=".88" stroke-width="3.6"/>'+
+      '<path d="M-49 -4Q-13 34 46 -14Q30 28 7 25C-24 22 -36 31 -49 -4" fill="'+mid+'" opacity=".64"/>'+
+      '<path d="M-42 11C-29 21 -25 26 -6 27Q-19 29 -24 32Q-39 26 -42 11M15 27Q36 16 44 -2Q41 17 30 26Q28 23 15 27" fill="'+base+'" opacity=".74"/>'+
+      '<path d="M-21 -17C-21 -40 20 -44 20 -13C21 7 14 18 1 18C-13 18 -22 7 -21 -17" fill="'+ink+'"/>'+
+      '<path d="M-43 -14Q-29 -36 -2 -28Q-13 -23 -15 -11Q-32 -6 -43 -14M17 -12Q34 -22 45 -11Q36 -1 23 -3" fill="'+base+'" opacity=".32"/>'+
+      '<path d="M-33 30Q-18 37 -8 33L-4 35Q6 36 12 31L11 36Q29 28 33 22C26 38 -6 53 -33 30" fill="'+sky+'" opacity=".57"/>'+
+      '<path d="M-31 23l8 3-2 3M-19 38l-3 -7 7 8M-5 25l4 -2 1 6M19 34l4 -7 2 2M30 -2l6 -3-2 6" fill="'+sky+'" opacity=".72"/>'+
+      '<path d="M-42 4q6 2 10 9q-7 -3 -10 -9M-25 23l6 3-1 2M18 15l5 -8-2 9M37 8l6 -10-2 10" fill="'+sky+'" opacity=".7"/>'+
+      '<ellipse cx="-23" cy="'+(narrow?0:-11)+'" rx="9.3" ry="7.8" fill="#fffdfa"/>'+
+      '<circle cx="-34" cy="6" r="2.6" fill="#fff4ec"/><circle cx="28" cy="17" r="4.8" fill="#fff2d0"/>'+
+      '<path d="M21 -11Q33 -15 38 -7Q27 -1 21 -11M-10 -4l5 -3 -2 5" fill="#ffdace" opacity=".69"/>')
     const layer=P.group('class="player-iris" style="--across:'+dx+'px;--down:'+dy+'px"',pupil)
     // 睑缘随 --opening 压低，眼球在裁剪框内保持原高。锚点按眼睑的平移量逆推到图集坐标。
     const fixed=P.group('style="transform-origin:0 '+anchor+'px;transform:scaleY(calc(1 / var(--opening,1)))"',layer)
     const shade='<path d="'+opening+'" fill="url(#'+id+'-lid)" stroke="#69304966" stroke-width="3"/>'
-    return defs+P.clip(opening,sclera+fixed+shade)
+    return defs+P.clip(opening,sclera+P.move(unskew,fixed)+shade)
   }
   // 顺原画上睑描深外眼角。坐标以各张画稿的虹膜中心为原点，跟随眼皮闭合。
   const tips=[
     ['M-97 4Q-68 -48 -5 -37Q-68 -36 -89 13Z',null,
       'M-96 1Q-74 -72 -8 -68Q-70 -63 -90 8Z','M-105 -4Q-57 -41 -3 -23Q-65 -32 -94 5Z'],
     ['M-135 -25C-92 -21 14 -59 84 22Q14 -39 -104 0Z',null,
-      'M-120 -10C-80 -6 -95 -62 -17 -64Q44 -66 71 -17C27 -65 -53 -62 -88 0Z',
+      'M-125 -21C-88 2 -99 -58 -17 -64Q45 -67 76 -11C44 -52 -33 -61 -81 -4Q-105 1 -125 -21M-85 -25Q-102 -29 -109 -45Q-94 -33 -77 -33Z',
       'M-138 -31Q-4 -39 81 19Q5 -21 -103 -10Z']
   ]
   function lid(sheet,eye,side){
@@ -108,20 +111,26 @@
   function pair(f,eye,center,span){
     const sheet=Number(!!f.frame),[lx,rx,y,w,h,sx,sy]=sheets[sheet][eye]
     const scale=f.frame===2?.081:sx
-    const height=sy*(eye===2?(f.frame===1?.85:.91):eye===1?1:.95)
+    // 硬朗的睑缘平直、外眼角略提。笑眼仍用原稿的弧线，单独校正开合高度。
+    const hard=f.frame===1
+    const height=sy*(eye===1?1:hard?(eye===2?.77:.84):eye===2?(sheet?.96:.89):.95)
     const source=P.image(sheet?'wear-gaze':'wear-eyes',1254)
     const half=(x,screen,index)=>{
       const left=[5,632,14,631][eye]+(index?eye===1?310:307:0)
       const base=P.clip('M'+left+' '+(y-h/2)+'h'+(w+5)+'v'+h+'h-'+(w+5)+'Z',source)
-      const light=eye===1?'':iris(f.iris,index,sheet,eye,y+3.4/height)
-      return P.move('translate('+screen+' '+center+') scale('+scale+' '+height+') translate(-'+x+' -'+y+')',base+light+lid(sheet,eye,index))
+      // 只提眼尾。眼球在裁剪内抵消倾角，半眨眼和左右看时仍在原来的水平线上。
+      const angle=eye===1?0:(index?-1:1)*(hard?4:sheet?1.6:-1)
+      const undo='translate('+x+' 0) skewY('+(-angle)+') translate(-'+x+' 0)'
+      const light=eye===1?'':iris(f.iris,index,sheet,eye,y+3.4/height,undo)
+      return P.move('translate('+screen+' '+center+') scale('+scale+' '+height+') skewY('+angle+') translate(-'+x+' -'+y+')',base+light+lid(sheet,eye,index))
     }
     return P.group('data-eye-art="'+eye+'"',half(lx,50-span,0)+half(rx,50+span,1))
   }
   // 第 7 帧落在下睑。保留原画上弯的笑眼给表情和自选的笑眼。
   function closed(f,center,span){
-    const lash='<path d="M-8.8 0Q-1 3.3 7.4 .5Q-.9 5.6 -8.8 0" fill="#492637"/>'+
+    const lash='<path d="M-8.8 0Q-2 3.1 7.4 .5Q-.9 5.6 -8.8 0" fill="#492637"/>'+
       '<path d="M-6.5 1.4Q-.4 4 6.1 1.4" stroke="#915863" fill="none" stroke-width=".31"/>'+
+      '<path d="M-6.4 -.26Q-.6 1.67 5 -.16Q1.04 1.08 -6.4 -.26" fill="#ad646445"/>'+
       (f.frame?'':'<path d="M-6 1.5Q-8.4 2.5 -9.4 1.3Q-7.9 1.9 -7 1" fill="#512d38"/>')
     const shut=P.move('translate('+(50-span)+' '+center+')',lash)+P.move('translate('+(50+span)+' '+center+') scale(-1 1)',lash)
     return P.group('style="--shut:calc(clamp(0,8 - var(--frame,-1),var(--frame,-1) - 6) * var(--engaged,1))"',
