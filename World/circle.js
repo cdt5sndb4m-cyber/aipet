@@ -143,9 +143,10 @@
         const k=E.pair(id,peer)
         const invitation=s.links?.[k]?.introduction
         if(!s.bonds[k]&&!invitation)continue
-        const label=invitation?'你介绍的朋友':s.bonds[k]>=4?'老熟人':'街坊'
+        const host=s.links?.[k]?.first?.introducedBy
+        const label=host?name(s,host)+'介绍的朋友':invitation?'你介绍的朋友':s.bonds[k]>=4?'老熟人':'街坊'
         const n=name(s,peer)
-        rows.push({id:peer,name:n,label,line:invitation?n+'是你介绍给我认识的呀。':n+'？我们在镇上碰过面。',made:true})
+        rows.push({id:peer,name:n,label,line:host?name(s,host)+'介绍我认识了'+n+'。':invitation?n+'是你介绍给我认识的呀。':n+'？我们在镇上碰过面。',made:true})
       }
       return rows
     }

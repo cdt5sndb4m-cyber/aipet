@@ -162,6 +162,7 @@
       const first=row.first,peer=s.roster[other].name
       if(topic==='first'){
         if(!first)return '我和'+peer+'早就认识了。头一回在哪儿碰上的，倒记不清了。'
+        if(first.introducedBy)return when(first)+'。是'+s.roster[first.introducedBy].name+'介绍我和'+peer+'认识的。'
         const details=first.opening==='steps'?'你问天黑后还数不数得清石阶。':first.opening==='round'?'你提议我们先猜一拳。':''
         return when(first)+'。'+(first.opening?'是你介绍我和'+peer+'认识的呀。'+details:'我和'+peer+'在那里第一次聊上了。')
       }
@@ -195,6 +196,11 @@
       if(/怎么认识|初次见|第一次见|谁介绍/.test(text)){
         const fact=answer(s,a.id,other,'first')
         return fact||(s.bonds[pair(a.id,other)]?'我们认识有一阵了，头一回的事我记不清了。':'我还没和'+s.roster[other].name+'说过话呢。')
+      }
+      if(s.network&&/猜拳|谁赢|谁输|出[的了]什么/.test(text)&&!/上一局|上次.*哪.*局/.test(text)){
+        const round=last(a.memory,e=>e.hands&&e.who.includes(other)&&(e.kind==='play'||e.kind==='joint'))
+        if(round?.kind==='joint')return stamp(round.time)+'，'+catalog.places[round.place].name+'。联谊那局我出了'+E.social.hands[round.hands[round.who.indexOf(a.id)]]+'，'+
+          s.roster[other].name+'出了'+E.social.hands[round.hands[round.who.indexOf(other)]]+'。'+round.result
       }
       if(!row)return s.bonds[pair(a.id,other)]?'我记不清我俩那回具体做了什么。':'我们还没说过话呢。'
       if(/上回.*哪|上一局|上次.*哪.*局/.test(text))return answer(s,a.id,other,'earlier',row.latest)||'我记不清再往前那局了。'

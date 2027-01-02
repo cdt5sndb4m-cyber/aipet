@@ -39,6 +39,7 @@
     function toggle(s,on){
       const k=s.clubs??={groups:{},recent:{},left:{},log:[],next:s.now}
       k.active=on
+      if(!on&&s.network)E.network.cancel(s)
       if(!on)for(const g of groups(s)){
         if(g.offer)record(s,g,'expire',[g.offer.guest])
         if(g.plan)record(s,g,'miss',[g.plan.host])
@@ -86,6 +87,7 @@
       const k=s.clubs
       k.left[id]={kind:g.kind,at:s.now,why,attended:g.people[id].attended}
       record(s,g,'leave',[id])
+      if(s.network?.active)E.network.departed(s,g,id)
       delete g.people[id]
       g.ids=g.ids.filter(x=>x!==id)
       if(g.offer?.from===id){record(s,g,'expire',[g.offer.guest]);delete g.offer}
@@ -293,7 +295,9 @@
       const intro='我在'+title(g.kind)+'。'
       if(t?.ids.includes(id))return intro+(t.met?'大家到齐了，正在'+B.places[t.place].name+'。':'我正去集合。')
       const plan=g.plan?(g.plan.host===id?'这回我来张罗。':'这回是'+s.roster[g.plan.host].name+'张罗。'):''
-      const e=m.last
+      const e=m.last,joint=s.network?.people[id]?.joint
+      if(joint&&joint.at>=m.since&&joint.at>(e?.at??-1))
+        return intro+plan+stamp(joint.at)+'参加了联谊。'+joint.text
       if(!e)return intro+plan+'我还没跟大家一起活动过。'
       return intro+plan+stamp(e.met)+'，我和'+named(s,e.ids.filter(x=>x!==id))+'在'+B.places[e.place].name+'小聚。'+
         (e.hands?'我出了'+E.social.hands[e.hands[e.ids.indexOf(id)]]+'，'+e.result+'。':'我们'+e.result+'。')

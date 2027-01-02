@@ -7,6 +7,7 @@
     recent:'最近忙了些什么？',aim:'接下来你想做什么？',friend:'最近和谁碰过面？',
     together:'还记得我们一起做过什么吗？',first:'我们最早一起做过什么？',read:'你读过谁的近况？',
     reply:'我在你那儿留过什么言？',mine:'你在我的动态下说过什么？',
+    reaction:'跟朋友来往时，最近有什么心事？',mutual:'最近谁介绍你认识了新朋友？',socialLife:'最近和朋友相处得怎么样？',
     clubExit:'上次为什么退出小圈子？',club:'你最近在什么小圈子里？',inspired:'读了这条，你也想试试吗？',sharedPost:'这条动态里，你也在场吗？',sharedThread:'那条动态后来还有谁接话？',
     post:'说说这条近况吧。',comment:'我在这条动态下留了什么？'
   }
@@ -225,6 +226,7 @@
       const line=clean(text)
       if(!own(topics,line))return
       const kind=topics[line]
+      if(kind==='mutual'||kind==='socialLife'||kind==='reaction')return s.network&&key===undefined?{kind}:undefined
       if(kind==='clubExit')return s.clubs?.left[id]&&key===undefined?{kind}:undefined
       if(kind==='club')return s.clubs&&key===undefined?{kind}:undefined
       if(kind==='inspired'){
@@ -245,6 +247,7 @@
     }
     function response(s,a,q){
       const id=a.id,v=view(s,id)
+      if(q.kind==='mutual'||q.kind==='socialLife'||q.kind==='reaction')return {text:E.network.answer(s,id,q.kind)}
       if(q.kind==='clubExit')return {text:E.clubs.exitReply(s,id)}
       if(q.kind==='club')return {text:E.clubs.answer(s,id)}
       if(q.kind==='inspired')return {text:E.influence.answer(s,E.influence.find(s,q.key))}

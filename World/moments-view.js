@@ -93,6 +93,39 @@
         portrait+'<button type="button" class="mmOwner" '+(mine?'data-tab-feed="mine"':to('profile',id))+'>'+
         '<strong>'+who(s,id)+'</strong>'+face(s,id)+'</button></div>'
     }
+    function network(s,page,button,panel){
+      const k=s.network,N=E.network
+      const back=button('clubList','回小圈子')
+      if(!k)return panel('<div><b>朋友牵线</b>'+back+'</div>'+
+        '<p>两位朋友还不认识？共同的熟人会约她们见面。不同圈子也会各来两人，商量一起做什么。</p>'+
+        '<p>这会影响居民的关系和日程。开启居民心情后，还会影响心情与休闲选择。</p>'+
+        '<small>备份并升级至 v44，0.21.54 及更早版本不能读取。暂停不能降版。将替换本机牵线前备份（含私聊）。请先导出个人档。</small>'+
+        '<div>'+button('connectFriends','备份并开启牵线')+'</div>')
+      const header=panel('<div><b>朋友牵线</b>'+back+'</div><div>'+
+        (s.clubs.active?k.active?'两圈一起玩'+button('pauseNetwork','暂停牵线'):'已暂停'+button('connectFriends','继续牵线'):'先回小圈子继续活动')+'</div>')
+      const t=k.trip
+      const list=t?t.ids.map(id=>who(s,id)).join('、'):''
+      const progress=t?list+(t.met?'已到齐':'在路上')+' · '+(t.type==='intro'?'朋友介绍':'两圈联谊'):
+        k.plan?k.plan.ids?'已定下人选，等四人都有空。':k.plan.open?'正在报名，每圈一位召集人和一位同行者。':'两位召集人还在商量活动。':''
+      const live=progress?'<p class="mmLive">'+progress+'</p>':''
+      const names=s.ids.filter(id=>E.residents.known(s,id)).sort((a,b)=>
+        (k.people[b]?.last?.at||0)-(k.people[a]?.last?.at||0))
+      const id=names.includes(page.contact)?page.contact:names[0]
+      const contact='<section class="mmClub mmNetwork"><b>私聊问问她</b>'+
+        '<select aria-label="选择朋友" id="mmContact">'+names.map(x=>'<option value="'+x+'"'+(x===id?' selected':'')+'>'+who(s,x)+'</option>').join('')+'</select>'+
+        '<div class="mmAsk">'+[['socialLife','聊近况'],['mutual','谁牵的线？'],['reaction','最近有心事吗？']].map(([key,label])=>
+          '<button type="button" data-net-ask="'+key+'">'+label+'</button>').join('')+'</div></section>'
+      const rows=k.log.slice(0,page.netCount||8).map(e=>{
+        const line=esc(N.describe(s,e))
+        const label={intro:'新朋友',part:'圈子变动',joint:'联谊散场',roster:'定下人选',offer:'发起联谊',agree:'商量好了',miss:'没能成行'}[e.type]
+        const faces=['intro','joint'].includes(e.type)?'<div class="mmClubPeople">'+e.ids.map(x=>
+          '<button type="button" data-net-person="'+x+'">'+face(s,x)+who(s,x)+'</button>').join('')+'</div>':''
+        return '<li data-net-row="'+e.type+'"><small>'+E.stamp(e.at)+' · '+label+'</small>'+line+faces+'</li>'
+      })
+      return header+live+contact+(rows.length?'<section class="mmClubLog"><b>朋友间的来往</b><ol>'+rows.join('')+'</ol>'+
+        (rows.length<k.log.length?button('moreFriends','再看几条'):'')+'</section>':
+        '<p class="mmFoot">等熟人牵线，或等两个圈子的朋友商量联谊。</p>')
+    }
     function clubs(s,page){
       const k=s.clubs,C=E.clubs
       const button=(op,label)=>'<button type="button" data-mm-club="'+op+'">'+label+'</button>'
@@ -104,9 +137,11 @@
         '<div>'+button('back','先不改')+button('clubs','备份并开启')+'</div>':
         '<b>找到一起玩的人</b><p>从一局猜拳、一次看稿或岸边的一次碰面开始。朋友会自己邀请熟人，也可能婉拒或离开。</p>'+
         button('preview','了解兴趣小圈子'))
+      if(page.network)return network(s,page,button,panel)
       const list=Object.values(k.groups)
       const head=panel('<div><b>'+(k.active?'点头像，私聊问近况':'暂停招新和筹备')+'</b>'+
-        (k.active?button('pauseClubs','暂停小圈子'):button('clubs','继续小圈子'))+'</div>')
+        (k.active?button('pauseClubs','暂停小圈子'):button('clubs','继续小圈子'))+'</div>'+
+        (k.active||s.network?'<div><b>跨圈联谊</b>'+button('network','朋友牵线')+'</div>':''))
       const card=g=>{
         const e=g.last
         const recap=e?'<div class="mmClubLast"><small>上次小聚 · '+E.stamp(e.met)+'</small>'+
@@ -132,7 +167,7 @@
       if(!id)return panel('先去认识一位常住的朋友，再来听大家聊天。')
       if(!s.chatter)return panel(page.confirmShare?
         '<b>开启朋友圈接话？</b><p>全镇主要居民从现在开始记录。普通导出保留居民往来，玩家留言和私聊只随个人档导出。</p>'+
-        '<small>'+(s.clubs?'当前仍用 v43。':'升级为 v41，0.21.50 及更早版本无法打开。暂停不能降版。')+'将替换本机接话前备份（含私聊）。请先导出个人档。</small>'+
+        '<small>'+(s.network?'当前仍用 v44。':s.clubs?'当前仍用 v43。':'升级为 v41，0.21.50 及更早版本无法打开。暂停不能降版。')+'将替换本机接话前备份（含私聊）。请先导出个人档。</small>'+
         '<div>'+button('back','先不改')+button('shareDay','备份并开启')+'</div>':
         '<b>听听大家怎么说</b><p>猜拳、看稿、晚收工，朋友们有空才发。开启长期友谊后，也能聊起生日和重逢。</p>'+button('preview','了解朋友圈接话'))
       if(!s.chatter.active)return panel('<div><b>新动态、接话和读帖邀约已暂停</b>'+button('shareDay','继续接话')+'</div>')
@@ -140,7 +175,7 @@
       const header='<div><b>最近七天的接话</b>'+button('quietDay','暂停接话')+'</div>'
       if(!k)return panel(header+(page.confirmIdeas?
         '<b>让朋友约着试一试？</b><p>读到朋友的动态后，居民会调整空闲时间。赴约后可能回来留言。普通导出保留安排，不公开玩家私聊。</p>'+
-        '<small>'+(s.clubs?'当前仍用 v43。':'升级为 v42，0.21.51 及更早版本无法读取。暂停不能降版。')+'会替换本机邀约前备份（含私聊），请先导出个人档。</small>'+
+        '<small>'+(s.network?'当前仍用 v44。':s.clubs?'当前仍用 v43。':'升级为 v42，0.21.51 及更早版本无法读取。暂停不能降版。')+'会替换本机邀约前备份（含私聊），请先导出个人档。</small>'+
         '<div>'+button('back','先不改')+button('inspire','备份并开启邀约')+'</div>':
         '<p>朋友读了动态，会不会约作者一起试试？</p>'+button('ideas','了解读帖邀约')))
       const recent=k.book.slice().sort((a,b)=>(b.end||b.invited||b.seen)-(a.end||a.invited||a.seen)).slice(0,4)
@@ -324,6 +359,10 @@
       const stamp=pageKey(s,page)
       if(!first&&page.stamp===stamp)return
       list.innerHTML=screen==='hunt'?hunts(s):screen==='wallpaper'?wallpapers(s):home(s,page)
+      if($('mmContact')){
+        page.contact=$('mmContact').value
+        $('mmContact').onchange=e=>{page.contact=e.target.value}
+      }
       page.stamp=stamp
       list.scrollTop=top
     }
@@ -361,11 +400,19 @@
       if(d.mmClub){
         const op=d.mmClub,id=s.ids.find(x=>E.residents.known(s,x))
         if(!id||op==='clubs'&&!s.clubs&&!page.confirmClubs)return true
-        if(op==='clubs'||op==='pauseClubs')act('friendLife',{op},id)
+        if(op==='connectFriends'&&!s.network&&!page.network)return true
+        if(op==='network'||op==='clubList')page.network=op==='network'
+        if(op==='moreFriends')page.netCount=(page.netCount||8)+8
+        if(['clubs','pauseClubs','connectFriends','pauseNetwork'].includes(op))act('friendLife',{op},id)
         if(op==='more')page.shown=(page.shown||10)+10
         page.confirmClubs=op==='preview'
         page.stamp=null
         refresh()
+      }else if(d.netAsk||d.netPerson){
+        const id=d.netPerson||$('mmContact').value
+        const topic=d.netAsk||'socialLife'
+        act('residentTalk',{text:E.residents.questions[topic]},id)
+        go('thread',id)
       }else if(d.clubPerson||d.clubExit){
         const id=d.clubPerson||d.clubExit
         act('residentTalk',{text:E.residents.questions[d.clubExit?'clubExit':'club']},id)
