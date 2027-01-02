@@ -61,6 +61,8 @@
       if(s.moods)E.moods.social(s,kind,lead,Object.keys(r.trust).find(id=>id!==lead),event.id)
       if(s.reputation?.active&&['care','clash','repair','respect'].includes(kind))
         E.reputation.note(s,Object.keys(r.trust).find(id=>id!==lead),lead,kind,event.id)
+      if(s.memoir?.active&&['clash','repair','care'].includes(kind))
+        E.memoir.take(s,lead,Object.keys(r.trust).find(id=>id!==lead),kind,event.id,event.place,kind==='care'?undefined:r.title)
       r.history.push(item)
       if(r.history.length>4)r.history.shift()
       r.last=day(s.now)

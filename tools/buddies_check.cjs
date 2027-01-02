@@ -3,7 +3,27 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
 const {run,dir}=require('./plan_check.cjs')
 const {all,press,E}=require('./resident_samples.cjs')
 const fs=require('node:fs')
-async function buddies({tap,el,text,go,read,jump,restart,dims,shot}){
+async function buddies({tap,el,text,go,read,dims,shot}){
+  // The personal clock now pauses on exit. Advance using actual clock controls.
+  const page=el('body').page()
+  page.setDefaultTimeout(30000)
+  async function jump(to){
+    let t=(await read()).now
+    while(t<to){
+      await tap('header .clock')
+      const morning=Math.floor((t+960)/1440)*1440+480
+      t=morning<=to?morning:t+[60,10,1].find(n=>t+n<=to)
+      await tap('#gameTime [data-wait-till="'+t+'"]')
+      await page.clock.runFor(80)
+    }
+    assert.equal((await read()).now,to)
+  }
+  async function restart(minutes){
+    const before=await read()
+    await el('body').page().reload()
+    assert.equal((await read()).now,before.now)
+    await jump(before.now+minutes)
+  }
   const saved=suffix=>el('body').evaluate((_,k)=>localStorage.getItem('aipet.bay.v1'+k),suffix)
   const profile=async id=>{
     await tap('#phone')
@@ -96,6 +116,8 @@ async function main(){
   press(s,{type:'friendLife',op:'mood',id:'qwen'})
   press(s,{type:'friendLife',op:'career',id:'qwen'})
   press(s,{type:'friendLife',op:'giving',id:'qwen'})
+  E.real.resume(s)
+  E.real.setPace(s,'pause')
   const browser=await chromium.launch({executablePath:process.env.BAY_BROWSER||process.env.CHROME_PATH||undefined,
     args:['--disable-background-networking','--disable-component-update','--disable-sync']})
   try{await run(browser,buddies,E.save(s,true),'buddies')}finally{await browser.close()}

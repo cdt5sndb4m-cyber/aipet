@@ -99,7 +99,7 @@
       if(!k)return panel('<div><b>朋友牵线</b>'+back+'</div>'+
         '<p>两位朋友还不认识？共同的熟人会约她们见面。不同圈子也会各来两人，商量一起做什么。</p>'+
         '<p>这会影响居民的关系和日程。开启居民心情后，还会影响心情与休闲选择。</p>'+
-        '<small>备份并升级至 v44，0.21.54 及更早版本不能读取。暂停不能降版。将替换本机牵线前备份（含私聊）。请先导出个人档。</small>'+
+        '<small>'+(s.memoir?'当前仍用 v46。':'备份并升级至 v44，0.21.54 及更早版本不能读取。')+'暂停不能降版。将替换本机牵线前备份（含私聊）。请先导出个人档。</small>'+
         '<div>'+button('connectFriends','备份并开启牵线')+'</div>')
       const header=panel('<div><b>朋友牵线</b>'+back+'</div><div>'+
         (s.clubs.active?k.active?'两圈一起玩'+button('pauseNetwork','暂停牵线'):'已暂停'+button('connectFriends','继续牵线'):'先回小圈子继续活动')+'</div>')
@@ -116,7 +116,7 @@
         '<small>私下问两个人对同一位朋友的印象，听听她们怎么说。</small>'):
         N.enabled(s)?panel('<div><b>朋友口碑</b>'+button('opinionsPreview',page.opinions?'收起':'了解口碑')+'</div>'+
           (page.opinions?'<p>守约、帮忙、和解会改变各自的信任和邀约选择。只记录开启后的经历。</p>'+
-            '<small>备份并升级至 v45，0.21.55 及更早版本无法读取。暂停不能降版。将替换口碑前备份（含私聊），请先导出个人档。</small>'+
+            '<small>'+(s.memoir?'当前仍用 v46。':'备份并升级至 v45，0.21.55 及更早版本无法读取。')+'暂停不能降版。将替换口碑前备份（含私聊），请先导出个人档。</small>'+
             '<div>'+button('opinions','备份并开启口碑')+'</div>':'')):''
       const question=rep&&names.length>1?'<div class="mmOpinion"><label>聊起<select id="mmPeer">'+names.map(x=>
         '<option value="'+x+'"'+(page.peer===x?' selected':'')+'>'+who(s,x)+'</option>').join('')+'</select></label>'+
@@ -143,7 +143,7 @@
       if(!s.ids.some(id=>E.residents.known(s,id)))return panel('先认识几位常住的朋友吧。')
       if(!k)return panel(page.confirmClubs?
         '<b>开启兴趣小圈子？</b><p>居民会自己找同好、邀人入圈，占用空闲时间去小聚。普通导出保留成员与活动，不含玩家私聊。</p>'+
-        '<small>升级为 v43，0.21.52 及更早版本无法打开。暂停不能降版。会替换本机小圈子前备份（含私聊），请先导出个人档。</small>'+
+        '<small>'+(s.memoir?'当前仍用 v46。':'升级为 v43，0.21.52 及更早版本无法打开。')+'暂停不能降版。会替换本机小圈子前备份（含私聊），请先导出个人档。</small>'+
         '<div>'+button('back','先不改')+button('clubs','备份并开启')+'</div>':
         '<b>找到一起玩的人</b><p>从一局猜拳、一次看稿或岸边的一次碰面开始。朋友会自己邀请熟人，也可能婉拒或离开。</p>'+
         button('preview','了解兴趣小圈子'))
@@ -177,7 +177,7 @@
       if(!id)return panel('先去认识一位常住的朋友，再来听大家聊天。')
       if(!s.chatter)return panel(page.confirmShare?
         '<b>开启朋友圈接话？</b><p>全镇主要居民从现在开始记录。普通导出保留居民往来，玩家留言和私聊只随个人档导出。</p>'+
-        '<small>'+(s.reputation?'当前仍用 v45。':s.network?'当前仍用 v44。':s.clubs?'当前仍用 v43。':'升级为 v41，0.21.50 及更早版本无法打开。暂停不能降版。')+'将替换本机接话前备份（含私聊）。请先导出个人档。</small>'+
+        '<small>'+(s.memoir?'当前仍用 v46。':s.reputation?'当前仍用 v45。':s.network?'当前仍用 v44。':s.clubs?'当前仍用 v43。':'升级为 v41，0.21.50 及更早版本无法打开。暂停不能降版。')+'将替换本机接话前备份（含私聊）。请先导出个人档。</small>'+
         '<div>'+button('back','先不改')+button('shareDay','备份并开启')+'</div>':
         '<b>听听大家怎么说</b><p>猜拳、看稿、晚收工，朋友们有空才发。开启长期友谊后，也能聊起生日和重逢。</p>'+button('preview','了解朋友圈接话'))
       if(!s.chatter.active)return panel('<div><b>新动态、接话和读帖邀约已暂停</b>'+button('shareDay','继续接话')+'</div>')
@@ -185,7 +185,7 @@
       const header='<div><b>最近七天的接话</b>'+button('quietDay','暂停接话')+'</div>'
       if(!k)return panel(header+(page.confirmIdeas?
         '<b>让朋友约着试一试？</b><p>读到朋友的动态后，居民会调整空闲时间。赴约后可能回来留言。普通导出保留安排，不公开玩家私聊。</p>'+
-        '<small>'+(s.reputation?'当前仍用 v45。':s.network?'当前仍用 v44。':s.clubs?'当前仍用 v43。':'升级为 v42，0.21.51 及更早版本无法读取。暂停不能降版。')+'会替换本机邀约前备份（含私聊），请先导出个人档。</small>'+
+        '<small>'+(s.memoir?'当前仍用 v46。':s.reputation?'当前仍用 v45。':s.network?'当前仍用 v44。':s.clubs?'当前仍用 v43。':'升级为 v42，0.21.51 及更早版本无法读取。暂停不能降版。')+'会替换本机邀约前备份（含私聊），请先导出个人档。</small>'+
         '<div>'+button('back','先不改')+button('inspire','备份并开启邀约')+'</div>':
         '<p>朋友读了动态，会不会约作者一起试试？</p>'+button('ideas','了解读帖邀约')))
       const recent=k.book.slice().sort((a,b)=>(b.end||b.invited||b.seen)-(a.end||a.invited||a.seen)).slice(0,4)

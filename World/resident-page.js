@@ -36,7 +36,7 @@
       const heading='<section class="rsLife"><h3>'+icon('people')+'生活手账'
       if(!v)return heading+'</h3><p>她和谁常碰面？下一件作品想做什么？</p>'+
         (confirm?'<small>为全镇主要居民开启。今后的见面会影响交友和选题，周作品和交往经历一起记入手账。可以随时暂停。</small>'+
-          '<p>'+(s.reputation?'当前仍用 v45。':s.network?'当前仍用 v44。':s.clubs?'当前仍用 v43。':s.influence?'当前仍用 v42。':s.chatter?'当前仍用 v41。':s.buddies?'当前仍用 v40。':s.giving?'当前仍用 v39。':s.career?'当前仍用 v38。':'存档将升级至 v34，旧版无法打开，暂停也不能降版。')+'会替换本机手账前备份（含私聊）。请先导出要保留的进度。</p>'+
+          '<p>'+(s.memoir?'当前仍用 v46。':s.reputation?'当前仍用 v45。':s.network?'当前仍用 v44。':s.clubs?'当前仍用 v43。':s.influence?'当前仍用 v42。':s.chatter?'当前仍用 v41。':s.buddies?'当前仍用 v40。':s.giving?'当前仍用 v39。':s.career?'当前仍用 v38。':'存档将升级至 v34，旧版无法打开，暂停也不能降版。')+'会替换本机手账前备份（含私聊）。请先导出要保留的进度。</p>'+
           '<div class="rsPair">'+button('back','先不改')+button('start','备份并开启',true)+'</div>':
           button('preview','了解大家的生活手账'))+'</section>'
       const active=s.friendLife.active
@@ -52,12 +52,38 @@
         '<div class="rsPair">'+talk('company','问她喜欢和谁来往')+talk('collection','聊长远打算')+'</div>'+
         button(active?'pause':'start',active?'暂停全镇生活手账':'继续全镇生活手账')+'</section>'
     }
+    function memoir(s,id,page,button){
+      if(!s.memoir)return page.storyConfirm?
+        '<div class="rsMemoir"><h3>共同回忆</h3><p>朋友们会记下彼此的照顾与和解，重逢时主动聊起往事。</p>'+
+        '<small>升级至 v46，0.21.57 及更早版本无法打开。暂停不能降版。将替换本机回忆前备份（含私聊），请先导出个人档。</small>'+
+        '<div class="rsPair">'+button('back','先不改')+button('memoir','备份并开启',true)+'</div></div>':
+        button('storyPreview','开启共同回忆')
+      const choices=s.ids.filter(x=>x!==id&&R.known(s,x)&&s.buddies.pairs[E.pair(id,x)])
+      const recent=x=>s.memoir.pairs[E.pair(id,x)]?.talks[0]?.at||0
+      choices.sort((a,b)=>recent(b)-recent(a))
+      const peer=choices.includes(page.storyPeer)?page.storyPeer:choices[0]
+      const control=s.memoir.active?button('pauseMemoir','暂停共同回忆'):button('memoir','继续共同回忆')
+      const head='<div class="rsMemoir"><h3>共同回忆</h3>'
+      if(!peer)return head+'<p>等两个人碰了面，再来翻她们的故事。</p>'+control+'</div>'
+      const v=E.memoir.view(s,id,peer),who=esc(s.roster[peer].name)
+      const story=t=>'<div class="rsEcho" data-echo="'+t.reason+'"><b>'+t.label+'</b> · '+esc(t.when)+
+        t.lines.map((line,i)=>'<p><b>'+esc(t.who[i])+'</b>　'+esc(line)+'</p>').join('')+
+        '<small>聊起了 '+esc(t.then)+' 的事</small></div>'
+      const pages=v.rows.map(e=>'<li><b>'+e.label+'</b><small>'+esc(e.when)+'</small>'+esc(e.text)+'</li>').join('')
+      return head+'<label>和<select id="rsStoryPeer" aria-label="选择一起回忆的朋友">'+choices.map(x=>
+        '<option value="'+x+'"'+(peer===x?' selected':'')+'>'+esc(s.roster[x].name)+'</option>').join('')+'</select>的故事</label>'+
+        (v.talks.length?story(v.talks[0]):'<p>还没听见她们一起聊起往事。</p>')+
+        button('pastStory',page.pastStory?'收起往事':'翻开往事 · '+v.rows.length+' 件')+
+        (page.pastStory?'<ol>'+pages+'</ol>'+v.talks.slice(1).map(story).join(''):'')+
+        button('askStory','问问和'+who+'的回忆',true)+
+        '<div class="rsPair">'+button('askAid','头一次帮忙')+button('askRepair','闹过别扭吗')+'</div>'+control+'</div>'
+    }
     function buddies(s,id,page){
       const button=(op,label,main=false)=>'<button type="button" data-rs-buddies="'+op+'" class="'+(main?'rsMain':'')+'">'+label+'</button>'
       const v=E.buddies.view(s,id),head='<section class="rsBuddies"><h3>'+icon('people')+'老朋友</h3>'
       if(!v)return head+(page.buddyConfirm?
         '<p>全镇主要居民从今天记起。她们会约饭、纪念相遇、办生日小聚，一起做完一本作品。很久不见也会变生疏。</p>'+
-        '<small>普通导出保留友谊和聚会。'+(s.reputation?'当前仍用 v45。':s.network?'当前仍用 v44。':s.clubs?'当前仍用 v43。':s.influence?'当前仍用 v42。':s.chatter?'当前仍用 v41。':'升级至 v40，0.21.48 及更早版本无法打开，暂停也不能降版。')+'将替换本机友谊前备份（含私聊），请先导出个人存档。</small>'+
+        '<small>普通导出保留友谊和聚会。'+(s.memoir?'当前仍用 v46。':s.reputation?'当前仍用 v45。':s.network?'当前仍用 v44。':s.clubs?'当前仍用 v43。':s.influence?'当前仍用 v42。':s.chatter?'当前仍用 v41。':'升级至 v40，0.21.48 及更早版本无法打开，暂停也不能降版。')+'将替换本机友谊前备份（含私聊），请先导出个人存档。</small>'+
         '<div class="rsPair">'+button('back','先不改')+button('buddies','备份并开启',true)+'</div>':
         '<p>她常和谁同桌？两人约好一起做什么？</p>'+button('preview','了解长期友谊'))+'</section>'
       if(!s.buddies.active)return head+'<p>记录与新邀约已暂停。已经出发的聚会会走完。</p>'+button('buddies','继续全镇长期友谊')+'</section>'
@@ -70,7 +96,7 @@
         '<p>'+esc(r.dates)+'</p>'+(r.wish?'<p class="rsIdea">'+esc(r.wish)+'</p>':'')+
         (r.label==='最近疏远了'||r.label==='重新走近了'?'<p>'+esc(r.relation)+'</p>':'')+'</div>':
         '<small>等朋友在不同日子多碰几次面。这里会显示你也认识的朋友。</small>'
-      return head+status+latest+card+
+      return head+memoir(s,id,page,button)+status+latest+card+
         (v.rows.length>1?'<div class="rsPair">'+button('prev','上一位')+button('next','下一位 '+(i+1)+' / '+v.rows.length)+'</div>':'')+
         '<div class="rsPair">'+button('close','和谁最要好？',true)+button('party','最近有聚会吗？')+'</div>'+
         (r?button('wish','问问和'+esc(r.peer)+'的共同心愿'):'')+button('freeze','暂停全镇长期友谊')+'</section>'
@@ -81,7 +107,7 @@
       const head='<section class="rsGiving"><h3>'+icon('people')+'人情往来</h3>'
       if(!v)return head+(page.givingConfirm?
         '<p>全镇主要居民会用自己的零钱请客、送礼或接济朋友。有余力时再回报。其他开关保持原样。</p>'+
-        '<small>普通导出保留这些往来。'+(s.reputation?'当前仍用 v45。':s.network?'当前仍用 v44。':s.clubs?'当前仍用 v43。':s.influence?'当前仍用 v42。':s.chatter?'当前仍用 v41。':s.buddies?'当前仍用 v40。':'升级至 v39，0.21.47 及更早版本无法打开，暂停也不能降版。')+'将替换本机往来前备份（含私聊），请先导出要保留的进度。</small>'+
+        '<small>普通导出保留这些往来。'+(s.memoir?'当前仍用 v46。':s.reputation?'当前仍用 v45。':s.network?'当前仍用 v44。':s.clubs?'当前仍用 v43。':s.influence?'当前仍用 v42。':s.chatter?'当前仍用 v41。':s.buddies?'当前仍用 v40。':'升级至 v39，0.21.47 及更早版本无法打开，暂停也不能降版。')+'将替换本机往来前备份（含私聊），请先导出要保留的进度。</small>'+
         '<div class="rsPair">'+button('back','先不改')+button('giving','备份并开启',true)+'</div>':
         '<p>上回谁请了她？她想怎么谢这位朋友？</p>'+button('preview','了解人情往来'))+'</section>'
       if(!s.giving.active)return head+'<p>往来已暂停。包好的礼物会留到恢复后再送。</p>'+button('giving','继续全镇人情往来')+'</section>'
@@ -98,7 +124,7 @@
       const head='<section class="rsCareer"><h3>'+icon('plan')+'职业手账'+(v?'<time>'+esc(s.career.active?v.level:'已暂停')+'</time>':'')+'</h3>'
       if(!v)return head+(page.careerConfirm?
         '<p>全镇主要居民从现在起按自己的目标存钱、选餐和练习。职业进阶看实际领薪和作品，津贴从街区工资中支付。其他开关保持原样。</p>'+
-        '<small>普通导出保留这些安排。'+(s.reputation?'当前仍用 v45。':s.network?'当前仍用 v44。':s.clubs?'当前仍用 v43。':s.influence?'当前仍用 v42。':s.chatter?'当前仍用 v41。':s.buddies?'当前仍用 v40。':s.giving?'当前仍用 v39。':'存档升级至 v38，0.21.46 及更早版本无法打开，暂停也不能降版。')+'将替换本机职业前备份（含私聊），请先导出想保留的进度。</small>'+
+        '<small>普通导出保留这些安排。'+(s.memoir?'当前仍用 v46。':s.reputation?'当前仍用 v45。':s.network?'当前仍用 v44。':s.clubs?'当前仍用 v43。':s.influence?'当前仍用 v42。':s.chatter?'当前仍用 v41。':s.buddies?'当前仍用 v40。':s.giving?'当前仍用 v39。':'存档升级至 v38，0.21.46 及更早版本无法打开，暂停也不能降版。')+'将替换本机职业前备份（含私聊），请先导出想保留的进度。</small>'+
         '<div class="rsPair">'+button('back','先不改')+button('career','备份并开启',true)+'</div>':
         '<p>她在攒钱买什么？以后想做什么工作？</p>'+button('preview','了解职业手账'))+'</section>'
       if(!s.career.active)return head+'<p>暂停期间日常收支照旧，职业进度和津贴暂停，不补记。</p>'+button('career','继续全镇职业手账')+'</section>'
@@ -119,7 +145,7 @@
       const head='<section class="rsMood"><h3>'+icon('talk')+'此刻心情'+(s.moods?'<time>'+esc(v?.label||'已暂停')+'</time>':'')+'</h3>'
       if(!s.moods)return head+(page.moodConfirm?
         '<p>为全镇主要居民开启心情，同时开启或恢复生活手账、相处日记和主动联系。加班、手头余钱、朋友来往和作品进度会影响她们的回答与安排。</p>'+
-        '<small>普通导出保留这些经历。'+(s.reputation?'当前仍用 v45。':s.network?'当前仍用 v44。':s.clubs?'当前仍用 v43。':s.influence?'当前仍用 v42。':s.chatter?'当前仍用 v41。':s.buddies?'当前仍用 v40。':s.giving?'当前仍用 v39。':s.career?'当前仍用 v38。':'存档升级至 v37，0.21.45 及更早版本无法打开，暂停也不能降版。')+'将替换本机心情前备份（含私聊），请先导出要保留的进度。</small>'+
+        '<small>普通导出保留这些经历。'+(s.memoir?'当前仍用 v46。':s.reputation?'当前仍用 v45。':s.network?'当前仍用 v44。':s.clubs?'当前仍用 v43。':s.influence?'当前仍用 v42。':s.chatter?'当前仍用 v41。':s.buddies?'当前仍用 v40。':s.giving?'当前仍用 v39。':s.career?'当前仍用 v38。':'存档升级至 v37，0.21.45 及更早版本无法打开，暂停也不能降版。')+'将替换本机心情前备份（含私聊），请先导出要保留的进度。</small>'+
         '<div class="rsPair">'+button('back','先不改')+button('mood','备份并开启',true)+'</div>':
         '<p>那班下得晚，今天还想出去走走吗？</p>'+button('preview','了解居民心情'))+'</section>'
       if(!v)return head+'<p>暂停期间不记录新心情，原来的感受会随时间淡去。</p>'+button('mood','继续全镇居民心情')+'</section>'
@@ -135,7 +161,7 @@
       const head='<section class="rsReach"><h3>'+icon('talk')+'主动联系'+(s.checkIns?'<time>'+(active?'已开启':'已暂停')+'</time>':'')+'</h3>'
       if(!s.checkIns)return head+(page.reachConfirm?
         '<p>为全镇主要居民同时开启或恢复生活手账、相处日记和主动联系。朋友会记着当面看到的烦恼，过几天发消息，有空一起散心。读到合册动态的人也会私下祝贺。</p>'+
-        '<small>普通导出保留这些经历。'+(s.reputation?'当前仍用 v45。':s.network?'当前仍用 v44。':s.clubs?'当前仍用 v43。':s.influence?'当前仍用 v42。':s.chatter?'当前仍用 v41。':s.buddies?'当前仍用 v40。':s.giving?'当前仍用 v39。':s.career?'当前仍用 v38。':'将升级到 v36，0.21.44 及更早版本无法打开，暂停也不能降版。')+'将替换本机联系前备份（含私聊），请先导出要保留的进度。</small>'+
+        '<small>普通导出保留这些经历。'+(s.memoir?'当前仍用 v46。':s.reputation?'当前仍用 v45。':s.network?'当前仍用 v44。':s.clubs?'当前仍用 v43。':s.influence?'当前仍用 v42。':s.chatter?'当前仍用 v41。':s.buddies?'当前仍用 v40。':s.giving?'当前仍用 v39。':s.career?'当前仍用 v38。':'将升级到 v36，0.21.44 及更早版本无法打开，暂停也不能降版。')+'将替换本机联系前备份（含私聊），请先导出要保留的进度。</small>'+
         '<div class="rsPair">'+button('back','先不改')+button('reach','备份并开启',true)+'</div>':
         '<p>朋友那天那么累，后来好些了吗？</p>'+button('preview','了解主动联系'))+'</section>'
       const items=E.feelings.view(s,id).map(v=>{
@@ -157,7 +183,7 @@
       const head='<section class="rsHeart"><h3>'+icon('people')+'相处日记'+(s.feelings&&!active?'<time>已暂停</time>':'')+'</h3>'
       if(!s.feelings)return !s.friendLife.active?'':head+(page.heartConfirm?
         '<p>全镇一起开启。居民会记住谁在累的时候关心过自己，也会因为没被听完而失望。下回见面，她们会自己决定先找谁聊。</p>'+
-        '<small>从现在起记录。普通导出会保留日记。'+(s.reputation?'当前仍用 v45。':s.network?'当前仍用 v44。':s.clubs?'当前仍用 v43。':s.influence?'当前仍用 v42。':s.chatter?'当前仍用 v41。':s.buddies?'当前仍用 v40。':s.giving?'当前仍用 v39。':s.career?'当前仍用 v38。':'存档升级至 v35，0.21.43 及更早版本无法打开，暂停也不能降版。')+'会替换本机日记前备份（含私聊），请先导出想保留的进度。</small>'+
+        '<small>从现在起记录。普通导出会保留日记。'+(s.memoir?'当前仍用 v46。':s.reputation?'当前仍用 v45。':s.network?'当前仍用 v44。':s.clubs?'当前仍用 v43。':s.influence?'当前仍用 v42。':s.chatter?'当前仍用 v41。':s.buddies?'当前仍用 v40。':s.giving?'当前仍用 v39。':s.career?'当前仍用 v38。':'存档升级至 v35，0.21.43 及更早版本无法打开，暂停也不能降版。')+'会替换本机日记前备份（含私聊），请先导出想保留的进度。</small>'+
         '<div class="rsPair">'+button('back','先不改')+button('feel','备份并开启',true)+'</div>':
         '<p>一句话没说完，后来她们聊开了吗？</p>'+button('preview','了解相处日记'))+'</section>'
       const rows=E.feelings.view(s,id)
@@ -247,6 +273,16 @@
       if(!first&&html===page.html)return
       const top=first?page.top||0:el.scrollTop
       el.innerHTML=page.html=html
+      const pick=el.querySelector('#rsStoryPeer')
+      if(pick){
+        page.storyPeer=pick.value
+        pick.onchange=()=>{
+          page.storyPeer=pick.value
+          page.pastStory=false
+          render(state(),page,false)
+          el.querySelector('.rsMemoir')?.scrollIntoView({block:'start'})
+        }
+      }
       el.scrollTop=top
     }
     function click(btn){
@@ -264,6 +300,17 @@
       if(d.rsBuddies){
         const op=d.rsBuddies
         if(op==='buddies'&&!page.buddyConfirm&&!state().buddies)return true
+        if(op==='memoir'&&!page.storyConfirm&&!state().memoir)return true
+        const peer=state().roster[page.storyPeer]?.name
+        const story=peer&&{askStory:'你和'+peer+'最近聊起什么往事？',askAid:'还记得'+peer+'第一次帮你吗？',askRepair:'你和'+peer+'闹过别扭吗？'}[op]
+        if(story){
+          act('residentTalk',{text:story},id)
+          go('thread',id)
+          redraw()
+          return true
+        }
+        if(op==='pastStory')page.pastStory=!page.pastStory
+        page.storyConfirm=op==='storyPreview'
         const friends=E.buddies.view(state(),id)?.rows||[]
         const current=friends.find(r=>r.other===page.buddyId)||friends[0]
         const question={close:'你和谁最要好？',party:'你们最近有聚会吗？',wish:current&&'你和'+current.peer+'有什么共同心愿？'}[op]
@@ -273,7 +320,7 @@
           redraw()
           return true
         }
-        if(op==='buddies'||op==='freeze')note(act('friendLife',{op},id))
+        if(['buddies','freeze','memoir','pauseMemoir'].includes(op))note(act('friendLife',{op},id))
         if(op==='next'||op==='prev'){
           const rows=friends,i=Math.max(0,rows.findIndex(x=>x.other===page.buddyId))
           if(rows.length)page.buddyId=rows[(i+(op==='next'?1:-1)+rows.length)%rows.length].other

@@ -80,6 +80,7 @@
       // On a second meeting both share their calendar dates. Only one
       // unfinished joint album per person, with new work on each side.
       r.told??=s.now
+      if(s.memoir?.active)E.memoir.encounter(s,r,kind,place,proof)
       if(!r.album&&!r.wish&&!ids.some(id=>k.busy[id])&&(hobby(r)||regular(r)||r.days>=3)){
         r.wish={since:s.now,start:activeTime(s),pages:{},title:hobby(r)?'两个人的小展览':regular(r)?'同桌时光册':'海湾双人手记'}
         for(const id of ids)k.busy[id]=key
@@ -162,6 +163,7 @@
         E.set(x,'outing',t.place,t.end,t.kind==='birthday'?'给'+s.roster[peer].name+'过生日':t.kind==='album'?'和朋友一起装订作品':'和朋友过纪念日')
         x.scene={kind:'talk',time:s.now,place:t.place,who:[lead,peer],lines}
       }
+      if(s.memoir?.active)E.memoir.anniversary(s,t,s.buddies.pairs[t.key])
     }
     function finish(s){
       const k=s.buddies,t=k.trip,r=k.pairs[t.key],people=t.ids.map(id=>s.actors[id])
@@ -230,7 +232,7 @@
         const relation=peer+'和我'+(roles.length?(distant?'以前是':'是')+roles.join('、'):'见过好几回')+'。'+
           (conflict?'还有些话没说开。':days>=7?'有 '+days+' 天没碰面了。':r.reunion?'隔了 '+r.reunion.days+' 天，我们在'+B.places[r.reunion.place].name+'又碰到了。':'')
         const date=birthday(other,day(s.now)-1)+84
-        const dates='第 '+(day(r.first)+1)+' 天在'+B.places[r.firstPlace].name+'记下第一次相遇。第 '+(date+1)+' 天是'+peer+'的生日。'
+        const dates='第 '+(day(r.first)+1)+' 天在'+B.places[r.firstPlace].name+'记下'+(s.memoir?'手账中的第一次相遇。':'第一次相遇。')+'第 '+(date+1)+' 天是'+peer+'的生日。'
         const w=r.wish||r.album
         let wish=''
         if(r.album)wish=stamp(w.at)+'，我和'+peer+'把《'+w.pages[id].title+'》和《'+w.pages[other].title+'》合成了《'+w.title+'》。'
