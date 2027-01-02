@@ -736,6 +736,31 @@ test('14 种原型可借用原画后发和背饰，衣服、徽记及名字按�
   }
 })
 
+test('新角色从中性平眉开始，原有带发夹的硬朗脸仍保留原设定，三种开眼各有独立轮廓',()=>{
+  const start=F.starter()
+  assert.deepEqual([start.look.frame,start.look.brow,start.look.clip],[2,0,0])
+  const old=Object.freeze({...start.look,frame:1,brow:1,clip:1,gap:6,height:6})
+  assert.deepEqual(F.dress(old,start.coat),old)
+  for(const frame of [1,2]){
+    const samples=new Set()
+    for(const eye of [0,2,3]){
+      const look={...old,frame,eye}
+      const portrait=F.draw({...start,look},true)
+      assert.doesNotMatch(portrait,/wear-gaze\.png/)
+      assert.equal(portrait.split('class="player-iris"').length,3)
+      const art=F.featureSample(look,'eye',eye)
+      const mask=art.match(/<clipPath[^>]*><path clip-rule="evenodd" d="([^"]+)"/)
+      assert.ok(mask)
+      samples.add(mask[1])
+      checkPaint(art+portrait)
+    }
+    assert.equal(samples.size,3)
+    const smile=F.featureSample({...old,frame},'eye',1)
+    assert.match(smile,/wear-gaze\.png/)
+    assert.doesNotMatch(smile,/player-iris/)
+  }
+})
+
 test('四种眼形和三套骨架独立裁切两眼，笑眼闭合时保留原来的轮廓',()=>{
   for(const frame of [0,1,2])for(const eye of [0,1,2,3])for(let iris=0;iris<6;iris++){
     const p={id:'player',coat:1,look:{...F.wardrobe,frame,eye,iris,gap:iris,height:6-iris,skin:iris%5}}

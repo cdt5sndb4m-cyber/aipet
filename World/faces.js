@@ -42,7 +42,7 @@
   const wardrobe={...layers,bottom:0,hem:6,sole:0}
   // 旧版没有 frame。新建时选中中性轮廓，身份和称呼不参与绘制。
   const frames=['柔和','硬朗','中性']
-  const starter=()=>({coat:2,look:{...wardrobe,frame:2,hair:0,color:0,eye:2,iris:3,brow:1,clip:1,dye:2,bottom:2,hem:6,sole:6}})
+  const starter=()=>({coat:2,look:{...wardrobe,frame:2,hair:0,color:0,eye:2,iris:3,brow:0,dye:2,bottom:2,hem:6,sole:6}})
   const options={shape:['圆脸','鹅蛋脸','小尖脸'],hair:['碎短发','齐肩发','双丸子','羊毛卷','侧分短发','长卷发','高马尾','双麻花','飞翘短发'],
     eye:['杏眼','笑眼','圆眼','丹凤眼'],brow:['平眉','弯眉','挑眉','浓眉'],mouth:['微笑','抿嘴','开怀','猫猫嘴'],
     nose:['小巧','翘鼻','圆鼻'],cheek:['自然','雀斑','泪痣','爱心'],extra:['无','金丝圆镜','方框眼镜'],
@@ -169,24 +169,33 @@
   }
 
   const ribbon='#382640',gold='#edaa51',pearl='#fff1bc',cream='#fffaf0'
-  const eyeLine=f=>(f.frame===1?48.25:f.frame===2?48.83:49.18)+(f.height-3)*.61
-  const eyeSpan=f=>(f.frame===1?12.04:f.frame===2?12.17:12.32)+(f.gap-3)*.6
+  const eyeLine=f=>(f.frame===1?47.15:f.frame===2?48.36:49.18)+(f.height-3)*.61
+  const eyeSpan=f=>(f.frame===1?12.54:f.frame===2?12.24:12.32)+(f.gap-3)*.6
   function complexion(b,f,s){
-    const {p,o,sun,pair,at}=b
+    const {p,o,sun,pair,at,lin}=b
     const y=eyeLine(f),hard=f.frame===1
     // 底稿已经画了脸颊的斜线和高光。保留原有笔触，分开刘海的冷投影和眼下的暖色。
     at(48,34,1,.68,()=>o(0,0,25,25,sun(0,0,25,'#68395576',s.shadow+'37',s.shadow+'00')))
     at(49.5,51,.55,1,()=>o(0,0,6,6,sun(0,0,6,s.light+'e3',s.light+'00')))
-    at(50.17,55.65,1,.58,()=>o(0,0,2,2,sun(0,0,2,s.shadow+'53',s.shadow+'00')))
-    o(49.67,54.84,.54,.37,'#fffdf0f2')
+    if(f.frame){
+      // 鼻梁接住眉骨的亮面，鼻翼的暖色只留在一侧。
+      at(49.68,54.65,hard?.84:.65,hard?.91:.67,()=>{
+        p('M-.22 -5.1Q.03 -1.9 2.21 .33L.7 1.54L-.47 .25',lin(0,-4.2,0,1.56,s.shade+'00',s.shadow+'27',s.shadow+'64'))
+        p('M-.17 -3.27L.38 -.11L-.54 .56L-1.5 -.4Q-.67 -1.42 -.17 -3.27',lin(0,-3,0,.4,'#fffef200','#fffdf5c9','#fffdf8'))
+      })
+    }else o(49.67,54.84,.54,.37,'#fffdf0f2')
     pair(()=>{
-      at(34.6,54.1+.5*(y-49),1,hard?.45:.54,()=>{
-        o(0,0,9,9,sun(0,0,9,s.rose+(hard?'41':f.frame?'61':'79'),s.rose+'28',s.rose+'00'))
-        p('M-2.17 2.22L-.94 -.76L-1.86 2.2M-.68 2.63L.96 -1.43L-.32 2.53M1 2.12L2.1 -.83L1.33 2',s.ink+'47')
-        o(1.7,-.75,.53,.45,'#fff6e3ce')
+      at(34.6,54.1+.5*(y-49),1,hard?.43:.54,()=>{
+        if(hard)o(0,0,8,8,sun(0,0,8,s.base+'b5',s.base+'00'))
+        o(0,0,9,9,sun(0,0,9,s.rose+(hard?'24':f.frame?'48':'72'),s.rose+'1c',s.rose+'00'))
+        if(!hard){
+          p('M-2.17 2.22L-.94 -.76L-1.86 2.2M-.68 2.63L.96 -1.43L-.32 2.53M1 2.12L2.1 -.83L1.33 2',s.ink+'37')
+          o(1.7,-.75,.53,.45,'#fff6e3ce')
+        }
       })
       // 闭眼时也能看见这层底色，中央保留肤色，靠近眉骨才略微加深。
-      at(49-eyeSpan(f),y-3.4,1,.52,()=>o(0,0,11,11,sun(0,0,11,s.shade+'32',s.shadow+'29',s.shadow+'00')))
+      at(49-eyeSpan(f),y-3.4,1,.52,()=>o(0,0,11,11,sun(0,0,11,s.shade+'32',s.shadow+(hard?'55':'29'),s.shadow+'00')))
+      if(f.frame)at(50-eyeSpan(f),y+2.6,1,.39,()=>o(0,0,9,9,sun(0,0,9,s.shadow+'45',s.shade+'27',s.rose+'00')))
       at(29.7,44,.45,1,()=>o(0,0,11,11,sun(0,0,11,'#70405b67',s.ink+'00')))
       if(f.cheek===1)for(const [x,cy,r] of [[31,54,.46],[32,55.4,.5],[34,54.2,.5],[36,55.7,.37],[39,54.8,.42],[43,55.3,.34]])
         o(x,cy,r*.85,r*.72,s.ink+'9e')
@@ -214,8 +223,15 @@
   function foundation(f){
     const row=f.frame===1?1:0,area=jawlines[row][f.shape]
     const h=row?55:57
-    const width=(row?65:f.frame===2?62.2:63.6)-[0,1.5,.5][f.shape]
+    const width=row?[65,67,66][f.shape]:(f.frame===2?62.2:63.6)-[0,1.5,.5][f.shape]
     const face=cutout('wear-complexion',area,50,68-h/2,width,h)
+    if(row&&f.shape===0){
+      // 圆脸沿两颊收口，保留原画的耳根和颈部位置。
+      const chin='M27.7 53.9C29.5 59.6 34.5 61.8 43.3 65.55Q50 68.28 56.7 65.55C65.5 61.8 70.5 59.6 72.3 53.9'
+      const mask=chin+'H87V5H13V53.9Z'
+      return toneSkin(f.skin,puppet.clip(mask,face)+
+        '<path d="'+chin+'" stroke="#91384c73" stroke-width=".24" fill="none"/>')
+    }
     return toneSkin(f.skin,face)
   }
   function toneSkin(skin,face,source){
@@ -236,21 +252,27 @@
   ]
   // 以唇心为原点，保留两侧不同的收笔。闭口、说话和用餐共用同一支点。
   function smile(f,y){
+    if(f.frame===1){
+      const warm=f.eye===1
+      return puppet.move('translate(50 '+y+') scale(1 '+(warm?1.54:1)+')',
+        '<path d="M-5.92 -.36Q-5.56 -.64 -5.16 -.37C-4.12 -.01 -1.72 .02 -.49 .06C1.72 .09 4.28 -.34 5.72 -.95Q6.02 -.99 6.1 -.81C4.12 .17 1.61 .49 -.41 .42Q-4.53 .31 -5.92 -.36" fill="#874234"/>'+
+        '<path d="M-2.27 .83Q-.1 .99 1.82 .7Q.15 1.64 -2.27 .83" fill="#d4796b54"/>')
+    }
     const [lip,light]=[
-      ['M-3.33 -.56Q-1.87 .22 -.38 .12C.48 .4 2.65 -.06 3.52 -.83Q2.57 .6 .02 .48Q-2.71 .4 -3.33 -.56','M-2.48 .28Q-.45 .94 2.68 .25Q.22 2.37 -2.48 .28'],
-      ['M-3.39 .12Q-1.91 -.14 -.48 .02Q2.76 .21 4.28 -1.01Q3.1 .49 .04 .42Q-2.64 .19 -3.39 .12','M-1.88 .52Q.3 .79 2.36 .33Q.52 1.68 -1.88 .52'],
-      ['M-3.69 -.38C-2.04 -.12 -1.31 .16 -.31 .17Q1.97 .09 3.79 -.85C3.15 .04 .99 .62 -.31 .59Q-1.89 .51 -3.69 -.38','M-2.42 .24Q-.35 1.15 2.39 .25Q.24 1.98 -2.42 .24']
-    ][f.frame??0]
+      ['M-4.23 -.68Q-1.87 .22 -.38 .12C.48 .4 2.65 -.06 4.31 -.83Q2.57 .6 .02 .48Q-2.71 .4 -4.23 -.68','M-2.48 .28Q-.45 .94 2.68 .25Q.22 2.37 -2.48 .28'],
+      ['M-5.34 -.66C-4.8 -1.03 -4.3 -.1 -1.53 .01Q2 .39 5.27 -.86C4.84 .14 1.28 .62 -.31 .46Q-4.46 .32 -5.34 -.66','M-2.42 .24Q-.35 1.15 2.39 .25Q.24 1.98 -2.42 .24']
+    ][f.frame?1:0]
     const warmth=skinTones[f.skin].rose
     return puppet.move('translate(50 '+y+') scale(1 '+(f.eye===1?1.21:1)+')',
       '<path d="'+light+'" fill="'+warmth+'" opacity=".42"/>'+
       '<path d="'+lip+'" fill="#93424af2"/>'+
-      (f.frame===1?'':'<ellipse cx="-.48" cy=".87" rx=".59" ry=".13" fill="#fff7ef"/>'))
+      '<ellipse cx="-.48" cy=".87" rx=".59" ry=".13" fill="#fff7ef"/>')
   }
   function features(f,action){
     const mark=(i,y)=>{
       const area=marks[i],large=i===3||i===4
-      const img=cutout('wear-expression',area,50,y,area[4]*(large?1.04:1),area[5]*(large&&f.frame===1?.86:1))
+      const wide=f.frame===1&&i<6&&i!==5
+      const img=cutout('wear-expression',area,50,y,area[4]*(wide?1.27:large?1.04:1),area[5]*(wide?.85:1))
       return i>=3&&i<=5?img:puppet.group('style="filter:contrast(1.09)"',img)
     }
     const speech=action==='talk'||action==='eat'
@@ -265,21 +287,36 @@
     // 选了开怀大笑也要能在音节间闭嘴。
     const rest=mouth('rest',speech&&f.mouth===2?0:[0,1,3,2][f.mouth])
     if(action==='mouth')return rest
-    return mark([7,6,8][f.nose],55.45)+(speech?
+    const nose=mark([7,6,8][f.nose],55.45)
+    return (f.frame?puppet.group('opacity=".58"',nose):nose)+(speech?
       puppet.group('class="player-speech" style="--lip-line:'+y+'px"',rest+mouth('say',f.mouth===2?3:4)+mouth('round',5)):rest)
   }
 
   // 两端收尖，眉峰和发丝保留一点发色。眉型跟着眼距和镜框让出空间。
   function brows({p,l,pair,at,lin},f,h){
-    const weight=f.frame===1?1:f.frame===2?.72:.63
+    if(f.frame===1){
+      const line=[
+        'M-8.9 -.6C-5 -2.13 -.7 -.99 6.68 -.97L5.92 -.62L6.28 -.54Q5.72 .37 3.3 .05C.27 -.15 -4.98 -1.84 -8.9 -.6',
+        'M-8.45 -.42C-4.28 -3.03 -.56 -1.32 6.42 -.82Q6.16 -.21 5.43 .02L5.92 .1C2.43 .33 -4.31 -2.44 -8.45 -.42',
+        'M-8.18 -2.64Q-6.84 -3.52 -4.53 -2.85L6.49 -.16L5.81 .94Q1.86 .24 -3.21 -1.55Q-6.32 -2.73 -8.18 -2.64',
+        'M-8.97 -.86Q-6.18 -2.7 -2.85 -2.19Q2.72 -1.09 6.66 -.84L6.04 -.36L6.5 -.35L5.49 .54Q3.15 .41 -.43 -.45Q-5.23 -1.67 -8.97 -.86'
+      ][f.brow]
+      pair(side=>at(50-eyeSpan(f),eyeLine(f)-(f.extra?10.29:4.81)+side*.29,1,1,()=>{
+        p(line,lin(-8,0,6,0,h.shade+'bb',h.deep+'e3',h.ink+'ce',h.deep+'62'))
+        l('M3.6 -.3l1.55 -.55M4.27 -.1l1.34 -.65M4.94 -.02l1.34 -.72',h.deep+'75',.125)
+        l(f.brow===2?'M-5 -3.12Q-.73 -1.88 4.06 -.96':'M-6.7 -1.49Q-.54 -1.12 5.02 -.48',h.ink+'7b',.15)
+      }))
+      return
+    }
+    const weight=f.frame===2?.76:.63
     const [edge,strand]=[
       ['M-7.5 -8.64Q-3 -11 4.84 -9.04Q5.43 -8.7 5.6 -8.04Q4.15 -8.5 2.9 -8.61Q-2.55 -9.76 -7.5 -8.64','M-5.84 -9.5Q-1.2 -10.56 3.6 -9.4'],
       ['M-7.1 -7.5Q-3.6 -12.8 4.56 -9.9Q5.3 -9.51 5.04 -8.75Q-2.64 -11.44 -7.1 -7.5','M-5.46 -9.43Q-2.66 -11.87 2.32 -10.6'],
       ['M-7.18 -11.52C-4.39 -12.77 .82 -9.78 4.78 -8.38Q5.19 -8.13 5.26 -7.21Q4 -7.29 2.27 -8.31Q-4.4 -11.74 -7.18 -11.52','M-5.66 -11.96Q-2.81 -12.33 1.25 -9.91'],
       ['M-7.8 -9.3C-5.5 -10.69 -1.2 -11.76 5.04 -9.65L5.67 -9.36L5.08 -9.31Q5.64 -8.7 5.6 -7.69Q4.41 -7.78 2.92 -8.35C.7 -9.05 -3.82 -9.85 -7.8 -9.3','M-6.38 -10.23Q-3.68 -11.62 3 -10.24']
     ][f.brow]
-    const rise=f.extra?(f.extra===1?2.67:2.45):f.frame===1?-1.44:f.frame===2?-.62:0
-    pair(side=>at(50-eyeSpan(f),eyeLine(f)-rise+(weight-.79)*10+(side===1?-.46:.11),f.frame===1?1.13:1.04,weight,()=>{
+    const rise=f.extra?(f.extra===1?2.67:2.45):f.frame===2?-.99:0
+    pair(side=>at(50-eyeSpan(f),eyeLine(f)-rise+(weight-.79)*10+(side===1?-.46:.11),1.04,weight,()=>{
       p(edge,lin(-7,-10,5.7,-10,h.deep+'80',h.ink+'c3',h.ink+'b5',h.deep+'46'))
       l(strand,h.shade+'8d',.175)
     }))

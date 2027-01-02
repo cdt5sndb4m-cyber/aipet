@@ -7,6 +7,11 @@
     iris:['紫藤','琥珀','碧海','靛蓝','石榴','星空'],dye:BayTailor.dyeNames}
   colors.hem=colors.sole=colors.dye
   const drafts=new WeakMap()
+  // 只更新脸和发型，保留衣服、配饰及肤色。身份不会隐式选择任何一套。
+  const faces=[
+    {title:'清爽短发',look:{frame:1,hair:8,color:0,shape:1,eye:0,iris:3,brow:3,nose:0,mouth:0,gap:3,height:3}},
+    {title:'暖棕侧分',look:{frame:1,hair:4,color:1,shape:0,eye:2,iris:1,brow:1,nose:1,mouth:0,gap:3,height:3}}
+  ]
   const pages=[
     ['搭配',[]],['发型',['color','hair']],['五官',['shape','skin','eye','iris','brow','nose','mouth','cheek','gap','height']],
     ['服装',[]],['配饰',['extra','clip','bag']],['常穿',[]],['身份',[]]
@@ -40,7 +45,10 @@
       <fieldset class="part frameChoice"><legend>外形</legend><div>
         ${[1,2,0].map(i=>radio('frame',i,F.frames[i],i===(original.look.frame??0),'<i aria-hidden="true"></i>')).join('')}
       </div></fieldset>
-      <small>外形与性别分开选。换装、随机形象都保留你的称呼。</small>`
+      <div class="faceStyles" role="group" aria-label="试试短发造型">
+        ${faces.map(({title},i)=>`<button type="button" data-face-style="${i}"><i aria-hidden="true"></i>${title}</button>`).join('')}
+      </div>
+      <small>外形与性别分开选。试短发只换轮廓、头发和五官。</small>`
     const field=key=>{
       const list=key==='bag'&&!unlocked?F.options.bag.slice(0,4):F.options[key]||colors[key]
       const palette=colors[key]&&F.palettes[key]
@@ -187,8 +195,14 @@
         face.setAttribute('data-portrait-face','')
       }
       if(page===5)displayRack(avatar)
-      if(page===6&&refresh){
-        for(const i of form.querySelectorAll('.frameChoice i')){
+      if(page===6){
+        for(const button of form.querySelectorAll('[data-face-style]')){
+          const style=faces[button.dataset.faceStyle].look
+          button.setAttribute('aria-pressed',String(Object.keys(style).every(k=>avatar.look[k]===style[k])))
+          if(refresh)button.querySelector('i').innerHTML=F.draw({...avatar,look:{...avatar.look,...style}},true)
+            .replace('0 0 100 92','18 3 64 64')
+        }
+        if(refresh)for(const i of form.querySelectorAll('.frameChoice i')){
           const frame=Number(i.closest('label').querySelector('input').value)
           // 三种外形同机位比较脸颊、睫毛和衣领，左侧仍保留当前全身或动作。
           i.innerHTML=F.draw({...avatar,look:{...avatar.look,frame}},true)
@@ -236,12 +250,17 @@
       preview(keepAction('full'))
     }
     for(const tab of views)tab.onclick=()=>preview(tab.dataset.avatarView,false)
+    for(const button of form.querySelectorAll('[data-face-style]'))button.onclick=()=>{
+      const style=faces[button.dataset.faceStyle].look
+      for(const [key,value] of Object.entries(style))form.elements.namedItem(key).value=String(value)
+      preview(keepAction('face'))
+    }
     for(const button of choices)button.onclick=()=>apply(sets[button.dataset.outfit])
     for(const tab of tabs)tab.onclick=()=>show(Number(tab.dataset.page))
     form.oninput=e=>{
       const key=e.target.name
       if(['name','gender','addressMode','nickname'].includes(key))return greeting()
-      if(key==='frame')return preview(keepAction('full'),false)
+      if(key==='frame')return preview(keepAction('face'),false)
       const mode=['coat','bottom','hem','sole','shoes','dye','bag'].includes(key)?'full':'face'
       preview(keepAction(mode),['dye','color','hem','sole'].includes(key))
     }
