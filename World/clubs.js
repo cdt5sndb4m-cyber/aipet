@@ -141,7 +141,7 @@
         for(const guest of s.ids){
           const bond=s.bonds[pair(from,guest)]
           if(!(bond>=2)||!willing(s,guest,g.kind)||held(s,from,guest))continue
-          const score=Math.min(5,bond)+interest(s,guest,g.kind)*3-(guest===g.previous?20:0)
+          const score=Math.min(5,bond)+E.reputation.weight(s,from,guest)+interest(s,guest,g.kind)*3-(guest===g.previous?20:0)
           if(score>0&&(!pick||score>pick.score))pick={from,guest,score}
         }
       }
