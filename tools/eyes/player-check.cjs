@@ -54,6 +54,13 @@ function motionChecks(){
       check(speaking.reduce((a,b)=>a+b)===1&&speaking[vowel]===1,'speech '+ms)
     }
     const keys=focus.getAnimations().find(a=>a.animationName==='eyes-blink').effect.getKeyframes()
+    const smile=el('.player-speech [data-lip="0"]')
+    const lift=ms=>{
+      seek(ms)
+      return new DOMMatrix(getComputedStyle(smile).transform).d
+    }
+    check(lift(2808)<.7&&lift(8748)>1.5&&value(focus,'--frame')===9,'smile follows reply')
+    check(Math.abs(lift(10260)-1)<.001,'smile returns to rest')
     for(const [i,frame] of [6,7,8,2].entries()){
       const portion=keys[1+i].offset+.0001
       seek(192,portion)

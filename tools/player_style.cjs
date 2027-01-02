@@ -94,6 +94,30 @@ function editor(){
   return {count:inputs.length,fit,colors,reused,selected:f.eye===1&&f.iris===swap&&f.gap===6&&
     !!form.querySelector('#facePreview [data-rest="smile"]')}
 }
+function styles(){
+  const form=document.querySelector('#avatar')
+  const read=()=>BayCreator.read(form),click=selector=>form.querySelector(selector).click()
+  click('[data-page="6"]')
+  click('input[name="gender"][value="male"]')
+  const independent=read().look.frame===2
+  for(const [key,value] of Object.entries({skin:3,extra:2,clip:1,bag:3,coat:1}))
+    form.elements.namedItem(key).value=String(value)
+  click('[data-page="6"]')
+  const before=read(),buttons=[...form.querySelectorAll('[data-face-style]')]
+  const keep=buttons.every((button,i)=>{
+    const avatar=button.querySelector('svg').dataset.look
+    button.click()
+    const person=read()
+    return button.getAttribute('aria-pressed')==='true'&&person.look.frame===1&&
+      form.querySelector('#facePreview svg').dataset.look===avatar&&person.look.hair===[8,4][i]&&
+      person.look.skin===before.look.skin&&person.identity.gender==='male'&&
+      JSON.stringify(BayFaces.suit(person))===JSON.stringify(BayFaces.suit(before))
+  })
+  click('input[name="gender"][value="female"]')
+  const still=read().look.frame===1
+  click('#restore')
+  return {count:buttons.length,keep,still,independent,restored:read().look.frame===2&&read().look.clip===0}
+}
 async function main(){
   fs.mkdirSync(dir,{recursive:true})
   const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined})
@@ -114,6 +138,7 @@ async function main(){
     assert.ok(result.maxDrift<.001,JSON.stringify(result))
     await page.setViewportSize({width:360,height:780})
     assert.deepEqual(await page.evaluate(editor),{count:12,fit:true,colors:true,reused:true,selected:true})
+    assert.deepEqual(await page.evaluate(styles),{count:2,keep:true,still:true,independent:true,restored:true})
     assert.deepEqual(errors,[])
     console.log('已采集同机位头像、全身、九种发型和眼距边界组合。手机宽度下已切换五官小样。用餐对位',result)
   }finally{await browser.close()}

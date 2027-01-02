@@ -61,6 +61,12 @@
 .frameChoice i,.frameChoice svg{display:block;pointer-events:none;width:100%;height:clamp(75px,18vh,144px);overflow:hidden}
 .frameChoice i{margin-bottom:4px;background:linear-gradient(165deg,#c8e3e4,#ffefcc 92%)}
 .frameChoice svg{overflow:visible}
+.faceStyles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:7px 0}
+.faceStyles button{display:flex;align-items:center;gap:8px;padding:0 6px 0 0;text-align:left;overflow:hidden;background:#f3f1e4;color:#26514b;font-size:13px;border-radius:11px}
+.faceStyles button[aria-pressed=true]{background:var(--ink);color:white}
+.faceStyles i,.faceStyles svg{display:block;width:clamp(40px,7dvh,58px);aspect-ratio:1;overflow:hidden;pointer-events:none}
+.faceStyles i{background:linear-gradient(160deg,#bfdddd,#fff2d5)}
+.faceStyles button:nth-child(2) i{background:linear-gradient(160deg,#ebd8c5,#fff5d7)}
 #rack6>small{line-height:1.5}
 .wardrobe{display:grid;min-height:0;min-width:0;grid-template-rows:auto minmax(0,1fr);gap:8px}
 .categories{display:flex;background:#f2e8d2;border-radius:13px;gap:2px;padding:4px}
@@ -115,7 +121,9 @@
   #dialogInner:has(.creator) .detail button{font-size:13px;padding:7px 11px}
   .creator{height:clamp(360px,calc(95vh - 80px),810px);height:clamp(360px,calc(95dvh - 80px),810px);grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,43%) auto minmax(0,1fr) auto;gap:8px}
   .creator:has(#rack6:not([hidden])){grid-template-rows:minmax(0,36%) auto minmax(0,1fr) auto}
-  .frameChoice i,.frameChoice svg{height:clamp(64px,calc(51dvh - 310px),108px)}
+  .frameChoice i,.frameChoice svg{height:clamp(58px,calc(40dvh - 265px),88px)}
+  .faceStyles{margin:4px 0}
+  .faceStyles i,.faceStyles svg{width:42px}
   .part.frameChoice legend{line-height:23px;padding-top:0}
   .addressChoice{padding:5px 0}
   .addressChoice input,.addressChoice select{font-size:16px;padding:5px}

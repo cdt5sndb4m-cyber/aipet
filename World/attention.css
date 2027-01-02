@@ -23,6 +23,7 @@
   }
   .player-speech [data-mouth=say]{opacity:var(--say)}
   .player-speech [data-mouth=round]{opacity:var(--round)}
+  [data-motion=talk] .player-speech [data-lip="0"]{animation:smile-reply 10.8s ease-in-out var(--beat,0ms) infinite}
   [data-motion=talk] .player-brows{animation:brow-reply 10.8s ease-in-out infinite}
   [data-motion=eat] .player-brows{animation:brow-taste var(--meal,18s) ease-in-out infinite}
   :is([data-motion],[data-stance],[data-painting]) [data-attention]{display:inline}
@@ -72,6 +73,12 @@
   0%,9%,24%,42%,49%,65%,100%{transform:translateY(0)}
   6.4%,46.4%{transform:translateY(-.6px)}
   16%,58%{transform:translateY(-.36px)}
+}
+/* 听对方说话时唇线放松。回应末尾 79.2% 到 84.3% 与 eyes-answer 的笑眼相接。 */
+@keyframes smile-reply{
+  0%,16%,33%,46%,66%,77%,91%,100%{transform:none}
+  26%,55%{transform:scale(.94,.54)}
+  80.5%,83%{transform:translateY(-.18px) scale(1.08,1.62)}
 }
 @keyframes cast-answer{
   0%,6%,12%,16%,33.3%,37%,41.5%,46%,66.7%,71.8%,78.4%,100%{--vowel:0}
