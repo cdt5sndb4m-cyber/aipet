@@ -136,6 +136,21 @@ async function main(){
     const result=await page.evaluate(contact)
     assert.equal(result.count,27)
     assert.ok(result.maxDrift<.001,JSON.stringify(result))
+    // 1150 × 865 窗口在 125% 缩放时的视口。首屏应能看见两款短发。
+    for(const [width,height] of [[920,692],[1280,720],[390,844],[360,780]]){
+      await page.setViewportSize({width,height})
+      const visible=await page.evaluate(()=>{
+        const form=document.querySelector('#avatar')
+        form.querySelector('[data-page="6"]').click()
+        const list=form.querySelector('#rack6')
+        const bounds=list.closest('.parts').getBoundingClientRect()
+        return [...list.querySelectorAll('[data-face-style]')].map(button=>{
+          const r=button.getBoundingClientRect()
+          return r.height>=40 && r.top>=bounds.top && r.bottom<=bounds.bottom+1 && r.right<=innerWidth
+        })
+      })
+      assert.deepEqual(visible,[true,true],width+' × '+height+' 短发试选')
+    }
     await page.setViewportSize({width:360,height:780})
     assert.deepEqual(await page.evaluate(editor),{count:12,fit:true,colors:true,reused:true,selected:true})
     assert.deepEqual(await page.evaluate(styles),{count:2,keep:true,still:true,independent:true,restored:true})
