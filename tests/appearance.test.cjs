@@ -635,6 +635,33 @@ test('捏脸、街景与近景共享后发和肤色，短发没有额外发束�
   }
 })
 
+test('玩家额发复用本人的发稿，换发型不挪动进食的位置',()=>{
+  const poses=new Set(),contacts=new Set()
+  for(let hair=0;hair<F.ranges.hair;hair++){
+    const p=F.starter()
+    Object.assign(p.look,{hair,color:hair%8,gap:hair%7})
+    const guest={...p,id:'d0041c65ed9fb715'}
+    const views=[F.draw(p,true),F.draw(guest),M.draw(guest,{task:'dine'},true)]
+    const profiles=new Set()
+    for(const svg of views){
+      const images=[...svg.matchAll(/<image id="([^"]+)" href="look-hair\.png"/g)]
+      assert.equal(images.length,1)
+      assert.ok(svg.includes('<use href="#'+images[0][1]+'"'))
+      profiles.add(svg.match(/class="figure-profile" transform="([^"]+)"/)[1])
+    }
+    assert.equal(profiles.size,1)
+    contacts.add(views[2].match(/data-lips="([^"]+)"/)[1])
+    checkPaint(views.join(''))
+    poses.add([...profiles][0])
+  }
+  assert.ok(poses.size>1)
+  assert.equal(contacts.size,1)
+  const old={coat:1,look:{...F.defaults,hair:2}}
+  const styled={...old,look:F.dress(old.look,old.coat)}
+  assert.equal(strip(F.draw(old,true)),strip(F.draw(styled,true)))
+  assert.deepEqual(old.look,{...F.defaults,hair:2})
+})
+
 test('捏脸保留四种表情，交谈和用餐分离静止、开口和收口，笑眼不再叠画眼睑',()=>{
   for(const [mouth,lip] of [0,1,3,2].entries()){
     const p={id:'player',coat:3,look:{...F.wardrobe,frame:0,hair:5,mouth,eye:mouth,skin:mouth}}

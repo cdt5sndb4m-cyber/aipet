@@ -1,0 +1,91 @@
+// 打包后用独立的离线创建页检查玩家和本地角色。两边使用同一个相机，保留原来的脸和衣领。
+'use strict'
+const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url')
+const assert=require('node:assert/strict')
+const {chromium}=require('playwright')
+const root=path.resolve(__dirname,'..')
+const version=fs.readFileSync(path.join(root,'clients/windows/BayTown.csproj'),'utf8').match(/<Version>([\d.]+)</)[1]
+const dir=path.join(root,'build/checks',version)
+
+async function compare(kind){
+  const F=BayFaces
+  const player=(values,coat=2)=>({id:'player',coat,look:{...F.starter().look,...values}})
+  const people=[
+    player({}),BayIdentity.local({id:'shen'}),
+    player({frame:0,eye:0,shape:1,iris:2,hair:5,color:1,clip:2,bottom:5,hem:3,dye:3},3),BayIdentity.local({id:'claude'}),
+    player({frame:0,hair:7,color:5,eye:1,clip:4,cheek:1,dye:5,bottom:3},1),BayIdentity.local({id:'qwen'}),
+    player({frame:2,hair:1,color:6,skin:1,brow:0,shape:1,eye:3,iris:5,clip:3}),BayIdentity.local({id:'kimi'}),
+    player({frame:1,hair:4,color:4,brow:0,clip:0,eye:0,iris:1,dye:6},0),BayIdentity.local({id:'gpt'}),
+    player({frame:0,hair:6,color:0,skin:3,shape:2,iris:0,clip:0,eye:2,brow:2,bottom:1,dye:2}),BayIdentity.local({id:'glm'})
+  ]
+  const full=kind==='figure',sheet=kind==='hair'
+  const list=sheet?Array.from({length:18},(_,i)=>player({frame:Math.floor(i/6),hair:i%9,color:i%8,skin:i%5,
+    gap:i%2?6:0,height:i%2?0:6,brow:i%4,eye:[0,2,3,1][i%4],iris:i%6,extra:i%3,clip:i%5,shape:i%3})):people
+  const host=document.createElement('dialog')
+  host.id='styleCompare'
+  const cols=sheet||full?6:4,w=sheet?220:full?235:330,h=sheet?204:full?314:302
+  host.style.cssText='display:grid;margin:0;padding:0;border:none;border-radius:0;max-width:none;max-height:none;background:#f7efdf;overflow:hidden;grid-template-columns:repeat('+cols+','+w+'px)'
+  host.style.width=cols*w+'px'
+  host.style.height=h*list.length/cols+'px'
+  host.style.outline='none'
+  for(const who of list){
+    const panel=document.createElement('div')
+    panel.style.cssText='height:'+h+'px;overflow:hidden;background:linear-gradient(#c5ddde,#fff3de)'
+    panel.innerHTML=F.draw(who,!full)
+    const svg=panel.firstElementChild
+    svg.style.cssText='width:100%;height:100%;display:block'
+    if(!full)svg.setAttribute('viewBox','5 0 90 82')
+    host.append(panel)
+  }
+  document.body.append(host)
+  host.showModal()
+  const sources=new Set(Array.from(host.querySelectorAll('image'),el=>el.getAttribute('href')))
+  await Promise.all([...sources].map(src=>{const img=new Image();img.src=src;return img.decode()}))
+  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+  return {width:cols*w,height:h*list.length/cols,players:host.querySelectorAll('[data-hair]').length,
+    residents:host.querySelectorAll('svg[data-face]').length,broken:host.querySelectorAll('[transform*="NaN"]').length}
+}
+// 从实际 SVG 的头部变换倒推嘴唇位置，避免用渲染器的同一套公式自证。
+function contact(){
+  const host=document.body.appendChild(document.createElement('div'))
+  host.style.cssText='position:fixed;left:0;top:0;width:300px'
+  let count=0,maxDrift=0
+  for(const frame of [0,1,2])for(let hair=0;hair<9;hair++){
+    const p={id:'player',...BayFaces.starter()}
+    Object.assign(p.look,{frame,hair,height:hair%2?6:0,shape:hair%3,extra:frame})
+    host.innerHTML=BayMotion.draw(p,{task:'dine',spot:'seat0',dish:'时蔬汤',portions:2},true)
+    const lip=host.querySelector('.player-speech')
+    const [x,y]=host.querySelector('[data-lips]').dataset.lips.split(' ').map(Number)
+    const point=new DOMPoint(50,parseFloat(lip.style.getPropertyValue('--lip-line')))
+    const head=lip.closest('.figure-head').parentNode
+    const pos=point.matrixTransform(head.getScreenCTM().inverse().multiply(lip.getScreenCTM()))
+    maxDrift=Math.max(maxDrift,Math.hypot(pos.x-x,pos.y-y))
+    count++
+  }
+  host.remove()
+  return {count,maxDrift}
+}
+async function main(){
+  fs.mkdirSync(dir,{recursive:true})
+  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined})
+  try{
+    const page=await browser.newPage({viewport:{width:1440,height:940},offline:true,reducedMotion:'reduce'})
+    const errors=[]
+    page.on('pageerror',e=>errors.push(e.message))
+    await page.goto(pathToFileURL(path.join(root,'build/world/index.html')).href)
+    await page.locator('#avatar').waitFor()
+    for(const kind of ['faces','figure','hair']){
+      const {width,height,players,residents,broken}=await page.evaluate(compare,kind)
+      assert.deepEqual([players,residents,broken],kind==='hair'?[18,0,0]:[6,6,0])
+      await page.screenshot({path:path.join(dir,'bay-player-style-'+kind+'.png'),clip:{x:0,y:0,width,height},animations:'disabled'})
+      await page.evaluate(()=>{const d=document.querySelector('#styleCompare');d.close();d.remove()})
+    }
+    const result=await page.evaluate(contact)
+    assert.equal(result.count,27)
+    assert.ok(result.maxDrift<.001,JSON.stringify(result))
+    assert.deepEqual(errors,[])
+    console.log('已采集同机位头像、全身、九种发型和眼距边界组合。用餐对位',result)
+  }finally{await browser.close()}
+}
+if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1})
+module.exports=compare

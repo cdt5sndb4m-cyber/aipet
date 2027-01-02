@@ -16,7 +16,11 @@
     if(typeof index==='string'&&Object.hasOwn(actors,index))return actors[index]
     if(Number.isInteger(index))return folk[index]
     if(frame===1)return coat===2?'steady':coat===1?'ease':'bold'
-    if(frame===2)return bottom===4?'spark':coat===2?'steady':'ease'
+    if(frame===2){
+      if(bottom===4)return 'spark'
+      if(coat===2&&(bottom===2||bottom===6))return 'relaxed'
+      return coat===2?'steady':'ease'
+    }
     if(hair===6||bottom===4)return 'spark'
     if(coat===3||bottom===5||bottom===7)return 'grace'
     if(hair===2||hair===7)return 'shy'
@@ -31,6 +35,7 @@
     bold:{hip:3,hem:-5,lean:-7,tilt:4,hands:['hip','drop'],legs:[[6,5,-11],[-3,0,3]],breath:4.5},
     shy:{hip:1,hem:-3,lean:-3,tilt:-4,hands:['fold','fold'],legs:[[-7,15,-13],[-4,6,-2]],breath:5.3},
     ease:{hip:-1,hem:2,lean:2,tilt:-5,hands:['drop','hip'],legs:[[-2,0,2],[3,6,-9]],breath:4.7},
+    relaxed:{hip:-1.6,hem:2,lean:3,tilt:-5,hands:['hip','drop'],legs:[[-2,0,2],[3,6,-9]],breath:4.7},
     steady:{hip:0,hem:0,lean:-1,tilt:4,hands:['hip','hip'],legs:[[5,0,-5],[5,0,-5]],breath:5}
   }
   // 以左肩为原点，记录肘的位置、前臂方向与腕部回折。右手在人物坐标中镜像。
@@ -116,7 +121,8 @@
   // 原画外套的肩和肘沿衣服本身的支点弯曲，双手自然收回身侧。
   const bends={
     grace:[[-6,-19],[-3,4]],thought:[[-4,-22],[6,7]],spark:[[3,-10],[-4,17]],
-    bold:[[-4,-24],[7,8]],shy:[[-6,-18],[6,18]],ease:[[-6,-7],[3,21]],steady:[[-6,-11],[5,13]]
+    bold:[[-4,-24],[7,8]],shy:[[-6,-18],[6,18]],ease:[[-6,-7],[3,21]],steady:[[-6,-11],[5,13]],
+    relaxed:[[7,-48],[2,3]]
   }
   function draw(art,pose){
     const {hip,hem,lean,tilt,hands,breath}=poses[pose]
