@@ -11,6 +11,7 @@
   const key='aipet.bay.v1'
   const before31=key+'.before31'
   const before33=key+'.before33'
+  const before42=key+'.before42'
   const before41=key+'.before41'
   const before40=key+'.before40'
   const before39=key+'.before39'
@@ -115,7 +116,7 @@
       if(ios&&!commitFile)ios.postMessage({kind:'persist',data:change.after})
     }catch{
       undo?.()
-      throw Error('无法同时保存升级前的备份和新档，'+(backup===before41?'未开启朋友圈接话':backup===before40?'未开启长期友谊':backup===before39?'未开启人情往来':backup===before38?'未开启职业手账':backup===before37?'未开启居民心情':backup===before36?'未开启主动联系':backup===before35?'未开启相处日记':backup===before34?'未开启生活手账':backup===before33?'未开启再约':'未开启练习')+'。请先导出个人存档，检查剩余空间。')
+      throw Error('无法同时保存升级前的备份和新档，'+(backup===before42?'未开启读帖邀约':backup===before41?'未开启朋友圈接话':backup===before40?'未开启长期友谊':backup===before39?'未开启人情往来':backup===before38?'未开启职业手账':backup===before37?'未开启居民心情':backup===before36?'未开启主动联系':backup===before35?'未开启相处日记':backup===before34?'未开启生活手账':backup===before33?'未开启再约':'未开启练习')+'。请先导出个人存档，检查剩余空间。')
     }
     const finish=()=>{
       change.apply()
@@ -148,6 +149,7 @@
     if(switching)throw Error('正在切换存档，请稍候。')
     if (locked) throw Error('请先从设置恢复存档')
     if(type==='goal'&&opts.op==='start'&&!E.hasGoals(state))return upgrade(E.prepareGoals(state,id),before31)
+    if(type==='friendLife'&&opts.op==='inspire'&&!state.influence)return upgrade(E.prepareLife(state,id,'inspire'),before42)
     if(type==='friendLife'&&opts.op==='shareDay'&&!state.chatter)return upgrade(E.prepareLife(state,id,'shareDay'),before41)
     if(type==='friendLife'&&opts.op==='buddies'&&!state.buddies)return upgrade(E.prepareLife(state,id,'buddies'),before40)
     if(type==='friendLife'&&opts.op==='giving'&&!state.giving)return upgrade(E.prepareLife(state,id,'giving'),before39)
@@ -492,6 +494,7 @@
   }
   function advancedVersion(){
     if(locked)return 0
+    if(state.influence)return 42
     if(state.chatter)return 41
     if(state.buddies)return 40
     if(state.giving)return 39
@@ -509,7 +512,8 @@
     modal('本地存档','<small>游戏时间 · '+E.stamp(state.now)+'。离开游戏时暂停，旧档从保存时刻继续。点左上方时钟可以调速或快进。</small>'+
       (locked?'<p class="warn">旧档读取失败，已暂停保存。请恢复备份或导入有效文件。</p>':
         $('saveAlert').hidden?'':'<p class="warn">最新进度未写入，请先导出存档。</p>')+
-      (formatVersion===41?'<p class="warn">当前为 v41。普通导出保留居民动态与接话，不含玩家私聊和留言。暂停不能降版，0.21.50 及更早版本无法打开。</p>':
+      (formatVersion===42?'<p class="warn">当前为 v42。普通导出会保留读帖邀约和行程，不含玩家私聊和留言。暂停不能降版，0.21.51 及更早版本无法打开。</p>':
+       formatVersion===41?'<p class="warn">当前为 v41。普通导出保留居民动态与接话，不含玩家私聊和留言。暂停不能降版，0.21.50 及更早版本无法打开。</p>':
        formatVersion===40?'<p class="warn">当前为 v40。普通导出保留友谊、聚会与共同心愿。暂停不能降版，0.21.48 及更早版本无法打开。</p>':
        formatVersion===39?'<p class="warn">当前为 v39。普通导出保留人情往来和已购礼物。暂停不能降版，0.21.47 及更早版本无法打开。</p>':
        formatVersion===38?'<p class="warn">当前为 v38。普通导出保留职业与消费安排。暂停不能降版，0.21.46 及更早版本无法打开。</p>':
@@ -524,6 +528,8 @@
         '<div class="actions">'+button('preGoals','查看升级前的备份')+button('dropGoals','删除升级备份…')+'</div>':'')+
       (localStorage.getItem(before33)?'<small>再约前备份独立保留当时的私聊，可能来自另一份进度。清除当前记忆不会清除此副本。</small>'+
         '<div class="actions">'+button('preReunion','查看再约前备份')+button('dropReunion','删除再约前备份…')+'</div>':'')+
+      (localStorage.getItem(before42)?'<small>读帖邀约前的本机备份含当时的私聊，可能来自另一份进度。删除记忆不会清除这份副本。</small>'+
+        '<div class="actions">'+button('preIdeas','查看读帖邀约前备份')+button('dropIdeas','删除读帖邀约前备份…')+'</div>':'')+
       (localStorage.getItem(before41)?'<small>接话开启前的本机备份含当时的私聊，可能来自另一份进度。删除记忆不会清除这份副本。</small>'+
         '<div class="actions">'+button('preChatter','查看接话前备份')+button('dropChatter','删除接话前备份…')+'</div>':'')+
       (localStorage.getItem(before40)?'<small>长期友谊开启前的本机备份含当时的私聊，可能来自另一份进度。删除记忆不会清除这份副本。</small>'+
@@ -541,7 +547,7 @@
       (localStorage.getItem(before34)?'<small>生活手账开启前的本机备份含当时的私聊，可能来自另一份进度。删除当前记忆不会清除这份副本。</small>'+
         '<div class="actions">'+button('preLife','查看手账前备份')+button('dropLife','删除手账前备份…')+'</div>':'')+
       '<label class="check"><input type="checkbox" id="history"> 同时导出私聊、群聊、朋友圈、结伴纪念品和私人记忆（个人存档）</label>'+
-      '<small>可读 v1 至 v41。普通导出保留入住、同款照片、明信片、已确认的行程、邀约决定和练习启停。勾选后还会带上页边悄悄话、搭把手、手机壁纸、结伴便签、接话、拼图、咖啡口味和近况互动。结伴或表情短句和新记忆共存时使用 v32，开启再约至少需要 v33，开启生活手账至少需要 v34，相处日记至少需要 v35，主动联系至少需要 v36，居民心情至少需要 v37，职业手账至少需要 v38，人情往来至少需要 v39，长期友谊至少需要 v40，朋友圈接话使用 v41。换档前请导出个人存档。</small>'+
+      '<small>可读 v1 至 v42。普通导出保留入住、同款照片、明信片、已确认的行程、邀约决定和练习启停。勾选后还会带上页边悄悄话、搭把手、手机壁纸、结伴便签、接话、拼图、咖啡口味和近况互动。结伴或表情短句和新记忆共存时使用 v32，开启再约至少需要 v33，开启生活手账至少需要 v34，相处日记至少需要 v35，主动联系至少需要 v36，居民心情至少需要 v37，职业手账至少需要 v38，人情往来至少需要 v39，长期友谊至少需要 v40，朋友圈接话至少需要 v41，读帖邀约使用 v42。换档前请导出个人存档。</small>'+
       '<small>导出文件为明文，包含自定义立绘与设定、身份、约定、合照与背面留言、来访、厨房手记、速写、借画、口感卡、路上挥手、同行看灯和介绍朋友的经历。朋友圈只在个人世界显示。模型密钥不会导出。</small>'+
       '<div class="actions">'+button('export','导出存档',true)+button('import','导入存档')+'</div><hr>'+
       '<div class="actions">'+(selected?button('model','智能体设置'):'')+button('new','另开新档')+'</div>'+
@@ -564,6 +570,7 @@
       const version=next.version
       const hint=current&&version<current?
         '这是恢复旧档，不能把 v'+current+' 转为旧版。新进度不会合并。当前 v'+current+' 会存入上次换档备份，再次换档会替换它。建议先导出个人存档。':
+        version===42&&current!==42?'这份 v42 存档需要 0.21.52 或更新版本，不能合并到原档。':
         version===41&&current!==41?'这份 v41 存档需要 0.21.51 或更新版本，不能合并到原档。':
         version===40&&current!==40?'这份 v40 存档需要 0.21.49 或更新版本，不能合并到原档。':
         version===39&&current!==39?'这份 v39 存档需要 0.21.48 或更新版本，不能合并到原档。':
@@ -777,6 +784,10 @@
     dropReunion:()=>modal('删除再约前备份','<p>只删除这份含私聊的本机副本，无法撤销。当前进度和其他备份不受影响。</p>'+
       button('clearReunion','确认删除再约前备份',true)+button('saveHelp','保留备份')),
     clearReunion:()=>{localStorage.removeItem(before33);settings()},
+    preIdeas:()=>importData(localStorage.getItem(before42),'读帖邀约前'),
+    dropIdeas:()=>modal('删除读帖邀约前备份','<p>只删除读帖邀约开启前的个人备份，无法撤销。当前进度和其他备份会保留。</p>'+
+      button('clearIdeas','确认删除读帖邀约前备份',true)+button('saveHelp','保留备份')),
+    clearIdeas:()=>{localStorage.removeItem(before42);settings()},
     preChatter:()=>importData(localStorage.getItem(before41),'接话前'),
     dropChatter:()=>modal('删除接话前备份','<p>只删除朋友圈接话开启前的个人备份，无法撤销。当前进度和其他备份会保留。</p>'+
       button('clearChatter','确认删除接话前备份',true)+button('saveHelp','保留备份')),

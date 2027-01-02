@@ -103,14 +103,31 @@
         '<small>升级为 v41，0.21.50 及更早版本无法打开。暂停不能降版，将替换本机接话前备份（含私聊）。请先导出个人档。</small>'+
         '<div>'+button('back','先不改')+button('shareDay','备份并开启')+'</div>':
         '<b>听听大家怎么说</b><p>猜拳、看稿、晚收工，朋友们有空才发。开启长期友谊后，也能聊起生日和重逢。</p>'+button('preview','了解朋友圈接话'))
-      return panel(s.chatter.active?'<div><b>最近七天的接话</b>'+button('quietDay','暂停接话')+'</div>':
-        '<div><b>新动态和接话已暂停</b>'+button('shareDay','继续接话')+'</div>')
+      if(!s.chatter.active)return panel('<div><b>新动态、接话和读帖邀约已暂停</b>'+button('shareDay','继续接话')+'</div>')
+      const k=s.influence
+      const header='<div><b>最近七天的接话</b>'+button('quietDay','暂停接话')+'</div>'
+      if(!k)return panel(header+(page.confirmIdeas?
+        '<b>让朋友约着试一试？</b><p>读到朋友的动态后，居民会调整空闲时间。赴约后可能回来留言。普通导出保留安排，不公开玩家私聊。</p>'+
+        '<small>升级为 v42，0.21.51 及更早版本无法读取。暂停不能降版。会替换本机邀约前备份（含私聊），请先导出个人档。</small>'+
+        '<div>'+button('back','先不改')+button('inspire','备份并开启邀约')+'</div>':
+        '<p>朋友读了动态，会不会约作者一起试试？</p>'+button('ideas','了解读帖邀约')))
+      const recent=k.book.slice().sort((a,b)=>(b.end||b.invited||b.seen)-(a.end||a.invited||a.seen)).slice(0,4)
+      return panel(header+'<div><b>读帖邀约</b>'+
+        (k.active?button('pauseIdeas','暂停新邀约'):button('inspire','继续邀约'))+'</div>'+
+        (recent.length?'<small>私聊问问读帖的朋友</small>'+recent.map(q=>ideaLink(s,q,true)).join(''):
+          '<small>等朋友读到动态、留了言，再来看看她的打算。</small>'))
+    }
+    function ideaLink(s,q,full){
+      if(!q)return ''
+      const label=full?who(s,q.ids[1])+'的动态 · '+esc(q.about):'私聊问问她'
+      return '<button type="button" class="mmIdea" data-mm-idea="'+q.source+'"><span>'+
+        esc(E.influence.summary(s,q))+'<small>'+label+'</small></span>'+draw('chat')+'</button>'
     }
     function privateLinks(s,row){
       if(!row.shared)return ''
       const ids=[...new Set([row.author,...row.comments.filter(m=>m.id!=='player'&&m.to!=='player').map(m=>m.id)])]
       return '<div class="mmAsk"><span>私聊这条</span>'+ids.map(id=>'<button type="button" data-mm-ask="'+id+'">'+who(s,id)+'</button>').join('')+
-        '<button type="button" data-mm-follow="'+row.author+'">后来呢？</button></div>'
+        '<button type="button" data-mm-follow="'+row.author+'">后来呢？</button></div>'+ideaLink(s,E.influence.find(s,row.key))
     }
     function stream(s,row){
       const {key,author,liked,mine,time,text,media,likes,comments}=row
@@ -311,10 +328,18 @@
       if(d.mmShare){
         const op=d.mmShare,id=s.ids.find(x=>E.residents.known(s,x))
         if(!id||op==='shareDay'&&!s.chatter&&!page.confirmShare)return true
-        if(op==='shareDay'||op==='quietDay')act('friendLife',{op},id)
+        if(op==='inspire'&&!s.influence&&!page.confirmIdeas)return true
+        if(['shareDay','quietDay','inspire','pauseIdeas'].includes(op))act('friendLife',{op},id)
+        page.confirmIdeas=op==='ideas'
         page.confirmShare=op==='preview'
         page.stamp=null
         refresh()
+      }else if(d.mmIdea){
+        const q=E.influence.find(s,d.mmIdea)
+        if(q){
+          act('residentTalk',{key:q.source,text:E.residents.questions.inspired},q.ids[0])
+          go('thread',q.ids[0])
+        }
       }else if(d.mmAsk||d.mmFollow){
         const id=d.mmAsk||d.mmFollow
         act('residentTalk',{key,text:E.residents.questions[d.mmFollow?'sharedThread':'sharedPost']},id)

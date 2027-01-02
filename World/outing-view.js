@@ -102,7 +102,7 @@
       if(!o?.active)return ''
       if(!o.mutual)return '<section class="otPanel otReunion"><b>下次，换她来约</b>'+
         '<p>见过一次的搭档会轮流邀约，先试上回出门的时间。工作撞期就另找空档，雨天不约户外。每组仍是三段故事。</p>'+
-        (!o.promises?'<small>'+(s.chatter?'当前仍用 v41。':s.buddies?'当前仍用 v40。':s.giving?'当前仍用 v39。':s.career?'当前仍用 v38。':s.moods?'当前仍用 v37。':s.checkIns?'当前仍用 v36。':s.feelings?'当前仍用 v35。':s.friendLife?'当前仍用 v34。':'首次开启升级为 v33，旧版无法打开，关闭也不能降版。')+'本机将替换再约前备份（含私聊）。请先导出想保留的进度。</small>':'')+
+        (!o.promises?'<small>'+(s.influence?'当前仍用 v42。':s.chatter?'当前仍用 v41。':s.buddies?'当前仍用 v40。':s.giving?'当前仍用 v39。':s.career?'当前仍用 v38。':s.moods?'当前仍用 v37。':s.checkIns?'当前仍用 v36。':s.feelings?'当前仍用 v35。':s.friendLife?'当前仍用 v34。':'首次开启升级为 v33，旧版无法打开，关闭也不能降版。')+'本机将替换再约前备份（含私聊）。请先导出想保留的进度。</small>':'')+
         '<div class="otActions">'+btn('mutual',o.promises?'让她们自己再约':'备份并开启再约','','otPrimary')+'</div></section>'
       const keys=Object.keys(o.promises).sort((a,b)=>o.promises[a].due-o.promises[b].due)
       return '<section class="otPanel otReunion"><b>她们自己约的下一次</b>'+

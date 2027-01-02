@@ -86,13 +86,14 @@
       e.lines[i]=(e.hands?(e.winner===e.who[0]?'我赢了。':e.winner?'你赢啦。':'平手！'):'')+'明天交换草稿，好吗？'
       e.lines[i+1]='好。'+E.clock(plan.at)+'，'+where+'见。'
     }
-    function exchange(s,a,b,source){
+    function exchange(s,a,b,source,plannedRound=false){
       const x=s.roster[a.id],y=s.roster[b.id],where=catalog.places[a.place].name
       const free=p=>['rest','eat','practice'].includes(p.mode)&&p.next-s.now>=3&&E.needs(s,p).energy>=20
       const recent=a.memory.slice(0,-1).reverse().find(e=>e.kind==='play'&&e.who.includes(b.id))
-      const game=source.opening?source.opening==='round':free(a)&&free(b)&&(!recent||s.now-recent.time>720)
+      const game=source.opening?source.opening==='round':plannedRound||free(a)&&free(b)&&(!recent||s.now-recent.time>720)
       const lines=source.opening?voices(x,y,source.opening):game?[]:talk(s,a,b,recent)
       const details={source:source.id,place:a.place,lines}
+      if(plannedRound)details.inspiredBy=source.inspiredBy
       if(source.opening)Object.assign(details,{opening:source.opening,invitation:source.invitation,ms:source.ms})
       if(source.opening==='steps'){
         const gauge=typeof module==='object'?require('./shifts').gauge:root.createBayShifts.gauge

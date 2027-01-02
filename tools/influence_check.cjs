@@ -1,0 +1,145 @@
+'use strict'
+const {chromium}=require('playwright'),assert=require('node:assert/strict')
+const {run,dir}=require('./plan_check.cjs')
+const {E,all,press,advance}=require('./resident_samples.cjs')
+const fs=require('node:fs')
+
+function fixture(t,on){
+  const s=all(1100,[],{seed:1})
+  for(const op of ['mood','career','giving','buddies','shareDay',...(on?['inspire']:[])])
+    press(s,{type:'friendLife',op,id:'qwen'})
+  advance(s,t)
+  E.real.resume(s)
+  E.real.setPace(s,'pause')
+  return E.save(s,true)
+}
+function controls({tap,go,read,el}){
+  return {
+    open:async()=>{
+      await tap('#phone')
+      await go('moments')
+      await tap('[data-tab-feed=shared]')
+    },
+    wait:async t=>{
+      await tap('header .clock')
+      await tap('#gameTime [data-wait-till="'+t+'"]')
+      assert.equal((await read()).now,t)
+    },
+    center:q=>el(q).evaluate(e=>e.scrollIntoView({block:'center'})),
+    op:name=>tap('[data-mm-share='+name+']')
+  }
+}
+async function roundTrip(ui){
+  const {open,wait,center,op}=controls(ui)
+  const {tap,el,text,go,read,dims,shot}=ui
+  const saved=suffix=>el('body').evaluate((_,k)=>localStorage.getItem('aipet.bay.v1'+k),suffix)
+  const row='[data-post-key="qwen.s1862"]',idea='[data-mm-idea="qwen.s1862"]'
+  const last='#phLog .phBubble:last-child'
+  await dims(320,568)
+  await open()
+  await op('ideas')
+  assert.match(await text('.mmShared'),/v42.*0.21.51.*含私聊/)
+  await center('.mmShared')
+  await shot('upgrade')
+  await op('back')
+  const raw=await saved('')
+  assert.equal(JSON.parse(raw).version,41)
+  await op('ideas')
+  await op('inspire')
+  assert.equal(await saved('.before42'),raw)
+  assert.equal(JSON.parse(await saved('')).version,42)
+  assert.equal(await el(idea).count(),0)
+  await go('close')
+  await wait(2193)
+  await open()
+  assert.match(await text(idea),/小问问.*猜拳.*动了心/)
+  await tap(row+' '+idea)
+  assert.match(await text(last),/还没开口/)
+  await go('close')
+  await wait(2253)
+  await wait(2313)
+  await open()
+  assert.match(await text(idea),/约好了/)
+  await tap(idea)
+  assert.match(await text(last),/想约你去老城广场.*她回我/)
+  await shot('invite')
+  await go('close')
+  for(const t of [2323,2333,2343])await wait(t)
+  await el('body').page().reload()
+  const trip=(await read()).influence.trip
+  assert.equal(trip.source,'qwen.s1862')
+  assert.equal(trip.met,undefined)
+  await wait(2353)
+  await open()
+  assert.match(await text(idea),/碰面了/)
+  assert.doesNotMatch(await text(row),/后来真约上/)
+  await go('close')
+  await wait(2413)
+  await dims(390,844)
+  await open()
+  assert.match(await text(row),/小千千.*后来真约上.*剪刀.*我赢了/s)
+  await center(row)
+  await shot('result')
+  await tap(row+' [data-mm-like]')
+  await tap(row+' [data-mm-ask=qwen]')
+  assert.match(await text(last),/这局我赢了.*新的一局我出布，小问问赢了/s)
+  await shot('author')
+  await go('close')
+  for(const t of [3360,4800])await wait(t)
+  await el('body').page().reload()
+  await tap('#phone')
+  await go('moments')
+  await tap('[data-tab-feed=interactions]')
+  await tap(row+' '+idea)
+  assert.match(await text(last),/第2天 15:09.*我出剪刀，她出布。我赢了/)
+  await shot('memory')
+  await go('close')
+  await open()
+  await op('pauseIdeas')
+  assert.equal((await read()).influence.active,false)
+  await op('inspire')
+  assert.equal(await saved('.before42'),raw)
+  await go('close')
+  await tap('#settings')
+  await tap('[data-action=preIdeas]')
+  assert.match(await text('#dialog'),/不能把 v42 转为旧版/)
+  await tap('#accept')
+  assert.equal((await read()).influence,undefined)
+  await tap('#settings')
+  await tap('[data-action=restore]')
+  assert.match(await text('#dialog'),/这份 v42 存档需要 0.21.52/)
+  await tap('#accept')
+  assert.equal((await read()).influence.active,true)
+  await tap('#settings')
+  await tap('[data-action=dropIdeas]')
+  await tap('[data-action=clearIdeas]')
+  assert.equal(await saved('.before42'),null)
+  assert.equal(JSON.parse(await saved('')).version,42)
+}
+async function rain(ui){
+  const {open,op}=controls(ui)
+  const {tap,text,go,read,shot}=ui
+  await open()
+  const idea='[data-mm-idea="wenwen.s15142"]'
+  assert.match(await text(idea),/等改期/)
+  await tap(idea)
+  assert.match(await text('#phLog .phBubble:last-child'),/下雨了/)
+  await shot('rain')
+  await go('close')
+  await open()
+  await op('quietDay')
+  const s=await read()
+  assert.equal(E.influence.find(s,'wenwen.s15142').stage,'closed')
+  await op('shareDay')
+  assert.match(await text(idea),/没约成/)
+}
+async function main(){
+  fs.mkdirSync(dir,{recursive:true})
+  const browser=await chromium.launch({executablePath:process.env.BAY_BROWSER||process.env.CHROME_PATH||undefined,
+    args:['--disable-background-networking','--disable-component-update','--disable-sync']})
+  try{
+    await run(browser,roundTrip,fixture(2183,false),'influence')
+    await run(browser,rain,fixture(16740,true),'influence')
+  }finally{await browser.close()}
+}
+if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1})
