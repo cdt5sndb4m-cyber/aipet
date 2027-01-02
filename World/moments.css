@@ -32,6 +32,25 @@
 .mmOwner strong{color:white;text-shadow:0 1px 5px #0e364d;font-size:17px;margin:-13px 0 0;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mmShared{margin:10px 12px;padding:12px 14px;background:#eef6f1;color:#275a55;border-radius:14px;font-size:14px;line-height:1.55}
 .mmShared p{margin:6px 0}
+#handset .mmShared button[data-mm-club=preview],#handset .mmShared button[data-mm-club=clubs]{background:#24675f;color:white}
+.mmClub,.mmClubLog{margin:10px 12px;border:1px solid #dbe8e4;border-radius:16px;padding:12px;color:#204445;font-size:14px;line-height:1.5}
+.mmClub{--ink:#9b5025;--wash:#fff3e7;background:linear-gradient(var(--wash),white 92px)}
+.mmClub[data-club-kind=pages]{--ink:#665283;--wash:#f2eef9}
+.mmClub[data-club-kind=walk]{--ink:#206a6a;--wash:#e4f7f5}
+.mmClubHead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;color:var(--ink)}
+.mmClubHead b{font-size:16px}
+.mmClubHead span,.mmClub small,.mmClubLog small{font-size:12px}
+.mmClubPeople{display:flex;gap:3px;margin:10px 0 8px}
+#handset .mmClubPeople button{display:grid;justify-items:center;gap:4px;flex:0 1 49px;min-width:0;padding:1px 0;color:#244744;background:transparent;font-size:12px;white-space:nowrap}
+.mmClubPeople .phFace{width:36px;height:36px}
+.mmClub p{margin:4px 0}
+.mmClubLast{margin-top:9px;padding:8px 10px;background:var(--wash);border-radius:10px}
+.mmClubLast small,.mmClubLog small{display:block;color:var(--ink,#587376)}
+.mmClubLog ol{list-style:none;padding:0;margin:2px 0}
+.mmClubLog li{padding:10px 0;border-bottom:1px solid #e6eeeb}
+#handset .mmClubLog button{color:#165d57;background:#edf7f3;font-size:13px;padding:7px 9px;border-radius:9px}
+#handset .mmTabs [data-tab-feed=clubs]{flex:1.45}
+@media(max-width:360px){#handset .mmTabs{padding:0 4px;gap:1px}#handset .mmTabs [data-moment-hunt] .mmIcon{display:none}}
 .mmShared>div,.mmAsk{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .mmShared>div{justify-content:space-between}
 #handset .mmShared button,#handset .mmAsk button{border-radius:10px;color:#215b58;background:#e5f2ed;min-height:36px;padding:6px 10px;font-size:13px}

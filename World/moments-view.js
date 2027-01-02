@@ -93,6 +93,38 @@
         portrait+'<button type="button" class="mmOwner" '+(mine?'data-tab-feed="mine"':to('profile',id))+'>'+
         '<strong>'+who(s,id)+'</strong>'+face(s,id)+'</button></div>'
     }
+    function clubs(s,page){
+      const k=s.clubs,C=E.clubs
+      const button=(op,label)=>'<button type="button" data-mm-club="'+op+'">'+label+'</button>'
+      const panel=body=>'<section class="mmShared">'+body+'</section>'
+      if(!s.ids.some(id=>E.residents.known(s,id)))return panel('先认识几位常住的朋友吧。')
+      if(!k)return panel(page.confirmClubs?
+        '<b>开启兴趣小圈子？</b><p>居民会自己找同好、邀人入圈，占用空闲时间去小聚。普通导出保留成员与活动，不含玩家私聊。</p>'+
+        '<small>升级为 v43，0.21.52 及更早版本无法打开。暂停不能降版。会替换本机小圈子前备份（含私聊），请先导出个人档。</small>'+
+        '<div>'+button('back','先不改')+button('clubs','备份并开启')+'</div>':
+        '<b>找到一起玩的人</b><p>从一局猜拳、一次看稿或岸边的一次碰面开始。朋友会自己邀请熟人，也可能婉拒或离开。</p>'+
+        button('preview','了解兴趣小圈子'))
+      const list=Object.values(k.groups)
+      const head=panel('<div><b>'+(k.active?'点头像，私聊问近况':'暂停招新和筹备')+'</b>'+
+        (k.active?button('pauseClubs','暂停小圈子'):button('clubs','继续小圈子'))+'</div>')
+      const card=g=>{
+        const e=g.last
+        const recap=e?'<div class="mmClubLast"><small>上次小聚 · '+E.stamp(e.met)+'</small>'+
+          esc(C.update(s,e))+'</div>':''
+        const offer=g.offer?'<small>'+who(s,g.offer.from)+'邀请了'+who(s,g.offer.guest)+'，等她答复。</small>':''
+        return '<article class="mmClub" data-club-kind="'+g.kind+'"><div class="mmClubHead"><b>'+C.title(g.kind)+'</b><span>'+g.ids.length+' 人 · 已聚 '+g.count+' 次</span></div>'+
+          '<div class="mmClubPeople">'+g.ids.map(id=>'<button type="button" data-club-person="'+id+'">'+face(s,id)+who(s,id)+'</button>').join('')+
+          '</div><p>'+esc(C.status(s,g))+'</p>'+offer+recap+'</article>'
+      }
+      const entries=k.log.slice(0,page.shown||10).map(e=>{
+        const id=e.ids[0],ask=e.type==='leave'&&k.left[id]?.at===e.at?
+          '<button type="button" data-club-exit="'+id+'">私聊问问</button>':''
+        return '<li><small>'+E.stamp(e.at)+' · '+C.title(e.kind)+'</small>'+esc(C.update(s,e))+ask+'</li>'
+      })
+      return head+list.map(card).join('')+(!list.length?'<p class="mmFoot">多认识几位朋友，等她们在城里碰面吧。</p>':'')+
+        (entries.length?'<section class="mmClubLog"><b>圈里发生的事</b><ol>'+entries.join('')+'</ol>'+
+          (entries.length<k.log.length?button('more','再看几条'):'')+'</section>':'')
+    }
     function sharePanel(s,page){
       const id=s.ids.find(x=>E.residents.known(s,x))
       const button=(op,label)=>'<button type="button" data-mm-share="'+op+'">'+label+'</button>'
@@ -100,7 +132,7 @@
       if(!id)return panel('先去认识一位常住的朋友，再来听大家聊天。')
       if(!s.chatter)return panel(page.confirmShare?
         '<b>开启朋友圈接话？</b><p>全镇主要居民从现在开始记录。普通导出保留居民往来，玩家留言和私聊只随个人档导出。</p>'+
-        '<small>升级为 v41，0.21.50 及更早版本无法打开。暂停不能降版，将替换本机接话前备份（含私聊）。请先导出个人档。</small>'+
+        '<small>'+(s.clubs?'当前仍用 v43。':'升级为 v41，0.21.50 及更早版本无法打开。暂停不能降版。')+'将替换本机接话前备份（含私聊）。请先导出个人档。</small>'+
         '<div>'+button('back','先不改')+button('shareDay','备份并开启')+'</div>':
         '<b>听听大家怎么说</b><p>猜拳、看稿、晚收工，朋友们有空才发。开启长期友谊后，也能聊起生日和重逢。</p>'+button('preview','了解朋友圈接话'))
       if(!s.chatter.active)return panel('<div><b>新动态、接话和读帖邀约已暂停</b>'+button('shareDay','继续接话')+'</div>')
@@ -108,7 +140,7 @@
       const header='<div><b>最近七天的接话</b>'+button('quietDay','暂停接话')+'</div>'
       if(!k)return panel(header+(page.confirmIdeas?
         '<b>让朋友约着试一试？</b><p>读到朋友的动态后，居民会调整空闲时间。赴约后可能回来留言。普通导出保留安排，不公开玩家私聊。</p>'+
-        '<small>升级为 v42，0.21.51 及更早版本无法读取。暂停不能降版。会替换本机邀约前备份（含私聊），请先导出个人档。</small>'+
+        '<small>'+(s.clubs?'当前仍用 v43。':'升级为 v42，0.21.51 及更早版本无法读取。暂停不能降版。')+'会替换本机邀约前备份（含私聊），请先导出个人档。</small>'+
         '<div>'+button('back','先不改')+button('inspire','备份并开启邀约')+'</div>':
         '<p>朋友读了动态，会不会约作者一起试试？</p>'+button('ideas','了解读帖邀约')))
       const recent=k.book.slice().sort((a,b)=>(b.end||b.invited||b.seen)-(a.end||a.invited||a.seen)).slice(0,4)
@@ -181,11 +213,12 @@
       const {rows,total}=M.list(s,filter,0,page.count||6)
       const tabs=page.id?'<div class="mmShort"><button '+to('thread',page.id)+'>发消息</button>'+
         (F.card(s,page.id)?'<button type="button" data-finder="'+page.id+'">'+draw('focus')+'同款取景</button>':'')+'</div>':
-        '<div class="mmTabs" role="group" aria-label="筛选动态">'+[['all','全部'],['shared','接话'],['interactions','互动'],['mine','我的']].map(([id,label])=>
+        '<div class="mmTabs" role="group" aria-label="筛选动态">'+[['all','全部'],['shared','接话'],['clubs','小圈子'],['interactions','互动'],['mine','我的']].map(([id,label])=>
           '<button type="button" data-tab-feed="'+id+'" aria-pressed="'+(id===filter)+'">'+label+'</button>').join('')+
           '<button type="button" data-moment-hunt>'+draw('focus')+'同款取景</button></div>'
       const empty=mine?'你的第一条动态，想留给什么？':filter==='interactions'?'赞过、评论过和收到回应的动态会留在这里。':
         page.id?'还没有新的动态。':'和街坊打过招呼，就能看到她们的日常了。'
+      if(filter==='clubs')return cover(s,'player')+tabs+clubs(s,page)
       if(filter==='shared')return cover(s,'player')+tabs+sharePanel(s,page)+rows.map(r=>stream(s,r)).join('')+
         (rows.length?tail(filter,rows.length,total):s.chatter?.active?'<p class="mmFoot">还没有新鲜事。让朋友们先过一会儿自己的日子吧。</p>':'')
       const tip=rows.length?'':'<section class="mmBlank"><p>'+empty+'</p>'+
@@ -325,7 +358,19 @@
     function click(btn){
       const d=btn.dataset,page=route(),s=state()
       const area=btn.closest('[data-post-key]'),key=area?.dataset.postKey
-      if(d.mmShare){
+      if(d.mmClub){
+        const op=d.mmClub,id=s.ids.find(x=>E.residents.known(s,x))
+        if(!id||op==='clubs'&&!s.clubs&&!page.confirmClubs)return true
+        if(op==='clubs'||op==='pauseClubs')act('friendLife',{op},id)
+        if(op==='more')page.shown=(page.shown||10)+10
+        page.confirmClubs=op==='preview'
+        page.stamp=null
+        refresh()
+      }else if(d.clubPerson||d.clubExit){
+        const id=d.clubPerson||d.clubExit
+        act('residentTalk',{text:E.residents.questions[d.clubExit?'clubExit':'club']},id)
+        go('thread',id)
+      }else if(d.mmShare){
         const op=d.mmShare,id=s.ids.find(x=>E.residents.known(s,x))
         if(!id||op==='shareDay'&&!s.chatter&&!page.confirmShare)return true
         if(op==='inspire'&&!s.influence&&!page.confirmIdeas)return true

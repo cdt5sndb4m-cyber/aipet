@@ -37,7 +37,9 @@
       const buddies=c.op==='buddies'||c.op==='freeze'
       const share=c.op==='shareDay'||c.op==='quietDay'
       const plans=c.op==='inspire'||c.op==='pauseIdeas'
-      const valid=plans?s.chatter?.active&&(c.op==='inspire')!==!!s.influence?.active:
+      const clubs=c.op==='clubs'||c.op==='pauseClubs'
+      const valid=clubs?(c.op==='clubs')!==!!s.clubs?.active:
+        plans?s.chatter?.active&&(c.op==='inspire')!==!!s.influence?.active:
         share?(c.op==='shareDay')!==!!s.chatter?.active:
         buddies?(c.op==='buddies')!==!!s.buddies?.active:
         giving?(c.op==='giving')!==!!s.giving?.active:
@@ -51,6 +53,7 @@
       return c.op
     }
     function apply(s,c){
+      if(c.op==='clubs'||c.op==='pauseClubs')return E.clubs.toggle(s,c.op==='clubs')
       if(c.op==='inspire'||c.op==='pauseIdeas')return E.influence.toggle(s,c.op==='inspire')
       if(c.op==='shareDay'||c.op==='quietDay')return E.chatter.toggle(s,c.op==='shareDay')
       if(c.op==='buddies'||c.op==='freeze')return E.buddies.switchOn(s,c.op==='buddies')
