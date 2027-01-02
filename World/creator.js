@@ -46,9 +46,10 @@
       const palette=colors[key]&&F.palettes[key]
       const value=key==='coat'?original.coat:original.look[key]
       const gallery=['hair','coat','bottom','shoes'].includes(key)
-      return `<fieldset class="part ${gallery?'sampleGrid '+key:''}"><legend>${labels[key]}</legend><div>${list?
+      const feature=['eye','brow','mouth'].includes(key)
+      return `<fieldset class="part ${gallery?'sampleGrid '+key:feature?'features':''}"><legend>${labels[key]}</legend><div>${list?
         list.map((word,i)=>!available(key,i)?'':`<label title="${word}"><input type="radio" name="${key}" aria-label="${word}" value="${i}" ${i===value?'checked':''}>
-        <span ${palette?'class="paint" style="--swatch:'+palette[i]+'"':''}>${gallery?'<i aria-hidden="true"></i>':''}${word}</span></label>`).join(''):
+        <span ${palette?'class="paint" style="--swatch:'+palette[i]+'"':''}>${gallery||feature?'<i aria-hidden="true"></i>':''}${word}</span></label>`).join(''):
         `<input type="range" aria-label="${labels[key]}" name="${key}" min="0" max="6" value="${value}">`}</div></fieldset>`
     }
     const rack=`<div class="looks" role="group" aria-label="推荐搭配">
@@ -163,6 +164,7 @@
     // 调整五官、切换衣橱时继续预览正在试的动作。
     function moving(mode){return ['walk','talk','eat'].includes(mode)}
     function keepAction(otherwise){return moving(frame.dataset.mode)?frame.dataset.mode:otherwise}
+    let featureKey
     function preview(mode=frame.dataset.mode||'full',refresh=true){
       const avatar=read(form)
       frame.dataset.mode=mode
@@ -191,6 +193,17 @@
           // 三种外形同机位比较脸颊、睫毛和衣领，左侧仍保留当前全身或动作。
           i.innerHTML=F.draw({...avatar,look:{...avatar.look,frame}},true)
             .replace('viewBox="0 0 100 92"','viewBox="5 3 90 98" preserveAspectRatio="xMidYMax meet"')
+        }
+      }
+      if(page===2){
+        // 只在小样用到的色号或轮廓变化时重画，拖动眼距与眼高不重建列表。
+        const {frame,skin,iris,color,eye}=avatar.look
+        const key=[frame,skin,iris,color,eye===1].join(':')
+        if(key!==featureKey){
+          for(const input of form.querySelectorAll('.features input')){
+            input.nextElementSibling.querySelector('i').innerHTML=F.featureSample(avatar.look,input.name,+input.value)
+          }
+          featureKey=key
         }
       }
       if(!refresh)return
