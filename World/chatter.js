@@ -48,6 +48,7 @@
       const k=s.chatter??={posts:[],queue:[],recent:{},sent:{},read:{}}
       k.active=on
       if(!on){
+        if(s.influence)E.influence.cancel(s)
         k.queue=[]
         for(const p of k.posts)delete p.next
       }
@@ -68,6 +69,7 @@
       if(k.queue.length>16)k.queue.pop()
     }
     function remember(s,e){
+      if(e.inspiredBy)return
       const ids=e.who.slice(),place=e.place,proof=e.id
       if(e.kind==='pay'){
         const id=ids[0],a=s.actors[id],late=s.now-a.day*DAY-s.roster[id].end
@@ -135,7 +137,10 @@
       const k=s.chatter
       return s.ids.filter(id=>!p.fact.ids.includes(id)&&known(s,id)&&s.bonds[E.pair(id,p.author)]>=2&&
         !conflict(s,[id,p.author])&&day(s.now)-(k.read[id]??-10)>=6&&free(s,id))
-        .sort((a,b)=>(k.read[a]??-10)-(k.read[b]??-10))[0]
+        .sort((a,b)=>{
+          const boost=id=>E.influence.enabled(s)?E.influence.weight(s,id,p)*2:0
+          return (k.read[a]??-10)-(k.read[b]??-10)+boost(b)-boost(a)
+        })[0]
     }
     function reply(s,p){
       const f=p.fact,actor=p.author,peer=f.ids.find(id=>id!==actor),i=p.lines.length
@@ -158,6 +163,7 @@
       }
       if(!free(s,id))return
       p.lines.push({id,to,text,time:s.now})
+      if(!f.ids.includes(id)&&s.influence?.active)E.influence.read(s,p,p.lines.at(-1))
       if(i===2||i===1&&!peer)delete p.next
       else p.next=s.now+9+voices[id][0]*3
     }

@@ -36,6 +36,12 @@
 .mmShared>div{justify-content:space-between}
 #handset .mmShared button,#handset .mmAsk button{border-radius:10px;color:#215b58;background:#e5f2ed;min-height:36px;padding:6px 10px;font-size:13px}
 #handset .mmShared button{background:#fff}
+.mmShared>div+div{border-top:1px solid #cddfd8;padding-top:8px;margin-top:8px}
+#handset .mmIdea,#handset .mmShared button.mmIdea{display:flex;align-items:center;justify-content:space-between;width:100%;background:#fff5e4;color:#784623;text-align:left;padding:8px 10px;margin-top:6px;border-radius:10px;font-size:14px;line-height:1.4}
+#handset .mmShared button.mmIdea{background:white;color:#215b58}
+.mmIdea small{display:block;font-weight:400;overflow-wrap:anywhere}
+.mmIdea .mmIcon{flex-shrink:0}
+#handset .mmShared button[data-mm-share=inspire]{background:#24675f;color:white}
 #handset .mmShared button[data-mm-share=shareDay],#handset .mmShared button[data-mm-share=preview]{color:white;background:#24675f}
 .mmAsk{margin-top:10px;font-size:12px;color:#52736a}
 #handset .mmTabs [data-tab-feed]{white-space:nowrap;min-width:0}
