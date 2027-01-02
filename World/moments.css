@@ -44,6 +44,12 @@
 #handset .mmClubPeople button{display:grid;justify-items:center;gap:4px;flex:0 1 49px;min-width:0;padding:1px 0;color:#244744;background:transparent;font-size:12px;white-space:nowrap}
 .mmClubPeople .phFace{width:36px;height:36px}
 .mmClub p{margin:4px 0}
+#handset .mmShared button[data-mm-club=network],#handset .mmShared button[data-mm-club=connectFriends]{color:#fff;background:#24675f}
+.mmLive{margin:10px 14px;color:#855027;font-size:14px;line-height:1.55}
+.mmNetwork{background:#fffbf4}
+.mmNetwork select{width:auto;max-width:52%;margin:0 0 6px 14px;padding:6px 12px;font-size:16px;border:1px solid #ccded7;background:white;color:#215b58;border-radius:9px}
+#handset .mmClubLog .mmClubPeople button{padding:1px 0;background:transparent;color:#244744;font-size:12px}
+.mmClubLog .mmClubPeople{margin-bottom:0}
 .mmClubLast{margin-top:9px;padding:8px 10px;background:var(--wash);border-radius:10px}
 .mmClubLast small,.mmClubLog small{display:block;color:var(--ink,#587376)}
 .mmClubLog ol{list-style:none;padding:0;margin:2px 0}

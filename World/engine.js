@@ -210,6 +210,7 @@
     const names=s.roster[a.id].name+'和'+s.roster[b.id].name
     const line=invitation?'你在'+places[a.place].name+'介绍'+names+'认识':names+'在'+places[a.place].name+'聊了一会儿'
     const record=log(s,'meet',[a.id,b.id],line,{place:a.place,...invitation})
+    if(selected&&api.network.enabled(s))api.network.greeted(s,a.id,b.id,record)
     api.friendLife.encounter(s,record.who,'meet',record.place,record.id,selected)
     s.bonds[key]=Math.min(100,bond+1)
     a.met.push(b.id); b.met.push(a.id)
@@ -237,6 +238,7 @@
       if(s.now>=s.cityAt)offerHelp(s,a)
       return choose(s,a)
     }
+    if (task==='network')return api.network.arrive(s,a)
     if (task==='club')return api.clubs.arrive(s,a)
     if (task==='influence')return api.influence.arrive(s,a)
     if (task==='gather')return api.buddies.arrive(s,a)
@@ -475,6 +477,7 @@
       if(s.floor)api.daily.settle(s)
       const arriving=s.player.trip?.until===tick
       api.presence.settle(s)
+      if(s.network?.trip?.end===tick)api.network.finish(s)
       if(s.clubs?.trip?.end===tick)api.clubs.finish(s)
       if(s.influence?.trip?.end===tick)api.influence.finish(s)
       if(s.buddies?.trip?.end===tick)api.buddies.finish(s)
@@ -503,7 +506,8 @@
       if(s.buddies?.active)api.buddies.pulse(s)
       if(s.chatter?.active)api.chatter.pulse(s)
       if(s.influence?.active)api.influence.pulse(s)
-      if(s.clubs?.active)api.clubs.pulse(s)
+      if(s.clubs?.active&&!s.network?.trip)api.clubs.pulse(s)
+      if(s.network?.active)api.network.pulse(s)
       if(tick===crossing){
         api.lantern.pass(s)
         crossing=api.lantern.next(s)
@@ -599,6 +603,7 @@
   api.dressing=(node?require('./wardrobe.js'):root.createBayWardrobe)(api,roll)
   api.bread=(node?require('./bread-note.js'):root.createBreadNote)(api)
   api.cafeMemory=(node?require('./cafe-memory.js'):root.createBayCafeMemory)(api)
+  api.network=(node?require('./network.js'):root.createBayNetwork)(api,catalog,walk)
   api.clubs=(node?require('./clubs.js'):root.createBayClubs)(api,catalog,walk)
   api.influence=(node?require('./influence.js'):root.createBayInfluence)(api,catalog,walk)
   api.chatter=(node?require('./chatter.js'):root.createBayChatter)(api,catalog)

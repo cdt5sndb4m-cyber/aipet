@@ -22,6 +22,8 @@
     wenwen:['craft','pier','有了新发现，我就想赶快讲给人听！']
   }
   const reasons={
+    difference:['hurt',-2,2],leftOut:['hurt',-3,3],apart:['friend',-2,3],
+    compromise:['friend',2,2],included:['friend',3,3],introduced:['friend',3,3],bridge:['friend',2,2],together:['friend',3,3],
     pressure:['work',-3,2],hurt:['hurt',-4,3],care:['friend',3,2],
     repair:['friend',3,3],workpiece:['craft',3,3],volume:['craft',4,3],
     cheer:['friend',2,2],budget:['budget',-2,0]
@@ -32,6 +34,8 @@
     function note(s,id,kind,proof,text,peer){
       if(!enabled(s,id))return
       const row=s.moods.people[id]??={recent:{}}
+      if(kind==='compromise'&&row.recent.difference?.peer===peer)delete row.recent.difference
+      if(kind==='included')delete row.recent.leftOut
       if(kind==='repair'&&row.recent.hurt?.peer===peer)delete row.recent.hurt
       if(kind==='hurt'&&row.recent.repair?.peer===peer)delete row.recent.repair
       row.recent[kind]={kind,at:s.now,proof,text,peer}
@@ -75,8 +79,8 @@
       const extra=items.filter(e=>e!==good&&e!==bad)
       const score=(good?.weight||0)+(bad?.weight||0)+Math.sign(extra.reduce((n,e)=>n+e.weight,0))
       const mixed=good&&bad&&Math.abs(score)<=1
-      const label=mixed?'喜忧参半':score>0?good.kind==='care'||good.kind==='repair'||good.kind==='cheer'?'心里暖暖的':'有成就感':
-        score<0?bad.kind==='hurt'?'有点失落':bad.kind==='budget'?'有些挂心':'想缓一缓':'平静'
+      const label=mixed?'喜忧参半':score>0?good.kind==='care'||good.kind==='repair'||good.kind==='cheer'||['compromise','included','introduced','bridge','together'].includes(good.kind)?'心里暖暖的':'有成就感':
+        score<0?['hurt','difference','leftOut','apart'].includes(bad.kind)?'有点失落':bad.kind==='budget'?'有些挂心':'想缓一缓':'平静'
       const latest=items.filter(e=>e.kind!=='budget').sort((a,b)=>b.at-a.at)[0]
       return {trait,place,voice,label,score,good,bad,items:[...new Set([items[0],good,bad,latest])].filter(Boolean)}
     }

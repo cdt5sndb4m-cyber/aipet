@@ -38,7 +38,9 @@
       const share=c.op==='shareDay'||c.op==='quietDay'
       const plans=c.op==='inspire'||c.op==='pauseIdeas'
       const clubs=c.op==='clubs'||c.op==='pauseClubs'
-      const valid=clubs?(c.op==='clubs')!==!!s.clubs?.active:
+      const network=c.op==='connectFriends'||c.op==='pauseNetwork'
+      const valid=network?s.clubs?.active&&(c.op==='connectFriends')!==!!s.network?.active:
+        clubs?(c.op==='clubs')!==!!s.clubs?.active:
         plans?s.chatter?.active&&(c.op==='inspire')!==!!s.influence?.active:
         share?(c.op==='shareDay')!==!!s.chatter?.active:
         buddies?(c.op==='buddies')!==!!s.buddies?.active:
@@ -53,6 +55,7 @@
       return c.op
     }
     function apply(s,c){
+      if(c.op==='connectFriends'||c.op==='pauseNetwork')return E.network.toggle(s,c.op==='connectFriends')
       if(c.op==='clubs'||c.op==='pauseClubs')return E.clubs.toggle(s,c.op==='clubs')
       if(c.op==='inspire'||c.op==='pauseIdeas')return E.influence.toggle(s,c.op==='inspire')
       if(c.op==='shareDay'||c.op==='quietDay')return E.chatter.toggle(s,c.op==='shareDay')
@@ -120,6 +123,10 @@
     }
     function choose(s,a,present){
       if(!eligible(a.id)||present.length<2)return present[0]
+      if(E.network.enabled(s)){
+        const friend=E.network.prefer(s,a.id,present)
+        if(friend)return friend
+      }
       if(s.buddies?.active){
         const scoreFor=b=>(s.friendLife?.active?rank(s,a.id,b.id):Math.min(s.bonds[E.pair(a.id,b.id)]||0,8))+E.buddies.preference(s,a.id,b.id)
         return present.reduce((best,b)=>scoreFor(b)>scoreFor(best)?b:best)
