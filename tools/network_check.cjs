@@ -151,4 +151,5 @@ async function main(){
     await run(browser,secondChance,fixture(27840),'network')
   }finally{await browser.close()}
 }
+module.exports={controls,last}
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1})

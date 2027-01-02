@@ -224,6 +224,11 @@
     function topic(s,id,text,key){
       if(!known(s,id)||typeof text!=='string'||text.length>48)return
       const line=clean(text)
+      if(s.reputation&&key===undefined){
+        const peer=s.ids.find(x=>x!==id&&known(s,x)&&E.influence.favourite(x)&&
+          ['你怎么看'+s.roster[x].name,'你信任'+s.roster[x].name+'吗'].includes(line))
+        if(peer)return {kind:'opinion',peer}
+      }
       if(!own(topics,line))return
       const kind=topics[line]
       if(kind==='mutual'||kind==='socialLife'||kind==='reaction')return s.network&&key===undefined?{kind}:undefined
@@ -247,6 +252,7 @@
     }
     function response(s,a,q){
       const id=a.id,v=view(s,id)
+      if(q.kind==='opinion')return {text:E.reputation.answer(s,id,q.peer)}
       if(q.kind==='mutual'||q.kind==='socialLife'||q.kind==='reaction')return {text:E.network.answer(s,id,q.kind)}
       if(q.kind==='clubExit')return {text:E.clubs.exitReply(s,id)}
       if(q.kind==='club')return {text:E.clubs.answer(s,id)}

@@ -87,6 +87,7 @@
       ids.sort((a,b)=>(k.people[a]?.hosted??-1)-(k.people[b]?.hosted??-1))
       for(const host of ids){
         const friends=ids.filter(id=>linked(s,host,id)&&!held(s,host,id))
+        rank(s,host,friends)
         for(let i=0;i<friends.length;i++)for(const b of friends.slice(i+1)){
           const a=friends[i]
           if(!strangers(s,a,b)||held(s,a,b))continue
@@ -101,13 +102,17 @@
         }
       }
     }
+    function rank(s,host,ids){
+      if(E.reputation.enabled(s))ids.sort((a,b)=>E.reputation.weight(s,host,b)-E.reputation.weight(s,host,a))
+      return ids
+    }
     function propose(s){
       const k=s.network
       const groups=Object.values(s.clubs.groups).filter(g=>g.ids.length>=2)
       groups.sort((a,b)=>(k.lastClub?.[a.kind]??-1)-(k.lastClub?.[b.kind]??-1))
       for(let i=0;i<groups.length;i++)for(const b of groups.slice(i+1)){
         const a=groups[i]
-        for(const x of a.ids)for(const y of b.ids){
+        for(const x of a.ids)for(const y of rank(s,x,b.ids.slice())){
           if(!linked(s,x,y)||held(s,x,y)||!free(s,x)||!free(s,y))continue
           const hosts=[x,y],kinds=[a.kind,b.kind]
           const suggest=E.clubs.interest(s,x,a.kind)>=E.clubs.interest(s,x,b.kind)?a.kind:b.kind
@@ -118,6 +123,7 @@
           k.plan={hosts,kinds,created:[a.created,b.created],at:s.now,signup:[[],[]],
             due:s.now+(disagree?90:30),suggest,other,disagree}
           const e=log(s,'offer',hosts,{kinds,suggest})
+          E.reputation.book(s,k.plan,e)
           if(disagree){
             const line='我想'+events[other][1]+'，'+name(s,x)+'却更想'+events[suggest][1]+'。有点扫兴，我想换个两边都能试的玩法。'
             feel(s,y,'difference',e,line,x)
@@ -131,7 +137,7 @@
       const score=id=>{
         const r=s.network.people[id],turn=r?.turn
         const priority=turn?.kind===g.kind&&turn.created===g.created&&s.now-turn.at<=21*DAY
-        return (priority?30:0)+E.clubs.interest(s,id,p.activity)*2+Math.min(6,s.bonds[pair(host,id)]||0)
+        return (priority?30:0)+E.reputation.weight(s,host,id)+E.clubs.interest(s,id,p.activity)*2+Math.min(6,s.bonds[pair(host,id)]||0)
       }
       return p.signup[i].filter(id=>g.ids.includes(id)&&!conflict(s,[...p.hosts,id]))
         .sort((a,b)=>score(b)-score(a))
@@ -146,6 +152,7 @@
       if(groups.some((g,i)=>g?.created!==p.created[i]||!g.ids.includes(p.hosts[i]))||
         s.now-p.at>=6*DAY||conflict(s,p.ids||p.hosts))return cancel(s)
       if(s.now<p.due)return
+      if(E.reputation.check(s,p,free))return
       if(!p.activity){
         if(!p.hosts.every(x=>free(s,x)))return
         p.activity=p.disagree?Object.keys(events).find(t=>!p.kinds.includes(t)):p.suggest
@@ -272,7 +279,7 @@
       if(e.type==='intro')return x+'在'+B.places[e.place].name+'介绍'+y+'和'+z+'认识。'
       if(e.type==='part')return x+'离开了'+E.clubs.title(e.club)+'。'
       const circles=e.kinds.map(E.clubs.title).join(' × ')
-      if(e.type==='offer')return x+'约'+y+'一起张罗联谊，提议'+events[e.suggest][1]+'。'
+      if(e.type==='offer')return x+'约'+y+'一起张罗联谊，提议'+events[e.suggest][1]+'。'+(e.call?'约好'+stamp(e.call)+'起半小时内线上碰头。':'')
       if(e.type==='agree')return (e.changed?'商量后改为':'大家商定')+'一起'+events[e.activity][1]+'。'
       if(e.type==='miss')return circles+'这次没聚成。'
       const people=e.ids.map(id=>name(s,id)).join('、')

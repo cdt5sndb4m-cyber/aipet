@@ -3,8 +3,9 @@
   function archive(api,record,privateTypes,advance){
     const format='aipet-bay'
     // v28 是出游线，v27、v29 至 v31 是记忆线。按导出后实际留下的指令决定是否需要 v32。
-    const supported=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44]
+    const supported=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45]
     const life=c=>c?.type==='friendLife'
+    const opinions=c=>life(c)&&['opinions','pauseOpinions'].includes(c.op)
     const network=c=>life(c)&&['connectFriends','pauseNetwork'].includes(c.op)
     const clubs=c=>life(c)&&['clubs','pauseClubs'].includes(c.op)
     const inspire=c=>life(c)&&['inspire','pauseIdeas'].includes(c.op)
@@ -86,6 +87,7 @@
       if(commands.some(inspire))version=42
       if(commands.some(clubs))version=43
       if(commands.some(network))version=44
+      if(commands.some(opinions))version=45
       const repliesAt=personal?s.repliesAt:undefined
       return JSON.stringify({format,version,tailoring,arrivals,correspondents,routesAt:s.groceries?.transit.routesAt,socialAt:s.groceries?.socialAt,chain,service,rooms,timeline,migration,cityAt:s.cityAt,weekStart:s.weekStart,seed:s.seed,now:s.now,wallTime,personal,repliesAt,commands})
     }
@@ -94,8 +96,9 @@
       const data=JSON.parse(raw)
       if(!data||data.format!==format||!supported.includes(data.version)||!Number.isInteger(data.seed)||
         !Number.isSafeInteger(data.now)||!Array.isArray(data.commands)||data.commands.length>20000||
-        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('此版本支持海湾生活 v1 至 v44 存档')
-      if((data.version===44)!==data.commands.some(network))throw Error('朋友牵线与存档版本不符')
+        !Number.isSafeInteger(data.wallTime)||data.wallTime<0||typeof data.personal!=='boolean')throw Error('此版本支持海湾生活 v1 至 v45 存档')
+      if((data.version===45)!==data.commands.some(opinions))throw Error('朋友口碑与存档版本不符')
+      if((data.version>=44)!==data.commands.some(network))throw Error('朋友牵线与存档版本不符')
       if((data.version>=43)!==data.commands.some(clubs))throw Error('兴趣小圈子与存档版本不符')
       if(data.version<43&&(data.version===42)!==data.commands.some(inspire))throw Error('读帖邀约与存档版本不符')
       if(data.version<43&&(data.version>=41)!==data.commands.some(shareDay))throw Error('朋友圈接话与存档版本不符')
@@ -276,14 +279,15 @@
     }
     function prepareLife(s,id,op='start'){
       api.real.sync(s)
-      if(op==='connectFriends'?s.network||!s.clubs?.active:op==='clubs'?s.clubs:op==='inspire'?s.influence||!s.chatter?.active:op==='shareDay'?s.chatter:op==='buddies'?s.buddies:op==='giving'?s.giving:op==='career'?s.career:op==='mood'?s.moods:op==='reach'?s.checkIns:op==='start'?s.friendLife:op!=='feel'||s.feelings||!s.friendLife?.active)throw Error('请重新查看生活手账。')
+      if(op==='opinions'?s.reputation||!api.network.enabled(s):op==='connectFriends'?s.network||!s.clubs?.active:op==='clubs'?s.clubs:op==='inspire'?s.influence||!s.chatter?.active:op==='shareDay'?s.chatter:op==='buddies'?s.buddies:op==='giving'?s.giving:op==='career'?s.career:op==='mood'?s.moods:op==='reach'?s.checkIns:op==='start'?s.friendLife:op!=='feel'||s.feelings||!s.friendLife?.active)throw Error('请重新查看生活手账。')
       const next={...s,commands:s.commands.slice()}
       const line=record(next,{type:'friendLife',op,id},false,true)
       let applied=false
       return {before:save(s,true),after:save(next,true),line,apply(){
         if(applied)return
         applied=true
-        if(op==='connectFriends')s.network=next.network
+        if(op==='opinions')s.reputation=next.reputation
+        else if(op==='connectFriends')s.network=next.network
         else if(op==='clubs')s.clubs=next.clubs
         else if(op==='inspire')s.influence=next.influence
         else if(op==='shareDay')s.chatter=next.chatter

@@ -59,6 +59,8 @@
       if(s.buddies?.active&&['care','repair','stroll'].includes(kind))
         E.buddies.encounter(s,Object.keys(r.trust),'care',event.place,event.id)
       if(s.moods)E.moods.social(s,kind,lead,Object.keys(r.trust).find(id=>id!==lead),event.id)
+      if(s.reputation?.active&&['care','clash','repair','respect'].includes(kind))
+        E.reputation.note(s,Object.keys(r.trust).find(id=>id!==lead),lead,kind,event.id)
       r.history.push(item)
       if(r.history.length>4)r.history.shift()
       r.last=day(s.now)
@@ -80,7 +82,7 @@
       if(!r||r.review===e.id)return
       r.review=e.id
       const speaker=e.who.find(id=>direct[id]),listener=e.who.find(id=>gentle[id])
-      if(speaker&&listener&&!r.phase&&r.trust[listener]<3){
+      if(speaker&&listener&&!r.phase&&E.reputation.trust(s,listener,speaker,r.trust[listener])<3){
         r.phase='hurt'
         r.speaker=speaker
         r.listener=listener
@@ -177,7 +179,7 @@
         if(peer===id||!E.residents.known(s,peer))continue
         const r=find(s,id,peer),last=r?.history.at(-1)
         if(!last)continue
-        const trust=r.trust[id]
+        const trust=E.reputation.trust(s,id,peer,r.trust[id])
         const state=pending(r)?r.phase==='sorry'?id===r.listener?'等她做到':'记着承诺':id===r.listener?'有些失望':'话说急了':
           trust>=5?'很信赖':trust>=3?'放心':r.phase==='mended'?'重归于好':'慢慢了解'
         const events=[r.dispute,r.apology,r.repair,...(r.thread||[]),r.cheer,...r.history].filter(Boolean)
@@ -208,7 +210,7 @@
         '她这次先问我，还听我把话说完了。我们和好了。'
       const e=v.history.at(-1)
       return e.time+'，我和'+name+'在'+e.place+(v.kind==='outing'?'一起出游了。':'互看了草稿。')+
-        (r.trust[id]>=3?'有她在，我挺放心。':'我还想再多了解她一点。')
+        (E.reputation.trust(s,id,v.peer,r.trust[id])>=3?'有她在，我挺放心。':'我还想再多了解她一点。')
     }
     const holds=(s,a,b)=>enabled(s)&&pending(find(s,a.id,b.id))
     function contact(s,kind,ids,lines,source,place){

@@ -46,6 +46,7 @@
 .mmClub p{margin:4px 0}
 #handset .mmShared button[data-mm-club=network],#handset .mmShared button[data-mm-club=connectFriends]{color:#fff;background:#24675f}
 .mmLive{margin:10px 14px;color:#855027;font-size:14px;line-height:1.55}
+.mmOpinion{border-top:1px solid #e8dfcd;margin-top:10px;padding-top:10px}
 .mmNetwork{background:#fffbf4}
 .mmNetwork select{width:auto;max-width:52%;margin:0 0 6px 14px;padding:6px 12px;font-size:16px;border:1px solid #ccded7;background:white;color:#215b58;border-radius:9px}
 #handset .mmClubLog .mmClubPeople button{padding:1px 0;background:transparent;color:#244744;font-size:12px}

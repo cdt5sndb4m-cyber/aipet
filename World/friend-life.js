@@ -39,7 +39,9 @@
       const plans=c.op==='inspire'||c.op==='pauseIdeas'
       const clubs=c.op==='clubs'||c.op==='pauseClubs'
       const network=c.op==='connectFriends'||c.op==='pauseNetwork'
-      const valid=network?s.clubs?.active&&(c.op==='connectFriends')!==!!s.network?.active:
+      const opinions=c.op==='opinions'||c.op==='pauseOpinions'
+      const valid=opinions?E.network.enabled(s)&&(c.op==='opinions')!==!!s.reputation?.active:
+        network?s.clubs?.active&&(c.op==='connectFriends')!==!!s.network?.active:
         clubs?(c.op==='clubs')!==!!s.clubs?.active:
         plans?s.chatter?.active&&(c.op==='inspire')!==!!s.influence?.active:
         share?(c.op==='shareDay')!==!!s.chatter?.active:
@@ -55,6 +57,7 @@
       return c.op
     }
     function apply(s,c){
+      if(c.op==='opinions'||c.op==='pauseOpinions')return E.reputation.toggle(s,c.op==='opinions')
       if(c.op==='connectFriends'||c.op==='pauseNetwork')return E.network.toggle(s,c.op==='connectFriends')
       if(c.op==='clubs'||c.op==='pauseClubs')return E.clubs.toggle(s,c.op==='clubs')
       if(c.op==='inspire'||c.op==='pauseIdeas')return E.influence.toggle(s,c.op==='inspire')
@@ -127,8 +130,9 @@
         const friend=E.network.prefer(s,a.id,present)
         if(friend)return friend
       }
-      if(s.buddies?.active){
-        const scoreFor=b=>(s.friendLife?.active?rank(s,a.id,b.id):Math.min(s.bonds[E.pair(a.id,b.id)]||0,8))+E.buddies.preference(s,a.id,b.id)
+      if(s.buddies?.active||E.reputation.enabled(s)){
+        const scoreFor=b=>(s.friendLife?.active?rank(s,a.id,b.id):Math.min(s.bonds[E.pair(a.id,b.id)]||0,8))+
+          (s.buddies?.active?E.buddies.preference(s,a.id,b.id):0)+E.reputation.weight(s,a.id,b.id)
         return present.reduce((best,b)=>scoreFor(b)>scoreFor(best)?b:best)
       }
       if(!s.friendLife?.active)return present[0]
@@ -251,7 +255,7 @@
         choices:[['先做完的是哪一页？','先完成了《'+p.works[1-route].title+'》。'],
           ['什么时候合册的？',stamp(p.at)+'。两页和那件想做的事都齐了。']]}
     }
-    return {check,apply,choose,route,encounter,piece,view,reply,post}
+    return {style:id=>profiles[id]?.[1],check,apply,choose,route,encounter,piece,view,reply,post}
   }
   if(typeof module==='object')module.exports=create
   else root.createBayFriendLife=create
