@@ -41,6 +41,7 @@
       }
     }
     if(kind==='meet'||kind==='play'||kind==='talk'||kind==='review')api.friendship.remember(s,event)
+    if(s.clubs?.active&&['play','review','meet','stroll'].includes(kind))api.clubs.observe(s,event)
     if(kind==='review')api.friendLife.encounter(s,who,kind,event.place,event.id)
     if(kind==='review')api.feelings.review(s,event)
     if(s.chatter?.active&&(kind==='gather'||kind==='play'||kind==='review'||kind==='pay'))api.chatter.remember(s,event)
@@ -236,6 +237,7 @@
       if(s.now>=s.cityAt)offerHelp(s,a)
       return choose(s,a)
     }
+    if (task==='club')return api.clubs.arrive(s,a)
     if (task==='influence')return api.influence.arrive(s,a)
     if (task==='gather')return api.buddies.arrive(s,a)
     if (task==='stroll')return api.checkIns.arrive(s,a)
@@ -473,6 +475,7 @@
       if(s.floor)api.daily.settle(s)
       const arriving=s.player.trip?.until===tick
       api.presence.settle(s)
+      if(s.clubs?.trip?.end===tick)api.clubs.finish(s)
       if(s.influence?.trip?.end===tick)api.influence.finish(s)
       if(s.buddies?.trip?.end===tick)api.buddies.finish(s)
       if(s.checkIns?.trip?.end===tick)api.checkIns.finish(s)
@@ -500,6 +503,7 @@
       if(s.buddies?.active)api.buddies.pulse(s)
       if(s.chatter?.active)api.chatter.pulse(s)
       if(s.influence?.active)api.influence.pulse(s)
+      if(s.clubs?.active)api.clubs.pulse(s)
       if(tick===crossing){
         api.lantern.pass(s)
         crossing=api.lantern.next(s)
@@ -595,6 +599,7 @@
   api.dressing=(node?require('./wardrobe.js'):root.createBayWardrobe)(api,roll)
   api.bread=(node?require('./bread-note.js'):root.createBreadNote)(api)
   api.cafeMemory=(node?require('./cafe-memory.js'):root.createBayCafeMemory)(api)
+  api.clubs=(node?require('./clubs.js'):root.createBayClubs)(api,catalog,walk)
   api.influence=(node?require('./influence.js'):root.createBayInfluence)(api,catalog,walk)
   api.chatter=(node?require('./chatter.js'):root.createBayChatter)(api,catalog)
   api.buddies=(node?require('./buddies.js'):root.createBayBuddies)(api,catalog,walk)

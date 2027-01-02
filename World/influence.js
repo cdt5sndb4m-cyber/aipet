@@ -212,7 +212,7 @@
       const label={idea:'动了心',invited:q.wait?'等改期':'约好了',going:q.met?'碰面了':'已出发',closed:'没约成',done:'已赴约'}
       return name+' · '+interests[q.kind][0]+' · '+label[q.stage]
     }
-    return {toggle,cancel,enabled,read,pulse,arrive,finish,answer,authorReply,find,summary,weight,interest}
+    return {favourite:id=>Object.hasOwn(styles,id)&&styles[id][0],toggle,cancel,enabled,read,pulse,arrive,finish,answer,authorReply,find,summary,weight,interest}
   }
   if(typeof module==='object')module.exports=create
   else root.createBayInfluence=create

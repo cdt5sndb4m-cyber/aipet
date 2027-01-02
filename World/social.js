@@ -121,7 +121,7 @@
       }
       return E.log(s,game?'play':'talk',[a.id,b.id],summary,details)
     }
-    return {exchange,arrange,hands,result}
+    return {exchange,arrange,play,hands,result}
   }
   if(typeof module==='object')module.exports=Object.assign(social,{hands,result})
   else root.createBaySocial=social
