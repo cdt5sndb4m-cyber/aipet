@@ -8,7 +8,7 @@
 <p align="center">
   <a href="#开始试玩"><strong>开始试玩</strong></a> ·
   <a href="docs/玩法图鉴.md">玩法图鉴</a> ·
-  <a href="CHANGELOG.md"><strong>0.21.53 更新日志</strong></a> ·
+  <a href="CHANGELOG.md"><strong>0.21.54 更新日志</strong></a> ·
   <a href="docs/README.md">开发文档</a>
 </p>
 
@@ -33,7 +33,7 @@
 
 个人世界可以离线玩。居民默认使用本地对话，也可以[为每位居民单独接入 AI 模型](docs/居民智能体接口.md)。
 
-当前源码版本为 **0.21.53**。请先导出旧存档，再到 [GitHub Releases](https://github.com/cdt5sndb4m-cyber/aipet/releases/latest) 核对版本号，选择对应的安装包。
+当前源码版本为 **0.21.54**。请先导出旧存档，再到 [GitHub Releases](https://github.com/cdt5sndb4m-cyber/aipet/releases/latest) 核对版本号，选择对应的安装包。
 
 - **Windows x64**　双击 `BayTown-Windows-x64.msi` 安装，内含 .NET 10 桌面运行时，需 Edge WebView2。安装包未做代码签名。
 - **Android 9+**　安装 `BayTown-Android.apk`，后续版本沿用同一测试签名。
@@ -42,6 +42,10 @@
 [第一次进城](docs/海湾生活试用.md#你的第一天) · [第一次出门图解](docs/第一次出门.md) · [换设备或重新签名前备份存档](docs/海湾生活试用.md#聊天隐私和换设备)
 
 ## 版本更新
+
+### 0.21.54 · 和小鲸坐在同一桌
+
+在 **我的一天 → 调整形象** 里，先并排看看三种外形的半身像，再试「交谈」或「用餐」。九种发型各有不同的分缝和碎发，眼里能看到细碎的反光，笑起来和自然眨眼时的眼睑也各有弧度。旧角色直接沿用选好的五官、发色和穿搭。[试试看](docs/海湾生活试用.md#02154-和小鲸坐在同一桌)
 
 ### 0.21.53 · 我们也有小圈子了
 
@@ -318,7 +322,7 @@
 
 提两篮菜去小鲸家做饭，或者把码头速写送到潮汐书屋，等小豆问你能不能借去做片尾。路过咖啡馆时，拉近街景看看还有几张空椅子。
 
-以上玩法已收入 0.21.53 试玩包。[更新日志](CHANGELOG.md)里能查到存档兼容范围。
+以上玩法已收入 0.21.54 试玩包。[更新日志](CHANGELOG.md)里能查到存档兼容范围。
 
 **往期更新**　<sub>点开版本查看说明和演示</sub>
 

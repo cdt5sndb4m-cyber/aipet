@@ -169,19 +169,25 @@
   }
 
   const ribbon='#382640',gold='#edaa51',pearl='#fff1bc',cream='#fffaf0'
-  const eyeLine=f=>47.3+(f.height-3)*.61
-  const eyeSpan=f=>12+(f.gap-3)*.6
+  const eyeLine=f=>49.1+(f.height-3)*.61
+  const eyeSpan=f=>12.45+(f.gap-3)*.6
   function complexion(b,f,s){
-    const {p,o,sun,pair,at}=b
+    const {p,o,l,sun,pair,at}=b
     const y=eyeLine(f)
     // 额前和太阳穴收暗，鼻梁和两颊保留底稿的高光。腮红不越过下颌线。
-    at(50,29,1,.72,()=>o(0,0,26,26,sun(0,0,26,s.shadow+'46',s.shadow+'23',s.shadow+'00')))
+    at(50,33,1,.72,()=>o(0,0,26,26,sun(0,0,26,s.shadow+'65',s.shadow+'36',s.shadow+'00')))
     o(50,50,4,5,sun(50,50,4,s.light+'96',s.light+'00'))
+    o(49.8,54.7,.55,.39,'#fffdf0ed')
     pair(()=>{
-      at(34,54+.35*(y-47),1,.54,()=>o(0,0,9,9,sun(0,0,9,s.rose+'4f',s.rose+'23',s.rose+'00')))
-      at(50-eyeSpan(f),y-2.7,1,.62,()=>o(0,0,11,11,sun(0,0,11,s.shadow+'36',s.shadow+'00')))
+      at(34,54.4+.44*(y-49),1,.56,()=>{
+        o(0,0,9.3,9.3,sun(0,0,9.3,s.rose+'73',s.rose+'38',s.rose+'00'))
+        l('M-3 .3l.9 -1.8M-1.9 1.6l1.55 -3.3M-.3 2l1.64 -3.7M1.4 1.8l1.3 -2.9M3.1 1.3l.79 -1.9',s.ink+'41',.16)
+        o(-2.36,-1.6,.55,.51,'#fff8e5dd')
+        o(-.93,-1.49,.32,.27,'#fff4dbac')
+      })
+      at(50-eyeSpan(f),y-2.7,1,.66,()=>o(0,0,11,11,sun(0,0,11,s.shadow+'74',s.shadow+'24',s.shadow+'00')))
       if(f.cheek===1)for(const [x,cy,r] of [[31,54,.46],[32,55.4,.5],[34,54.2,.5],[36,55.7,.37],[39,54.8,.42],[43,55.3,.34]])
-        o(x,cy,r,r*.86,s.ink+'bd')
+        o(x,cy,r*.85,r*.72,s.ink+'9e')
     })
     if(f.cheek===2)o(65,55,.95,.9,'#512e37')
     if(f.cheek===3){
@@ -240,21 +246,21 @@
     }
     // 选了开怀大笑也要能在音节间闭嘴。
     const rest=mouth('rest',speech&&f.mouth===2?0:[0,1,3,2][f.mouth])
-    return mark([7,6,8][f.nose],54.6)+(speech?
+    return mark([7,6,8][f.nose],55.45)+(speech?
       puppet.group('class="player-speech" style="--lip-line:'+y+'px"',rest+mouth('say',f.mouth===2?3:4)+mouth('round',5)):rest)
   }
 
   // 两端收尖，眉峰和发丝保留一点发色。眉型跟着眼距和镜框让出空间。
   function brows({p,l,pair,at,lin},f,h){
-    const weight=f.frame===1?.92:.76
+    const weight=f.frame===1?.89:.66
     const [edge,strand]=[
       ['M-7.5 -8.64Q-3 -11 4.84 -9.04Q5.43 -8.7 5.6 -8.04Q4.15 -8.5 2.9 -8.61Q-2.55 -9.76 -7.5 -8.64','M-5.84 -9.5Q-1.2 -10.56 3.6 -9.4'],
       ['M-7.1 -7.5Q-3.6 -12.8 4.56 -9.9Q5.3 -9.51 5.04 -8.75Q-2.64 -11.44 -7.1 -7.5','M-5.46 -9.43Q-2.66 -11.87 2.32 -10.6'],
       ['M-7.18 -11.52C-4.39 -12.77 .82 -9.78 4.78 -8.38Q5.19 -8.13 5.26 -7.21Q4 -7.29 2.27 -8.31Q-4.4 -11.74 -7.18 -11.52','M-5.66 -11.96Q-2.81 -12.33 1.25 -9.91'],
       ['M-7.8 -9.3C-5.5 -10.69 -1.2 -11.76 5.04 -9.65L5.67 -9.36L5.08 -9.31Q5.64 -8.7 5.6 -7.69Q4.41 -7.78 2.92 -8.35C.7 -9.05 -3.82 -9.85 -7.8 -9.3','M-6.38 -10.23Q-3.68 -11.62 3 -10.24']
     ][f.brow]
-    pair(()=>at(50-eyeSpan(f),eyeLine(f)-(f.extra?1.85:0)+(weight-.82)*10,.91,weight,()=>{
-      p(edge,lin(-7,-10,5.7,-10,h.deep+'89',h.ink+'ba',h.ink+'c8',h.deep+'77'))
+    pair(()=>at(50-eyeSpan(f),eyeLine(f)-(f.extra?1.45:0)+(weight-.79)*10,1.08,weight,()=>{
+      p(edge,lin(-7,-10,5.7,-10,h.deep+'6a',h.ink+'ae',h.ink+'b6',h.deep+'61'))
       l(strand,h.shade+'84',.145)
     }))
   }
@@ -515,9 +521,23 @@
   const place=(name,transform,content)=>content?'<g class="figure-'+name+'" transform="'+transform+'">'+content+'</g>':''
   const atHead=art=>place('head','translate(50 36) scale(.518) translate(-50 -67)',art)
   const atChest=art=>place('chest','translate(50 39) scale(.64 .82) translate(-50 -64)',art)
-  const lipHeight=f=>(f.shape===1?59.5:59.1)+.2*(f.height-3)
-  const chin=65.2,headHeight=.91
-  const profileY=y=>36+((chin+(y-67)*headHeight)-67)*.518
+  const lipHeight=f=>(f.shape===1?60.1:59.8)+.2*(f.height-3)
+  const chin=67.25,headHeight=.91
+  // 以嘴唇为转轴，换发型时不挪动杯沿和勺尖。下巴在同一角度下的偏移交给领口。
+  function profile(f){
+    const width=f.frame===1?.731:f.frame===2?.758:.776
+    const tilt=[-4,3,-3,4,-3,-5,4,-4,3][f.hair]
+    const lip=lipHeight(f),distance=(67-lip)*headHeight
+    const pivot=chin-distance,lipY=36+(pivot-67)*.518
+    // 圆脸、鹅蛋脸和尖脸在颈部两侧收窄得不同。领口跟着颌线两端，嘴仍在原处。
+    const atNeck=[67,66.56,66.04][f.shape]
+    const rad=tilt*Math.PI/180,reach=(atNeck-lip)*headHeight*.518
+    return {
+      transform:'translate(50 '+pivot+') rotate('+tilt+') scale('+width+' '+headHeight+') translate(-50 -'+lip+')',
+      lips:[50,lipY],
+      jaw:[-reach*Math.sin(rad),lipY+reach*Math.cos(rad)]
+    }
+  }
   function draw(player,portrait=false,rig=null,detail=false,grounded=true){
     const resident=!rig&&player.companion&&!player.dressed?null:folk?.design(player,!portrait)
     const look=dress(player.look,player.coat)
@@ -547,7 +567,8 @@
     const finery=!set&&!motif&&!atelier.uniformName(uniform)
     const cloak=finery&&!town&&coat<4
     const model=typeof resident?.index==='string'?resident.index:''
-    const jaw=resident?.jaw?.(!!rig)||[0,resident?36:profileY(67)]
+    const custom=resident?null:profile(f)
+    const jaw=custom?.jaw||resident.jaw?.(!!rig)||[0,36]
     const outfit=atelier.wardrobe({id,model,set,coat,bottom,shoes,f,uniform,tailored,jaw,skinFilter:(art,source)=>toneSkin(skin,art,source),
       color:player.companion?.color??(resident&&Number.isInteger(resident.index)?resident.tint:null),
       rearHair:player.rearHair,ornament:player.ornament})
@@ -562,14 +583,11 @@
     const piece=(name,keys,fn)=>layer(name+':'+id+':'+keys.join(':')+(motif?.hair||'')+(cloth||''),fn,pixel)
     const hair=[f.hair,f.color]
     // 玩家画稿的横幅比居民宽。以下巴为支点校正，后发、镜框、表情和聊天口型沿同一条中线移动。
-    const headWidth=f.frame===1?.716:f.frame===2?.745:.758
-    const headLayer=resident?atHead:art=>atHead(place('profile',
-      'translate(50 '+chin+') scale('+headWidth+' '+headHeight+') translate(-50 -67)',art))
+    const headLayer=resident?atHead:art=>atHead(place('profile',custom.transform,art))
     const part={
       trousers,cutout,signatureTop,
       // Contact in the head layer, before the shared neck translation.
-      lips:[50+((resident?.mouthX??50)-50)*.518,
-        resident?.mouth!=null?36+(resident.mouth-67)*.518:profileY(lipHeight(f))],
+      lips:custom?.lips||[50+((resident.mouthX??50)-50)*.518,36+((resident.mouth??67)-67)*.518],
       atHead:headLayer,atChest,ink,paper,dot,line,path,
       prop:(key,paint)=>layer('prop:'+key,paint,pixel),
       fixedMantle:!!outfit.custom,

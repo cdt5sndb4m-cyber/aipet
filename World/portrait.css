@@ -8,11 +8,11 @@
 .portrait{grid-row:1/-1;position:relative;isolation:isolate;display:grid;grid-template-rows:1fr auto;min-height:0;border-radius:17px;overflow:hidden;background:#23544e;border:1px solid #795b38}
 .portrait:before{content:"";position:absolute;inset:5px;border-radius:13px;border:1px solid #fff1b5b3;pointer-events:none;z-index:2}
 .sitting{position:relative;min-height:0;background:#cfe7df url('scene-veranda.png') center/100% 100% no-repeat}
-.sitting:has([data-mode=face]){background-image:linear-gradient(#fff6da1a,#fff9d466),url('scene-veranda.png')}
+.sitting:has([data-mode=face]){overflow:hidden;background-image:linear-gradient(#fff6da1a,#fff9d466),url('scene-veranda.png')}
 #facePreview{position:absolute;inset:10px 0 0;display:grid;place-items:center;align-content:stretch;background:none;cursor:zoom-in;border-radius:12px;outline-offset:-4px;padding:0;width:100%;height:calc(100% - 10px)}
 #facePreview:active{transform:none}
 #facePreview svg{position:absolute;bottom:2.5%;display:block;width:99%;height:97%;filter:drop-shadow(0 3px 2px #562e4138)}
-#facePreview[data-mode=face] svg{overflow:hidden;bottom:0;max-height:91%;height:auto;width:100%}
+#facePreview[data-mode=face] svg{overflow:visible;bottom:0;max-height:91%;height:auto;width:100%}
 #facePreview[data-mode=face]:before{display:none}
 #facePreview:is([data-mode=walk],[data-mode=talk],[data-mode=eat]) svg{bottom:4%;width:100%;height:91%;overflow:visible}
 .zoomMark{position:absolute;right:14px;top:14px;width:31px;height:31px;border-radius:50%;background:#fffdf0d9;pointer-events:none;color:#2a5758;box-shadow:0 1px 4px #25504f2b}
@@ -56,11 +56,11 @@
 .addressSample output{overflow-wrap:anywhere}
 .part.frameChoice legend{float:none;padding-top:4px}
 .part.frameChoice>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-.part.frameChoice span{display:block;text-align:center;border-radius:13px;padding:4px 0 6px;background:#edf3f4;border:1px solid transparent}
-.part.frameChoice label:nth-child(2) span{background:#ebf2e9}
-.part.frameChoice label:nth-child(3) span{background:#f6ece4}
-.part.frameChoice label input:checked+span{color:#163f3d;font-weight:bold;background:#fff3ce;border-color:#24716a;box-shadow:0 0 0 1px #24716a}
-.frameChoice i,.frameChoice svg{display:block;pointer-events:none;width:100%;height:clamp(75px,20vh,154px);overflow:visible}
+.part.frameChoice span{display:block;text-align:center;border-radius:13px;padding:0 0 5px;overflow:hidden;background:#fffcf4;border:1px solid #274e4926}
+.part.frameChoice label input:checked+span{color:#fff;font-weight:bold;background:#225d5b;border-color:#225d5b;box-shadow:0 0 0 1px #225d5b}
+.frameChoice i,.frameChoice svg{display:block;pointer-events:none;width:100%;height:clamp(75px,18vh,144px);overflow:hidden}
+.frameChoice i{margin-bottom:4px;background:linear-gradient(165deg,#c8e3e4,#ffefcc 92%)}
+.frameChoice svg{overflow:visible}
 #rack6>small{line-height:1.5}
 .wardrobe{display:grid;min-height:0;min-width:0;grid-template-rows:auto minmax(0,1fr);gap:8px}
 .categories{display:flex;background:#f2e8d2;border-radius:13px;gap:2px;padding:4px}
@@ -177,7 +177,7 @@
 @media(min-width:671px){
   #facePreview svg,#facePreview[data-mode=face] svg{height:90%;top:5%;bottom:auto}
 
-  #facePreview[data-mode=face] svg{height:auto;width:100%;top:50%;transform:translateY(-50%);border-radius:0 0 46% 46%}
+  #facePreview[data-mode=face] svg{height:auto;width:112%;left:-6%;top:46%;transform:translateY(-50%)}
 }
 /* 人物卡和全屏看图共用一套立绘。 */
 .portraitViewer{position:fixed;padding:0;max-width:none;max-height:none;width:100%;height:100%;margin:0;background:radial-gradient(ellipse at 50% 35%,#41778088,transparent 70%);border:0;border-radius:0;cursor:zoom-out;touch-action:pinch-zoom}

@@ -188,7 +188,9 @@
       if(page===6&&refresh){
         for(const i of form.querySelectorAll('.frameChoice i')){
           const frame=Number(i.closest('label').querySelector('input').value)
-          i.innerHTML=F.draw({...avatar,look:{...avatar.look,frame}})
+          // 三种外形同机位比较脸颊、睫毛和衣领，左侧仍保留当前全身或动作。
+          i.innerHTML=F.draw({...avatar,look:{...avatar.look,frame}},true)
+            .replace('viewBox="0 0 100 92"','viewBox="5 3 90 98" preserveAspectRatio="xMidYMax meet"')
         }
       }
       if(!refresh)return

@@ -3,39 +3,41 @@
   'use strict'
   // 左、上、右、下、中心、画面顶端、宽、高。鬓角给最外侧的瞳孔留下空间。
   const locks=[
-    [18,0,412,370,220,0,100,59],
-    [421,24,835,402,629,1,99,65],
-    [845,18,1246,411,1046,0,105,66],
-    [13,411,418,765,216,2,99,54],
-    [433,416,831,764,635,2,93,55],
-    [836,420,1247,830,1048,1,106,74],
-    [18,806,416,1245,228,0,103,67],
-    [428,834,830,1253,628,1,96,75],
-    [845,831,1243,1197,1046,1,98,54]
+    [18,0,412,370,220,0,101,64],
+    [421,24,835,402,629,1,104,72],
+    [845,18,1246,411,1046,0,109,73],
+    [13,411,418,765,216,2,99,60],
+    [433,416,831,764,635,2,98,62],
+    [836,420,1247,830,1048,1,111,78],
+    [18,806,416,1245,228,0,108,70],
+    [428,834,830,1253,628,1,101,79],
+    [845,831,1243,1197,1046,1,103,61]
   ]
   // sRGB 亮度映射，保留发束的暖反光和深色轮廓。栗棕直接使用原色。
   const ramps=[
-    ['180f20','302134','483243','62485a','826276','a7818e','d6b4bb','f8dad4','fff8df'],
+    ['141324','221e34','312c46','433f5d','60587d','8d83ac','cfbdda','fce4e3','fff8df'],
     ['1d0d19','48202a','71352c','904932','ab6039','cb7952','efae72','ffd8a8','fff7de'],
     ['301222','642223','a33427','c94c2d','da6236','ea814e','ffac66','ffda9e','fff7c8'],
     ['391c24','8c4735','bf723b','e19948','f9b964','ffcf83','ffde9a','fff0c6','ffffef'],
     ['081223','142536','254656','346477','478693','63a7b1','98d4cf','d0edda','fff9d9'],
-    ['211529','41294e','674685','815da3','976ebd','b08bda','d4aff6','f0dcff','fffaf4'],
-    ['2c1c35','65536b','9786a2','b8afcb','cccbe5','dbe0f7','edf1ff','fffbff','ffffff'],
+    ['211529','382449','54387a','70539e','9070bd','b38cde','d4aff6','f0dcff','fffaf4'],
+    ['2c1c35','584564','897599','ab9cbd','ccc4e2','e0dcf7','fcf1ff','fffbff','ffffff'],
     ['40172b','803044','c06579','e98495','f59eac','feb7bd','ffd4ce','ffedd8','fffceb']
   ]
   const curves=ramps.map(ramp=>['R','G','B'].map((ch,k)=>
     '<feFunc'+ch+' type="table" tableValues="'+ramp.map(c=>(parseInt(c.slice(k*2,k*2+2),16)/255).toFixed(3)).join(' ')+'"/>').join(''))
   let serial=0
-  function crop(file,color,[x,y,r,b],placement,meta,edge){
+  function crop(file,color,[x,y,r,b],placement,meta,edge,under){
     const id='bay-lock-'+(++serial)
     const bounds='x="'+x+'" y="'+y+'" width="'+(r-x)+'" height="'+(b-y)+'"'
     const filter=color===1?'':'<filter id="'+id+'-tone" filterUnits="userSpaceOnUse" '+bounds+' color-interpolation-filters="sRGB">'+
       '<feColorMatrix type="saturate" values="0"/><feComponentTransfer>'+curves[color]+'</feComponentTransfer></filter>'
     const shape=edge?'<path d="'+edge+'"/>':'<rect '+bounds+'/>'
+    const image='<image id="'+id+'-paint" href="'+file+'.png" width="1254" height="1254"/>'
+    const fore='<g clip-path="url(#'+id+')">'+image+'</g>'
     return '<g '+meta+' transform="'+placement+'">'+
       '<defs><clipPath id="'+id+'">'+shape+'</clipPath>'+filter+'</defs>'+
-      '<g clip-path="url(#'+id+')"'+(filter?' filter="url(#'+id+'-tone)"':'')+'><image href="'+file+'.png" width="1254" height="1254"/></g></g>'
+      '<g'+(filter?' filter="url(#'+id+'-tone)"':'')+'>'+(under?under(id):'')+fore+'</g></g>'
   }
   // 顺着发束收尖，移开横跨眼球的几缕碎发。双辫在耳后与后发交接。
   const edges={
@@ -46,11 +48,45 @@
     7:'M428 834H830V1126H784L754 1163L730 1147Q701 1101 708 1064H545Q536 1102 524 1153L493 1162L467 1126H428Z',
     8:'M845 831H1243V1197H973Q961 1153 958 1134L952 1197H845Z'
   }
+  // 从原发稿取出有完整笔触的三束额发和一绺鬓发。按各自发缝压在表层之下，
+  // 与原画共用一次染色。裁片以发梢为锚点，末端落在眉间或眼尾外侧。
+  const wisps=[
+    [648,1057,'M564 893Q620 852 659 891C683 939 619 1020 678 1050Q649 1051 636 1036L648 1057C581 1052 568 994 580 945Q575 961 563 972Q581 927 564 893Z'],
+    [550,264,'M538 110Q590 55 652 81C659 186 664 241 598 264Q616 253 620 228Q592 264 550 264Q578 249 589 218L550 241Q582 204 575 148Z'],
+    [234,253,'M181 101Q225 78 271 98C222 135 213 196 250 220Q220 215 215 192Q218 236 248 257Q202 242 194 211L202 245Q164 208 181 101Z'],
+    [170,352,'M82 186Q116 135 157 149C126 211 122 243 171 292Q150 286 137 267C139 294 168 318 179 336Q150 315 145 309Q166 336 170 352Q108 300 103 245Q97 267 100 286Q75 263 82 186Z']
+  ]
+  // 裁片、发梢坐标、横纵比、倾斜。负横比用于反向分缝。
+  const insets=[
+    [[0,52,46,-.188,.208,7],[2,55,49,.197,.167,-6],[3,34,59,.168,.14,-3],[3,68,58,-.14,.13,2]],
+    [[2,59,45,.178,.18,2]],
+    [[0,51,46,.14,.136,0]],
+    [[2,51,47,.16,.149,9]],
+    [[1,44,46,.164,.16,-8],[3,30,57,.157,.136,0],[3,68,55,-.136,.121,0]],
+    [[2,57,42,-.152,.172,4],[0,54,48,.221,.218,9]],
+    [[0,54,48,.239,.202,6],[3,32,55,.121,.118,7],[3,69,54,-.108,.126,1]],
+    [[2,48,47,-.148,.15,-4]],
+    [[2,56,46,.17,.13,-3],[3,32,55,.134,.12,-5],[3,70,56,-.135,.12,0]]
+  ]
   function draw(hair,color){
     const [x,y,r,b,center,top,w,h]=locks[hair]
+    const under=id=>{
+      const strands=insets[hair].map(([i,u,v,sx,sy,angle],j)=>{
+        const [cx,cy,edge]=wisps[i],key=id+'-strand-'+j
+        // 压暗藏在分缝下的发根。老画稿的高光留在发梢，避免额前多出横向亮边。
+        const root=i!==0?'':'<defs><linearGradient id="'+key+'-shade" x2="0" y2="1">'+
+          '<stop offset=".28" stop-color="#412333bf"/><stop offset=".68" stop-color="#45293700"/></linearGradient></defs>'+
+          '<path d="'+edge+'" fill="url(#'+key+'-shade)"/>'+
+          '<path d="M580 947Q568 1024 641 1055Q564 1027 580 947M649 937Q624 1024 666 1048Q620 1024 649 937" fill="#511e3396"/>'
+        return '<g transform="translate('+u+' '+v+') rotate('+angle+') scale('+sx+' '+sy+') translate(-'+cx+' -'+cy+')">'+
+          '<defs><clipPath id="'+key+'"><path d="'+edge+'"/></clipPath></defs>'+
+          '<use href="#'+id+'-paint" clip-path="url(#'+key+')"/>'+root+'</g>'
+      }).join('')
+      return '<g transform="translate('+center+' '+y+') scale('+(r-x)/w+' '+(b-y)/h+') translate(-50 -'+top+')">'+strands+'</g>'
+    }
     return crop('look-hair',color,locks[hair],
       'translate(50 '+top+') scale('+w/(r-x)+' '+h/(b-y)+') translate(-'+center+' -'+y+')',
-      'data-hair="'+hair+'" data-tone="'+color+'"',edges[hair])
+      'data-hair="'+hair+'" data-tone="'+color+'"',edges[hair],under)
   }
 
   // 后发装在颈部与衣领之后。双辫的两个根分别藏在耳后，辫梢让开肩膀。

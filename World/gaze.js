@@ -55,7 +55,7 @@
     ['#2e213d','#6f45a0','#b28aeb','#f6d8ff'],
     ['#401f2d','#a74234','#f8a353','#fff1a5'],
     ['#1a2c43','#245775','#55c2c3','#ccffd7'],
-    ['#302943','#51459e','#87b6eb','#e0f5ff'],
+    ['#252141','#3c448c','#7fb7ef','#e4faff'],
     ['#391f39','#863649','#ed796c','#ffd391'],
     ['#202248','#3846aa','#8691fa','#9eeeff']
   ]
@@ -66,36 +66,55 @@
     const id='cornea-'+(++ticket)
     const gradient=(suffix,stops)=>'<linearGradient id="'+id+suffix+'" x2="0" y2="1">'+
       stops.map(([at,c])=>'<stop offset="'+at+'" stop-color="'+c+'"/>').join('')+'</linearGradient>'
-    const defs='<defs>'+gradient('',[[0,'#bea6ab'],[.45,'#f8eae9'],[.9,'#fff9f2'],[1,'#f7dfdf']])+
-      gradient('-iris',[[0,ink],[.21,ink],[.54,mid],[.8,base],[.96,sky],[1,base]])+
-      gradient('-lid',[[0,'#44233670'],[.4,'#63304b05'],[.94,'#fff5d900'],[1,'#dc7c5a30']])+'</defs>'
+    const defs='<defs>'+gradient('',[[0,'#a57585'],[.43,'#f6e4e2'],[.8,'#fff9f2'],[1,'#ffddd4']])+
+      gradient('-iris',[[0,ink],[.31,ink],[.58,mid],[.81,base],[.94,sky],[1,mid]])+
+      gradient('-lid',[[0,'#331830a6'],[.35,'#7430540d'],[.84,'#fff5d900'],[1,'#ec877342']])+'</defs>'
     const sclera='<path d="'+opening+'" fill="url(#'+id+')"/>'
     // 保持上睑压住虹膜。两眼的高光来自同一个方向，不随左右眼镜像。
-    const radius=sheet?(eye===2?1.15:1.32):1.05
+    const radius=sheet?(eye===2?1.2:1.28):1.04
     const narrow=eye===3||sheet&&eye===0
-    const pupil=P.move('translate('+(x+(side?-3:3))+' '+(y+1)+') scale('+(w*radius/50)+' '+(h*(eye===2?1.13:1.04)/50)+')',
-      '<circle r="50" fill="url(#'+id+'-iris)" stroke="'+ink+'" stroke-opacity=".7" stroke-width="2.5"/>'+
-      '<ellipse cy="-5" rx="20" ry="27" fill="'+ink+'" opacity=".9"/>'+
-      '<path d="M-40 18Q-8 47 35 22Q14 49 -11 43Q-33 39 -40 18" fill="'+sky+'" opacity=".46"/>'+
-      '<path d="M-37 8l10 7-10-3m14 13 7 4-3 5m25 7 5-12 4 10m5-15 14-9-7 10" fill="'+sky+'" opacity=".53"/>'+
-      '<ellipse cx="26" cy="-9" rx="14" ry="8" fill="'+base+'" opacity=".27"/>'+
-      '<ellipse cx="-20" cy="'+(narrow?-3:-14)+'" rx="10.3" ry="9" fill="#fffefa"/>'+
-      '<circle cx="-31" cy="9" r="3.5" fill="#ffefdb"/><circle cx="27" cy="21" r="5" fill="'+sky+'"/>')
+    // 深色外圈留在下睑以内。把受光面分成几笔冷暖色，不让圆形高光盖住瞳孔。
+    const pupil=P.move('translate('+(x+(side?-5:5))+' '+(y+(eye===2?2:-1))+') scale('+(w*radius/50)+' '+(h*(eye===2?1.12:1.04)/50)+')',
+      '<circle r="50" fill="url(#'+id+'-iris)" stroke="'+ink+'" stroke-opacity=".78" stroke-width="3.8"/>'+
+      '<path d="M-47 5Q-37 22 -21 22L-26 14Q-3 38 25 15L20 24Q36 22 46 0C42 26 29 36 4 39Q-35 36 -47 5" fill="'+base+'" opacity=".52"/>'+
+      '<path d="M-43 12L-32 17L-40 5L-21 19L-29 2L-11 14L9 10L21 19L40 3L34 14L42 12Q38 31 19 35L21 28L8 33L4 26L-8 34L-14 25L-21 31Z" fill="'+mid+'" opacity=".53"/>'+
+      '<ellipse cy="-5" rx="17.5" ry="24" fill="'+ink+'"/>'+
+      '<path d="M-39 25L-22 32L-25 24L-12 32L-5 26L3 34L13 26L11 33L24 27L20 35L34 28Q9 53 -17 42Z" fill="'+sky+'" opacity=".61"/>'+
+      '<path d="M-38 -17Q-26 -38 -5 -24L-16 -15L-13 -7Q-27 -4 -38 -17M16 -12Q26 -22 44 -10L31 1L18 -1" fill="'+base+'" opacity=".37"/>'+
+      '<path d="M-36 1l11 8-9 -1m2 13 10 4-6 1M-9 37l5 -8 5 11m21 -18 16 -12 -8 12" fill="'+sky+'" opacity=".64"/>'+
+      '<ellipse cx="-21" cy="'+(narrow?0:-10)+'" rx="7.8" ry="7.1" fill="#fffefa"/>'+
+      '<circle cx="-32" cy="9" r="3" fill="#ffefdb"/><circle cx="27" cy="21" r="4.6" fill="'+sky+'"/>'+
+      '<path d="M27 -9L29 -4L36 -2L29 0L27 6L25 0L20 -2L25 -4Z" fill="#fff5d8" opacity=".85"/>')
     const layer=P.group('class="player-iris" style="--across:'+dx+'px;--down:'+dy+'px"',pupil)
     // 睑缘随 --opening 压低，眼球在裁剪框内保持原高。锚点按眼睑的平移量逆推到图集坐标。
     const fixed=P.group('style="transform-origin:0 '+anchor+'px;transform:scaleY(calc(1 / var(--opening,1)))"',layer)
-    const shade='<path d="'+opening+'" fill="url(#'+id+'-lid)" stroke="#6930494d" stroke-width="3"/>'
+    const shade='<path d="'+opening+'" fill="url(#'+id+'-lid)" stroke="#69304966" stroke-width="3"/>'
     return defs+P.clip(opening,sclera+fixed+shade)
+  }
+  // 顺原画上睑描深外眼角。坐标以各张画稿的虹膜中心为原点，跟随眼皮闭合。
+  const tips=[
+    ['M-97 4Q-68 -48 -5 -37Q-68 -36 -89 13Z',null,
+      'M-96 1Q-74 -72 -8 -68Q-70 -63 -90 8Z','M-105 -4Q-57 -41 -3 -23Q-65 -32 -94 5Z'],
+    ['M-135 -25C-92 -21 14 -59 84 22Q14 -39 -104 0Z',null,
+      'M-120 -10C-80 -6 -95 -62 -17 -64Q44 -66 71 -17C27 -65 -53 -62 -88 0Z',
+      'M-138 -31Q-4 -39 81 19Q5 -21 -103 -10Z']
+  ]
+  function lid(sheet,eye,side){
+    if(eye===1)return ''
+    const [,x,y]=rims[sheet][eye][side]
+    return P.move('translate('+x+' '+y+') scale('+(side?-1:1)+' 1)',
+      '<path d="'+tips[sheet][eye]+'" fill="#321831" opacity=".82"/>')
   }
   function pair(f,eye,center,span){
     const sheet=Number(!!f.frame),[lx,rx,y,w,h,sx,sy]=sheets[sheet][eye]
-    const scale=f.frame===2?.079:sx,height=f.frame===2?sy*.95:sy
+    const scale=f.frame===2?.081:sx
+    const height=sy*(eye===2?(f.frame===1?.85:.91):eye===1?1:.95)
     const source=P.image(sheet?'wear-gaze':'wear-eyes',1254)
     const half=(x,screen,index)=>{
       const left=[5,632,14,631][eye]+(index?eye===1?310:307:0)
       const base=P.clip('M'+left+' '+(y-h/2)+'h'+(w+5)+'v'+h+'h-'+(w+5)+'Z',source)
       const light=eye===1?'':iris(f.iris,index,sheet,eye,y+3.4/height)
-      return P.move('translate('+screen+' '+center+') scale('+scale+' '+height+') translate(-'+x+' -'+y+')',base+light)
+      return P.move('translate('+screen+' '+center+') scale('+scale+' '+height+') translate(-'+x+' -'+y+')',base+light+lid(sheet,eye,index))
     }
     return P.group('data-eye-art="'+eye+'"',half(lx,50-span,0)+half(rx,50+span,1))
   }
